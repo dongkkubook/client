@@ -1,0 +1,21 @@
+#!/bin/sh
+# 커밋 제목이 "[머릿말] 제목" 형식인지 검사함.
+# 켜는 법 (clone 후 한 번): git config core.hooksPath .githooks
+
+first_line=$(sed -n '1p' "$1" | tr -d '\r')
+
+# git이 자동으로 만드는 메시지는 통과
+case "$first_line" in
+  "Merge "*|"Revert \""*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+if printf '%s\n' "$first_line" | grep -Eq '^\[(Feat|Fix|Refactor|Test|Docs|Chore|CI)\] [^ ]'; then
+  exit 0
+fi
+
+cat >&2 <<'EOF'
+커밋 거부: 제목은 "[머릿말] 제목" 형식이어야 함
+  머릿말: [Feat] [Fix] [Refactor] [Test] [Docs] [Chore] [CI]
+  예: [Feat] 마스코트 업로드 API 추가
+EOF
+exit 1
