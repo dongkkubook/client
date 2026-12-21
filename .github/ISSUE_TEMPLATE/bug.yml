@@ -1,0 +1,36 @@
+name: 버그
+description: 잘못 동작하는 것
+title: "[Fix] "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 절차
+      value: |
+        1.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 결과
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 결과
+      description: 스크린샷이나 로그가 있으면 붙여 넣기
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: 환경
+      options:
+        - iPad
+        - 안드로이드 태블릿
+        - 서버
+        - 기타
+    validations:
+      required: true
