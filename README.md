@@ -11,6 +11,7 @@
   - 예: `feat/mascot-upload`, `fix/12-stt-timeout`
 - main에 직접 push하지 않고 PR로 올림. merge는 squash만 가능하며 PR 제목이 main의 커밋 제목이 됨
 - 형식이 틀린 이슈는 자동으로 닫힘. 제목을 고치면 다시 열림
+- API 키는 코드에 넣지 않고 `.env`에 둠. PR과 main push마다 gitleaks가 커밋 기록 전체를 검사함
 - clone 후 한 번 실행해서 커밋 제목 검사 훅을 켬
 
   ```sh
