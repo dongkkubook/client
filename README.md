@@ -1,3 +1,18 @@
 # client
 
 동꾸북 클라이언트 — iPad · 안드로이드 태블릿 앱.
+
+## 작업 규칙
+
+- 커밋·이슈·PR 제목은 `[머릿말] 제목` 형식
+  - 머릿말: `[Feat]` `[Fix]` `[Refactor]` `[Test]` `[Docs]` `[Chore]` `[CI]`
+  - 예: `[Feat] 마스코트 업로드 API 추가`
+- 브랜치 이름은 `머릿말 소문자/설명` 형식, 소문자·숫자·하이픈만 사용
+  - 예: `feat/mascot-upload`, `fix/12-stt-timeout`
+- main에 직접 push하지 않고 PR로 올림. merge는 squash만 가능하며 PR 제목이 main의 커밋 제목이 됨
+- 형식이 틀린 이슈는 자동으로 닫힘. 제목을 고치면 다시 열림
+- clone 후 한 번 실행해서 커밋 제목 검사 훅을 켬
+
+  ```sh
+  git config core.hooksPath .githooks
+  ```
