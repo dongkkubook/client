@@ -34,3 +34,18 @@ body:
         - 기타
     validations:
       required: true
+  - type: dropdown
+    id: found_in
+    attributes:
+      label: 발견 단계
+      description: 이 버그를 처음 알아챈 단계. 앞 단계에서 잡힐수록 고치기 쉬우므로 어디서 새는지 보려고 모음
+      options:
+        - 코드 리뷰 (PR)
+        - 로컬 테스트
+        - CI
+        - 통합 테스트
+        - main 반영 후
+        - 시연·사용자 테스트
+        - 운영
+    validations:
+      required: true
