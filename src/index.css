@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme inline {
+  --color-paper-bg: var(--dk-paper-bg);
+  --color-paper-card: var(--dk-paper-card);
+  --color-paper-green: var(--dk-paper-green);
+  --color-paper-green-accent: var(--dk-paper-green-accent);
+  --color-paper-ink: var(--dk-paper-ink);
+  --color-paper-ink-hover: var(--dk-paper-ink-hover);
+  --color-paper-sky: var(--dk-paper-sky);
+  --color-paper-shadow: var(--dk-paper-shadow);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--dk-paper-bg);
+    color: var(--dk-paper-ink);
+    font-family:
+      "Apple SD Gothic Neo",
+      "Pretendard",
+      "Malgun Gothic",
+      system-ui,
+      sans-serif;
+    word-break: keep-all;
+  }
+}
+
+@layer components {
+  .paper-card {
+    background-color: var(--dk-paper-card);
+    box-shadow: var(--dk-shadow-paper-card);
+  }
+}

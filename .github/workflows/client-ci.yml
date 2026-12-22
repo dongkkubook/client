@@ -1,0 +1,42 @@
+name: 클라이언트 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test-build:
+    name: lint·타입·테스트·빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: "npm"
+
+      - name: 의존성 설치 (package-lock.json 그대로)
+        run: npm ci
+
+      - name: ESLint 검사
+        run: npm run lint
+
+      - name: TypeScript 타입 검사
+        run: npm run typecheck
+
+      - name: Vitest 단위 테스트
+        run: npm test
+
+      - name: 프로덕션 빌드
+        run: npm run build

@@ -1,0 +1,18 @@
+/*
+ * 동꾸북 디자인 토큰 (Art Director 소유 파일)
+ * Figma v2.0 최종 토큰 전달 시 이 파일만 갱신하면 전체 UI에 반영됩니다.
+ */
+:root {
+  --dk-paper-bg: #fff7e6;
+  --dk-paper-card: #fffdf2;
+  --dk-paper-green: #b8d968;
+  --dk-paper-green-accent: #9cc94f;
+  --dk-paper-ink: #234735;
+  --dk-paper-ink-hover: #24523c;
+  --dk-paper-sky: #83cbe5;
+  --dk-paper-shadow: #d9cfb3;
+
+  --dk-shadow-paper-card:
+    0 5px 0 var(--dk-paper-shadow),
+    0 11px 18px rgb(52 69 43 / 0.14);
+}
