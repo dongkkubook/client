@@ -2,6 +2,20 @@
 
 동꾸북 클라이언트 — iPad · 안드로이드 태블릿 앱.
 
+## 로컬 실행
+
+Node.js 24.24.0과 npm을 사용합니다.
+
+```sh
+nvm install
+nvm use
+npm ci
+npm run dev
+```
+
+터미널에 표시된 주소에서 동꾸북 화면을 확인합니다.
+`npm run typecheck`로 타입을 검사하고, `npm run build`로 타입 검사와 배포용 빌드를 실행합니다.
+
 ## 작업 규칙
 
 - 커밋·이슈·PR 제목은 `[머릿말] 제목` 형식
