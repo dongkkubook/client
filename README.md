@@ -26,7 +26,13 @@ npm run dev
 - 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
 - Capacitor 8.7.2는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
 
-PR과 main 푸시에서 .nvmrc 기준으로 `npm ci`와 `npm run build`를 실행합니다.
+## 코드 검사
+
+PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서대로 실행합니다.
+
+- `npm run lint`로 ESLint와 typescript-eslint 권장 규칙을 검사합니다. 빌드 결과물과 자동 생성된 src/api/schema.d.ts는 제외합니다.
+- `npm test`로 jsdom 환경에서 Vitest를 한 번 실행합니다.
+- `npm run build`로 TypeScript 검사 후 배포용 파일을 생성합니다.
 
 ## API 타입 갱신
 
