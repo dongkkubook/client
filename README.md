@@ -31,6 +31,7 @@ npm run dev
 PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서대로 실행합니다.
 
 - `npm run lint`로 ESLint와 typescript-eslint 권장 규칙을 검사합니다. 빌드 결과물과 자동 생성된 src/api/schema.d.ts는 제외합니다.
+  - 조건문이나 반복문 안에서 Hook을 호출하면 실패하고, useEffect 의존성 누락은 경고만 표시합니다.
 - `npm test`로 jsdom 환경에서 Vitest를 한 번 실행합니다.
 - `npm run build`로 TypeScript 검사 후 배포용 파일을 생성합니다.
 
@@ -46,6 +47,10 @@ PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서
 - 브랜치 이름은 `머릿말 소문자/설명` 형식, 소문자·숫자·하이픈만 사용
   - 예: `feat/mascot-upload`, `fix/12-stt-timeout`
 - main에 직접 push하지 않고 PR로 올림. merge는 squash만 가능하며 PR 제목이 main의 커밋 제목이 됨
+- merge 전에 2명의 승인을 받음
+- PR에서 추가한 줄이 400줄을 넘으면 경고, 800줄을 넘으면 검사 실패
+  - `package-lock.json`, `src/api/schema.d.ts`, `public/assets/`, svg 파일은 세지 않음
+  - 나누기 어려우면 본문에 이유를 적고 `large-pr` 라벨을 붙임
 - 형식이 틀린 이슈는 자동으로 닫힘. 제목을 고치면 다시 열림
 - API 키는 코드에 넣지 않고 `.env`에 둠. PR과 main push마다 gitleaks가 커밋 기록 전체를 검사함
 - clone 후 한 번 실행해서 커밋 제목 검사 훅을 켬
