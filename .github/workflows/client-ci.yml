@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: 타입 검사 및 빌드
+    name: ESLint·Vitest·타입 검사 및 빌드
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -29,5 +29,11 @@ jobs:
       - name: 의존성 설치 (package-lock.json 그대로)
         run: npm ci
 
-      - name: 프로덕션 빌드
+      - name: ESLint 검사
+        run: npm run lint
+
+      - name: Vitest 단위 테스트
+        run: npm test
+
+      - name: 타입 검사 및 프로덕션 빌드
         run: npm run build
