@@ -19,12 +19,14 @@ npm run dev
 ## 공통 환경
 
 [팀 가이드](https://github.com/dongkkubook/docs/blob/main/planning/team-guide.md)와 [ADR-01](https://github.com/dongkkubook/docs/blob/main/adr/adr-01-client-engine.md)의 검증 대상 구성을 사용합니다.
-Node 24.24.0, npm 11.21.3에서 설치했습니다. 패키지 버전은 package.json과 package-lock.json을 함께 관리합니다.
+[팀 버전표](https://github.com/dongkkubook/docs/blob/main/planning/client-baseline.md)에 맞춰 Node 24.24.0, npm 11.21.3을 사용합니다. 패키지 버전은 package.json과 package-lock.json을 함께 관리합니다.
 
 - React Router는 History API를 사용합니다. 화면별 경로는 아직 지정하지 않았습니다.
 - 공용 Zustand 값은 profile, voiceId, safetyMode입니다. 상세 타입은 서버 계약 확정 후 연결합니다.
 - 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
-- Capacitor는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
+- Capacitor 8.7.2는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
+
+PR과 main 푸시에서 .nvmrc 기준으로 `npm ci`와 `npm run build`를 실행합니다.
 
 ## API 타입 갱신
 
