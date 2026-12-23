@@ -2,6 +2,36 @@
 
 동꾸북 클라이언트 — iPad · 안드로이드 태블릿 앱.
 
+## 로컬 실행
+
+Node.js 24.24.0과 npm을 사용합니다.
+
+```sh
+nvm install
+nvm use
+npm ci
+npm run dev
+```
+
+터미널에 표시된 주소에서 동꾸북 화면을 확인합니다.
+`npm run typecheck`로 타입을 검사하고, `npm run build`로 타입 검사와 배포용 빌드를 실행합니다.
+
+## 공통 환경
+
+[팀 가이드](https://github.com/dongkkubook/docs/blob/main/planning/team-guide.md)와 [ADR-01](https://github.com/dongkkubook/docs/blob/main/adr/adr-01-client-engine.md)의 검증 대상 구성을 사용합니다.
+[팀 버전표](https://github.com/dongkkubook/docs/blob/main/planning/client-baseline.md)에 맞춰 Node 24.24.0, npm 11.21.3을 사용합니다. 패키지 버전은 package.json과 package-lock.json을 함께 관리합니다.
+
+- React Router는 History API를 사용합니다. 화면별 경로는 아직 지정하지 않았습니다.
+- 공용 Zustand 값은 profile, voiceId, safetyMode입니다. 상세 타입은 서버 계약 확정 후 연결합니다.
+- 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
+- Capacitor 8.7.2는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
+
+PR과 main 푸시에서 .nvmrc 기준으로 `npm ci`와 `npm run build`를 실행합니다.
+
+## API 타입 갱신
+
+로컬 FastAPI 서버를 8000번 포트로 실행한 뒤 `npm run api:types`로 `src/api/schema.d.ts`를 갱신합니다.
+
 ## 작업 규칙
 
 - 커밋·이슈·PR 제목은 `[머릿말] 제목` 형식
