@@ -1,0 +1,34 @@
+name: PR 크기 검사
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    name: 추가한 줄 수 (400 경고, 800 실패)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: 추가한 줄 수 검사
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_API: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          PR_LABELS=$(gh api "$PR_API" --jq '.labels[].name')
+          export PR_LABELS
+          gh api "$PR_API/files" --paginate --jq '.[] | "\(.additions)\t\(.filename)"' > "$RUNNER_TEMP/files.tsv"
+          bash .github/scripts/check-pr-size.sh < "$RUNNER_TEMP/files.tsv"
