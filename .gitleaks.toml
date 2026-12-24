@@ -1,0 +1,9 @@
+# gitleaks 기본 규칙에 우리 토큰 규칙을 더함
+[extend]
+useDefault = true
+
+[[rules]]
+id = "dongkkubook-test-token"
+description = "동꾸북 서버의 테스트 토큰"
+regex = '''dkbtest_[0-9a-f]{48}'''
+keywords = ["dkbtest_"]
