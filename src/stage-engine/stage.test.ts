@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
   setAnimationLoop: vi.fn<(loop: Loop | null) => void>(),
   setSize: vi.fn(),
+  setPixelRatio: vi.fn(),
   clear: vi.fn(),
   dispose: vi.fn(),
   setOptions: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('three', async (importOriginal) => {
     render = mocks.render
     setAnimationLoop = mocks.setAnimationLoop
     setSize = mocks.setSize
+    setPixelRatio = mocks.setPixelRatio
     clear = mocks.clear
     dispose = mocks.dispose
   }
@@ -120,6 +122,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
 })
 
 test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 뒤에서 앞 순서로 그려진다', async () => {
@@ -445,4 +448,51 @@ test.each(['loadScene', 'disposeScene', 'dispose', 'playAction'] as const)('멈�
     tick(5000)
     expect(poseAt).toHaveBeenLastCalledWith(0)
   }
+})
+
+test.each([[1, 1], [1.25, 1.25], [2, 1.5], [3, 1.5]])('기기 배율 %s에서 렌더러 배율은 %s이고 크기는 CSS 크기를 쓴다', (dpr, expected) => {
+  vi.stubGlobal('devicePixelRatio', dpr)
+  const stage = createStage(canvas)
+  stage.resize(800, 600)
+  expect(mocks.setPixelRatio).toHaveBeenLastCalledWith(expected)
+  expect(mocks.setSize).toHaveBeenLastCalledWith(800, 600, false)
+})
+
+test.each([
+  ['60Hz', 1000 / 60, false, 62, 62],
+  ['1ms로 반올림한 60Hz', 1000 / 60, true, 62, 62],
+  ['16.5ms 간격', 16.5, false, 63, 63],
+  ['90Hz', 1000 / 90, false, 62, 93],
+  ['120Hz', 1000 / 120, false, 62, 123],
+])('%s에서도 평균 초당 60장 이하로 그리고 동작 길이는 같다', async (_, interval, round, draws, callbacks) => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene(1.01)
+  await stage.loadScene(scene)
+  const renders = mocks.render.mock.calls.length
+  const playing = stage.playAction()
+
+  let count = 0
+  let time = 0
+  while (mocks.setAnimationLoop.mock.lastCall?.[0]) {
+    time = round ? Math.round(count * interval) : count * interval
+    tick(time)
+    count++
+  }
+  await playing
+
+  expect(mocks.render.mock.calls.length - renders).toBe(draws)
+  expect(count).toBe(callbacks)
+  expect(time).toBeGreaterThanOrEqual(1010)
+  expect(time).toBeLessThan(1010 + 1000 / 60)
+  expect(poseAt).toHaveBeenLastCalledWith(1.01)
+  expectPose(1.01)
+})
+
+test('120Hz에서 긴 공백 뒤에도 두 번에 한 번만 그린다', async () => {
+  const stage = createStage(canvas)
+  await stage.loadScene(actionScene().scene)
+  const renders = mocks.render.mock.calls.length
+  void stage.playAction()
+  for (const time of [0, 8, 60_000, 60_008, 60_017, 60_025, 60_033]) tick(time)
+  expect(mocks.render.mock.calls.length - renders).toBe(4)
 })

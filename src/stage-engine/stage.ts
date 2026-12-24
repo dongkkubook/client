@@ -33,6 +33,8 @@ export type StageMotion = { duration: number; poseAt: (seconds: number) => Recor
 /** layers는 뒤 → 앞 순서. layers의 position은 동작을 시작하기 전 모습이다 */
 export type StageScene = { width: number; height: number; layers: StageLayer[]; motion?: StageMotion }
 
+const frameMs = 1000 / 60
+
 type LayerMesh = Mesh<PlaneGeometry, MeshBasicMaterial>
 type LoadedScene = StageScene & { scene: Scene; meshes: LayerMesh[] }
 
@@ -143,8 +145,13 @@ export function createStage(canvas: HTMLCanvasElement) {
       return new Promise<void>((resolve, reject) => {
         abortAction = reject
         let elapsed = 0
+        let next = -Infinity
         last = undefined
         loop = (time) => {
+          // 고주사율 화면에서도 평균 초당 60장만 그린다. rAF 시각 반올림은 1ms 봐준다
+          if (time < next - 1) return
+          // 한 장 넘게 늦으면 지금부터, 일찍 오면 지금 기준으로 잡아 60Hz 근처에서 빠뜨리지 않는다
+          next = (time - next >= frameMs ? time : Math.min(next, time)) + frameMs
           // 앱을 나갔다 돌아온 긴 공백은 건너뛰고 멈춘 곳부터 잇는다
           if (last !== undefined) elapsed += Math.min(time - last, 100) / 1000
           last = time
@@ -180,6 +187,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     resize(width: number, height: number) {
       viewWidth = width
       viewHeight = height
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
       renderer.setSize(width, height, false)
       draw()
     },
