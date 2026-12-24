@@ -10,12 +10,9 @@ export const GATE_PROBLEMS: readonly GateProblem[] = [
 ]
 const SCREENS: readonly ParentScreen[] = ['W-18', 'W-18B', 'W-18C', 'W-19', 'W-19B', 'W-19C', 'W-19D']
 export const parentAsset = (file: string) => `/assets/parent/${file}`
+// shortcut: 실제 로그인이 없어 항상 실패 화면(W-19C)으로 보낸다. 카카오·구글·네이버 연동 때 교체.
 export const defaultParentLoginClient: ParentLoginClient = {
-  startLogin: (_provider, signal) => new Promise((_resolve, reject) => {
-    const onAbort = () => reject(new Error('cancelled'))
-    if (signal.aborted) { onAbort(); return }
-    signal.addEventListener('abort', onAbort, { once: true })
-  }),
+  startLogin: () => Promise.reject(new Error('로그인이 아직 연결되지 않았습니다.')),
 }
 export const parseParentScreen = (value: string | null): ParentScreen | undefined => SCREENS.find((screen) => screen === value)
 export const resolveInitialScreen = (search: string, allowQueryState: boolean, initialScreen?: ParentScreen): ParentScreen => initialScreen ?? (allowQueryState ? parseParentScreen(new URLSearchParams(search).get('state')) : undefined) ?? 'W-18'

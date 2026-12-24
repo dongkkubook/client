@@ -50,6 +50,11 @@ test('W-19B 취소 시 W-19D에서 네이버 포함 3종 재선택과 실패 시
   expect(startLogin).toHaveBeenCalledTimes(4); expect(startLogin.mock.calls[3][0]).toBe('google')
   click('다른 방법으로 로그인'); expect(scr()).toBe('W-19')
 })
+test('로그인이 연결되지 않은 기본 상태에서는 기다리지 않고 W-19C를 보인다', async () => {
+  act(() => { root.render(<ParentGateLoginFlow initialScreen="W-19" />) })
+  await act(async () => { click('카카오로 로그인'); await Promise.resolve() })
+  expect(scr()).toBe('W-19C')
+})
 test('resolveInitialScreen·무작위 문제·손상 잠금 정리·알 수 없는 경로 리다이렉트를 검증한다', () => {
   expect(resolveInitialScreen('?state=W-19', false)).toBe('W-18'); expect(resolveInitialScreen('?state=W-19', true)).toBe('W-19'); expect(resolveInitialScreen('?state=W-18', false, 'W-19')).toBe('W-19')
   window.sessionStorage.setItem(GATE_LOCKOUT_KEY, 'not-a-number'); expect(readLockoutUntil()).toBeNull()
