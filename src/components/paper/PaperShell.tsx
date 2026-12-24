@@ -1,15 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PaperSpeechBubble } from './PaperSpeechBubble'
+import { useIsPortrait } from './useIsPortrait'
 
 const paperAsset = (file: string) => `/assets/paper/${file}`
-const PORTRAIT_QUERY = '(orientation: portrait)'
-const subscribeOrientation = (onChange: () => void) => {
-  const media = window.matchMedia?.(PORTRAIT_QUERY)
-  media?.addEventListener('change', onChange)
-  return () => { media?.removeEventListener('change', onChange) }
-}
-const readPortrait = () => window.matchMedia?.(PORTRAIT_QUERY).matches ?? false
-const readServerPortrait = () => false
 
 /** SCR-18A (W-28) 세로 회전 안내 화면 (834×1194). */
 export function PaperRotateGuide() {
@@ -69,12 +62,12 @@ export interface PaperShellProps {
 
 /** 1194×834 가로 / 834×1194 세로 비율을 유지해 중앙 스케일링하는 공용 쉘. */
 export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableSound, className = '', children }: PaperShellProps) {
-  const detectedPortrait = useSyncExternalStore(subscribeOrientation, readPortrait, readServerPortrait)
+  const detectedPortrait = useIsPortrait()
   const isPortrait = forceOrientation ? forceOrientation === 'portrait' : detectedPortrait
+  const isBlocked = isPortrait || showSoundGuide
   const canvasW = isPortrait ? 834 : 1194, canvasH = isPortrait ? 1194 : 834
-  const viewportRef = useRef<HTMLElement>(null)
+  const viewportRef = useRef<HTMLElement>(null), contentRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
-
   useEffect(() => {
     const updateScale = () => {
       const box = viewportRef.current, pad = box ? getComputedStyle(box) : null
@@ -82,17 +75,25 @@ export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableS
       const h = (box?.clientHeight || window.innerHeight) - (parseFloat(pad?.paddingTop ?? '0') + parseFloat(pad?.paddingBottom ?? '0'))
       setScale(w > 0 && h > 0 ? Math.min(w / canvasW, h / canvasH) : 1)
     }
-    updateScale(); window.addEventListener('resize', updateScale)
-    return () => { window.removeEventListener('resize', updateScale) }
+    updateScale(); window.addEventListener('resize', updateScale); window.addEventListener('orientationchange', updateScale)
+    return () => { window.removeEventListener('resize', updateScale); window.removeEventListener('orientationchange', updateScale) }
   }, [canvasW, canvasH])
-
+  useEffect(() => {
+    if (!isBlocked) return
+    const active = document.activeElement
+    if ((active instanceof HTMLElement || active instanceof SVGElement) && contentRef.current?.contains(active)) active.blur()
+  }, [isBlocked])
   return (
     <main ref={viewportRef} className="paper-stage-viewport flex h-dvh w-screen items-center justify-center overflow-hidden">
       <div className="relative shrink-0" style={{ width: canvasW * scale, height: canvasH * scale }}>
         <section data-testid="paper-shell" data-orientation={isPortrait ? 'portrait' : 'landscape'} data-sound-guide={showSoundGuide}
-          className={`relative overflow-hidden bg-[var(--border-scenery)] ${className}`}
+          className="relative overflow-hidden bg-[var(--border-scenery)]"
           style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          {isPortrait ? <PaperRotateGuide /> : showSoundGuide ? <PaperSoundGuide onEnableSound={onEnableSound} /> : children}
+          <div ref={contentRef} data-testid="paper-shell-content" aria-hidden={isBlocked} inert={isBlocked}
+            className={`relative z-0 h-[834px] w-[1194px] ${className} ${isBlocked ? 'invisible pointer-events-none' : ''}`}>
+            {children}
+          </div>
+          {isBlocked ? <div data-testid="paper-shell-overlay" className="absolute inset-0 z-20">{isPortrait ? <PaperRotateGuide /> : <PaperSoundGuide onEnableSound={onEnableSound} />}</div> : null}
         </section>
       </div>
     </main>

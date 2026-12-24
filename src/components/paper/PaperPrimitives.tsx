@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react'
+import type { ComponentPropsWithoutRef } from 'react'
 
 export type PaperButtonVariant = 'primary' | 'accent' | 'danger' | 'secondary'
 const VARIANT_CLS: Record<PaperButtonVariant, string> = {
@@ -46,28 +46,4 @@ export function OutlinedText({ text, size = 44, lineHeight = 56, strokeWidth = 6
     </svg>
   )
 }
-
-export interface PaperModalProps {
-  open: boolean; title: string; description?: string; confirmLabel?: string; cancelLabel?: string
-  onConfirm: () => void; onCancel: () => void; children?: ReactNode
-}
-
-/** 딤 배경과 확인/취소 버튼을 제공하는 종이 모달. */
-export function PaperModal({ open, title, description, confirmLabel = '확인', cancelLabel = '취소', onConfirm, onCancel, children }: PaperModalProps) {
-  if (!open) return null
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-dim)] p-6">
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-[520px]">
-        <PaperPanel className="flex flex-col items-center gap-5 px-8 py-8 text-center">
-          <h2 className="m-0 text-3xl font-black text-[var(--text-primary)]">{title}</h2>
-          {description ? <p className="m-0 text-lg font-medium text-[var(--paper-brown)]">{description}</p> : null}
-          {children}
-          <div className="flex w-full justify-center gap-4 pt-2">
-            <PaperButton variant="secondary" onClick={onCancel} className="min-w-[140px]">{cancelLabel}</PaperButton>
-            <PaperButton variant="primary" onClick={onConfirm} className="min-w-[140px]">{confirmLabel}</PaperButton>
-          </div>
-        </PaperPanel>
-      </div>
-    </div>
-  )
-}
+export { PaperModal, type PaperModalProps } from './PaperModal'
