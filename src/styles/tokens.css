@@ -1,4 +1,5 @@
 /* Figma main 실측 디자인 토큰 */
+@font-face { font-family: 'Noto Sans KR'; src: url('/assets/fonts/NotoSansKR-Variable.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
   --font-family-kid: 'Noto Sans KR', sans-serif;
   --kid-dialog-size: 32px; --kid-dialog-line-height: 48px;
