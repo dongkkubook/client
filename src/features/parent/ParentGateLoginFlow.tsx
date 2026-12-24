@@ -1,25 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { ParentGateView } from './ParentGateView'
 import { ParentLoginView } from './ParentLoginView'
-import { defaultParentLoginClient, GATE_PROBLEMS, LOCKOUT_SECONDS, MAX_GATE_ATTEMPTS, parseInitialParentScreen, PREVIEW_LOCKOUT_REMAINING, type LoginProvider, type LoginSessionResult, type ParentLoginClient, type ParentScreen } from './parentGateAuth'
+import { defaultParentLoginClient, GATE_PROBLEMS, LOCKOUT_SECONDS, MAX_GATE_ATTEMPTS, pickRandomProblemIndex, PREVIEW_LOCKOUT_REMAINING, readLockoutUntil, resolveInitialScreen, writeLockoutUntil, type LoginProvider, type LoginSessionResult, type ParentLoginClient, type ParentScreen } from './parentGateAuth'
 
 export interface ParentGateLoginFlowProps {
-  initialScreen?: ParentScreen; loginClient?: ParentLoginClient
+  initialScreen?: ParentScreen; initialProblemIndex?: number; randomFn?: () => number; loginClient?: ParentLoginClient
   onExitToKidMode?: () => void; onPreviewStory?: () => void; onLoginSuccess?: (result: LoginSessionResult) => void
 }
 const CANVAS_W = 1194, CANVAS_H = 834
+const remainingFrom = (until: number) => Math.min(LOCKOUT_SECONDS, Math.max(1, Math.ceil((until - Date.now()) / 1000)))
 
-export function ParentGateLoginFlow({ initialScreen, loginClient = defaultParentLoginClient, onExitToKidMode, onPreviewStory, onLoginSuccess }: ParentGateLoginFlowProps) {
-  const startScreen = initialScreen ?? parseInitialParentScreen(typeof window !== 'undefined' ? window.location.search : '')
-  const viewportRef = useRef<HTMLDivElement>(null), abortRef = useRef<AbortController | null>(null), attemptIdRef = useRef(0)
-  const [scale, setScale] = useState(1)
-  const [screen, setScreen] = useState<ParentScreen>(startScreen)
-  const [problemIndex, setProblemIndex] = useState(startScreen === 'W-18B' ? 1 : 0)
-  const [digits, setDigits] = useState(''), [wrongAttempts, setWrongAttempts] = useState(0)
-  const [remainingSeconds, setRemainingSeconds] = useState(startScreen === 'W-18C' ? PREVIEW_LOCKOUT_REMAINING : LOCKOUT_SECONDS)
-  const [lastProvider, setLastProvider] = useState<LoginProvider>('kakao')
+export function ParentGateLoginFlow({ initialScreen, initialProblemIndex, randomFn, loginClient = defaultParentLoginClient, onExitToKidMode, onPreviewStory, onLoginSuccess }: ParentGateLoginFlowProps) {
+  const [init] = useState(() => {
+    const saved = initialScreen ? null : readLockoutUntil()
+    const s: ParentScreen = saved ? 'W-18C' : resolveInitialScreen(typeof window !== 'undefined' ? window.location.search : '', import.meta.env.DEV, initialScreen)
+    const until = saved ?? (s === 'W-18C' ? Date.now() + PREVIEW_LOCKOUT_REMAINING * 1000 : null), n = GATE_PROBLEMS.length
+    const idx = initialProblemIndex !== undefined ? ((initialProblemIndex % n) + n) % n : pickRandomProblemIndex(undefined, randomFn)
+    return { s, until, left: until ? remainingFrom(until) : LOCKOUT_SECONDS, idx }
+  })
+  const viewportRef = useRef<HTMLDivElement>(null), abortRef = useRef<AbortController | null>(null), attemptIdRef = useRef(0), randomRef = useRef(randomFn)
+  const [scale, setScale] = useState(1), [screen, setScreen] = useState<ParentScreen>(init.s), [lockedUntil, setLockedUntil] = useState<number | null>(init.until)
+  const [problemIndex, setProblemIndex] = useState(init.idx), [digits, setDigits] = useState(''), [wrongAttempts, setWrongAttempts] = useState(0)
+  const [remainingSeconds, setRemainingSeconds] = useState(init.left), [lastProvider, setLastProvider] = useState<LoginProvider>('kakao')
   const problem = GATE_PROBLEMS[problemIndex % GATE_PROBLEMS.length]
+  const nextProblem = () => setProblemIndex((i) => pickRandomProblemIndex(i, randomRef.current))
 
+  useEffect(() => { randomRef.current = randomFn }, [randomFn])
   useEffect(() => {
     const updateScale = () => {
       const box = viewportRef.current, s = box ? getComputedStyle(box) : null
@@ -31,20 +37,27 @@ export function ParentGateLoginFlow({ initialScreen, loginClient = defaultParent
   }, [])
   useEffect(() => () => { abortRef.current?.abort() }, [])
   useEffect(() => {
-    if (screen !== 'W-18C') return
-    const timer = window.setInterval(() => setRemainingSeconds((prev) => {
-      if (prev <= 1) { window.clearInterval(timer); setScreen('W-18'); return LOCKOUT_SECONDS }
-      return prev - 1
-    }), 1000)
+    if (screen !== 'W-18C' || lockedUntil === null) return
+    const timer = window.setInterval(() => {
+      const left = Math.ceil((lockedUntil - Date.now()) / 1000)
+      if (left <= 0) {
+        window.clearInterval(timer); writeLockoutUntil(null); setLockedUntil(null); setWrongAttempts(0)
+        setRemainingSeconds(LOCKOUT_SECONDS); nextProblem(); setScreen('W-18'); return
+      }
+      setRemainingSeconds(Math.min(LOCKOUT_SECONDS, left))
+    }, 250)
     return () => window.clearInterval(timer)
-  }, [screen])
+  }, [screen, lockedUntil])
 
   const handleSubmit = () => {
     if (digits.length < 2) return
-    if (digits === problem.answer) { setDigits(''); setWrongAttempts(0); setScreen('W-19'); return }
-    const next = wrongAttempts + 1; setDigits(''); setProblemIndex((i) => (i + 1) % GATE_PROBLEMS.length)
-    if (next >= MAX_GATE_ATTEMPTS) { setWrongAttempts(0); setRemainingSeconds(LOCKOUT_SECONDS); setScreen('W-18C'); return }
-    setWrongAttempts(next); setScreen('W-18B')
+    if (digits === problem.answer) { writeLockoutUntil(null); setLockedUntil(null); setDigits(''); setWrongAttempts(0); nextProblem(); setScreen('W-19'); return }
+    const next = wrongAttempts + 1; setDigits('')
+    if (next >= MAX_GATE_ATTEMPTS) {
+      const until = Date.now() + LOCKOUT_SECONDS * 1000; writeLockoutUntil(until)
+      setWrongAttempts(0); setLockedUntil(until); setRemainingSeconds(LOCKOUT_SECONDS); setScreen('W-18C'); return
+    }
+    nextProblem(); setWrongAttempts(next); setScreen('W-18B')
   }
   const startProviderLogin = (provider: LoginProvider) => {
     abortRef.current?.abort(); const controller = new AbortController(); const id = ++attemptIdRef.current

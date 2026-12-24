@@ -3,11 +3,10 @@ export type ParentScreen = 'W-18' | 'W-18B' | 'W-18C' | 'W-19' | 'W-19B' | 'W-19
 export interface GateProblem { readonly prompt: string; readonly answer: string }
 export interface LoginSessionResult { readonly provider: LoginProvider; readonly accessToken: string }
 export interface ParentLoginClient { startLogin: (provider: LoginProvider, signal: AbortSignal) => Promise<LoginSessionResult> }
-export const MAX_GATE_ATTEMPTS = 3, LOCKOUT_SECONDS = 30, PREVIEW_LOCKOUT_REMAINING = 18
+export const MAX_GATE_ATTEMPTS = 3, LOCKOUT_SECONDS = 30, PREVIEW_LOCKOUT_REMAINING = 18, GATE_LOCKOUT_KEY = 'dongkkubook.parentGate.lockedUntil'
 export const GATE_PROBLEMS: readonly GateProblem[] = [
-  { prompt: '열넷 × 여섯 = ?', answer: '84' }, { prompt: '열셋 × 일곱 = ?', answer: '91' },
-  { prompt: '열둘 × 여덟 = ?', answer: '96' }, { prompt: '열여섯 × 다섯 = ?', answer: '80' },
-  { prompt: '열일곱 × 넷 = ?', answer: '68' }, { prompt: '열아홉 × 셋 = ?', answer: '57' },
+  { prompt: '열넷 × 여섯 = ?', answer: '84' }, { prompt: '열셋 × 일곱 = ?', answer: '91' }, { prompt: '열둘 × 여덟 = ?', answer: '96' },
+  { prompt: '열여섯 × 다섯 = ?', answer: '80' }, { prompt: '열일곱 × 넷 = ?', answer: '68' }, { prompt: '열아홉 × 셋 = ?', answer: '57' },
 ]
 const SCREENS: readonly ParentScreen[] = ['W-18', 'W-18B', 'W-18C', 'W-19', 'W-19B', 'W-19C', 'W-19D']
 export const parentAsset = (file: string) => `/assets/parent/${file}`
@@ -24,7 +23,22 @@ export const defaultParentLoginClient: ParentLoginClient = {
     signal.addEventListener('abort', onAbort, { once: true })
   }),
 }
-export const parseInitialParentScreen = (search: string): ParentScreen => {
-  const value = new URLSearchParams(search).get('state')
-  return SCREENS.find((screen) => screen === value) ?? 'W-18'
+export const parseParentScreen = (value: string | null): ParentScreen | undefined => SCREENS.find((screen) => screen === value)
+export const resolveInitialScreen = (search: string, allowQueryState: boolean, initialScreen?: ParentScreen): ParentScreen =>
+  initialScreen ?? (allowQueryState ? parseParentScreen(new URLSearchParams(search).get('state')) : undefined) ?? 'W-18'
+export const readLockoutUntil = (now = Date.now()): number | null => {
+  try {
+    const raw = window.sessionStorage.getItem(GATE_LOCKOUT_KEY), until = Number(raw)
+    if (raw === null) return null
+    if (!Number.isFinite(until) || until <= now) { window.sessionStorage.removeItem(GATE_LOCKOUT_KEY); return null }
+    return until
+  } catch { return null }
+}
+export const writeLockoutUntil = (until: number | null): void => {
+  try { if (until === null) window.sessionStorage.removeItem(GATE_LOCKOUT_KEY); else window.sessionStorage.setItem(GATE_LOCKOUT_KEY, String(until)) } catch { return }
+}
+export const pickRandomProblemIndex = (excludeIndex?: number, randomFn: () => number = Math.random): number => {
+  const n = GATE_PROBLEMS.length, skip = excludeIndex === undefined ? -1 : ((excludeIndex % n) + n) % n
+  const pool = GATE_PROBLEMS.map((_, i) => i).filter((i) => n < 2 || i !== skip)
+  return pool[Math.min(pool.length - 1, Math.floor(Math.max(0, randomFn()) * pool.length))]
 }
