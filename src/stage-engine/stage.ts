@@ -1,6 +1,7 @@
 import {
   ImageBitmapLoader,
   LinearFilter,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
@@ -13,6 +14,8 @@ import {
 
 export type StageLayer = {
   url: string
+  /** 동작이 이 레이어를 찾을 때 쓰는 이름 */
+  name?: string
   /** PNG 왼쪽 위 기준 기준점(px) */
   pivotPx: [number, number]
   /** 장면 좌표(왼쪽 위 원점, y 아래)에서 기준점이 놓이는 위치 */
@@ -21,11 +24,19 @@ export type StageLayer = {
   height: number
 }
 
-/** layers는 뒤 → 앞 순서 */
-export type StageScene = { width: number; height: number; layers: StageLayer[] }
+/** position은 StageLayer와 같은 장면 좌표, rotation은 기준점을 축으로 시계 방향(도) */
+export type LayerPose = { position: [number, number]; rotation: number }
+
+/** poseAt은 0~duration(초) 시점에 움직이는 레이어의 자세를 이름별로 돌려준다 */
+export type StageMotion = { duration: number; poseAt: (seconds: number) => Record<string, LayerPose> }
+
+/** layers는 뒤 → 앞 순서. layers의 position은 동작을 시작하기 전 모습이다 */
+export type StageScene = { width: number; height: number; layers: StageLayer[]; motion?: StageMotion }
+
+const frameMs = 1000 / 60
 
 type LayerMesh = Mesh<PlaneGeometry, MeshBasicMaterial>
-type LoadedScene = { scene: Scene; meshes: LayerMesh[]; width: number; height: number }
+type LoadedScene = StageScene & { scene: Scene; meshes: LayerMesh[] }
 
 function createLayer({ pivotPx: [px, py], position: [x, y], height }: StageLayer, bitmap: ImageBitmap, order: number) {
   const { width: textureWidth, height: textureHeight } = bitmap
@@ -71,6 +82,19 @@ export function createStage(canvas: HTMLCanvasElement) {
   let current: LoadedScene | undefined
   let loadId = 0
   let disposed = false
+  let abortAction: ((reason: DOMException) => void) | undefined
+  let loop: ((time: number) => void) | undefined
+  let paused = false
+  // 재개 뒤 첫 프레임이 멈춘 시간을 더하지 않도록 바깥에 둔다
+  let last: number | undefined
+
+  function stopAction() {
+    if (!abortAction) return
+    renderer.setAnimationLoop(null)
+    loop = undefined
+    abortAction(new DOMException('Action was interrupted', 'AbortError'))
+    abortAction = undefined
+  }
 
   function draw() {
     if (!current) return
@@ -89,6 +113,7 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   function disposeScene() {
     loadId++
+    stopAction()
     if (!current) return
     disposeMeshes(current.meshes)
     current = undefined
@@ -108,13 +133,61 @@ export function createStage(canvas: HTMLCanvasElement) {
 
       const meshes = next.layers.map((layer, i) => createLayer(layer, bitmaps[i], i))
       const scene = new Scene().add(...meshes)
+      stopAction()
       if (current) disposeMeshes(current.meshes)
-      current = { scene, meshes, width: next.width, height: next.height }
+      current = { ...next, scene, meshes }
       draw()
+    },
+    playAction() {
+      stopAction()
+      if (!current?.motion) return Promise.resolve()
+      const { motion, layers, meshes } = current
+      return new Promise<void>((resolve, reject) => {
+        abortAction = reject
+        let elapsed = 0
+        let next = -Infinity
+        last = undefined
+        loop = (time) => {
+          // 고주사율 화면에서도 평균 초당 60장만 그린다. rAF 시각 반올림은 1ms 봐준다
+          if (time < next - 1) return
+          // 한 장 넘게 늦으면 지금부터, 일찍 오면 지금 기준으로 잡아 60Hz 근처에서 빠뜨리지 않는다
+          next = (time - next >= frameMs ? time : Math.min(next, time)) + frameMs
+          // 앱을 나갔다 돌아온 긴 공백은 건너뛰고 멈춘 곳부터 잇는다
+          if (last !== undefined) elapsed += Math.min(time - last, 100) / 1000
+          last = time
+          const done = elapsed >= motion.duration
+          const poses = motion.poseAt(done ? motion.duration : elapsed)
+          layers.forEach(({ name }, i) => {
+            const pose = name === undefined ? undefined : poses[name]
+            if (!pose) return
+            meshes[i].position.set(pose.position[0], -pose.position[1], 0)
+            meshes[i].rotation.z = -MathUtils.degToRad(pose.rotation)
+          })
+          draw()
+          if (!done) return
+          renderer.setAnimationLoop(null)
+          loop = undefined
+          abortAction = undefined
+          resolve()
+        }
+        if (!paused) renderer.setAnimationLoop(loop)
+      })
+    },
+    pauseLoop() {
+      paused = true
+      renderer.setAnimationLoop(null)
+    },
+    resumeLoop() {
+      if (!paused) return
+      paused = false
+      if (!loop) return
+      last = undefined
+      renderer.setAnimationLoop(loop)
     },
     resize(width: number, height: number) {
       viewWidth = width
       viewHeight = height
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
       renderer.setSize(width, height, false)
       draw()
     },

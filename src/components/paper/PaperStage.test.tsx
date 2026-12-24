@@ -1,5 +1,6 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { sampleScene } from '../../stage-engine/scenes/sample'
@@ -13,7 +14,10 @@ let root: Root
 
 const makeStage = () => ({
   loadScene: vi.fn(() => Promise.resolve()),
+  playAction: vi.fn(() => Promise.resolve()),
   resize: vi.fn(),
+  pauseLoop: vi.fn(),
+  resumeLoop: vi.fn(),
   disposeScene: vi.fn(),
   dispose: vi.fn(),
 })
@@ -58,7 +62,7 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
   const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360)
 
-  act(() => root.render(<StrictMode><App /></StrictMode>))
+  act(() => root.render(<StrictMode><MemoryRouter><App /></MemoryRouter></StrictMode>))
 
   const canvas = host.querySelector('canvas')
   expect(host.querySelectorAll('canvas')).toHaveLength(1)
@@ -83,7 +87,7 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
 test('WebGL2 초기화 실패 시 기존 앱 내용과 무대 오류 안내가 보인다', () => {
   vi.mocked(createStage).mockImplementationOnce(() => { throw new Error('WebGL2 is unavailable') })
 
-  act(() => root.render(<App />))
+  act(() => root.render(<MemoryRouter><App /></MemoryRouter>))
 
   expect(host.querySelector('h1')?.textContent).toBe('동꾸북')
   expect(host.textContent).toContain('아이의 그림과 목소리로 만드는 동화책')
@@ -99,6 +103,7 @@ test('장면 불러오기가 실패하면 안내를 보이고 새 장면을 불�
 
   await act(async () => root.render(<PaperStage scene={sampleScene} />))
   expect(host.querySelector('[role="status"]')?.textContent).toBe('그림을 불러오지 못했어요.')
+  expect(stage.playAction).not.toHaveBeenCalled()
 
   await act(async () => root.render(<PaperStage scene={next} />))
   expect(host.querySelector('[role="status"]')).toBeNull()
@@ -122,6 +127,32 @@ test('언마운트하거나 장면을 바꾼 뒤 늦게 도착한 거부는 무�
   expect(host.querySelector('[role="status"]')).toBeNull()
 })
 
+test('장면이 준비되면 동작을 한 번 재생하고 중단돼도 안내를 보이지 않는다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  stage.playAction.mockRejectedValue(new DOMException('aborted', 'AbortError'))
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  await act(async () => root.render(<PaperStage scene={sampleScene} />))
+  expect(stage.playAction).toHaveBeenCalledOnce()
+  expect(host.querySelector('[role="status"]')).toBeNull()
+})
+
+test('언마운트하거나 장면을 바꾼 뒤 늦게 준비되면 재생하지 않는다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  const resolves: (() => void)[] = []
+  stage.loadScene.mockImplementation(() => new Promise<void>((resolve) => { resolves.push(resolve) }))
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} />))
+  act(() => root.render(<PaperStage scene={{ ...sampleScene }} />))
+  await act(async () => resolves[0]())
+  act(() => root.render(null))
+  await act(async () => resolves[1]())
+  expect(stage.playAction).not.toHaveBeenCalled()
+})
+
 test('장면을 바꾸면 무대를 다시 만들지 않고 장면만 다시 불러온다', () => {
   stubResizeObserver()
   const stage = makeStage()
@@ -134,5 +165,38 @@ test('장면을 바꾸면 무대를 다시 만들지 않고 장면만 다시 불
   expect(createStage).toHaveBeenCalledTimes(1)
   expect(stage.loadScene).toHaveBeenCalledTimes(2)
   expect(stage.loadScene).toHaveBeenLastCalledWith(next)
+  expect(stage.dispose).not.toHaveBeenCalled()
+})
+
+test('처음부터 멈춘 상태면 장면을 불러오기 전에 루프를 멈춘다', () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused />))
+
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.pauseLoop.mock.invocationCallOrder[0]).toBeLessThan(stage.loadScene.mock.invocationCallOrder[0])
+})
+
+test('paused가 바뀌면 무대와 장면은 그대로 두고 멈춤·재개만 전달한다', () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} />))
+  stage.pauseLoop.mockClear()
+  stage.resumeLoop.mockClear()
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused />))
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.resumeLoop).not.toHaveBeenCalled()
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused={false} />))
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.resumeLoop).toHaveBeenCalledOnce()
+
+  expect(createStage).toHaveBeenCalledTimes(1)
+  expect(stage.loadScene).toHaveBeenCalledTimes(1)
   expect(stage.dispose).not.toHaveBeenCalled()
 })

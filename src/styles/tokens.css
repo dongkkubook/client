@@ -1,10 +1,34 @@
 /* Figma main 실측 디자인 토큰 */
 @font-face { font-family: 'Noto Sans KR'; src: url('/assets/fonts/NotoSansKR-Variable.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
+  --font-family-parent: 'Noto Sans KR', sans-serif;
+  --border-scenery: #fff9ec;
+  --kids-cushion-bg: #fffbea;
+  --kids-paper-cream: #fffdf2;
+  --kids-stitch-brown: #b89c76;
+  --kids-ink-espresso: #3b281b;
+  --kids-leaf-green: #3d8b40;
+  --kids-sage-mint: #a3d6a4;
+  --parent-subtext-warm: #946640;
+  --parent-subtext-muted: #755c46;
+  --parent-badge-sand: #efe4ce;
+  --parent-badge-mint: #e5f2da;
+  --parent-badge-amber: #fff0c6;
+  --parent-amber-ink: #a76019;
+  --parent-cancel-ink: #765018;
+  --parent-dim-gate: #37281963;
+  --parent-dim-login: #3728192b;
+  --parent-kakao-bg: #fee500;
+  --parent-naver-bg: #03c75a;
+  --parent-radius-gate: 48px;
+  --parent-radius-login: 42px;
+  --parent-shadow-panel: 0 10px 26px #2e231857;
+  --parent-shadow-key: 0 3px 6px #4e382424;
+  --parent-shadow-inset: inset 0 -2px 4px #ffffffa6;
   --font-family-kid: 'Noto Sans KR', sans-serif;
   --kid-dialog-size: 32px; --kid-dialog-line-height: 48px;
   --kid-label-size: 22px; --kid-label-line-height: 32px;
-  --border-scenery: #fff9ec; --paper-cushion: #fffbea; --paper-cream: #fffdf2;
+  --paper-cushion: #fffbea; --paper-cream: #fffdf2;
   --paper-kraft: #f4e7d0; --paper-cardboard: #c49463; --paper-stitch: #b89c76;
   --paper-brown: #946640; --paper-red: #c94d30; --paper-green: #3d8b40;
   --paper-green-border: #327335; --paper-sage: #a3d6a4; --paper-yellow: #f9b934;
@@ -14,6 +38,10 @@
   --shadow-panel: 0 10px 26px #2e231857; --shadow-key: 0 3px 6px #4e382424;
   --shadow-speech: 2px 5px 6px #4e38244d; --shadow-nametag: 0 3px 6px #4e38243d;
 }
+.parent-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-parent); }
+.parent-paper-grain { background: url('/assets/parent/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
+.parent-btn-cream { border: 1.5px solid var(--kids-stitch-brown); background: var(--kids-paper-cream); color: var(--kids-ink-espresso); }
+.parent-btn-green { border: 1.5px solid #327335; background: var(--kids-leaf-green); color: #ffffff; }
 .paper-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-kid); }
 .paper-grain { background: url('/assets/paper/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
 .paper-outline-text { font-family: var(--font-family-kid); font-weight: 900; }
