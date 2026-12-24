@@ -9,7 +9,7 @@ export function PaperRotateGuide() {
   return (
     <div role="status" data-screen="SCR-18A" data-step="W-28" className="relative h-[1194px] w-[834px] overflow-hidden bg-[var(--border-scenery)]">
       <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 flex h-[1194px] w-[834px] items-center justify-center">
-        <div className="flex-none rotate-90"><div className="relative h-[834px] w-[1194px]"><img alt="" className="absolute inset-0 block size-full max-w-none object-cover" src={paperAsset('cardboard-texture.png')} /></div></div>
+        <div className="flex-none rotate-90"><div className="relative h-[834px] w-[1194px]"><img alt="" className="absolute inset-0 block size-full max-w-none object-cover" src={paperAsset('cardboard-texture.webp')} /></div></div>
       </div>
       <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[1194px] w-[834px] max-w-none" src={paperAsset('portrait-green-wall.svg')} />
       <div className="absolute inset-0 flex flex-col items-center pb-[56px] pt-[26px]">
@@ -29,7 +29,7 @@ export interface PaperSoundGuideProps { onEnableSound?: () => void }
 export function PaperSoundGuide({ onEnableSound }: PaperSoundGuideProps) {
   return (
     <div data-screen="SCR-18B" data-step="W-28" className="relative h-[834px] w-[1194px] overflow-hidden bg-[var(--border-scenery)]">
-      <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px] max-w-none object-cover" src={paperAsset('cardboard-texture.png')} />
+      <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px] max-w-none object-cover" src={paperAsset('cardboard-texture.webp')} />
       <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px] max-w-none" src={paperAsset('landscape-green-wall.svg')} />
       <div className="absolute inset-0 flex flex-col items-center pb-[24px] pt-[26px]">
         <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
