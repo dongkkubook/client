@@ -5,7 +5,7 @@ export interface ParentGateViewProps {
   onDigit: (digit: string) => void; onBackspace: () => void; onSubmit: () => void; onExitToKidMode?: () => void
 }
 const KEYPAD = [['1', 513, 53], ['2', 619, 53], ['3', 725, 53], ['4', 513, 147], ['5', 619, 147], ['6', 725, 147], ['7', 513, 241], ['8', 619, 241], ['9', 725, 241], ['0', 619, 335], ['BS', 725, 335]] as const
-export const StageBackdrop = ({ dim }: { dim: string }) => <div aria-hidden className="pointer-events-none absolute inset-0"><img alt="" className="absolute size-full max-w-none object-cover" src={parentAsset('stage-background.png')} /><div className="absolute inset-0" style={{ backgroundColor: dim }} /></div>
+export const StageBackdrop = ({ dim }: { dim: string }) => <div aria-hidden className="pointer-events-none absolute inset-0"><img alt="" className="absolute size-full max-w-none object-cover" src={parentAsset('stage-background.webp')} /><div className="absolute inset-0" style={{ backgroundColor: dim }} /></div>
 export const PaperSurface = ({ w, h, rx, sw, dash, bg, grain }: { w: number; h: number; rx: number; sw: number; dash: string; bg: string; grain: string }) => (
   <><div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundColor: bg, borderRadius: rx }} /><div aria-hidden className={`parent-paper-grain pointer-events-none absolute inset-0 ${grain}`} style={{ borderRadius: rx }} /><svg aria-hidden viewBox={`0 0 ${w} ${h}`} className="pointer-events-none absolute inset-0 size-full"><rect x={sw / 2} y={sw / 2} width={w - sw} height={h - sw} rx={rx - sw / 2} fill="none" stroke="var(--kids-stitch-brown)" strokeWidth={sw} strokeDasharray={dash} /></svg></>
 )

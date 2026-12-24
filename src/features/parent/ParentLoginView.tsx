@@ -33,7 +33,7 @@ export function ParentLoginView({ screen, onSelectProvider, onCancelLogin, onRet
         <PaperSurface w={1064} h={664} rx={42} sw={2.5} dash="11 8" bg="var(--kids-cushion-bg)" grain="opacity-16" />
         <div className="relative left-[2.5px] top-[2.5px] size-full">
           <div className="absolute left-[17.5px] top-[17.5px] h-[624px] w-[396px] overflow-clip rounded-[30px]">
-            <img alt="" className="pointer-events-none absolute left-[-29.35%] top-0 h-full w-[225.73%] max-w-none" src={parentAsset('stage-background.png')} />
+            <img alt="" className="pointer-events-none absolute left-[-29.35%] top-0 h-full w-[225.73%] max-w-none" src={parentAsset('stage-background.webp')} />
             <div className="absolute left-[34px] top-[30px] h-[193.451px] w-[328px]">{LOGO_LAYERS.map(([file, outer, inner]) => <div key={file} className={`absolute ${outer}`}><div className={`absolute ${inner}`}><img alt="" className="block size-full max-w-none" src={parentAsset(file)} /></div></div>)}</div>
             <img alt="동꾸북 토끼" className="pointer-events-none absolute left-[77px] top-[227px] h-[348px] w-[242px] max-w-none object-contain" src={parentAsset('book-rabbit.png')} />
           </div>
