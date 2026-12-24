@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
   setAnimationLoop: vi.fn<(loop: Loop | null) => void>(),
   setSize: vi.fn(),
+  setPixelRatio: vi.fn(),
   clear: vi.fn(),
   dispose: vi.fn(),
   setOptions: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('three', async (importOriginal) => {
     render = mocks.render
     setAnimationLoop = mocks.setAnimationLoop
     setSize = mocks.setSize
+    setPixelRatio = mocks.setPixelRatio
     clear = mocks.clear
     dispose = mocks.dispose
   }
@@ -120,6 +122,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
 })
 
 test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 뒤에서 앞 순서로 그려진다', async () => {
@@ -280,6 +283,10 @@ function tick(time: number) {
   loop(time)
 }
 
+function loops() {
+  return mocks.setAnimationLoop.mock.calls.filter(([loop]) => loop)
+}
+
 function expectPose(s: number) {
   const [background, whale] = lastRender().layers
   expect(background.position.toArray()).toEqual([10, -20, 0])
@@ -365,4 +372,127 @@ test.each([
   if (scene) await stage.loadScene(scene)
   await expect(stage.playAction()).resolves.toBeUndefined()
   expect(mocks.setAnimationLoop).not.toHaveBeenCalled()
+})
+
+test('멈춘 동안 그리지 않고 재개 뒤 첫 프레임은 멈출 때 자세에서 이어진다', async () => {
+  const stage = createStage(canvas)
+  const { scene } = actionScene()
+  await stage.loadScene(scene)
+  void stage.playAction()
+  tick(0)
+  tick(50)
+
+  stage.pauseLoop()
+  stage.pauseLoop()
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  const renders = mocks.render.mock.calls.length
+  stage.resize(800, 600)
+  expectPose(0.05)
+  expect(mocks.render).toHaveBeenCalledTimes(renders + 1)
+
+  stage.resumeLoop()
+  stage.resumeLoop()
+  tick(10_000)
+  expectPose(0.05)
+  tick(10_050)
+  expectPose(0.1)
+  expect(loops()).toHaveLength(2)
+})
+
+test('재생 중인 동작이 없으면 재개해도 루프를 켜지 않는다', async () => {
+  const stage = createStage(canvas)
+  await stage.loadScene(actionScene().scene)
+  stage.resumeLoop()
+  stage.pauseLoop()
+  stage.resumeLoop()
+  expect(loops()).toHaveLength(0)
+})
+
+test('멈춘 채 장면을 불러오고 재생하면 첫 모습만 그리고 기다렸다가 재개하면 0초부터 재생한다', async () => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene(0.1)
+  stage.pauseLoop()
+  await stage.loadScene(scene)
+  expect(mocks.render).toHaveBeenCalledOnce()
+  expectPose(0)
+
+  const playing = stage.playAction()
+  expect(loops()).toHaveLength(0)
+  expect(poseAt).not.toHaveBeenCalled()
+
+  stage.resumeLoop()
+  tick(5000)
+  expect(poseAt).toHaveBeenLastCalledWith(0)
+  tick(5100)
+  await expect(playing).resolves.toBeUndefined()
+  expectPose(0.1)
+})
+
+test.each(['loadScene', 'disposeScene', 'dispose', 'playAction'] as const)('멈춘 동안 %s를 부르면 AbortError로 거부하고 멈춘 상태를 유지한다', async (method) => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene()
+  await stage.loadScene(scene)
+  const playing = stage.playAction()
+  tick(0)
+  stage.pauseLoop()
+
+  if (method === 'loadScene') await stage.loadScene(actionScene().scene)
+  else void stage[method]()
+  await expect(playing).rejects.toMatchObject({ name: 'AbortError' })
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  if (method === 'loadScene') void stage.playAction()
+  expect(loops()).toHaveLength(1)
+
+  if (method === 'playAction') {
+    stage.resumeLoop()
+    tick(5000)
+    expect(poseAt).toHaveBeenLastCalledWith(0)
+  }
+})
+
+test.each([[1, 1], [1.25, 1.25], [2, 1.5], [3, 1.5]])('기기 배율 %s에서 렌더러 배율은 %s이고 크기는 CSS 크기를 쓴다', (dpr, expected) => {
+  vi.stubGlobal('devicePixelRatio', dpr)
+  const stage = createStage(canvas)
+  stage.resize(800, 600)
+  expect(mocks.setPixelRatio).toHaveBeenLastCalledWith(expected)
+  expect(mocks.setSize).toHaveBeenLastCalledWith(800, 600, false)
+})
+
+test.each([
+  ['60Hz', 1000 / 60, false, 62, 62],
+  ['1ms로 반올림한 60Hz', 1000 / 60, true, 62, 62],
+  ['16.5ms 간격', 16.5, false, 63, 63],
+  ['90Hz', 1000 / 90, false, 62, 93],
+  ['120Hz', 1000 / 120, false, 62, 123],
+])('%s에서도 평균 초당 60장 이하로 그리고 동작 길이는 같다', async (_, interval, round, draws, callbacks) => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene(1.01)
+  await stage.loadScene(scene)
+  const renders = mocks.render.mock.calls.length
+  const playing = stage.playAction()
+
+  let count = 0
+  let time = 0
+  while (mocks.setAnimationLoop.mock.lastCall?.[0]) {
+    time = round ? Math.round(count * interval) : count * interval
+    tick(time)
+    count++
+  }
+  await playing
+
+  expect(mocks.render.mock.calls.length - renders).toBe(draws)
+  expect(count).toBe(callbacks)
+  expect(time).toBeGreaterThanOrEqual(1010)
+  expect(time).toBeLessThan(1010 + 1000 / 60)
+  expect(poseAt).toHaveBeenLastCalledWith(1.01)
+  expectPose(1.01)
+})
+
+test('120Hz에서 긴 공백 뒤에도 두 번에 한 번만 그린다', async () => {
+  const stage = createStage(canvas)
+  await stage.loadScene(actionScene().scene)
+  const renders = mocks.render.mock.calls.length
+  void stage.playAction()
+  for (const time of [0, 8, 60_000, 60_008, 60_017, 60_025, 60_033]) tick(time)
+  expect(mocks.render.mock.calls.length - renders).toBe(4)
 })
