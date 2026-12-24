@@ -13,6 +13,7 @@ let root: Root
 
 const makeStage = () => ({
   loadScene: vi.fn(() => Promise.resolve()),
+  playAction: vi.fn(() => Promise.resolve()),
   resize: vi.fn(),
   disposeScene: vi.fn(),
   dispose: vi.fn(),
@@ -99,6 +100,7 @@ test('장면 불러오기가 실패하면 안내를 보이고 새 장면을 불�
 
   await act(async () => root.render(<PaperStage scene={sampleScene} />))
   expect(host.querySelector('[role="status"]')?.textContent).toBe('그림을 불러오지 못했어요.')
+  expect(stage.playAction).not.toHaveBeenCalled()
 
   await act(async () => root.render(<PaperStage scene={next} />))
   expect(host.querySelector('[role="status"]')).toBeNull()
@@ -120,6 +122,32 @@ test('언마운트하거나 장면을 바꾼 뒤 늦게 도착한 거부는 무�
   act(() => root.render(null))
   await act(async () => rejects[1](new Error('late')))
   expect(host.querySelector('[role="status"]')).toBeNull()
+})
+
+test('장면이 준비되면 동작을 한 번 재생하고 중단돼도 안내를 보이지 않는다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  stage.playAction.mockRejectedValue(new DOMException('aborted', 'AbortError'))
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  await act(async () => root.render(<PaperStage scene={sampleScene} />))
+  expect(stage.playAction).toHaveBeenCalledOnce()
+  expect(host.querySelector('[role="status"]')).toBeNull()
+})
+
+test('언마운트하거나 장면을 바꾼 뒤 늦게 준비되면 재생하지 않는다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  const resolves: (() => void)[] = []
+  stage.loadScene.mockImplementation(() => new Promise<void>((resolve) => { resolves.push(resolve) }))
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} />))
+  act(() => root.render(<PaperStage scene={{ ...sampleScene }} />))
+  await act(async () => resolves[0]())
+  act(() => root.render(null))
+  await act(async () => resolves[1]())
+  expect(stage.playAction).not.toHaveBeenCalled()
 })
 
 test('장면을 바꾸면 무대를 다시 만들지 않고 장면만 다시 불러온다', () => {
