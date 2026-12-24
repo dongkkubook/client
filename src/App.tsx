@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import PaperStage from './components/paper/PaperStage'
-import { ParentGateLoginFlow } from './features/parent'
+import { ParentChildProfileFlow, ParentGateLoginFlow } from './features/parent'
 import { sampleScene } from './stage-engine/scenes/sample'
 
 export default function App() {
@@ -28,6 +28,7 @@ export default function App() {
         }
       />
       <Route path="/parent" element={<ParentGateLoginFlow onExitToKidMode={() => navigate('/')} onPreviewStory={() => navigate('/')} />} />
+      <Route path="/parent/children" element={<ParentChildProfileFlow onExitToKidMode={() => navigate('/')} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -11,10 +11,16 @@
   --kids-sage-mint: #a3d6a4;
   --parent-subtext-warm: #946640;
   --parent-subtext-muted: #755c46;
+  --parent-border-soft: #e2d1b6;
   --parent-badge-sand: #efe4ce;
   --parent-badge-mint: #e5f2da;
   --parent-badge-amber: #fff0c6;
+  --parent-mint-bg: #e5f2da;
+  --parent-mint-ink: #286133;
+  --parent-amber-bg: #fff0c6;
   --parent-amber-ink: #a76019;
+  --parent-danger-bg: #ffe5d9;
+  --parent-danger-ink: #b63b29;
   --parent-cancel-ink: #765018;
   --parent-dim-gate: #37281963;
   --parent-dim-login: #3728192b;
