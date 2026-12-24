@@ -1,9 +1,9 @@
-import { Link, MemoryRouter, Navigate, Route, Routes, useInRouterContext, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import PaperStage from './components/paper/PaperStage'
 import { ParentGateLoginFlow } from './features/parent'
 import { sampleScene } from './stage-engine/scenes/sample'
 
-function AppRoutes() {
+export default function App() {
   const navigate = useNavigate()
   return (
     <Routes>
@@ -13,4 +13,3 @@ function AppRoutes() {
     </Routes>
   )
 }
-export default function App() { return useInRouterContext() ? <AppRoutes /> : <MemoryRouter><AppRoutes /></MemoryRouter> }
