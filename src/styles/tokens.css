@@ -1,1 +1,35 @@
-/* Figma에서 확정한 디자인 토큰을 동일한 이름으로 정의합니다. */
+:root {
+  --font-family-kid: 'Noto Sans KR', sans-serif;
+  --border-scenery: #fff9ec;
+  --paper-cream: #fffdf2;
+  --paper-kraft: #f4e7d0;
+  --paper-cardboard: #c49463;
+  --paper-brown: #946640;
+  --paper-red: #c94d30;
+  --paper-green: #3d8b40;
+  --paper-yellow: #f9b934;
+  --text-primary: #3b281b;
+  --text-on-nametag: #ffffff;
+  --bg-dim: #00000070;
+  --kid-dialog-size: 32px;
+  --kid-dialog-line-height: 48px;
+  --kid-label-size: 22px;
+  --kid-label-line-height: 32px;
+  --shadow-dino: 0 4px 8px #4e382440;
+  --shadow-tag: 0 3px 6px #4e38243d;
+  --shadow-ribbon: 0 4px 3px #3b281b42;
+}
+.kid-stage-viewport {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--border-scenery);
+  font-family: var(--font-family-kid);
+}
+.kid-dino-name, .kid-choice-label, .kid-choice-label-shadow {
+  font-family: var(--font-family-kid);
+  font-weight: 900;
+  color: var(--text-primary);
+}
+.kid-dino-name { font-size: 40px; line-height: 50px; filter: drop-shadow(var(--shadow-tag)); }
+.kid-choice-label, .kid-choice-label-shadow { font-size: 48.571px; line-height: 60.714px; }
+.kid-choice-label-shadow { filter: blur(1.821px); opacity: 0.32; }
+.kid-outline-text { paint-order: stroke fill; stroke-linejoin: round; stroke-linecap: round; font-family: var(--font-family-kid); font-weight: 900; }
