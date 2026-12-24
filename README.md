@@ -53,7 +53,7 @@ PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서
   - 나누기 어려우면 본문에 이유를 적고 `large-pr` 라벨을 붙임
 - 형식이 틀린 이슈는 자동으로 닫힘. 제목을 고치면 다시 열림
 - API 키는 코드에 넣지 않고 `.env`에 둠. PR과 main push마다 gitleaks가 커밋 기록 전체를 검사함
-- clone 후 한 번 실행해서 커밋 제목 검사 훅을 켬
+- clone 후 한 번 실행해서 커밋 제목과 토큰을 검사하는 훅을 켬
 
   ```sh
   git config core.hooksPath .githooks
