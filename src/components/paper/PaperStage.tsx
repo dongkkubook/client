@@ -47,9 +47,11 @@ export default function PaperStage({ scene }: { scene: StageScene }) {
 
     let stale = false
     setFailed(false)
-    stage.loadScene(scene).catch(() => {
-      if (!stale) setFailed(true)
-    })
+    stage.loadScene(scene).then(
+      // 장면 교체·해제로 재생이 중단되는 것은 정상 흐름이다
+      () => { if (!stale) stage.playAction().catch(() => {}) },
+      () => { if (!stale) setFailed(true) },
+    )
     return () => {
       stale = true
     }

@@ -10,10 +10,13 @@ import {
 } from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sampleScene } from './scenes/sample'
-import { createStage } from './stage'
+import { createStage, type LayerPose, type StageScene } from './stage'
+
+type Loop = (time: number) => void
 
 const mocks = vi.hoisted(() => ({
   render: vi.fn(),
+  setAnimationLoop: vi.fn<(loop: Loop | null) => void>(),
   setSize: vi.fn(),
   clear: vi.fn(),
   dispose: vi.fn(),
@@ -25,6 +28,7 @@ vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof import('three')>()
   class WebGLRenderer {
     render = mocks.render
+    setAnimationLoop = mocks.setAnimationLoop
     setSize = mocks.setSize
     clear = mocks.clear
     dispose = mocks.dispose
@@ -252,4 +256,113 @@ test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dis
   stage.dispose()
   expect(mocks.clear).toHaveBeenCalledTimes(2)
   expect(mocks.dispose).toHaveBeenCalledOnce()
+})
+
+function actionScene(duration = 2) {
+  const poseAt = vi.fn((s: number): Record<string, LayerPose> => ({
+    whale: { position: [100 + s * 10, 200 + s * 20], rotation: s * 30 },
+    ghost: { position: [0, 0], rotation: 90 },
+  }))
+  const scene: StageScene = {
+    width: 1194,
+    height: 834,
+    layers: [
+      { url: '/assets/samples/background.png', pivotPx: [0, 0], position: [10, 20], height: 834 },
+      { url: '/assets/samples/whale.png', name: 'whale', pivotPx: [0, 0], position: [100, 200], height: 440 },
+    ],
+    motion: { duration, poseAt },
+  }
+  return { scene, poseAt }
+}
+
+function tick(time: number) {
+  const [loop] = mocks.setAnimationLoop.mock.lastCall as [Loop]
+  loop(time)
+}
+
+function expectPose(s: number) {
+  const [background, whale] = lastRender().layers
+  expect(background.position.toArray()).toEqual([10, -20, 0])
+  expect(whale.position.x).toBeCloseTo(100 + s * 10)
+  expect(whale.position.y).toBeCloseTo(-(200 + s * 20))
+  expect(whale.rotation.z).toBeCloseTo(-s * 30 * Math.PI / 180)
+}
+
+test('동작은 첫 프레임 0초부터 이름이 같은 레이어에 자세를 적용하고 끝 자세를 그린 뒤 멈춘다', async () => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene()
+  await stage.loadScene(scene)
+  expectPose(0)
+  const playing = stage.playAction()
+
+  tick(1000)
+  expectPose(0)
+  tick(1050)
+  expectPose(0.05)
+  for (let time = 1150; mocks.setAnimationLoop.mock.lastCall?.[0] && time < 5000; time += 100) tick(time)
+  await playing
+
+  expect(poseAt).toHaveBeenLastCalledWith(2)
+  expectPose(2)
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  expect(mocks.render).toHaveBeenCalledTimes(poseAt.mock.calls.length + 1)
+})
+
+test('긴 공백 뒤에는 멈춘 곳부터 잇고 재생 중 크기를 바꿔도 현재 자세를 그린다', async () => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene()
+  await stage.loadScene(scene)
+  void stage.playAction()
+
+  tick(0)
+  tick(500)
+  tick(60_000)
+  expect(poseAt.mock.calls.map(([s]) => s)).toEqual([0, 0.1, 0.2])
+  stage.resize(800, 600)
+  expectPose(0.2)
+})
+
+test.each(['loadScene', 'disposeScene', 'dispose', 'playAction'] as const)('재생 중 %s를 부르면 루프를 멈추고 AbortError로 거부한다', async (method) => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene()
+  await stage.loadScene(scene)
+  const playing = stage.playAction()
+  tick(0)
+  tick(100)
+
+  if (method === 'loadScene') await stage.loadScene(actionScene().scene)
+  else void stage[method]()
+  await expect(playing).rejects.toBeInstanceOf(DOMException)
+  await expect(playing).rejects.toMatchObject({ name: 'AbortError' })
+  expect(mocks.setAnimationLoop).toHaveBeenCalledWith(null)
+
+  if (method === 'playAction') {
+    tick(5000)
+    expect(poseAt).toHaveBeenLastCalledWith(0)
+  }
+})
+
+test('장면 불러오기가 실패하면 이전 장면의 재생이 이어진다', async () => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene(0.1)
+  await stage.loadScene(scene)
+  const playing = stage.playAction()
+  tick(0)
+
+  mocks.load.mockRejectedValue(new Error('404'))
+  await expect(stage.loadScene(scene)).rejects.toThrow('404')
+  tick(100)
+
+  await expect(playing).resolves.toBeUndefined()
+  expect(poseAt).toHaveBeenLastCalledWith(0.1)
+})
+
+test.each([
+  ['장면이 없으면', undefined],
+  ['motion이 없으면', { ...actionScene().scene, motion: undefined }],
+])('%s 재생하지 않고 바로 끝난다', async (_, scene) => {
+  const stage = createStage(canvas)
+  if (scene) await stage.loadScene(scene)
+  await expect(stage.playAction()).resolves.toBeUndefined()
+  expect(mocks.setAnimationLoop).not.toHaveBeenCalled()
 })
