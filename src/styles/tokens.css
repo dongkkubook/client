@@ -1,1 +1,31 @@
-/* Figma에서 확정한 디자인 토큰을 동일한 이름으로 정의합니다. */
+/* Figma main 실측 디자인 토큰 */
+:root {
+  --font-family-parent: 'Noto Sans KR', sans-serif;
+  --border-scenery: #fff9ec;
+  --kids-cushion-bg: #fffbea;
+  --kids-paper-cream: #fffdf2;
+  --kids-stitch-brown: #b89c76;
+  --kids-ink-espresso: #3b281b;
+  --kids-leaf-green: #3d8b40;
+  --kids-sage-mint: #a3d6a4;
+  --parent-subtext-warm: #946640;
+  --parent-subtext-muted: #755c46;
+  --parent-badge-sand: #efe4ce;
+  --parent-badge-mint: #e5f2da;
+  --parent-badge-amber: #fff0c6;
+  --parent-amber-ink: #a76019;
+  --parent-cancel-ink: #765018;
+  --parent-dim-gate: #37281963;
+  --parent-dim-login: #3728192b;
+  --parent-kakao-bg: #fee500;
+  --parent-naver-bg: #03c75a;
+  --parent-radius-gate: 48px;
+  --parent-radius-login: 42px;
+  --parent-shadow-panel: 0 10px 26px #2e231857;
+  --parent-shadow-key: 0 3px 6px #4e382424;
+  --parent-shadow-inset: inset 0 -2px 4px #ffffffa6;
+}
+.parent-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-parent); }
+.parent-paper-grain { background: url('/assets/parent/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
+.parent-btn-cream { border: 1.5px solid var(--kids-stitch-brown); background: var(--kids-paper-cream); color: var(--kids-ink-espresso); }
+.parent-btn-green { border: 1.5px solid #327335; background: var(--kids-leaf-green); color: #ffffff; }
