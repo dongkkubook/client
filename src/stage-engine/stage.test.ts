@@ -280,6 +280,10 @@ function tick(time: number) {
   loop(time)
 }
 
+function loops() {
+  return mocks.setAnimationLoop.mock.calls.filter(([loop]) => loop)
+}
+
 function expectPose(s: number) {
   const [background, whale] = lastRender().layers
   expect(background.position.toArray()).toEqual([10, -20, 0])
@@ -365,4 +369,80 @@ test.each([
   if (scene) await stage.loadScene(scene)
   await expect(stage.playAction()).resolves.toBeUndefined()
   expect(mocks.setAnimationLoop).not.toHaveBeenCalled()
+})
+
+test('멈춘 동안 그리지 않고 재개 뒤 첫 프레임은 멈출 때 자세에서 이어진다', async () => {
+  const stage = createStage(canvas)
+  const { scene } = actionScene()
+  await stage.loadScene(scene)
+  void stage.playAction()
+  tick(0)
+  tick(50)
+
+  stage.pauseLoop()
+  stage.pauseLoop()
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  const renders = mocks.render.mock.calls.length
+  stage.resize(800, 600)
+  expectPose(0.05)
+  expect(mocks.render).toHaveBeenCalledTimes(renders + 1)
+
+  stage.resumeLoop()
+  stage.resumeLoop()
+  tick(10_000)
+  expectPose(0.05)
+  tick(10_050)
+  expectPose(0.1)
+  expect(loops()).toHaveLength(2)
+})
+
+test('재생 중인 동작이 없으면 재개해도 루프를 켜지 않는다', async () => {
+  const stage = createStage(canvas)
+  await stage.loadScene(actionScene().scene)
+  stage.resumeLoop()
+  stage.pauseLoop()
+  stage.resumeLoop()
+  expect(loops()).toHaveLength(0)
+})
+
+test('멈춘 채 장면을 불러오고 재생하면 첫 모습만 그리고 기다렸다가 재개하면 0초부터 재생한다', async () => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene(0.1)
+  stage.pauseLoop()
+  await stage.loadScene(scene)
+  expect(mocks.render).toHaveBeenCalledOnce()
+  expectPose(0)
+
+  const playing = stage.playAction()
+  expect(loops()).toHaveLength(0)
+  expect(poseAt).not.toHaveBeenCalled()
+
+  stage.resumeLoop()
+  tick(5000)
+  expect(poseAt).toHaveBeenLastCalledWith(0)
+  tick(5100)
+  await expect(playing).resolves.toBeUndefined()
+  expectPose(0.1)
+})
+
+test.each(['loadScene', 'disposeScene', 'dispose', 'playAction'] as const)('멈춘 동안 %s를 부르면 AbortError로 거부하고 멈춘 상태를 유지한다', async (method) => {
+  const stage = createStage(canvas)
+  const { scene, poseAt } = actionScene()
+  await stage.loadScene(scene)
+  const playing = stage.playAction()
+  tick(0)
+  stage.pauseLoop()
+
+  if (method === 'loadScene') await stage.loadScene(actionScene().scene)
+  else void stage[method]()
+  await expect(playing).rejects.toMatchObject({ name: 'AbortError' })
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  if (method === 'loadScene') void stage.playAction()
+  expect(loops()).toHaveLength(1)
+
+  if (method === 'playAction') {
+    stage.resumeLoop()
+    tick(5000)
+    expect(poseAt).toHaveBeenLastCalledWith(0)
+  }
 })

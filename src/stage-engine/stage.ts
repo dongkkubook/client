@@ -81,10 +81,15 @@ export function createStage(canvas: HTMLCanvasElement) {
   let loadId = 0
   let disposed = false
   let abortAction: ((reason: DOMException) => void) | undefined
+  let loop: ((time: number) => void) | undefined
+  let paused = false
+  // 재개 뒤 첫 프레임이 멈춘 시간을 더하지 않도록 바깥에 둔다
+  let last: number | undefined
 
   function stopAction() {
     if (!abortAction) return
     renderer.setAnimationLoop(null)
+    loop = undefined
     abortAction(new DOMException('Action was interrupted', 'AbortError'))
     abortAction = undefined
   }
@@ -138,8 +143,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       return new Promise<void>((resolve, reject) => {
         abortAction = reject
         let elapsed = 0
-        let last: number | undefined
-        renderer.setAnimationLoop((time) => {
+        last = undefined
+        loop = (time) => {
           // 앱을 나갔다 돌아온 긴 공백은 건너뛰고 멈춘 곳부터 잇는다
           if (last !== undefined) elapsed += Math.min(time - last, 100) / 1000
           last = time
@@ -154,10 +159,23 @@ export function createStage(canvas: HTMLCanvasElement) {
           draw()
           if (!done) return
           renderer.setAnimationLoop(null)
+          loop = undefined
           abortAction = undefined
           resolve()
-        })
+        }
+        if (!paused) renderer.setAnimationLoop(loop)
       })
+    },
+    pauseLoop() {
+      paused = true
+      renderer.setAnimationLoop(null)
+    },
+    resumeLoop() {
+      if (!paused) return
+      paused = false
+      if (!loop) return
+      last = undefined
+      renderer.setAnimationLoop(loop)
     },
     resize(width: number, height: number) {
       viewWidth = width

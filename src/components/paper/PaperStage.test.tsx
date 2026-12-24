@@ -15,6 +15,8 @@ const makeStage = () => ({
   loadScene: vi.fn(() => Promise.resolve()),
   playAction: vi.fn(() => Promise.resolve()),
   resize: vi.fn(),
+  pauseLoop: vi.fn(),
+  resumeLoop: vi.fn(),
   disposeScene: vi.fn(),
   dispose: vi.fn(),
 })
@@ -162,5 +164,38 @@ test('장면을 바꾸면 무대를 다시 만들지 않고 장면만 다시 불
   expect(createStage).toHaveBeenCalledTimes(1)
   expect(stage.loadScene).toHaveBeenCalledTimes(2)
   expect(stage.loadScene).toHaveBeenLastCalledWith(next)
+  expect(stage.dispose).not.toHaveBeenCalled()
+})
+
+test('처음부터 멈춘 상태면 장면을 불러오기 전에 루프를 멈춘다', () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused />))
+
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.pauseLoop.mock.invocationCallOrder[0]).toBeLessThan(stage.loadScene.mock.invocationCallOrder[0])
+})
+
+test('paused가 바뀌면 무대와 장면은 그대로 두고 멈춤·재개만 전달한다', () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  vi.mocked(createStage).mockReturnValue(stage)
+
+  act(() => root.render(<PaperStage scene={sampleScene} />))
+  stage.pauseLoop.mockClear()
+  stage.resumeLoop.mockClear()
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused />))
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.resumeLoop).not.toHaveBeenCalled()
+
+  act(() => root.render(<PaperStage scene={sampleScene} paused={false} />))
+  expect(stage.pauseLoop).toHaveBeenCalledOnce()
+  expect(stage.resumeLoop).toHaveBeenCalledOnce()
+
+  expect(createStage).toHaveBeenCalledTimes(1)
+  expect(stage.loadScene).toHaveBeenCalledTimes(1)
   expect(stage.dispose).not.toHaveBeenCalled()
 })
