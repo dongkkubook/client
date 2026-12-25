@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { bindFeel, bindInput, readingOrder } from './input'
+
+let stage: HTMLDivElement
+let button: HTMLButtonElement
+let unbind: () => void
+const guide = { tap: vi.fn(), resting: vi.fn(() => false) }
+const host = { clickStage: vi.fn(), look: vi.fn() }
+const send = (target: EventTarget, type: string, pointerType = 'mouse', x = 0) =>
+  target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x }), { pointerType, pointerId: 1 }))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  stage = document.body.appendChild(document.createElement('div'))
+  stage.innerHTML = '<button data-hot="3" data-layer="a"></button><div class="rest"></div>'
+  button = stage.querySelector('button')!
+  unbind = bindInput(stage, guide, host)
+})
+afterEach(() => {
+  unbind()
+  stage.remove()
+  vi.clearAllMocks()
+  guide.resting.mockReturnValue(false)
+  vi.useRealTimers()
+})
+
+test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화면을 눌렀다고 전하고, 치운 뒤에는 전하지 않는다', () => {
+  button.click()
+  expect(guide.tap).toHaveBeenCalledWith(3)
+  expect(host.clickStage).not.toHaveBeenCalled()
+  stage.querySelector<HTMLElement>('.rest')!.click()
+  expect(host.clickStage).toHaveBeenCalledTimes(1)
+
+  unbind()
+  button.click()
+  expect(guide.tap).toHaveBeenCalledTimes(1)
+})
+
+test('아직 눌리지 않는 버튼에서 누르기 시작하면, 떼기 전에 눌리게 되어도 아무 일도 하지 않는다', () => {
+  guide.resting.mockReturnValue(true)
+  send(button, 'pointerdown')
+  guide.resting.mockReturnValue(false)
+  send(window, 'pointerup')
+  button.click()
+  expect(guide.tap).not.toHaveBeenCalled()
+  expect(host.clickStage).not.toHaveBeenCalled()
+
+  vi.advanceTimersByTime(0)
+  send(button, 'pointerdown')
+  button.click()
+  expect(guide.tap).toHaveBeenCalledWith(3)
+})
+
+test('줄어든 무대에서도 가리키는 자리를 1194×834 좌표로 전한다', () => {
+  stage.getBoundingClientRect = () => ({ left: 100, top: 0, width: 597 }) as DOMRect
+  send(window, 'pointermove', 'mouse', 200)
+  expect(host.look).toHaveBeenCalledWith(200, 0)
+})
+
+test('누르는 동안과 마우스를 올린 동안의 층을 전한다. 손가락에는 호버가 없고, 밀려나면 놓은 것으로 본다', () => {
+  const feelHost = { hover: vi.fn(), press: vi.fn(), resting: vi.fn(() => false) }
+  let under: Element = button
+  document.elementFromPoint = () => under
+  const feel = bindFeel(stage, feelHost)
+
+  send(button, 'pointermove')
+  expect(feelHost.hover).toHaveBeenLastCalledWith('a')
+  send(button, 'pointerdown', 'touch')
+  expect(feelHost.hover).toHaveBeenLastCalledWith(null)
+  expect(feelHost.press).toHaveBeenLastCalledWith('a')
+  expect(feel.touched()).toBe(false)
+  send(button, 'pointerup', 'touch')
+  expect(feelHost.press).toHaveBeenLastCalledWith(null)
+  expect(feel.touched()).toBe(true)
+
+  send(button, 'pointerdown')
+  under = stage
+  send(stage, 'pointermove', 'mouse', 5)
+  expect(feelHost.press).toHaveBeenLastCalledWith(null)
+
+  // 아직 눌리지 않는 버튼은 눌린 모습도 보이지 않는다
+  under = button
+  feelHost.press.mockClear()
+  feelHost.resting.mockReturnValue(true)
+  send(button, 'pointerdown')
+  expect(feelHost.press).not.toHaveBeenCalled()
+  feel.dispose()
+  Reflect.deleteProperty(document, 'elementFromPoint')
+})
+
+test('누를 곳을 위에서 아래, 같은 줄은 왼쪽에서 오른쪽으로 늘어놓는다', () => {
+  const spot = (name: string, box: number[]) => ({ name, box })
+  const spots = [
+    spot('오른쪽 카드', [614, 224, 340, 320]),
+    spot('왼쪽 카드', [240, 230, 340, 320]),
+    spot('멈춤', [902, 26, 120, 120]),
+    spot('홈', [36, 26, 120, 120]),
+  ]
+  expect(readingOrder(spots).map((o) => o.name)).toEqual(['홈', '멈춤', '왼쪽 카드', '오른쪽 카드'])
+})

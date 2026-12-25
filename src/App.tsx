@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import PaperStage from './components/paper/PaperStage'
+import { KidStage } from './features/kid'
 import { ParentGateLoginFlow } from './features/parent'
 import { sampleScene } from './stage-engine/scenes/sample'
 
@@ -19,6 +20,9 @@ export default function App() {
                 <h1 className="text-3xl font-black">동꾸북</h1>
                 <p className="text-sm font-medium text-[var(--parent-subtext-muted)]">아이의 그림과 목소리로 만드는 동화책</p>
               </div>
+              <Link to="/kid" className="parent-btn-green ml-auto shrink-0 rounded-[18px] px-5 py-2.5 text-base font-bold">
+                아이 모드
+              </Link>
               <Link to="/parent" className="parent-btn-cream shrink-0 rounded-[18px] px-5 py-2.5 text-base font-bold">
                 보호자 확인
               </Link>
@@ -28,6 +32,7 @@ export default function App() {
         }
       />
       <Route path="/parent" element={<ParentGateLoginFlow onExitToKidMode={() => navigate('/')} onPreviewStory={() => navigate('/')} />} />
+      <Route path="/kid/*" element={<KidStage onOpenParentGate={() => navigate('/parent')} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

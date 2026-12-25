@@ -1,0 +1,15 @@
+import flowFile from './flow.json'
+import flowPatch from './flow.patch.json'
+import { mergeFlow, mergeScreens } from './merge'
+import screensFile from './screens.json'
+import screensPatch from './screens.patch.json'
+import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
+
+/** 화면별 층과 화면 사이의 연결. 층이 없거나 자료에 없는 화면은 아직 넣지 않은 화면이다 */
+export const kidData = {
+  screens: mergeScreens(screensFile as ScreensFile, screensPatch as ScreensPatch).screens,
+  flow: mergeFlow(flowFile as unknown as FlowFile, flowPatch as unknown as FlowPatch),
+}
+
+export const LAYER_BASE = '/assets/kid/layers/'
+export const HOME_BASE = '/assets/kid/home/'

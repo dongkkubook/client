@@ -1,0 +1,52 @@
+// 그림 층 위에 얹는 React UI: 누를 수 있는 곳, 준비 글, 알림
+import { useKid } from './kidStore'
+import { calm } from './layers/calm'
+import { readingOrder } from './layers/input'
+import { isHomeLocked } from './layers/screens/home'
+
+/** 누를 수 있는 곳. 누르기와 손길은 무대가 받아(layers/input.ts) data-hot·data-layer로 어디인지 안다 */
+export function HotSpots() {
+  const hots = useKid((s) => s.hots)
+  const music = useKid((s) => s.music)
+  return (
+    <div className="pointer-events-none absolute inset-0 isolate">
+      {readingOrder(hots).map(({ index, name, box: [left, top, width, height], layer }) => {
+        const locked = isHomeLocked(name)
+        return (
+          <button
+            key={name}
+            type="button"
+            data-hot={index}
+            data-layer={layer}
+            aria-label={name}
+            aria-pressed={name === '음악' ? music : undefined}
+            className={`kid-hot ${calm && !locked ? 'kid-hot-calm' : ''} ${locked ? 'cursor-default' : 'cursor-pointer'} pointer-events-auto absolute rounded-[var(--paper-radius-btn)]`}
+            // 겹친 곳은 Figma 순서대로 나중 것이 위에 온다
+            style={{ left, top, width, height, zIndex: index }}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+const card =
+  'pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-[14px] border-2 border-[var(--paper-stitch)] bg-[var(--paper-cushion)] px-5 py-3 text-[17px] font-bold whitespace-nowrap'
+
+/** 첫 화면의 그림을 부르는 동안 */
+export function Waiting() {
+  const cur = useKid((s) => s.cur)
+  return cur ? null : <p role="status" className={`${card} bottom-1/2`}>동꾸북을 준비하고 있어요</p>
+}
+
+/** 알림. 아래쪽 버튼을 가리지 않게 위에서 살짝 내려온다 */
+export function Toast() {
+  const text = useKid((s) => s.toast)
+  const on = useKid((s) => s.toastOn)
+  const motion = calm ? '' : `transition-[opacity,translate] duration-250 ease-out ${on ? '' : '-translate-y-3'}`
+  return (
+    <div role="status" className={`${card} top-[22px] shadow-[0_4px_12px_var(--bg-dim)] ${motion} ${on ? 'opacity-100' : 'opacity-0'}`}>
+      {text}
+    </div>
+  )
+}

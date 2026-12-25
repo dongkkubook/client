@@ -1,0 +1,89 @@
+// 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
+import { HOME_BASE, kidData, LAYER_BASE } from './data'
+import { createGuide, type Guide } from './flow/guide'
+import { freshKidState, useKid } from './kidStore'
+import { calm } from './layers/calm'
+import { createImageCache } from './layers/images'
+import { bindInput } from './layers/input'
+import { W } from './layers/motion'
+import { createPlayer } from './layers/player'
+import { createHomeScreen, HOME } from './layers/screens/home'
+
+const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
+/** 알림이 떠 있는 시간(ms) */
+const TOAST_MS = 1800
+/** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
+const REFIT_DELAY = 100
+
+export type KidAppOptions = {
+  /** 1194×834 무대. 창에 맞춰 줄이는 일은 PaperShell이 한다 */
+  stage: HTMLElement
+  /** 화면을 그려 넣는 곳 (무대 안) */
+  views: HTMLElement
+  onOpenParentGate: () => void
+}
+
+export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) {
+  const { screens, flow } = kidData
+  useKid.setState(freshKidState())
+
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  const toast = (text = TOAST_MISSING) => {
+    useKid.setState({ toast: text, toastOn: true })
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => useKid.setState({ toastOn: false }), TOAST_MS)
+  }
+
+  const images = createImageCache(LAYER_BASE)
+  const home = createHomeScreen({
+    def: screens[HOME],
+    // three.js 장면은 홈을 준비할 때 따로 내려받는다
+    load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, calm }),
+    pic: images.take,
+    arrive: () => guide.arrive(HOME),
+    scale: () => stage.getBoundingClientRect().width / W || 1,
+    music: () => useKid.getState().music,
+    base: HOME_BASE,
+  })
+  const player = createPlayer(views, { screens, images, home, resting: (index) => guide.resting(index) })
+  const guide: Guide = createGuide({
+    screens,
+    flow,
+    store: { get: useKid.getState, set: useKid.setState },
+    host: {
+      ...player,
+      toast,
+      toggle() {
+        const music = !useKid.getState().music
+        useKid.setState({ music })
+        home.setMusic(music)
+      },
+      open: onOpenParentGate,
+    },
+    custom: Object.fromEntries(home.ids.map((id) => [id, { group: 'home', busy: home.busy }])),
+    calm,
+  })
+
+  const unbindInput = bindInput(stage, guide, { clickStage: home.click, look: home.look })
+  let refitTimer: ReturnType<typeof setTimeout> | undefined
+  const refit = () => {
+    clearTimeout(refitTimer)
+    refitTimer = setTimeout(home.refit, REFIT_DELAY)
+  }
+  window.addEventListener('resize', refit)
+  window.addEventListener('orientationchange', refit)
+
+  return {
+    open: (id: string) => guide.go(id),
+    dispose() {
+      unbindInput()
+      window.removeEventListener('resize', refit)
+      window.removeEventListener('orientationchange', refit)
+      clearTimeout(refitTimer)
+      clearTimeout(toastTimer)
+      guide.dispose()
+      player.dispose()
+      home.dispose()
+    },
+  }
+}

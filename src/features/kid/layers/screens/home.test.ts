@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { kidData } from '../../data'
+import type { HomeStage } from '../../home/homeStage'
+import { View } from '../view'
+import { createHomeScreen, HOME, HOME_OPENING } from './home'
+
+const def = kidData.screens[HOME]
+const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!
+const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
+
+/** init이 실패하면 WebGL을 못 쓰는 기기다 */
+const open = async (id: string, init: () => Promise<void> = async () => {}) => {
+  let done = false
+  const stage = {
+    canvas: document.createElement('canvas'), END: 5, init, onHud: null,
+    lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
+    open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
+  }
+  const arrive = vi.fn()
+  const home = createHomeScreen({ def, load: async () => stage as unknown as HomeStage, pic, arrive, scale: () => 0.5, music: () => true, base: '/home/' })
+  await home.prepare()
+  const view = new View(document.body, pic)
+  home.mount(view, id)
+  /** 지금 가만히 있지 않은 물건들 */
+  const touched = () => {
+    const now = new Map(stage.touch.mock.calls.map(([target, state]) => [target, state]))
+    return Object.fromEntries([...now].filter(([, state]) => state !== 'rest'))
+  }
+  return { stage, home, view, arrive, touched }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+})
+afterEach(() => {
+  document.body.replaceChildren()
+  Reflect.deleteProperty(Element.prototype, 'animate')
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, 벗어나면 돌아온다. 잠근 소파는 가만히 있다', async () => {
+  const { home, stage, touched } = await open(HOME)
+  home.hover(layerOf('이젤').id)
+  expect(touched()).toEqual({ '내가 만들어요!': 'hover' })
+  home.hold(layerOf('이젤').id)
+  expect(touched()).toEqual({ '내가 만들어요!': 'down' })
+  home.hold(null)
+  home.hover(layerOf('책장').id)
+  expect(touched()).toEqual({ '내 책': 'hover' })
+  home.hover(layerOf('소파').id)
+  home.hold(layerOf('소파').id)
+  expect(touched()).toEqual({})
+
+  home.press(layerOf('소파').n)
+  expect(stage.press).not.toHaveBeenCalled()
+  home.press(layerOf('탁자').n)
+  expect(stage.press).toHaveBeenCalledWith('이야기 고르기')
+  expect(stage.lock.mock.calls.map(([target]) => target)).toEqual(['같이 만들어요!'])
+  expect(stage.setScale).toHaveBeenCalledWith(0.5)
+})
+
+test('책이 다 펼쳐지면 홈에 닿았다고 알린다. 펼쳐지는 동안 누르면 바로 다 펼친다', async () => {
+  const { home, stage, arrive } = await open(HOME_OPENING[0])
+  expect(stage.start).toHaveBeenCalledWith(0)
+  vi.advanceTimersByTime(700)
+  expect(stage.open).toHaveBeenCalledOnce()
+  expect(arrive).not.toHaveBeenCalled()
+  home.click()
+  vi.advanceTimersByTime(60)
+  expect(arrive).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(10_000)
+  expect(arrive).toHaveBeenCalledOnce()
+})
+
+test('화면이 가려져 그리기가 멈춰도 9초 뒤에는 홈에 닿고, 떠난 뒤에는 알리지 않는다', async () => {
+  const waiting = await open(HOME_OPENING[0])
+  vi.advanceTimersByTime(9060)
+  expect(waiting.arrive).toHaveBeenCalledOnce()
+
+  const left = await open(HOME_OPENING[0])
+  left.view.destroy()
+  vi.advanceTimersByTime(10_000)
+  expect(left.arrive).not.toHaveBeenCalled()
+  expect(left.stage.stop).toHaveBeenCalledOnce()
+})
+
+test('음악을 끄고 켜면 그 층의 그림만 바뀐다', async () => {
+  const { home, view } = await open(HOME)
+  const shown = () => [...view.named('음악')!.g.children].map((i) => (i as HTMLImageElement).alt)
+  const on = shown()
+  home.setMusic(false)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual(['music-off-home'])
+  home.setMusic(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual(on)
+})
+
+test('입체 홈을 못 쓰면 그림으로 보여 준다. 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { stage, home, view, arrive } = await open(HOME_OPENING[0], () => Promise.reject(new Error('WebGL을 쓸 수 없음')))
+  expect(stage.dispose).toHaveBeenCalledOnce()
+  expect(home.ready()).toBe(true)
+  expect(view.items).toHaveLength(def.layers.length)
+  expect(view.root.querySelector('img[src="/home/lock.webp"]')).not.toBeNull()
+  expect(home.inert(layerOf('소파').n)).toBe(true)
+  expect(home.inert(layerOf('이젤').n)).toBe(false)
+  expect(view.named('액자 속 안내 친구')!.g.parentElement).toBe(view.items.find((o) => o.L.n.includes('(액자)'))!.g)
+  vi.advanceTimersByTime(0)
+  expect(arrive).toHaveBeenCalledOnce()
+})
