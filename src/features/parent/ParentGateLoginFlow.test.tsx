@@ -48,6 +48,48 @@ const answer = async (value: string) => {
   await click('확인')
 }
 
+function resize(width: number, height: number) {
+  vi.stubGlobal('innerWidth', width)
+  vi.stubGlobal('innerHeight', height)
+  act(() => { window.dispatchEvent(new Event('resize')) })
+}
+
+test('회전 안내 중 보호자 확인을 차단하고 가로 복귀 시 입력한 숫자를 유지한다', async () => {
+  resize(1194, 834)
+  show()
+  await click('8')
+  const content = container.querySelector('[data-testid="paper-shell-content"]')!
+  const firstDigit = container.querySelector('[data-testid="gate-digit-0"]')
+  resize(834, 1194)
+  expect(container.querySelector('[data-screen="SCR-18A"]')).not.toBeNull()
+  expect(content.hasAttribute('inert')).toBe(true)
+  expect(content.getAttribute('aria-hidden')).toBe('true')
+
+  resize(1194, 834)
+  expect(container.querySelector('[data-screen="SCR-18A"]')).toBeNull()
+  expect(content.hasAttribute('inert')).toBe(false)
+  expect(container.querySelector('[data-testid="gate-digit-0"]')).toBe(firstDigit)
+  expect(digit(0)).toBe('8')
+  await answer('4')
+  expect(screen()).toBe('W-19')
+})
+
+test('로그인 도중 회전해도 인증 요청은 한 번만 유지되고 복귀 후 취소할 수 있다', async () => {
+  const startLogin = vi.fn<ParentLoginClient['startLogin']>(() => new Promise(() => {}))
+  resize(1194, 834)
+  show({ initialScreen: 'W-19', loginClient: { startLogin } })
+  await click('네이버로 로그인')
+  const signal = startLogin.mock.calls[0][1]
+  resize(834, 1194)
+  expect(container.querySelector('[data-screen="SCR-18A"]')).not.toBeNull()
+  resize(1194, 834)
+  expect(screen()).toBe('W-19B')
+  expect(startLogin).toHaveBeenCalledTimes(1)
+  expect(signal.aborted).toBe(false)
+  await click('로그인 취소')
+  expect(signal.aborted).toBe(true)
+})
+
 test('키패드로 입력하고 지울 수 있으며, 틀리면 다른 문제를 낸다', async () => {
   show()
   expect(screen()).toBe('W-18')
