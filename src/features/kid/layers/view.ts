@@ -4,8 +4,8 @@ import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { Motion, OUT, SPRING, type Movable } from './motion'
 
-/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms) */
-export type Item = Movable & { L: Layer; m: Motion; wait: number }
+/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾼다 */
+export type Item = Movable & { L: Layer; m: Motion; wait: number; change?: (L: Layer) => void }
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
 
@@ -14,7 +14,7 @@ export class View {
   items: Item[] = []
   readonly onDestroy: (() => void)[] = []
   /** 그림 키 → 다 불러진 그림 요소 */
-  private readonly pic: (key: string) => HTMLImageElement
+  readonly pic: (key: string) => HTMLImageElement
 
   constructor(parent: HTMLElement, pic: (key: string) => HTMLImageElement) {
     this.pic = pic
@@ -73,15 +73,28 @@ export class View {
   private move(o: Item, L: Layer, duration: number) {
     const was = o.L
     o.L = L
-    if (L.k && L.k !== was.k) {
-      o.m.quiet()
-      o.i = this.pic(L.k)
-      o.g.replaceChildren(o.i)
-      this.idle(o, kindOf(L))
-    }
+    if (o.change) return o.change(L)
+    if (L.k && L.k !== was.k) return this.swap(o, was, L.k, duration)
     if (was.x === L.x && was.y === L.y && was.w === L.w && was.h === L.h) return
     if (duration && !calm) o.g.animate([rect(was), rect(L)], { duration, easing: OUT })
     Object.assign(o.g.style, rect(L))
+  }
+
+  /** 그림이 바뀌는 층(글이 바뀌는 안내 띠): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다 */
+  private swap(o: Item, was: Layer, key: string, duration: number) {
+    const { L, i: old } = o
+    o.m.quiet()
+    o.i = this.pic(key)
+    Object.assign(o.g.style, rect(L))
+    if (duration && !calm) {
+      const timing = { duration: Math.max(duration, 320) }
+      const gone = () => old.remove()
+      Object.assign(old.style, rect({ ...was, x: was.x - L.x, y: was.y - L.y }))
+      o.g.append(o.i)
+      old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)', offset: 0.3 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).finished.then(gone, gone)
+      o.i.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 0, transform: 'scale(.9)', offset: 0.33 }, { opacity: 1, transform: 'scale(1.04)', offset: 0.72 }, { opacity: 1, transform: 'none' }], timing)
+    } else o.g.replaceChildren(o.i)
+    this.idle(o, kindOf(L))
   }
 
   private drop(o: Item, duration: number) {
@@ -102,6 +115,7 @@ export class View {
         o.m.drop(o, (o.wait = base + 60 + tops.indexOf(name) * 45))
       } else if (kind === 'button') o.m.pop(o, (o.wait = base + 80))
       else if (kind === 'char') o.m.rise(o, (o.wait = base + 80))
+      else if (kind === 'hint') o.m.pop(o, (o.wait = base + 650))
       else if (kind === 'fade' && !first) o.m.fade(o, (o.wait = base))
       this.idle(o, kind)
     }
@@ -111,6 +125,7 @@ export class View {
   private idle(o: Item, kind: Kind) {
     if (kind === 'char') o.m.sway(o)
     else if (kind === 'button') o.m.pulse(o)
+    else if (kind === 'hint') o.m.nudge(o)
   }
 
   destroy() {

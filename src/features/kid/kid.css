@@ -9,10 +9,10 @@
 .kid-hud { opacity: 0; transform: translateY(-130px); transition: transform .45s cubic-bezier(.3, 1.35, .5, 1), opacity .2s; }
 .kid-hud.on { opacity: 1; transform: none; }
 .kid-calm .kid-hud { transition: none; }
-/* 손길 느낌: 누르면 0.09초 만에 들어가고, 떼면 한 번 튕기며 돌아온다. transform은 등장 움직임이 쓰므로 scale·translate로 움직인다 */
+/* 손길 느낌: 누르면 0.09초 만에 들어가고(책은 들리고), 떼면 한 번 튕기며 돌아온다. transform은 등장 움직임이 쓰므로 scale·translate로 움직인다 */
 .kid-item.kid-feel { transition: scale .42s var(--kid-spring), translate .42s var(--kid-spring); }
-.kid-item.kid-hover { scale: var(--kid-hover); translate: 0 -3px; transition: scale .2s cubic-bezier(.22, .8, .3, 1), translate .2s cubic-bezier(.22, .8, .3, 1); }
-.kid-item.kid-down { scale: var(--kid-press); translate: 0 3px; transition: scale .09s ease-out, translate .09s ease-out; }
+.kid-item.kid-hover { scale: var(--kid-hover); translate: 0 calc(var(--kid-lift) * -1px); transition: scale .2s cubic-bezier(.22, .8, .3, 1), translate .2s cubic-bezier(.22, .8, .3, 1); }
+.kid-item.kid-down { scale: var(--kid-press); translate: 0 calc(var(--kid-sink) * 1px); transition: scale .09s ease-out, translate .09s ease-out; }
 /* 차례로 내려올 때의 늦춤(인라인 transition-delay)이 눌림에까지 걸리지 않게 한다 */
 .kid-hud.kid-feel { transition-delay: 0s !important; }
 /* 키보드로 고른 곳: 크림색 띠와 갈색 선, 두 색이라 밝은 곳과 어두운 곳에서 모두 보인다 */

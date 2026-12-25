@@ -5,6 +5,8 @@ import { calm } from './calm'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
+import { dressMusic, musicOffImages } from './music'
+import { bookImages, makeBooks } from './screens/books'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { View, type Item } from './view'
@@ -14,13 +16,15 @@ export type PlayerOptions = {
   images: ImageCache
   /** 층 대신 three.js로 그리는 홈. 이 화면만 스스로 그리고 스스로 움직인다 */
   home: HomeScreen
+  /** 음악을 켰는지 */
+  music: () => boolean
   resting: (index: number) => boolean
 }
 
 /** 톡 치고 바로 떼어도 눌린 모습이 이만큼(ms)은 보인다 */
 const PRESS_MIN = 90
 
-export function createPlayer(root: HTMLElement, { screens, images, home, resting }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, music, resting }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -29,10 +33,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
   let fillBar = () => {}
 
   /** 그 화면을 그리는 데 드는 그림 키 */
-  const needs = (screenId: string): string[] =>
-    home.ids.includes(screenId)
-      ? home.images()
-      : screens[screenId].layers.flatMap((L) => (L.k ? [L.k] : [])).concat(screenId === loadingScreen ? LOADING_IMAGES : [])
+  const needs = (screenId: string): string[] => {
+    if (home.ids.includes(screenId)) return home.images()
+    const { layers } = screens[screenId]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+  }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
   const waitsFor = (screenId: string): string[][] => {
@@ -64,6 +69,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
     o.g.classList.add('kid-feel')
     o.g.style.setProperty('--kid-press', feel.press.toFixed(3))
     o.g.style.setProperty('--kid-hover', feel.hover.toFixed(3))
+    o.g.style.setProperty('--kid-lift', String(feel.lift))
+    o.g.style.setProperty('--kid-sink', String(feel.sink))
     return o
   }
   const letGo = () => {
@@ -111,11 +118,16 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
       if (isHome()) home.mount(fresh, next)
       else if (next === loadingScreen) showLoading(fresh, def)
       else fresh.fill(def)
+      makeBooks(fresh)
+      if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
       const done = () => before?.destroy()
       if (before && fade) fresh.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
       else done()
       return fade + 150
+    },
+    setMusic(on: boolean) {
+      if (view) dressMusic(view, on, true)
     },
     appears: (layer) => view?.find(layer)?.wait ?? 0,
     arrive(next) {
@@ -155,5 +167,5 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { setMusic(on: boolean): void; dispose(): void }
 }

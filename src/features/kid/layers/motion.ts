@@ -32,9 +32,9 @@ export class Motion {
   }
 
   /** 되풀이하는 움직임. 언제 시작했든 같은 시계에 맞춰, 화면이 바뀌어도 박자가 이어진다 */
-  private loop(el: Element, keyframes: Keyframe[], duration: number) {
+  private loop(el: Element, keyframes: Keyframe[], duration: number, direction: PlaybackDirection = 'alternate') {
     if (calm) return
-    const a = el.animate(keyframes, { duration, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })
+    const a = el.animate(keyframes, { duration, iterations: Infinity, direction, easing: 'ease-in-out' })
     a.startTime = 0
     this.loops.push(a)
   }
@@ -70,6 +70,12 @@ export class Motion {
   /** 숨 쉬듯 커졌다 작아진다 */
   pulse({ i }: Movable) {
     this.loop(i, [{ transform: 'none' }, { transform: 'scale(1.05)' }], BEAT / 2)
+  }
+
+  /** 손가락이 톡톡 누르듯 움직인다 */
+  nudge({ i }: Movable) {
+    const rest = { transform: 'none' }
+    this.loop(i, [rest, { ...rest, offset: 0.45 }, { transform: 'translate(-7px,-9px) scale(.9)', offset: 0.6 }, { ...rest, offset: 0.8 }, rest], BEAT, 'normal')
   }
 
   /** 별처럼 반짝인다. 자리를 옮기는 translate와 따로 움직인다 */

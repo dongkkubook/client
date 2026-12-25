@@ -105,9 +105,15 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       ? []
       : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
-  // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다
+  // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓴다
   const freshen = (id: string) => {
-    pressableFrom = new Map(hotSpots(id).map(({ index, layer }) => [index, now() + (layer ? host.appears(layer) : 0) + FRESH_MS]))
+    const { hots } = store.get()
+    pressableFrom = new Map(
+      hotSpots(id).map(({ index, name, box, layer }) => {
+        const same = hots.find((h) => h.name === name && h.box.join() === box.join())
+        return [index, same ? (pressableFrom.get(same.index) ?? 0) : now() + (layer ? host.appears(layer) : 0) + FRESH_MS]
+      }),
+    )
   }
   /** 새로 나타나 아직 눌리지 않는 곳인지 */
   const resting = (index: number) => now() < (pressableFrom.get(index) ?? 0)
