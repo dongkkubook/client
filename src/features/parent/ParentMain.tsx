@@ -37,9 +37,10 @@ export function ParentMain({ profiles, client, overview, provider, voiceClient, 
 
   function enterKidMode(child: ChildProfile | null) {
     const selected = useSession.getState().voiceId
-    const voiceId = library?.consented
-      ? library.voices.find(v => v.id === selected && v.status === 'ready')?.id ?? null
-      : null
+    let voiceId = typeof selected === 'string' ? selected : null
+    if (library && (!library.consented || !library.voices.some(v => v.id === selected && v.status === 'ready'))) {
+      voiceId = null
+    }
     useSession.setState({ profile: child, safetyMode: child?.filterLevel ?? null, voiceId })
     onExitToKidMode(child, voiceId)
   }

@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function setup(profiles = [a, b]) {
+async function setup(profiles = [a, b], lookup: 'ready' | 'pending' | 'failed' | 'books' = 'ready') {
   const overview = {
     books: vi.fn<OverviewClient['books']>().mockResolvedValue([]),
     summary: vi.fn<OverviewClient['summary']>().mockResolvedValue({ softened: 2, blocked: 1 }),
@@ -31,9 +31,13 @@ async function setup(profiles = [a, b]) {
   const initialLibrary = { consented: true, voices: [{ id: 'v1', label: '엄마', status: 'ready' as const, preview_url: null }] }
   const voiceClient = { consentText: '', reading: '', read: vi.fn().mockResolvedValue(initialLibrary),
     grant: vi.fn(), revoke: vi.fn(), remove: vi.fn(), submit: vi.fn(), retry: vi.fn(), begin: vi.fn() }
+  if (lookup === 'failed') voiceClient.read.mockRejectedValue(new Error())
+  if (lookup === 'pending') voiceClient.read.mockImplementation(() => new Promise(() => {}))
   const exit = vi.fn()
   const client = { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }
-  await act(async () => root.render(<ParentMain profiles={profiles} provider="카카오" initialLibrary={initialLibrary} voiceClient={voiceClient}
+  await act(async () => root.render(<ParentMain profiles={profiles} provider="카카오"
+    initialTab={lookup === 'books' ? 'W-24' : 'W-21'}
+    initialLibrary={lookup === 'ready' ? initialLibrary : undefined} voiceClient={voiceClient}
     client={client} overview={overview} onProfilesChange={vi.fn()} onDeleted={vi.fn()} onExitToKidMode={exit} />))
   return { overview, exit }
 }
@@ -100,4 +104,13 @@ test('등록된 아이가 없어도 아이 모드로 나갈 수 있다', async (
   await click('‹ 아이 모드로')
   expect(exit).toHaveBeenCalledExactlyOnceWith(null, 'v1')
   expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null })
+})
+
+test.each(['pending', 'failed', 'books'] as const)('목록 미확인(%s) 상태에서 아이 모드로 돌아가면 선택한 목소리를 유지한다', async lookup => {
+  const { exit } = await setup([a], lookup)
+  if (lookup === 'failed') expect(node.textContent).toContain('불러오지 못했어요')
+  if (lookup === 'books') expect(node.querySelector('[data-screen="W-24"]')).not.toBeNull()
+  await click('아이 모드로')
+  expect(exit).toHaveBeenCalledExactlyOnceWith(a, 'v1')
+  expect(useSession.getState().voiceId).toBe('v1')
 })

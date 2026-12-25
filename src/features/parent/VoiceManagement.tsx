@@ -23,6 +23,7 @@ export function VoiceManagement({ client, library, onChange, recording, setRecor
   const [checked, setChecked] = useState(false)
   const [dialog, setDialog] = useState<Voice | 'revoke' | null>(null)
   const [pending, setPending] = useState(false)
+  const [pollRetry, setPollRetry] = useState(0)
   const [readError, setReadError] = useState(false)
   const [failure, setFailure] = useState<Action | null>(null)
   const [notice, setNotice] = useState('')
@@ -54,6 +55,10 @@ export function VoiceManagement({ client, library, onChange, recording, setRecor
       if (!controller.signal.aborted) apply(result)
     } catch {
       if (controller.signal.aborted) return
+      if (background && library) {
+        setPollRetry(count => count + 1)
+        return
+      }
       playback.stop()
       setReadError(true)
     } finally {
@@ -74,7 +79,7 @@ export function VoiceManagement({ client, library, onChange, recording, setRecor
     if (checking || recording || pending || dialog || readError || !library?.consented || !library.voices.some(v => v.status === 'registering')) return
     const timer = setTimeout(() => load(true), 3000)
     return () => clearTimeout(timer)
-  }, [library, pending, recording, dialog, readError, checking])
+  }, [library, pending, recording, dialog, readError, checking, pollRetry])
 
   useEffect(() => {
     if (!notice) return
