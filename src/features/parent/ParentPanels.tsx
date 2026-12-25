@@ -39,32 +39,6 @@ export function Settings({ child, provider, onBack }: { child: ChildProfile; pro
   </>
 }
 
-export interface Voice { id: string; name: string }
-export function Voices({ voices }: { voices: readonly Voice[] }) {
-  return <section className="mt-5">
-    <button disabled className="parent-btn-green float-right mt-2 h-[62px] w-[244px] rounded-[18px] text-xl opacity-60">＋ 새 목소리 등록</button>
-    <h2 className={title}>동화를 읽어 줄 목소리</h2>
-    <p className={hint}>가족의 목소리를 등록하면 아이가 동화를 들을 때 선택할 수 있어요.</p>
-    <div className="mt-7 grid h-[228px] grid-cols-2 gap-5 overflow-y-auto">
-      {voices.length === 0 && <p className="col-span-2 self-center text-center text-xl">등록한 목소리가 없어요.</p>}
-      {voices.map(({ id, name }, index) => <article key={id} className={card + ' h-[224px] p-6'}>
-        <div className="flex items-center gap-5">
-          <span className={'grid size-20 shrink-0 place-items-center rounded-full text-[42px] ' + (index % 2 ? 'bg-sky-100' : 'bg-[var(--parent-badge-amber)]')} aria-hidden>🎤</span>
-          <div className="min-w-0"><h3 className="truncate text-2xl font-black">{name} 목소리</h3><p className={hint}>등록됨</p></div>
-        </div>
-        <div className="mt-7 flex gap-6 text-xl opacity-60">
-          <button disabled className="parent-btn-cream h-16 flex-1 rounded-[18px]">▶ 미리 듣기</button><button disabled className="w-[100px]">삭제</button>
-        </div>
-      </article>)}
-    </div>
-    <div className="mt-6 rounded-[24px] bg-[var(--parent-badge-sand)] p-6">
-      <h3 className="text-[22px] font-black">보호자 동의</h3>
-      <p className="mt-5 text-lg">가족의 목소리로 동화를 읽으려면 목소리 등록에 따로 동의해야 해요.</p>
-      <p className={hint}>동의를 철회하면 등록한 목소리가 함께 삭제돼요.</p>
-    </div>
-  </section>
-}
-
 const levels = [
   ['respect_imagination', '상상 존중', '가벼운 갈등은 살리고 스스로 해결하는 이야기로 이어 가요.', '공룡과 괴물이 다투다가 서로의 말을 들어 줬어요.'],
   ['balanced_protection', '균형 보호', '다투는 표현을 부드럽게 바꿔 놀이로 이어 가요.', '공룡과 괴물이 재미있게 힘겨루기 놀이를 했어요.'],
