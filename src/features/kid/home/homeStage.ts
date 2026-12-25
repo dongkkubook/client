@@ -59,6 +59,8 @@ const TC = 82
 const R = Math.PI / 180
 /** 그리는 배율의 상한 (ADR-01) */
 const MAX_PIXEL_RATIO = 1.5
+/** 그리는 간격: 초당 60장 (ADR-01, stage-engine/stage.ts와 같은 방식) */
+const FRAME_MS = 1000 / 60
 
 // 누르면 통 하고 눌리는 물건 묶음
 const TARGETS = {
@@ -492,6 +494,9 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   let rate = 0
   let idle = 0
   let wake = 2
+  let next = -Infinity
+  // 컨텍스트가 돌아오면 그림자 맵이 비어 있으므로 다시 그린다
+  canvas.addEventListener('webglcontextrestored', () => { wake = 3 })
   let scale = 1
   const tmp = new Vector3()
   // 느린 컴퓨터에서는 그림을 조금 거칠게 그려 5초쯤에 펼친다
@@ -502,6 +507,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     if (!renderer) return
     renderer.setPixelRatio(Math.min(devicePixelRatio * (scale || 1), MAX_PIXEL_RATIO) * fine)
     renderer.setSize(W, H, false)
+    wake = 3
   }
   const view = (px: number, py: number) => {
     const p = (V.pitch + py) * R
@@ -523,6 +529,8 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   }
   const draw = (now: number) => {
     if (!renderer) return
+    if (now < next - 1) return
+    next = (now - next >= FRAME_MS ? now : Math.min(next, now)) + FRAME_MS
     const dt = Math.min(0.05, (now - prev) / 1000)
     const real = (now - prev) / 1000
     const f = (r: number) => 1 - Math.exp(-dt * r)
@@ -540,6 +548,11 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       pose(st.t)
       wake = 3
       if (st.t >= END) st.play = false
+    }
+    // 펼침이 끝나면 낮췄던 해상도를 되돌린다
+    if (!st.play && fine < 1) {
+      fine = 1
+      size()
     }
     // 가리키는 쪽으로 살짝 돌아본다. 가만히 두면 정면으로 돌아온다
     let tx = 0
@@ -591,6 +604,8 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       p.g.getWorldPosition(tmp).applyMatrix4(cam.matrixWorldInverse)
       p.f.renderOrder = 5000 + tmp.z
     }
+    // 움직임 줄이기에서는 바뀐 것이 없으면 그리지 않는다
+    if (!st.move && wake <= 0) return
     if (wake > 0) {
       renderer.shadowMap.needsUpdate = true
       wake--
