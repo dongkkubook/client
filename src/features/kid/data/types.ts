@@ -44,6 +44,6 @@ export type FlowFile = {
   vars: Record<string, { name: string; type: string; def: VarValue; remote?: boolean }>
   screens: Record<string, { hots: Hot[] }>
 }
-export type FlowPatch = { start: string; replace?: Record<string, Record<string, Reaction[]>>; add?: Record<string, Hot[]> }
+export type FlowPatch = { start: string; replace?: Record<string, Record<string, Reaction[]>>; add?: Record<string, Hot[]>; box?: Record<string, Record<string, number[]>> }
 /** 패치를 합친 연결 자료. start는 처음 여는 화면 */
 export type Flow = FlowFile & { start: string }

@@ -36,6 +36,17 @@ test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화
   expect(guide.tap).toHaveBeenCalledTimes(1)
 })
 
+test('초점 테두리는 Tab으로 다닐 때만 보이고, 손으로 누른 뒤에는 다른 키를 눌러도 보이지 않는다', () => {
+  const key = (name: string) => button.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+  send(button, 'pointerdown')
+  key('a')
+  expect(stage.dataset.keys).toBeUndefined()
+  key('Tab')
+  expect(stage.dataset.keys).toBe('')
+  send(button, 'pointerdown')
+  expect(stage.dataset.keys).toBeUndefined()
+})
+
 test('아직 눌리지 않는 버튼에서 누르기 시작하면, 떼기 전에 눌리게 되어도 아무 일도 하지 않는다', () => {
   guide.resting.mockReturnValue(true)
   send(button, 'pointerdown')

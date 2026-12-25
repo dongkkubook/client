@@ -15,7 +15,8 @@
 .kid-item.kid-down { scale: var(--kid-press); translate: 0 calc(var(--kid-sink) * 1px); transition: scale .09s ease-out, translate .09s ease-out; }
 /* 차례로 내려올 때의 늦춤(인라인 transition-delay)이 눌림에까지 걸리지 않게 한다 */
 .kid-hud.kid-feel { transition-delay: 0s !important; }
-/* 키보드로 고른 곳: 크림색 띠와 갈색 선, 두 색이라 밝은 곳과 어두운 곳에서 모두 보인다 */
-.kid-hot:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
+/* Tab으로 옮겨 다닐 때만(input.ts의 data-keys) 고른 곳을 보인다: 크림색 띠와 갈색 선, 두 색이라 밝은 곳과 어두운 곳에서 모두 보인다 */
+.kid-hot { outline: none; }
+[data-keys] .kid-hot:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
 /* 움직임 줄이기: 눌러도 움직이지 않는 대신 테두리가 잠깐 밝아진다 */
 .kid-hot-calm:active { box-shadow: 0 0 0 5px var(--paper-cushion); }

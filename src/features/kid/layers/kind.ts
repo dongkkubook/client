@@ -1,8 +1,8 @@
 import type { Layer, ScreenDef } from '../data/types'
 import { H, W } from './motion'
 
-/** 층의 기본 움직임 종류. still 그대로 · top 위에서 내려옴 · button 튕기며 커짐 · char 올라와 흔들림 · hint 늦게 나타나 톡톡 가리킴 · fade 이어진 화면에서 나타남 */
-export type Kind = 'still' | 'top' | 'button' | 'char' | 'hint' | 'fade'
+/** 층의 기본 움직임 종류. still 그대로 · top 위에서 내려옴 · button 튕기며 커짐 · char 올라와 흔들림 · hint 늦게 나타나 톡톡 가리킴 · choice 튕기며 커진 뒤 가만히 · twinkle 늦게 나타나 반짝임 · fade 이어진 화면에서 나타남 */
+export type Kind = 'still' | 'top' | 'button' | 'char' | 'hint' | 'choice' | 'twinkle' | 'fade'
 
 const full = (L: Layer) => L.w >= W - 4 && L.h >= H - 4
 
@@ -11,7 +11,9 @@ export function kindOf(L: Layer): Kind {
   const path = L.p ?? ''
   if (full(L) || /^배경|종이 틀/.test(path)) return 'still'
   if (/위쪽 (막대|줄)/.test(path)) return 'top'
-  if (L.n === '시작' || L.n === '가자! 버튼') return 'button'
+  if (L.n === '시작' || /^가자!/.test(L.n)) return 'button'
+  if (L.n.startsWith('고르기 / ')) return 'choice'
+  if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'
   if (L.n === '안내 친구') return 'char'
   if (L.n === '손가락 안내') return 'hint'
   return 'fade'

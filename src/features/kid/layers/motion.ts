@@ -15,7 +15,7 @@ const SOFT = spring(6.5, 7)
 export const OUT = 'cubic-bezier(.22,.8,.3,1)'
 
 /** 가만히 있을 때의 한 박자(ms) */
-const BEAT = 1600
+export const BEAT = 1600
 
 export type Movable = { g: HTMLElement; i: HTMLElement }
 
@@ -31,11 +31,11 @@ export class Motion {
     this.once.push(a)
   }
 
-  /** 되풀이하는 움직임. 언제 시작했든 같은 시계에 맞춰, 화면이 바뀌어도 박자가 이어진다 */
-  private loop(el: Element, keyframes: Keyframe[], duration: number, direction: PlaybackDirection = 'alternate') {
+  /** 되풀이하는 움직임. 언제 시작했든 같은 시계에 맞춰, 화면이 바뀌어도 박자가 이어진다. shift(ms)만큼 어긋나게 할 수 있다 */
+  private loop(el: Element, keyframes: Keyframe[], duration: number, direction: PlaybackDirection = 'alternate', shift = 0) {
     if (calm) return
     const a = el.animate(keyframes, { duration, iterations: Infinity, direction, easing: 'ease-in-out' })
-    a.startTime = 0
+    a.startTime = -shift
     this.loops.push(a)
   }
 
@@ -67,6 +67,13 @@ export class Motion {
     this.loop(i, [{ transform: 'rotate(-1.3deg)' }, { transform: 'rotate(1.3deg)' }], BEAT)
   }
 
+  /** 다른 움직임이 끝나는 때(delay)부터 흔들린다. 똑바로 선 데서 시작해 덜컥 기울지 않는다 */
+  swayAfter({ i }: Movable, delay: number) {
+    if (calm) return
+    i.style.transformOrigin = '50% 96%'
+    this.loops.push(i.animate([{ transform: 'rotate(-1.3deg)' }, { transform: 'rotate(1.3deg)' }], { duration: BEAT, iterations: Infinity, iterationStart: 0.5, direction: 'alternate', easing: 'ease-in-out', delay }))
+  }
+
   /** 숨 쉬듯 커졌다 작아진다 */
   pulse({ i }: Movable) {
     this.loop(i, [{ transform: 'none' }, { transform: 'scale(1.05)' }], BEAT / 2)
@@ -79,8 +86,24 @@ export class Motion {
   }
 
   /** 별처럼 반짝인다. 자리를 옮기는 translate와 따로 움직인다 */
-  twinkle(el: Element) {
-    this.loop(el, [{ scale: 0.92, rotate: '-9deg' }, { scale: 1.16, rotate: '9deg' }], BEAT / 4)
+  twinkle(el: Element, duration = BEAT / 4, shift = 0) {
+    this.loop(el, [{ scale: 0.92, rotate: '-9deg' }, { scale: 1.16, rotate: '9deg' }], duration, 'alternate', shift)
+  }
+
+  /** 자리를 옮긴다. 작아지며 사라졌다가 다음 자리에서 은은하게 피어난다. 함께 부른 것은 같은 때에 옮긴다. 처음 자리에는 delay만큼 더 머문다 */
+  wander(el: Element, spots: [number, number][], hold: number, delay: number) {
+    if (calm) return
+    const [out, into] = [500, 700]
+    const total = hold * spots.length
+    const at = ([x, y]: [number, number], ms: number, seen: boolean, easing = 'linear') =>
+      ({ translate: `${x}px ${y}px`, opacity: seen ? 1 : 0, transform: `scale(${seen ? 1 : 0.7})`, offset: ms / total, easing })
+    const frames = spots.flatMap((spot, n) => {
+      const next = spots[(n + 1) % spots.length]
+      const end = hold * (n + 1)
+      // 안 보이는 순간에 자리를 옮긴다
+      return [at(spot, end - into - out, true, 'ease-in-out'), at(spot, end - into, false), at(next, end - into, false, 'ease-in-out'), at(next, end, true)]
+    })
+    this.loops.push(el.animate([at(spots[0], 0, true), ...frames], { duration: total, iterations: Infinity, delay }))
   }
 
   /** 되풀이만 멈춘다. 나타난 모습은 남는다 */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { easelPickOf } from '../data/easelPick'
 import type { Expr, Flow } from '../data/types'
 import { HOME, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
@@ -10,6 +11,13 @@ const START = '685:17234'
 /** 이야기 고르기: 고르기 전, 그리고 고른 책마다 한 화면 */
 const STORIES = '685:19325'
 const PICKED = { '빨간 모자': '685:19350', '아기돼지 삼형제': '685:17269', '토끼와 거북이': '685:19375' }
+/** 주인공 고르기: 책마다 고르기 전과 고른 뒤 */
+const HEROES = [
+  { book: '빨간 모자', hero: '빨간 모자', before: '714:15973', after: '714:16246' },
+  { book: '아기돼지 삼형제', hero: '막내 돼지', before: '726:14963', after: '726:15233' },
+  { book: '토끼와 거북이', hero: '거북이', before: '726:15818', after: '726:16086' },
+] as const
+const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
@@ -81,12 +89,54 @@ test('홈의 탁자를 누르면 이야기 고르기로 가고, 책을 고르면
     expect(state.cur, book).toBe(id)
     // 이미 고른 책은 다시 누를 수 없다
     expect(state.hots.some((h) => h.name.includes(book))).toBe(false)
-    tap(guide, '가자!')
-    expect(host.toast).toHaveBeenLastCalledWith()
-    expect(state.cur, book).toBe(id)
+    expect(state.hots.map((h) => h.name)).toContain('가자! 버튼')
   }
   tap(guide, '뒤로')
   expect(state.cur).toBe(HOME)
+})
+
+test.each(HEROES)('$book 책에서 가자!를 누르면 내 친구가 있어도 없어도 바로 주인공 고르기로 가고, 뒤로는 고른 책으로 온다', ({ book, before }) => {
+  for (const friend of [true, false]) {
+    const guide = make()
+    state = { ...state, vars: { ...state.vars, 'VariableID:801:20951': friend } }
+    guide.go(PICKED[book])
+    tap(guide, '가자!')
+    expect(state.cur).toBe(before)
+    expect(state.vars[STORY]).toBe(HEROES.findIndex((h) => h.book === book) + 1)
+    tap(guide, '뒤로')
+    expect(state.cur).toBe(PICKED[book])
+  }
+})
+
+test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누르면 고르기 전으로 온다. 가자!는 아직 알림만 띄운다', ({ hero, before, after }) => {
+  const guide = make()
+  guide.go(before)
+  expect(state.hots.map((h) => h.name)).not.toContain('가자!')
+  tap(guide, hero)
+  expect(state.cur).toBe(after)
+  tap(guide, '가자!')
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
+  expect(state.cur).toBe(after)
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(before)
+})
+
+test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바꿔 고를 수 있다. 가자!를 눌러야 그리기로 간다', ({ book, hero, before, after }) => {
+  const guide = make()
+  guide.go(before)
+  tap(guide, '이젤')
+  expect(state.cur).toBe(easelPickOf(before))
+  expect(state.hots.map((h) => h.name)).not.toContain('고르기 / 이젤')
+  tap(guide, hero)
+  expect(state.cur).toBe(after)
+  tap(guide, '이젤')
+  expect(state.cur).toBe(easelPickOf(before))
+  expect(host.toast).not.toHaveBeenCalled()
+  tap(guide, '가자!')
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
+  expect(state.vars[STORY]).toBe(HEROES.findIndex((h) => h.book === book) + 1)
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(before)
 })
 
 test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼은 1초 동안 쉰다', () => {
