@@ -115,6 +115,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
       root.style.background = def.bg ?? ''
       if (before && from && !isHome() && sameScene(screens[from], def)) {
         before.morph(def, duration)
+        // 숨었다가 다시 나온 음악 버튼도 꺼진 모습으로 보인다
+        if (!music() && !before.named('음악')?.kept) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
         return duration + 150
       }

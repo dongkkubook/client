@@ -2,6 +2,8 @@
 .kid-view { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .kid-item { position: absolute; }
 .kid-item > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+/* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
+.kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 /* 이야기 첫 장면에서 무대 크기 그대로 겹쳐 놓는 자리 */
 .kid-story-fill { position: absolute; inset: 0; }
 /* 0.6초 뒤에도 기다리고 있을 때만 나타난다 */

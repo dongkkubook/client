@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { easelPickOf } from '../data/easelPick'
+import { leaveAskOf } from '../data/leaveAsk'
 import type { Expr, Flow } from '../data/types'
 import { HOME, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
@@ -136,7 +137,7 @@ test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바�
   expect(state.cur).toBe(before)
 })
 
-test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈으로 갈 수 있다', ({ after, start }) => {
+test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈은 나갈지 묻는다', ({ after, start }) => {
   let opening = true
   const guide = make({ custom: { [start]: { group: 'story', busy: () => opening } } })
   guide.go(after)
@@ -151,6 +152,12 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   expect(state.cur).toBe(start)
   expect(host.toast).not.toHaveBeenCalled()
   tap(guide, '홈')
+  expect(state.cur).toBe(leaveAskOf(start))
+  expect(state.hots.map((h) => h.name)).toEqual(['더 볼래!', '그만 볼래!'])
+  tap(guide, '더 볼래!')
+  expect(state.cur).toBe(start)
+  tap(guide, '홈')
+  tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
 })
 

@@ -27,7 +27,7 @@ export class View {
 
   make(L: Layer): Item {
     const g = document.createElement('div')
-    g.className = 'kid-item'
+    g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
     Object.assign(g.style, rect(L))
     const i = L.k ? this.pic(L.k) : g
     if (i !== g) g.append(i)
@@ -169,6 +169,7 @@ export class View {
       else if (kind === 'twinkle') o.m.pop(o, (o.wait = picked ? CUE.stars + stars++ * CUE.starGap : base + 360 + stars++ * 60))
       else if (kind === 'char') o.m.rise(o, (o.wait = base + 80))
       else if (kind === 'bubble') o.m.rise(o, (o.wait = base + 260))
+      else if (kind === 'answer') o.m.pop(o, (o.wait = base + 480))
       else if (kind === 'hint') o.m.pop(o, (o.wait = base + 650))
       else if (kind === 'fade' && !first) o.m.fade(o, (o.wait = base))
       this.idle(o, kind)
