@@ -3,11 +3,12 @@ import { PaperShell } from '../../components/paper'
 import { useSession } from '../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
 
+/** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
 export interface ChildProfile {
   readonly id: string
   readonly nickname: string
   readonly age: 5 | 6 | 7
-  readonly avatar: 'rabbit' | 'dino'
+  readonly avatar?: 'rabbit' | 'dino'
   readonly filterLevel: 'respect_imagination' | 'balanced_protection' | 'active_protection'
 }
 type Fields = Pick<ChildProfile, 'nickname' | 'age'>

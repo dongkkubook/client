@@ -7,6 +7,7 @@ import { kidData } from './data'
 import { createKidApp } from './kidApp'
 import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
+import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
 
 vi.mock('./kidApp')
@@ -60,8 +61,13 @@ test('/kid는 PaperShell 안에서 로딩부터 열고, StrictMode에서도 엔�
   expect(apps[1].dispose).toHaveBeenCalledOnce()
 })
 
-test('엔진이 보호자 확인을 열라고 하면 부모 확인 화면으로 가고, "아이 모드로"를 누르면 아이 모드로 돌아온다', () => {
+test.each([
+  ['로딩', null, kidData.flow.start],
+  ['시작', startScreen, startScreen],
+  ['홈', HOME, HOME],
+] as const)('%s 화면에서 보호자 확인을 열고 아이 모드로 돌아오면 원래 화면을 연다', (_, current, expected) => {
   visit('/kid')
+  act(() => useKid.setState({ cur: current }))
   act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(apps[1].dispose).toHaveBeenCalledOnce()
@@ -69,7 +75,7 @@ test('엔진이 보호자 확인을 열라고 하면 부모 확인 화면으로 
   act(() => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(expected)
 })
 
 test('첫 화면에 아이 모드 링크가 있다', () => {

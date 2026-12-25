@@ -5,11 +5,11 @@ import { ParentLoginPanel } from './ParentLoginPanel'
 import { StageBackdrop } from './ParentSurface'
 
 function ChildAvatar({ avatar, sizeClass }: { avatar: ChildProfile['avatar']; sizeClass: string }) {
-  const isRabbit = avatar === 'rabbit'
+  const isRabbit = avatar !== 'dino'
   return (
     <div className={`relative overflow-clip rounded-full ${isRabbit ? 'bg-[#fff0be]' : 'bg-[#e6f3d8]'} ${sizeClass}`}>
       <div className={`absolute ${isRabbit ? 'left-[13%] top-[8%] h-[142%] w-full' : 'left-[5%] top-[2%] h-[106%] w-[90%]'}`}>
-        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src={isRabbit ? '/assets/parent/book-rabbit.png' : '/assets/parent-profile/dinosaur-character.png'} />
+        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src={isRabbit ? '/assets/parent/book-rabbit.png' : '/assets/samples/dinosaur.png'} />
       </div>
     </div>
   )

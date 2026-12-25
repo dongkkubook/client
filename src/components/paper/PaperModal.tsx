@@ -20,6 +20,10 @@ export function PaperModal({ open, danger, pending, title, description, confirmL
     return () => { if (prev?.isConnected && !prev.closest(OBSCURED)) prev.focus() }
   }, [open])
   useEffect(() => {
+    const dialog = dialogRef.current
+    if (open && pending && dialog && !dialog.closest(OBSCURED)) dialog.focus()
+  }, [open, pending])
+  useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       const d = dialogRef.current; if (!d || d.closest(OBSCURED) || e.defaultPrevented || e.isComposing) return
