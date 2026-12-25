@@ -254,16 +254,24 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     return new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.5 })
   })()
 
-  /** 숫자 없는 동그라미에 책 수를 쓴다 */
+  /** 숫자 없는 동그라미에 책 수를 쓴다. 글꼴 파일이 커서 기다리지 않고, 늦게 오면 그때 다시 쓴다 */
   const numbered = (badge: HTMLImageElement) => {
     const { width, height } = badge
     const { c, g } = canvas2d(width, height)
-    g.drawImage(badge, 0, 0)
-    const size = width * badgeFont(books)
-    Object.assign(g, { font: `800 ${size}px ${BADGE_FAMILY}`, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
-    // 글꼴의 여백이 아니라 숫자의 키로 가운데를 맞춘다
-    g.fillText(String(books), width / 2, height / 2 + g.measureText('0').actualBoundingBoxAscent / 2)
-    return c
+    const t = new Texture(c)
+    const font = `800 ${width * badgeFont(books)}px ${BADGE_FAMILY}`
+    const write = () => {
+      g.clearRect(0, 0, width, height)
+      g.drawImage(badge, 0, 0)
+      Object.assign(g, { font, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
+      // 글꼴의 여백이 아니라 숫자의 키로 가운데를 맞춘다
+      g.fillText(String(books), width / 2, height / 2 + g.measureText('0').actualBoundingBoxAscent / 2)
+      t.needsUpdate = true
+      wake = 2
+    }
+    write()
+    document.fonts?.load(font, '0').then(write, () => {})
+    return t
   }
 
   const T: Record<string, Texture> = {}
@@ -275,7 +283,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       pending.add(i)
       i.onload = () => {
         pending.delete(i)
-        const t = new Texture(n === 'badge' ? numbered(i) : i)
+        const t = n === 'badge' ? numbered(i) : new Texture(i)
         t.colorSpace = NoColorSpace
         t.anisotropy = renderer!.capabilities.getMaxAnisotropy()
         t.needsUpdate = true
@@ -688,7 +696,6 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     /** 조각 그림을 불러 장면을 짓는다. WebGL 을 못 쓰거나 그림을 못 불러오면 실패한다 */
     async init() {
       if (!renderer) throw new Error('WebGL을 쓸 수 없음')
-      await document.fonts?.load(`800 84px ${BADGE_FAMILY}`, '0').catch(() => {})
       await Promise.all(Object.keys(M).map(load))
       build()
       for (const k of Object.keys(TARGETS) as HomeTarget[]) {

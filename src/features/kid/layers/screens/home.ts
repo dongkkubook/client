@@ -1,6 +1,7 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
 import { badgeFont, shelfLook } from '../../data/books'
 import type { ScreenDef } from '../../data/types'
+import { FRESH_MS } from '../../flow/guide'
 import type { HomeStage, HomeTarget } from '../../home/homeStage'
 import { INVITE_FADE, INVITE_MS } from '../../home/invite'
 import { calm } from '../calm'
@@ -77,7 +78,7 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
   let disposed = false
   let hovered: HomeTarget | null = null
   let held: HomeTarget | null = null
-  /** 안내하는 동안에만 있다. 부르면 바로 끝난다 */
+  /** 안내하는 동안에만 있고, 막 시작했을 때는 아직 없다. 부르면 바로 끝난다 */
   let endInvite: (() => void) | null = null
 
   const hudLayers = def.layers.filter((L) => /위쪽 줄/.test(L.p ?? ''))
@@ -204,7 +205,6 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     band.i.style.opacity = '0'
     band.g.append(ask)
 
-    const timers = [setTimeout(() => endInvite?.(), INVITE_MS)]
     const end = () => {
       endInvite = null
       stage?.stopInvite()
@@ -218,7 +218,8 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
         }, FLIP_END),
       )
     }
-    endInvite = end
+    // 첫 책을 두 번 누른 손가락에 안내가 끝나지 않게 한다
+    const timers = [setTimeout(() => { endInvite = end }, FRESH_MS), setTimeout(() => endInvite?.(), INVITE_MS)]
     view.onDestroy.push(() => {
       timers.forEach(clearTimeout)
       if (endInvite === end) endInvite = null

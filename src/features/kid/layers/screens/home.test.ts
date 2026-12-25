@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
+import { FRESH_MS } from '../../flow/guide'
 import type { HomeStage } from '../../home/homeStage'
 import { View } from '../view'
 import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
@@ -127,15 +128,21 @@ test('제한 시간 안에 준비되면 9초가 지나도 입체 홈을 그대�
   expect(view.root.contains(stage.canvas)).toBe(true)
 })
 
-test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4.2초 뒤나 누를 때 한 번만 끝나 홈에 닿는다', async () => {
+test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4.2초 뒤나 누를 때 한 번만 끝나 홈에 닿는다. 막 시작했을 때는 눌러도 끝나지 않는다', async () => {
   for (const touch of [false, true]) {
     const { home, stage, view, arrive } = await open(HOME_INVITE)
     expect(home.busy(HOME_INVITE)).toBe(false)
     expect([...view.root.querySelectorAll('.kid-invite-dim, canvas')].map((el) => el.className)).toEqual(['', 'kid-invite-dim', ''])
     expect(view.root.querySelector('img[alt="band-make"]')).not.toBeNull()
-    if (touch) home.click()
     home.click()
-    await vi.advanceTimersByTimeAsync(4900)
+    await vi.advanceTimersByTimeAsync(FRESH_MS)
+    expect(stage.stopInvite).not.toHaveBeenCalled()
+    if (touch) {
+      home.click()
+      home.click()
+      expect(stage.stopInvite).toHaveBeenCalledOnce()
+    }
+    await vi.advanceTimersByTimeAsync(3900)
     expect(stage.stopInvite).toHaveBeenCalledOnce()
     expect(arrive).toHaveBeenCalledOnce()
     expect(view.root.querySelector('.kid-invite-dim, img[alt="band-make"]')).toBeNull()
