@@ -111,7 +111,7 @@ test('책장은 책이 있으면 내 책장, 없으면 빈 책장으로 간다. 
   }
 })
 
-test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. 안내가 끝나는 사이에 누른 탁자도 이야기 고르기로 간다', () => {
+test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. 안내가 끝나는 사이에 누른 탁자도 이야기 고르기로 가고, 안내가 늦게 끝나도 홈으로 돌아오지 않는다', () => {
   for (const { index } of kidData.flow.screens[SHELVES.empty].hots.map((hot, i) => ({ hot, index: i })).filter(({ hot }) => ['685:19115', '685:19123'].includes(hot.id))) {
     const guide = make()
     guide.go(SHELVES.empty)
@@ -124,6 +124,8 @@ test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. �
     guide.tap(spot('탁자'))
     guide.arrive(HOME)
     vi.advanceTimersByTime(300)
+    expect(state.cur).toBe(STORIES)
+    guide.arrive(HOME)
     expect(state.cur).toBe(STORIES)
   }
 })

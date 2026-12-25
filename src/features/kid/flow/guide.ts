@@ -146,9 +146,9 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     host.settled(id, [...new Set(next)].filter((to) => has(to) && !(group && custom[to]?.group === group)))
   }
 
-  /** 직접 그리는 화면이 스스로 다음 상태에 닿았을 때 */
+  /** 직접 그리는 화면이 스스로 다음 상태에 닿았을 때. 그 사이에 다른 곳으로 떠났으면 따르지 않는다 */
   const arrive = (id: string) => {
-    if (disposed) return
+    if (disposed || custom[id]?.group !== custom[cur() ?? '']?.group) return
     clearTimers()
     store.set({ cur: id })
     host.arrive(id)
