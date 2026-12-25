@@ -76,6 +76,11 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
 
   const now = () => performance.now()
   const cur = () => store.get().cur
+  /** 아직 그 화면인지. 직접 그리는 화면이 스스로 상태를 바꾼 것은 옮긴 것으로 치지 않는다 */
+  const still = (id: string | null) => {
+    const at = cur()
+    return at === id || !!(at && id && custom[id] && custom[id].group === custom[at]?.group)
+  }
   const has = (id: string) => !!(custom[id] || screens[id]?.layers.length)
   const hotsOf = (id: string | null): Hot[] => (id ? flow.screens[id]?.hots ?? [] : [])
   const lockFor = (ms: number) => { lockUntil = Math.max(lockUntil, now() + ms) }
@@ -158,7 +163,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     const mine = ++waitId
     // 그림이 다 올 때까지 지금 화면에 머문다. 빈 화면이 깜빡이지 않게 한다
     if (!host.ready(id)) {
-      host.prepare(id).then(() => { if (!disposed && mine === waitId && cur() === from) go(id, tr, pushed) })
+      host.prepare(id).then(() => { if (!disposed && mine === waitId && still(from)) go(id, tr, pushed) })
       return
     }
     clearTimers()
@@ -184,7 +189,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       return
     }
     const follow = () => {
-      if (!disposed && cur() === at) exec(on.a, index)
+      if (!disposed && still(at)) exec(on.a, index)
     }
     // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
     const next = destinations(on.a)

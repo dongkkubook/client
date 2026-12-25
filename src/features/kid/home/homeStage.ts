@@ -23,6 +23,8 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
+import { badgeFont, shelfLook } from '../data/books'
+import { inviteAt, type InviteLook } from './invite'
 import piecesJson from './pieces.json'
 import { createTouch, type TouchFeel, type TouchState } from './touch'
 import { END, mix, unfoldAt, type Shot, FRONT } from './unfold'
@@ -56,6 +58,9 @@ const W = 1194
 const H = 834
 const D = 3000
 const TC = 82
+const BADGE_FAMILY = '"Noto Sans KR", sans-serif'
+/** 어두운 층 위에 따로 그리는 것들의 three.js 층 번호 */
+const BRIGHT = 1
 const R = Math.PI / 180
 /** 그리는 배율의 상한 (ADR-01) */
 const MAX_PIXEL_RATIO = 1.5
@@ -79,6 +84,8 @@ const LOCK_AT: Partial<Record<HomeTarget, [string, number, number, number, numbe
 export type HomeStageOptions = {
   /** 조각 그림이 있는 자리 (끝에 / 포함) */
   base: string
+  /** 완성한 책 수. "내 책" 책장의 모습과 숫자가 된다 */
+  books?: number
   /** 움직임 줄이기 */
   calm?: boolean
 }
@@ -172,12 +179,12 @@ const canvas2d = (width: number, height: number) => {
   return { c, g: c.getContext('2d')! }
 }
 
-export function createHomeStage({ base, calm = false }: HomeStageOptions) {
+export function createHomeStage({ base, books = 0, calm = false }: HomeStageOptions) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;display:block`
   let renderer: WebGLRenderer | null
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.shadowMap.enabled = true
     renderer.shadowMap.autoUpdate = false
@@ -247,6 +254,18 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     return new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.5 })
   })()
 
+  /** 숫자 없는 동그라미에 책 수를 쓴다 */
+  const numbered = (badge: HTMLImageElement) => {
+    const { width, height } = badge
+    const { c, g } = canvas2d(width, height)
+    g.drawImage(badge, 0, 0)
+    const size = width * badgeFont(books)
+    Object.assign(g, { font: `800 ${size}px ${BADGE_FAMILY}`, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
+    // 글꼴의 여백이 아니라 숫자의 키로 가운데를 맞춘다
+    g.fillText(String(books), width / 2, height / 2 + g.measureText('0').actualBoundingBoxAscent / 2)
+    return c
+  }
+
   const T: Record<string, Texture> = {}
   /** 아직 내려받는 중인 조각 그림 */
   const pending = new Set<HTMLImageElement>()
@@ -256,7 +275,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       pending.add(i)
       i.onload = () => {
         pending.delete(i)
-        const t = new Texture(i)
+        const t = new Texture(n === 'badge' ? numbered(i) : i)
         t.colorSpace = NoColorSpace
         t.anisotropy = renderer!.capabilities.getMaxAnisotropy()
         t.needsUpdate = true
@@ -267,7 +286,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
         pending.delete(i)
         fail(new Error(`홈 조각을 불러오지 못함: ${n}`))
       }
-      i.src = `${base}${n}.webp`
+      i.src = `${base}${n === 'shelf' ? `shelf-${shelfLook(books)}` : n}.webp`
     })
 
   // ---- 조각 세우기 ----
@@ -403,6 +422,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     floor('l_shelf', 460, 268, 0.84, -18, 7)
     floor('l_table', 0, -95, 0.98, 0, 7)
     P.badge = stand('badge', P.shelf.q, 74, 192, 7, 1.12, 0, 6 / 0.755)
+    P.badge.q.visible = books > 0
     // 이야기 고르기 탁자
     table.position.z = TC * (1 - 0.98) - 330
     const ty = 132
@@ -445,6 +465,11 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       }
       clouds.push({ ...c, sp, o: offset })
     }
+    // 안내할 때 밝게 남는 것: 이젤, 탁자, 안내 친구. 바닥 그림자는 어두운 층 아래에 둔다
+    sun.layers.enable(BRIGHT)
+    for (const group of [table, P.l_table.g, P.easel.g, P.l_easel.g, P.friend.g]) {
+      group.traverse((o) => { if (!(o instanceof Mesh && o.material === blob)) o.layers.enable(BRIGHT) })
+    }
   }
 
   // ---- 펼쳐지는 움직임 (순서와 시간은 unfold.ts) ----
@@ -483,6 +508,41 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   const pressed = {} as Record<HomeTarget, { x: number; v: number }>
   const locked = new Set<HomeTarget>()
   const touches = {} as Record<HomeTarget, ReturnType<typeof createTouch>>
+
+  // ---- 안내 (순서와 시간은 invite.ts) ----
+  let invite: { from: number; until: number } | null = null
+  /** 끝낸 뒤에도 하던 움직임을 마저 하도록 이만큼(ms) 더 그린다 */
+  const LINGER = 1400
+  /** 어두운 층 위에 얹는 캔버스. 같은 장면에서 밝게 남길 것만 한 번 더 그린다 */
+  const bright = canvas2d(W, H)
+  bright.c.style.cssText = canvas.style.cssText
+  const poseInvite = ({ easel, table: desk, friend }: InviteLook) => {
+    for (const [p, look] of [[P.easel, easel], [P.l_easel, easel], [P.l_table, desk]] as const) {
+      p.q.rotation.z = look.tilt * R
+      p.q.position.y += look.lift / p.s
+    }
+    table.rotation.z = desk.tilt * R
+    table.position.y += desk.lift
+    P.friend.q.scale.x *= friend.x
+    P.friend.q.scale.y *= friend.y
+    P.friend.q.position.y = friend.lift / P.friend.s
+  }
+  const drawBright = () => {
+    if (!renderer) return
+    const { background } = scene
+    const { needsUpdate } = renderer.shadowMap
+    if (bright.c.width !== canvas.width) Object.assign(bright.c, { width: canvas.width, height: canvas.height })
+    // 그림자는 장면 전체를 그릴 때만 다시 계산한다
+    renderer.shadowMap.needsUpdate = false
+    scene.background = null
+    cam.layers.set(BRIGHT)
+    renderer.render(scene, cam)
+    bright.g.clearRect(0, 0, canvas.width, canvas.height)
+    bright.g.drawImage(canvas, 0, 0)
+    cam.layers.set(0)
+    scene.background = background
+    renderer.shadowMap.needsUpdate = needsUpdate
+  }
 
   // ---- 매 프레임 ----
   const ptr = { x: 0, y: 0 }
@@ -610,6 +670,13 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       renderer.shadowMap.needsUpdate = true
       wake--
     }
+    if (invite) {
+      const t = now - invite.from
+      if (!calm) poseInvite(inviteAt(t, invite.until))
+      wake = 2
+      if (t > invite.until + LINGER) invite = null
+      drawBright()
+    }
     renderer.render(scene, cam)
   }
 
@@ -621,6 +688,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     /** 조각 그림을 불러 장면을 짓는다. WebGL 을 못 쓰거나 그림을 못 불러오면 실패한다 */
     async init() {
       if (!renderer) throw new Error('WebGL을 쓸 수 없음')
+      await document.fonts?.load(`800 84px ${BADGE_FAMILY}`, '0').catch(() => {})
       await Promise.all(Object.keys(M).map(load))
       build()
       for (const k of Object.keys(TARGETS) as HomeTarget[]) {
@@ -650,6 +718,8 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     /** t 초 시점의 모습으로 그리기를 시작한다 (0 = 덮인 책, END = 다 펼친 홈) */
     start(t: number) {
       for (const touch of Object.values(touches)) touch.reset()
+      invite = null
+      poseInvite(inviteAt(0))
       st.play = false
       st.t = t
       pose(t)
@@ -695,6 +765,15 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
         stand('lock', P[n].q, x, y, z, s, 0, 0, { shadow: 0, sh: 0 })
       }
       wake = 3
+    },
+    /** 안내를 시작한다. 어두운 층 위에 얹을 캔버스를 돌려준다 */
+    startInvite() {
+      invite = { from: performance.now(), until: Infinity }
+      return bright.c
+    },
+    /** 안내를 끝낸다. 하던 움직임만 마저 한다 */
+    stopInvite() {
+      if (invite) invite.until = performance.now() - invite.from
     },
     stop() {
       renderer?.setAnimationLoop(null)

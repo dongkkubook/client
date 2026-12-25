@@ -2,22 +2,23 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
 import type { HomeStage } from '../../home/homeStage'
 import { View } from '../view'
-import { createHomeScreen, HOME, HOME_OPENING } from './home'
+import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
 
 const def = kidData.screens[HOME]
 const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 
 /** init이 실패하면 WebGL을 못 쓰는 기기다 */
-const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0) => {
+const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12) => {
   let done = false
   const stage = {
     canvas: document.createElement('canvas'), END: 5, init, onHud: null,
     lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
     open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
+    startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
   }
   const arrive = vi.fn()
-  const home = createHomeScreen({ def, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
+  const home = createHomeScreen({ def, books, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
   const prepared = home.prepare()
   await vi.advanceTimersByTimeAsync(wait)
   await prepared
@@ -124,4 +125,38 @@ test('제한 시간 안에 준비되면 9초가 지나도 입체 홈을 그대�
   await vi.advanceTimersByTimeAsync(5000)
   expect(stage.dispose).not.toHaveBeenCalled()
   expect(view.root.contains(stage.canvas)).toBe(true)
+})
+
+test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4.2초 뒤나 누를 때 한 번만 끝나 홈에 닿는다', async () => {
+  for (const touch of [false, true]) {
+    const { home, stage, view, arrive } = await open(HOME_INVITE)
+    expect(home.busy(HOME_INVITE)).toBe(false)
+    expect([...view.root.querySelectorAll('.kid-invite-dim, canvas')].map((el) => el.className)).toEqual(['', 'kid-invite-dim', ''])
+    expect(view.root.querySelector('img[alt="band-make"]')).not.toBeNull()
+    if (touch) home.click()
+    home.click()
+    await vi.advanceTimersByTimeAsync(4900)
+    expect(stage.stopInvite).toHaveBeenCalledOnce()
+    expect(arrive).toHaveBeenCalledOnce()
+    expect(view.root.querySelector('.kid-invite-dim, img[alt="band-make"]')).toBeNull()
+    expect(view.root.querySelectorAll('canvas')).toHaveLength(1)
+  }
+})
+
+test('안내하다 떠나면 홈에 닿았다고 알리지 않는다', async () => {
+  const { home, view, arrive } = await open(HOME_INVITE)
+  view.destroy()
+  home.click()
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(arrive).not.toHaveBeenCalled()
+})
+
+test('그림으로 된 홈의 책장도 책 수에 맞추고, 책이 없으면 숫자를 쓰지 않는다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  for (const [books, art, badge] of [[4, 'shelf-flat-6', '4'], [0, 'pe02894f5cd', undefined]] as const) {
+    const { view } = await open(HOME, () => Promise.reject(new Error('WebGL을 쓸 수 없음')), 0, books)
+    const shelf = view.items.find((o) => o.L.n.includes('(책장)'))!
+    expect(shelf.i).toMatchObject({ alt: art })
+    expect(shelf.g.querySelector('.kid-badge')?.textContent).toBe(badge)
+  }
 })

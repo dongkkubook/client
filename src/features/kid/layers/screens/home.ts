@@ -1,6 +1,8 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
+import { badgeFont, shelfLook } from '../../data/books'
 import type { ScreenDef } from '../../data/types'
 import type { HomeStage, HomeTarget } from '../../home/homeStage'
+import { INVITE_FADE, INVITE_MS } from '../../home/invite'
 import { calm } from '../calm'
 import { feelOf } from '../kind'
 import { H, W } from '../motion'
@@ -10,6 +12,13 @@ import type { View } from '../view'
 /** 책이 펼쳐지는 동안의 Figma 화면 */
 export const HOME_OPENING = ['685:19319', '685:19321', '685:19323']
 export const HOME = '685:17038'
+/** 빈 책장의 첫 책을 누르고 온 홈(SCR-01A). 안내가 끝나면 스스로 HOME이 된다 */
+export const HOME_INVITE = '1271:20038'
+/** 안내하는 동안의 안내 띠 "어떤 책을 만들까요?" */
+const ASK = 'band-make'
+/** 밝아지기 시작하고 띠가 뒤집힐 때까지, 다 뒤집힐 때까지(ms) */
+const FLIP_DELAY = 140
+const FLIP_END = 700
 /** 앞 화면이 겹쳐 사라진 뒤 책을 펼치기 시작한다(ms) */
 const OPEN_DELAY = 650
 /** 화면이 가려져 그리기가 멈춰도 이 시간(ms) 뒤에는 다 펼친다 */
@@ -30,6 +39,8 @@ export const isHomeLocked = (name: string) => HOME_LOCKED.some((target) => targe
 
 export type HomeScreenOptions = {
   def: ScreenDef
+  /** 완성한 책 수 */
+  books: number
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
   load: () => Promise<HomeStage>
   /** 다 펼쳐졌다 */
@@ -40,7 +51,23 @@ export type HomeScreenOptions = {
   base: string
 }
 
-export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenOptions) {
+const tilt = (deg: number, grow = 1) => ({ transform: `perspective(700px) rotateX(${deg}deg) scale(${grow})` })
+/** 안내 띠가 가로축으로 뒤집히며 뒷면의 글이 나온다 */
+function flip(front: HTMLElement, back: HTMLElement) {
+  const turn = () => {
+    front.remove()
+    back.style.opacity = ''
+    if (calm) back.animate([{ opacity: 0 }, { opacity: 1 }], 200)
+    else back.animate([tilt(90, 1.06), { ...tilt(-14, 1.03), offset: 0.6 }, tilt(0)], { duration: 360, easing: 'cubic-bezier(.2,.7,.3,1)' })
+  }
+  if (calm) turn()
+  else front.animate([tilt(0), tilt(-90, 1.06)], { duration: 200, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished.then(turn, () => {})
+}
+
+export function createHomeScreen({ def: figma, books, load, arrive, scale, base }: HomeScreenOptions) {
+  // 그림으로 된 홈의 책장도 책 수에 맞춘다
+  const look = shelfLook(books)
+  const def = { ...figma, layers: figma.layers.map((L) => (targetOf(L.n) === '내 책' ? { ...L, k: look ? `shelf-flat-${look}` : 'pe02894f5cd' } : L)) }
   let stage: HomeStage | null = null
   // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
   let flat = false
@@ -50,6 +77,8 @@ export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenO
   let disposed = false
   let hovered: HomeTarget | null = null
   let held: HomeTarget | null = null
+  /** 안내하는 동안에만 있다. 부르면 바로 끝난다 */
+  let endInvite: (() => void) | null = null
 
   const hudLayers = def.layers.filter((L) => /위쪽 줄/.test(L.p ?? ''))
 
@@ -104,6 +133,11 @@ export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenO
       Object.assign(lock.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: '64px', height: '64px' })
       view.root.append(lock)
     }
+    if (books) {
+      const badge = Object.assign(document.createElement('div'), { className: 'kid-badge', textContent: String(books) })
+      Object.assign(badge.style, { backgroundImage: `url(${base}badge.webp)`, fontSize: `${48 * badgeFont(books)}px` })
+      view.items.find((o) => targetOf(o.L.n) === '내 책')?.g.append(badge)
+    }
     // 액자 속 친구가 액자와 한 덩어리로 들리고 눌리게 액자 안에 넣는다
     const frame = view.items.find((o) => targetOf(o.L.n) === '내 친구')
     const inside = view.named('액자 속 안내 친구')
@@ -151,11 +185,51 @@ export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenO
     })
   }
 
+  /** 화면을 어둡게 하고 이젤, 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
+  const invite = (view: View) => {
+    const box = stage ? stage.canvas.parentElement! : view.root
+    const dim = Object.assign(document.createElement('div'), { className: 'kid-invite-dim' })
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], calm ? 0 : 260)
+    box.append(dim)
+    const bright = stage?.startInvite()
+    if (bright) {
+      bright.style.zIndex = '1'
+      box.append(bright)
+    }
+    // 그림으로 된 홈에서는 흔들지 않고 층의 순서만 올린다
+    for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /이젤|탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
+    const band = view.named('안내 띠')!
+    const ask = view.pic(ASK)
+    Object.assign(ask.style, { left: '-5px', width: '339px' })
+    band.i.style.opacity = '0'
+    band.g.append(ask)
+
+    const timers = [setTimeout(() => endInvite?.(), INVITE_MS)]
+    const end = () => {
+      endInvite = null
+      stage?.stopInvite()
+      dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 0 : INVITE_FADE, easing: 'ease-in', fill: 'forwards' })
+      timers.push(
+        setTimeout(flip, FLIP_DELAY, ask, band.i),
+        setTimeout(() => {
+          dim.remove()
+          bright?.remove()
+          arrive()
+        }, FLIP_END),
+      )
+    }
+    endInvite = end
+    view.onDestroy.push(() => {
+      timers.forEach(clearTimeout)
+      if (endInvite === end) endInvite = null
+    })
+  }
+
   return {
-    ids: [...HOME_OPENING, HOME],
+    ids: [...HOME_OPENING, HOME, HOME_INVITE],
     /** 펼쳐지는 동안은 Figma 타이머 대신 three.js 움직임이 끝나기를 기다린다 */
-    busy: (id: string) => id !== HOME,
-    images: () => [...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
+    busy: (id: string) => HOME_OPENING.includes(id),
+    images: () => [ASK, ...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
     ready: () => flat || !!stage,
     prepare: () =>
       (loading ??= build()
@@ -170,17 +244,20 @@ export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenO
         })),
     mount(view: View, id: string) {
       shown = view
-      const opening = id !== HOME
+      const opening = HOME_OPENING.includes(id)
       if (stage) mountStage(view, stage, opening && !calm)
       else mountFlat(view)
       // 펼칠 것이 없으면 화면이 놓이자마자 홈에 닿는다
       if (opening && (!stage || calm)) setTimeout(() => { if (shown === view) arrive() }, 0)
+      if (id === HOME_INVITE) invite(view)
     },
-    /** 펼쳐지는 동안 화면을 누르면 바로 다 펼친다 */
+    /** 화면을 누르면 펼치던 것은 바로 다 펼치고, 안내는 바로 끝낸다 */
     click() {
+      endInvite?.()
       if (shown && stage && !stage.done()) stage.finish()
     },
     press(name: string) {
+      endInvite?.()
       const target = targetOf(name)
       if (target && !isHomeLocked(name)) stage?.press(target)
     },

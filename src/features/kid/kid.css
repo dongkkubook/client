@@ -24,3 +24,23 @@
 [data-keys] .kid-hot:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
 /* 움직임 줄이기: 눌러도 움직이지 않는 대신 테두리가 잠깐 밝아진다 */
 .kid-hot-calm:active { box-shadow: 0 0 0 5px var(--paper-cushion); }
+/* 내 책장: 옆으로 밀면 칸마다 멈춘다. 아래의 무대가 손길을 모두 막으므로(touch-none) 옆으로 미는 것만 연다 */
+.kid-shelf { position: absolute; overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: 70px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+.kid-shelf::-webkit-scrollbar { display: none; }
+.kid-book { position: absolute; border-radius: 10px; scroll-snap-align: start; cursor: pointer; transition: scale .42s var(--kid-spring), translate .42s var(--kid-spring); }
+.kid-book > img { position: absolute; left: -14px; top: -8px; width: 292px; height: 286px; max-width: none; }
+.kid-book:active { z-index: 1; scale: 1.045; translate: 0 -9px; }
+@media (hover: hover) { .kid-book:hover { z-index: 1; scale: 1.045; translate: 0 -9px; } }
+.kid-calm .kid-book { transition: none; scale: none; translate: none; }
+/* 옆으로 밀기 안내: 손가락이 오른쪽에서 왼쪽으로 밀고, 책이 따라 살짝 밀렸다 돌아온다 */
+.kid-shelf-hint { pointer-events: none; animation: kid-hint 2.5s both; }
+.kid-shelf-hint > img:last-child { transform-origin: 56px 64px; animation: kid-hint-finger 2.5s ease-in-out both; }
+.kid-shelf-peek { animation: kid-peek 2.5s ease-in-out; }
+@keyframes kid-hint { 0%, 100% { opacity: 0; } 5%, 88% { opacity: 1; } }
+@keyframes kid-hint-finger { 0%, 20% { transform: translate(26px, 5px); } 26% { transform: translate(26px, 0) scale(.9); } 54% { transform: translate(-30px, 0) scale(.9); } 62%, 100% { transform: translate(-30px, 5px); } }
+@keyframes kid-peek { 0%, 26%, 80%, 100% { transform: none; } 54% { transform: translateX(-64px); } }
+.kid-calm .kid-shelf-hint, .kid-calm .kid-shelf-hint > img, .kid-calm .kid-shelf-peek { animation: none; }
+/* 홈 "내 책"의 숫자 (그림으로 된 홈) */
+.kid-badge { position: absolute; left: 80px; top: 5px; display: grid; place-items: center; width: 48px; height: 48px; rotate: 4deg; background: center / contain no-repeat; color: #3d2819; font-weight: 800; line-height: 1; }
+/* 홈 안내: 이젤, 탁자, 안내 친구, 안내 띠만 이 위에 남는다 */
+.kid-invite-dim { position: absolute; inset: 0; z-index: 1; background: var(--bg-dim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

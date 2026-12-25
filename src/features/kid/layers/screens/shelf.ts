@@ -1,0 +1,130 @@
+// 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
+import { COVERS, type Book } from '../../data/books'
+import { FRESH_MS } from '../../flow/guide'
+import { calm } from '../calm'
+import type { View } from '../view'
+
+export const SHELF = '685:17483'
+
+// 자리는 Figma SCR-14에서 읽은 값(px). 책은 위, 아래 순서로 한 칸씩 채운다
+const CLIP = { x: 18, y: 146, w: 1158, h: 670 }
+const LEFT = 88 - CLIP.x
+const ROWS = [164 - CLIP.y, 479.16 - CLIP.y]
+const BOOK = { w: 255.76, h: 251.16 }
+const PITCH = 299.76
+/** 맨 끝까지 밀었을 때 마지막 책 오른쪽에 남는 여백 */
+const END = 70
+
+/** 책 띠의 너비. 6권까지는 한 화면이라 밀리지 않는다 */
+export const shelfWidth = (count: number) => Math.max(CLIP.w, LEFT + (Math.ceil(count / 2) - 1) * PITCH + BOOK.w + END)
+
+const HINT = ['shelf-hint-arrow', 'shelf-hint-finger']
+/** 들어온 뒤, 그리고 가만히 있을 때 손가락 안내가 나오기까지와 안내의 길이(ms) */
+const HINT_FIRST = 900
+const HINT_AGAIN = 8000
+const HINT_MS = 2500
+/** 마우스를 누른 채 이만큼(화면 px) 넘게 움직이면 누르기가 아니라 밀기다 */
+const DRAG_START = 10
+const SNAP_BACK = 600
+
+export const shelfImages = (books: Book[]) => [...books.map((book) => `shelf-cover-${book}`), ...HINT]
+
+/** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
+let swiped = false
+
+const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, width, height]: number[]): HTMLElementTagNameMap[K] => {
+  const el = document.createElement(tag)
+  el.className = className
+  el.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`
+  return el
+}
+
+export function mountShelf(view: View, books: Book[], open: (title: string) => void) {
+  const pressableFrom = performance.now() + FRESH_MS
+  const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
+  const track = box('div', 'kid-item', [0, 0, shelfWidth(books.length), CLIP.h])
+  shelf.append(track)
+  view.root.append(shelf)
+  const canSwipe = shelfWidth(books.length) > CLIP.w
+  const slide = (left: number) => shelf.scrollTo({ left, behavior: calm ? 'auto' : 'smooth' })
+  /** 마우스로 밀고 있는 동안. 민 뒤에 따라오는 click은 누르기로 치지 않는다 */
+  let drag: { x: number; left: number } | null = null
+  let dragged = false
+
+  books.forEach((book, i) => {
+    const x = LEFT + (i >> 1) * PITCH
+    const button = box('button', 'kid-book kid-hot', [x, ROWS[i % 2], BOOK.w, BOOK.h])
+    button.type = 'button'
+    button.setAttribute('aria-label', COVERS[book])
+    const cover = view.pic(`shelf-cover-${book}`)
+    cover.draggable = false
+    button.append(cover)
+    button.onclick = () => {
+      if (dragged || performance.now() < pressableFrom) return
+      // 잘려 보이는 책은 열지 않고 다 보이게 민다
+      if (x < shelf.scrollLeft - 1) slide(x - LEFT)
+      else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
+      else open(COVERS[book])
+    }
+    track.append(button)
+  })
+  if (!canSwipe) return
+
+  // ---- 손가락 안내: 들어오면 한 번, 가만히 있으면 한 번 더 ----
+  const hint = box('div', 'kid-item kid-shelf-hint', [1020, 407, 129, 121])
+  hint.append(...HINT.map(view.pic))
+  let shown = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const hide = () => {
+    clearTimeout(timer)
+    hint.remove()
+    track.classList.remove('kid-shelf-peek')
+  }
+  const plan = (wait: number) => {
+    hide()
+    if (swiped || shown >= 2) return
+    timer = setTimeout(() => {
+      shown++
+      view.root.append(hint)
+      track.classList.add('kid-shelf-peek')
+      timer = setTimeout(plan, HINT_MS, HINT_AGAIN)
+    }, wait)
+  }
+  plan(HINT_FIRST)
+
+  // ---- 밀기: 손가락과 트랙패드는 브라우저가, 마우스로 끄는 것만 여기서 맡는다 ----
+  let snapTimer: ReturnType<typeof setTimeout> | undefined
+  const onMove = (e: PointerEvent) => {
+    if (!drag || (!dragged && Math.abs(e.clientX - drag.x) < DRAG_START)) return
+    dragged = true
+    shelf.style.scrollSnapType = 'none'
+    shelf.scrollLeft = drag.left - (e.clientX - drag.x) / (shelf.getBoundingClientRect().width / CLIP.w || 1)
+  }
+  const onUp = () => {
+    if (drag && dragged) {
+      const way = Math.sign(shelf.scrollLeft - drag.left)
+      slide(Math.round(shelf.scrollLeft / PITCH + way * 0.3) * PITCH)
+      snapTimer = setTimeout(() => { shelf.style.scrollSnapType = '' }, SNAP_BACK)
+    }
+    drag = null
+  }
+  shelf.addEventListener('pointerdown', (e) => {
+    plan(HINT_AGAIN)
+    dragged = false
+    if (e.pointerType !== 'mouse' || e.button) return
+    clearTimeout(snapTimer)
+    drag = { x: e.clientX, left: shelf.scrollLeft }
+  })
+  shelf.addEventListener('scroll', () => {
+    swiped = true
+    hide()
+  })
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  view.onDestroy.push(() => {
+    hide()
+    clearTimeout(snapTimer)
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+  })
+}

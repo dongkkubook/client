@@ -1,5 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
+import { EMPTY_SHELF, type Book } from './data/books'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -21,12 +22,15 @@ export type KidAppOptions = {
   stage: HTMLElement
   /** 화면을 그려 넣는 곳 (무대 안) */
   views: HTMLElement
+  /** 완성한 책 */
+  books: Book[]
   onOpenParentGate: () => void
 }
 
-export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) {
+export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOptions) {
   const { screens, flow } = kidData
-  useKid.setState(freshKidState())
+  const fresh = freshKidState()
+  useKid.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: !books.length } })
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined
   const toast = (text = TOAST_MISSING) => {
@@ -38,13 +42,23 @@ export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) 
   const images = createImageCache(LAYER_BASE)
   const home = createHomeScreen({
     def: screens[HOME],
+    books: books.length,
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
-    load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, calm }),
+    load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
     arrive: () => guide.arrive(HOME),
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
-  const player = createPlayer(views, { screens, images, home, music: () => useKid.getState().music, resting: (index) => guide.resting(index), arrive: (id) => guide.arrive(id) })
+  const player = createPlayer(views, {
+    screens,
+    images,
+    home,
+    books,
+    music: () => useKid.getState().music,
+    openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
+    resting: (index) => guide.resting(index),
+    arrive: (id) => guide.arrive(id),
+  })
   const guide: Guide = createGuide({
     screens,
     flow,
