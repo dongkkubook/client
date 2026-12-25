@@ -150,6 +150,26 @@ test('응답 유실 후 돌아가기 전에 등록된 아이를 목록에 반영
   expect(node.querySelector('input')).toBeNull()
 })
 
+test('추가 등록 후 조회가 실패해도 목록으로 나가고, 다시 추가하면 같은 ID로 이어서 등록한다', async () => {
+  const { client, saved, onProfilesChange } = await loseResponse(false)
+  client.list.mockRejectedValueOnce(new Error())
+  await click('‹ 돌아가기')
+  expect(node.querySelector('input')).toBeNull()
+  expect(onProfilesChange).not.toHaveBeenCalled()
+  // 다른 아이를 고쳐도 확인할 ID는 남는다
+  client.update.mockResolvedValueOnce({ ...child, age: 7 })
+  await click('수정')
+  await click('7세')
+  await click('저장하기')
+  expect(client.list).toHaveBeenCalledTimes(1)
+  await click('+아이 추가새 프로필 만들기')
+  fill('별')
+  await click('5세')
+  await click('저장하기')
+  expect(client.create).toHaveBeenCalledTimes(1)
+  expect(onProfilesChange).toHaveBeenLastCalledWith([child, saved])
+})
+
 test.each(['나중에 하기', '‹ 돌아가기'])('첫 등록 후 조회가 실패해도 %s로 나간다', async label => {
   const { client, onSkipLater, onExitToKidMode, onProfilesChange } = await loseResponse()
   client.list.mockRejectedValueOnce(new Error())

@@ -23,14 +23,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup() {
+function setup(profiles = [a, b]) {
   const overview = {
     books: vi.fn<OverviewClient['books']>().mockResolvedValue([]),
     summary: vi.fn<OverviewClient['summary']>().mockResolvedValue({ softened: 2, blocked: 1 }),
   }
   const exit = vi.fn()
   const client = { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }
-  act(() => root.render(<ParentMain profiles={[a, b]} provider="카카오" voices={[{id: 'v1', name: '엄마'}]}
+  act(() => root.render(<ParentMain profiles={profiles} provider="카카오" voices={[{id: 'v1', name: '엄마'}]}
     client={client} overview={overview} onProfilesChange={vi.fn()} onDeleted={vi.fn()} onExitToKidMode={exit} />))
   return { overview, exit }
 }
@@ -90,4 +90,11 @@ test('선택한 아이가 목록에 없으면 프로필을 다시 고른다', as
   expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
   await click('달 프로필 열기')
   expect(node.querySelector('[data-screen="W-21"]')).not.toBeNull()
+})
+
+test('등록된 아이가 없어도 아이 모드로 나갈 수 있다', async () => {
+  const { exit } = setup([])
+  await click('‹ 아이 모드로')
+  expect(exit).toHaveBeenCalledExactlyOnceWith(null, 'v1')
+  expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null })
 })

@@ -18,7 +18,8 @@ interface Props {
   initialTab?: Tab
   onProfilesChange: (profiles: readonly ChildProfile[]) => void
   onDeleted: (id: string) => void
-  onExitToKidMode: (profile: ChildProfile, voiceId: string | null) => void
+  /** 등록하거나 고른 아이가 없으면 profile은 null이다 */
+  onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
 export function ParentMain({ profiles, client, overview, provider, voices, initialTab = 'W-21',
@@ -29,17 +30,17 @@ export function ParentMain({ profiles, client, overview, provider, voices, initi
   const active = profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
 
+  function enterKidMode(child: ChildProfile | null) {
+    const selected = useSession.getState().voiceId
+    const voiceId = voices.find(voice => voice.id === selected)?.id ?? null
+    useSession.setState({ profile: child, safetyMode: child?.filterLevel ?? null, voiceId })
+    onExitToKidMode(child, voiceId)
+  }
+
   if (page === 'profiles' || !active) {
     return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
-      onSkipLater={back} />
-  }
-
-  function enterKidMode(child: ChildProfile) {
-    const selected = useSession.getState().voiceId
-    const voiceId = voices.find(voice => voice.id === selected)?.id ?? null
-    useSession.setState({ profile: child, safetyMode: child.filterLevel, voiceId })
-    onExitToKidMode(child, voiceId)
+      onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
   }
 
   return <PaperShell>
