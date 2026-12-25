@@ -4,15 +4,13 @@ import {
   LOCKOUT_SECONDS,
   MAX_GATE_ATTEMPTS,
   pickRandomProblemIndex,
-  readLockoutUntil,
-  readWrongAttempts,
-  writeLockoutUntil,
-  writeWrongAttempts,
+  gateStorage,
 } from './gateRules'
 import { ParentGateView } from './ParentGateView'
 import type { GateScreen } from './parentScreen'
 
 export interface ParentGateProps {
+  storage?: typeof gateStorage
   initialScreen?: GateScreen
   initialProblemIndex?: number
   randomFn?: () => number
@@ -22,7 +20,8 @@ export interface ParentGateProps {
 
 const lockoutFromNow = () => Date.now() + LOCKOUT_SECONDS * 1000
 
-export function ParentGate({ initialScreen, initialProblemIndex, randomFn, onPass, onExitToKidMode }: ParentGateProps) {
+export function ParentGate({ storage = gateStorage, initialScreen, initialProblemIndex, randomFn, onPass, onExitToKidMode }: ParentGateProps) {
+  const { readLockoutUntil, readWrongAttempts, writeLockoutUntil, writeWrongAttempts } = storage
   const [problemIndex, setProblemIndex] = useState(() => initialProblemIndex ?? pickRandomProblemIndex(undefined, randomFn))
   const [digits, setDigits] = useState('')
   const [isWrong, setIsWrong] = useState(initialScreen === 'W-18B')
@@ -39,7 +38,7 @@ export function ParentGate({ initialScreen, initialProblemIndex, randomFn, onPas
       setIsWrong(false)
     }, 250)
     return () => window.clearInterval(timer)
-  }, [lockedUntil])
+  }, [lockedUntil, writeLockoutUntil])
 
   const submit = () => {
     if (digits.length < 2) return

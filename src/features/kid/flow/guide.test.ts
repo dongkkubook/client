@@ -100,16 +100,16 @@ test('책을 바꿔 고를 때 앞 화면에도 있던 버튼은 바로 눌리�
   expect(['토끼', '빨간 모자', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, true, true])
 })
 
-test('시작 화면과 홈의 자물쇠는 알림만 띄우고, 음악은 기다리지 않고 바로 바뀐다', () => {
+test('시작 화면과 홈의 자물쇠는 매번 보호자 확인을 열고, 음악은 기다리지 않고 바로 바뀐다', () => {
   const guide = make()
   for (const id of [START, HOME]) {
     guide.go(id)
     tap(guide, '부모 모드')
-    expect(host.toast).toHaveBeenLastCalledWith('보호자 확인은 아직 연결하지 않았어요')
+    expect(host.open).toHaveBeenLastCalledWith('parentGate')
     expect(state.cur).toBe(id)
   }
-  expect(host.toast).toHaveBeenCalledTimes(2)
-  expect(host.open).not.toHaveBeenCalled()
+  expect(host.open).toHaveBeenCalledTimes(2)
+  expect(host.toast).not.toHaveBeenCalled()
   guide.tap(spot('음악'))
   expect(host.toggle).toHaveBeenCalledWith('music')
 })
@@ -150,7 +150,7 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
   guide.tap(spot('부모 모드'))
   guide.tap(spot('부모 모드'))
   vi.advanceTimersByTime(300)
-  expect(host.toast).toHaveBeenCalledOnce()
+  expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
 })
 
 test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {

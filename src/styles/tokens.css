@@ -1,14 +1,17 @@
 /* Figma main 실측 디자인 토큰 */
 @font-face { font-family: 'Noto Sans KR'; src: url('/assets/fonts/NotoSansKR-Variable.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
+  --parent-danger-ink: #d9534f;
+  --parent-danger-bg: #ffe5d9;
+  --parent-mint-ink: #286133;
   --font-family-parent: 'Noto Sans KR', sans-serif;
   --border-scenery: #fff9ec;
-  --kids-cushion-bg: #fffbea;
-  --kids-paper-cream: #fffdf2;
-  --kids-stitch-brown: #b89c76;
-  --kids-ink-espresso: #3b281b;
-  --kids-leaf-green: #3d8b40;
-  --kids-sage-mint: #a3d6a4;
+  --kids-cushion-bg: var(--paper-cushion);
+  --kids-paper-cream: var(--paper-cream);
+  --kids-stitch-brown: var(--paper-stitch);
+  --kids-ink-espresso: var(--text-primary);
+  --kids-leaf-green: var(--paper-green);
+  --kids-sage-mint: var(--paper-sage);
   --parent-subtext-warm: #946640;
   --parent-subtext-muted: #755c46;
   --parent-badge-sand: #efe4ce;
@@ -38,10 +41,9 @@
   --shadow-panel: 0 10px 26px #2e231857; --shadow-key: 0 3px 6px #4e382424;
   --shadow-speech: 2px 5px 6px #4e38244d; --shadow-nametag: 0 3px 6px #4e38243d;
 }
-.parent-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-parent); }
-.parent-paper-grain { background: url('/assets/parent/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
 .parent-btn-cream { border: 1.5px solid var(--kids-stitch-brown); background: var(--kids-paper-cream); color: var(--kids-ink-espresso); }
 .parent-btn-green { border: 1.5px solid #327335; background: var(--kids-leaf-green); color: #ffffff; }
 .paper-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-kid); }
+.parent-paper-grain,
 .paper-grain { background: url('/assets/paper/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
 .paper-outline-text { font-family: var(--font-family-kid); font-weight: 900; }

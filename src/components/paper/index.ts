@@ -1,4 +1,5 @@
-export { OutlinedText, PaperButton, PaperModal, PaperPanel, type OutlinedTextProps, type PaperButtonProps, type PaperButtonVariant, type PaperModalProps } from './PaperPrimitives'
+export { PaperModal, type PaperModalProps } from './PaperModal'
+export { OutlinedText, PaperButton, PaperPanel, type OutlinedTextProps, type PaperButtonProps, type PaperButtonVariant } from './PaperPrimitives'
 export { PaperRotateGuide, PaperShell, PaperSoundGuide, type PaperShellProps, type PaperSoundGuideProps } from './PaperShell'
 export { PaperSpeechBubble, type PaperSpeechBubbleProps } from './PaperSpeechBubble'
 export { useIsPortrait } from './useIsPortrait'
