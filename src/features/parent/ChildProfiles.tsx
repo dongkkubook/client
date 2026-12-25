@@ -13,6 +13,7 @@ export interface ChildProfile {
 }
 type Fields = Pick<ChildProfile, 'nickname' | 'age'>
 export interface ProfileClient {
+  list(signal: AbortSignal): Promise<readonly ChildProfile[]>
   create(input: Fields & { id: string }, signal: AbortSignal): Promise<ChildProfile>
   update(id: string, input: Fields, signal: AbortSignal): Promise<ChildProfile>
   remove(id: string, signal: AbortSignal): Promise<void>
@@ -27,6 +28,16 @@ interface Props {
   onExitToKidMode: () => void
   onSkipLater: () => void
   onDeleted: (id: string) => void
+}
+
+function createProfileId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  // HTTP로 접속한 태블릿에서는 randomUUID가 제공되지 않을 수 있다.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
 type Editor = { child?: ChildProfile; first?: boolean; deleting?: boolean }
@@ -56,8 +67,24 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
     onSelectChild(profile)
   }
 
-  async function submit(fields?: Fields) {
+  async function register(fields: Fields, current: readonly ChildProfile[], signal: AbortSignal) {
+    if (!createId.current) {
+      createId.current = createProfileId()
+      return client.create({ ...fields, id: createId.current }, signal)
+    }
+    const id = createId.current
+    const saved = current.find(p => p.id === id) ?? await client.create({ ...fields, id }, signal)
+    signal.throwIfAborted()
+    // 조회 직후 첫 요청이 완료되면 같은 ID의 등록 응답에도 이전 값이 올 수 있다.
+    if (saved.nickname !== fields.nickname || saved.age !== fields.age) {
+      return client.update(id, fields, signal)
+    }
+    return saved
+  }
+
+  async function submit(fields?: Fields, leave?: () => void) {
     if (!editor || request.current) return
+    if (leave && !createId.current) return leave()
     const { child, deleting, first } = editor
     const controller = new AbortController()
     const { signal } = controller
@@ -65,6 +92,14 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
     setPending(true)
     setFailed(false)
     try {
+      // 등록 결과가 불확실하면 재시도와 화면 이탈 모두 목록 확인이 먼저다.
+      const current = createId.current ? await client.list(signal) : profiles
+      if (signal.aborted) return
+      if (leave) {
+        onProfilesChange(current)
+        leave()
+        return
+      }
       if (child && deleting) {
         await client.remove(child.id, signal)
         if (signal.aborted) return
@@ -74,9 +109,11 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
       } else if (fields) {
         const saved = child
           ? await client.update(child.id, fields, signal)
-          : await client.create({ ...fields, id: createId.current ??= crypto.randomUUID() }, signal)
+          : await register(fields, current, signal)
         if (signal.aborted) return
-        onProfilesChange(child ? profiles.map(p => p.id === child.id ? saved : p) : [...profiles, saved])
+        onProfilesChange(current.some(p => p.id === saved.id)
+          ? current.map(p => p.id === saved.id ? saved : p)
+          : [...current, saved])
         if (saved.id === activeId) useSession.setState({ profile: saved })
         if (first) select(saved)
       }
@@ -100,7 +137,8 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
 
   return <PaperShell>
     {editor ? <ProfileEditor {...editor} pending={pending} failed={failed}
-      onBack={editor.first ? onExitToKidMode : () => changeEditor(null)} onSkip={onSkipLater}
+      onBack={() => submit(undefined, editor.first ? onExitToKidMode : () => changeEditor(null))}
+      onSkip={() => submit(undefined, onSkipLater)}
       onDeletePrompt={deleting => changeEditor({ ...editor, deleting })} onSubmit={submit} />
       : <ProfileList profiles={profiles} onSelect={select} onEdit={child => changeEditor({ child })}
           onExit={onExitToKidMode} />}

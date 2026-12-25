@@ -73,7 +73,8 @@ export function ProfileEditor({ child, first, deleting, pending, failed, onBack,
   const unchanged = child && nickname === child.nickname && age === child.age
   const blocked = !nickname || !age || composing || unchanged || pending || deleting
   const validation = !nickname ? '애칭을 입력해 주세요.' : !age ? '나이를 선택해 주세요.' : ''
-  const error = (touched && !composing && validation) || (failed && !deleting && '저장하지 못했어요.')
+  const failure = child ? '저장하지 못했어요.' : '등록 여부를 확인할 수 없어요. 다시 시도해 주세요.'
+  const error = (touched && !composing && validation) || (failed && !deleting && failure)
   return <>
     <div aria-hidden={deleting} inert={deleting} className="size-full">
       <ParentLoginPanel screen="W-20" illustration={<div className="absolute left-[86px] top-[232px]">

@@ -21,6 +21,7 @@ afterEach(() => {
 
 function setup(first = false) {
   const client = {
+    list: vi.fn<ProfileClient['list']>().mockResolvedValue([]),
     create: vi.fn<ProfileClient['create']>(),
     update: vi.fn<ProfileClient['update']>(),
     remove: vi.fn<ProfileClient['remove']>(),
@@ -37,16 +38,18 @@ function click(label: string) {
   return act(async () => button.click())
 }
 
+function fill(value: string) {
+  const input = node.querySelector('input')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
 test('공백, 나이 누락, 한글 조합과 중복 제출을 차단하고 같은 ID로 재시도한다', async () => {
   const { client, onSelectChild } = setup(true)
   const input = node.querySelector('input')!
   const submit = node.querySelector<HTMLButtonElement>('[type=submit]')!
-  function fill(value: string) {
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-  }
   fill(' 토끼 ')
   expect(submit.disabled).toBe(true)
   await click('5세')
@@ -92,4 +95,72 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
   expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice' })
+})
+
+async function loseResponse(first = true) {
+  const props = setup(first)
+  if (!first) await click('+아이 추가새 프로필 만들기')
+  props.client.create.mockRejectedValueOnce(new Error('응답 유실'))
+  fill('별')
+  await click('5세')
+  await click(first ? '저장하고 시작하기' : '저장하기')
+  const saved = { ...child, ...props.client.create.mock.calls[0][0] }
+  props.client.list.mockResolvedValue([...props.profiles, saved])
+  return { ...props, saved }
+}
+
+test('등록 응답 유실 뒤 바뀐 입력은 기존 ID에 수정한다', async () => {
+  const { client, saved, onProfilesChange } = await loseResponse()
+  fill('달')
+  await click('7세')
+  const edited = { ...saved, nickname: '달', age: 7 as const }
+  client.update.mockResolvedValue(edited)
+  await click('다시 시도')
+  expect(client.create).toHaveBeenCalledTimes(1)
+  expect(client.update).toHaveBeenCalledWith(saved.id, { nickname: '달', age: 7 }, expect.anything())
+  expect(onProfilesChange).toHaveBeenCalledWith([edited])
+})
+
+test('조회 직후 이전 등록이 완료돼도 수정한 애칭을 버리지 않는다', async () => {
+  const { client, saved, onSelectChild } = await loseResponse()
+  client.list.mockResolvedValue([])
+  client.create.mockResolvedValue(saved)
+  fill('달')
+  client.update.mockResolvedValue({ ...saved, nickname: '달' })
+  await click('다시 시도')
+  expect(client.create.mock.calls[1][0].id).toBe(saved.id)
+  expect(onSelectChild).toHaveBeenCalledWith({ ...saved, nickname: '달' })
+})
+
+test('재조회 실패 시 입력을 유지하고 재조회 성공 시 중복 저장하지 않는다', async () => {
+  const { client, saved, onSelectChild } = await loseResponse()
+  client.list.mockRejectedValueOnce(new Error())
+  await click('다시 시도')
+  expect(node.querySelector('input')!.value).toBe('별')
+  await click('다시 시도')
+  expect(client.create).toHaveBeenCalledTimes(1)
+  expect(client.update).not.toHaveBeenCalled()
+  expect(onSelectChild).toHaveBeenCalledWith(saved)
+})
+
+test('응답 유실 후 돌아가기 전에 등록된 아이를 목록에 반영한다', async () => {
+  const { saved, onProfilesChange } = await loseResponse(false)
+  await click('‹ 돌아가기')
+  expect(onProfilesChange).toHaveBeenCalledWith([child, saved])
+  expect(node.querySelector('input')).toBeNull()
+})
+
+test('나중에 하기 전 조회가 실패하면 입력을 유지한다', async () => {
+  const { client, onSkipLater } = await loseResponse()
+  client.list.mockRejectedValueOnce(new Error())
+  await click('나중에 하기')
+  expect(onSkipLater).not.toHaveBeenCalled()
+  await click('나중에 하기')
+  expect(onSkipLater).toHaveBeenCalledTimes(1)
+})
+
+test('randomUUID가 없는 환경에서도 UUID v4로 등록한다', async () => {
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+  const { saved } = await loseResponse()
+  expect(saved.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
 })
