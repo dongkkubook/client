@@ -22,8 +22,15 @@ export function PaperRotateGuide({ friend }: { friend?: PaperFriend }) {
       <div className="absolute inset-0 flex flex-col items-center pb-[56px] pt-[26px]">
         <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
         <div role="img" aria-label="태블릿을 가로로 돌리는 안내 그림" className="relative h-[804px] w-full shrink-0">
-          <img alt="" className="absolute left-[84px] top-[45.5px] h-[263px] w-[676px] max-w-none" src={paperAsset('rotate-arrow.webp')} />
+          <img alt="" className="absolute left-[84px] top-[45.5px] h-[263px] w-[676px] max-w-none" src={paperAsset('rotate-arrow-blank.webp')} />
           <div className="rotate-guide-tablet absolute inset-0">
+            {/* 빈 화살표 위에 노란 화살표를 얹고, 화살표를 따라가는 굵은 선으로 꼬리부터 드러낸다 */}
+            <svg className="absolute left-[84px] top-[45.5px]" width="676" height="252">
+              <mask id="rotate-guide-fill" maskUnits="userSpaceOnUse" x="0" y="0" width="676" height="252">
+                <path className="rotate-guide-fill" pathLength="100" d="M20.9 215.8A372 372 0 0 1 661.3 243.7" fill="none" stroke="#fff" strokeWidth="130" />
+              </mask>
+              <image href={paperAsset('rotate-arrow.webp')} width="676" height="252" mask="url(#rotate-guide-fill)" />
+            </svg>
             {TABLET.map(([file, top]) => <img key={top} alt="" style={{ top }} src={paperAsset(file)} />)}
           </div>
         </div>
