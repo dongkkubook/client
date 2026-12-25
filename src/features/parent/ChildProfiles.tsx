@@ -1,7 +1,8 @@
+import { profileRequest } from './profileRequest'
 import { createId as createProfileId } from './createId'
 import { useEffect, useRef, useState } from 'react'
 import { PaperShell } from '../../components/paper'
-import { useSession } from '../../stores/session'
+import { setPendingSafety, useSession, type SafetyLevel } from '../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
 
 /** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
@@ -10,7 +11,7 @@ export interface ChildProfile {
   readonly nickname: string
   readonly age: 5 | 6 | 7
   readonly avatar?: 'rabbit' | 'dino'
-  readonly filterLevel: 'respect_imagination' | 'balanced_protection' | 'active_protection'
+  readonly filterLevel: SafetyLevel
 }
 type Fields = Pick<ChildProfile, 'nickname' | 'age'>
 export interface ProfileClient {
@@ -18,24 +19,6 @@ export interface ProfileClient {
   create(input: Fields & { id: string }, signal: AbortSignal): Promise<ChildProfile>
   update(id: string, input: Fields, signal: AbortSignal): Promise<ChildProfile>
   remove(id: string, signal: AbortSignal): Promise<void>
-}
-
-const LIST_TIMEOUT_MS = 9000
-
-async function refreshProfiles(client: ProfileClient, signal: AbortSignal) {
-  const timeout = new AbortController()
-  const timer = setTimeout(() => timeout.abort(), LIST_TIMEOUT_MS)
-  const lookup = AbortSignal.any([signal, timeout.signal])
-  try {
-    return await Promise.race([
-      client.list(lookup),
-      new Promise<never>((_, reject) => lookup.addEventListener('abort', () => reject(lookup.reason), { once: true })),
-    ])
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 interface Props {
@@ -105,7 +88,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
     setFailed(false)
     try {
       // 등록 결과가 불확실하면 재시도와 화면 이탈 모두 목록 확인이 먼저다.
-      const current = uncertain ? await refreshProfiles(client, signal) : profiles
+      const current = uncertain ? await profileRequest(signal, s => client.list(s)).catch(() => null) : profiles
       if (signal.aborted) return
       if (!current) return leave ? leave() : setFailed(true)
       if (leave) {
@@ -118,6 +101,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
         await client.remove(child.id, signal)
         if (signal.aborted) return
         if (child.id === activeId) useSession.setState({ profile: null, safetyMode: null })
+        setPendingSafety(child.id, null)
         onDeleted(child.id)
         onProfilesChange(profiles.filter(p => p.id !== child.id))
       } else if (fields) {

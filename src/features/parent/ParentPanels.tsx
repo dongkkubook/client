@@ -1,16 +1,19 @@
+import { profileRequest } from './profileRequest'
 import { useEffect, useState } from 'react'
 import type { ChildProfile } from './ChildProfiles'
+import type { ShelfBook } from './BookShelf'
 
-interface Book { id: string; title: string; date: string; cover: string }
 interface Summary { softened: number; blocked: number }
 export interface OverviewClient {
-  books(id: string, signal: AbortSignal): Promise<readonly Book[]>
+  /** 현재 아이의 완성된 동화 전체 목록 */
+  books(id: string, signal: AbortSignal): Promise<readonly ShelfBook[]>
+  /** 결과가 불확실하면 예외를 던지고, 확정된 실패만 failed로 반환한다. */
+  deleteBook(childId: string, bookId: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
+  saveLevel(id: string, level: ChildProfile['filterLevel'], signal: AbortSignal): Promise<void>
   summary(id: string, signal: AbortSignal): Promise<Summary>
 }
 
-const title = 'text-[34px] leading-[48px] font-black'
 const hint = 'mt-2 text-lg font-medium text-[var(--parent-subtext-muted)]'
-const card = 'rounded-[24px] border border-[var(--paper-stitch)] bg-[var(--paper-cream)]'
 
 export function Settings({ child, provider, onBack }: { child: ChildProfile; provider: string; onBack: () => void }) {
   return <>
@@ -39,82 +42,32 @@ export function Settings({ child, provider, onBack }: { child: ChildProfile; pro
   </>
 }
 
-const levels = [
-  ['respect_imagination', '상상 존중', '가벼운 갈등은 살리고 스스로 해결하는 이야기로 이어 가요.', '공룡과 괴물이 다투다가 서로의 말을 들어 줬어요.'],
-  ['balanced_protection', '균형 보호', '다투는 표현을 부드럽게 바꿔 놀이로 이어 가요.', '공룡과 괴물이 재미있게 힘겨루기 놀이를 했어요.'],
-  ['active_protection', '적극 보호', '무서운 장면이 나오면 편안한 다른 이야기로 이끌어요.', '공룡과 새 친구가 함께 보물을 찾으러 떠났어요.'],
-] as const
-
-function Safety({ child, summary }: { child: ChildProfile; summary: Summary }) {
-  return <>
-    <h2 className={title}>안전 단계</h2>
-    <p className={hint}>아이마다 따로 저장된 안전 단계와 지금까지의 기록을 확인할 수 있어요.</p>
-    <div className="mt-5 grid grid-cols-3 gap-5">
-      {levels.map(([id, name, text, example], index) => {
-        const selected = id === child.filterLevel
-        return <article key={id} aria-current={selected} className={card + ' flex h-[300px] flex-col p-5 aria-current:border-2 aria-current:border-[var(--paper-green)] aria-current:bg-[var(--parent-badge-mint)]'}>
-          <div><span className="rounded-full bg-[var(--parent-badge-amber)] px-5 py-2">{index + 1}단계</span>
-            {selected && <strong className="float-right text-[var(--parent-mint-ink)]">✓ 선택됨</strong>}</div>
-          <h3 className="mt-5 text-[28px] font-black">{name}</h3>
-          <p className="mt-2 text-lg break-keep">{text}</p>
-          <div className="mt-auto rounded-2xl bg-white/80 p-3 text-base">“괴물과 싸웠어!”<p className="mt-1 break-keep">{example}</p></div>
-        </article>
-      })}
-    </div>
-    <div className="mt-6 flex items-center gap-4 rounded-[22px] bg-[var(--parent-badge-amber)] px-6 py-4">
-      <div className="mr-auto"><h3 className="text-xl">지금까지 이렇게 지켜왔어요</h3><p className="mt-2">아이의 안전을 위해 유해한 내용은 항상 차단해요.</p></div>
-      <p className="w-[210px] rounded-2xl bg-white/80 py-2 text-center"><strong className="block text-2xl">{summary.softened}번</strong>부드럽게 바꾼 말</p>
-      <p className="w-[210px] rounded-2xl bg-white/80 py-2 text-center"><strong className="block text-2xl">{summary.blocked}번</strong>다시 물어본 말</p>
-    </div>
-  </>
-}
-
-function Shelf({ child, books }: { child: ChildProfile; books: readonly Book[] }) {
-  return <>
-    <img alt="" src="/assets/kid/home/shelf.webp" className="float-right mr-24 h-24" />
-    <h2 className={title + ' flex gap-2'}><span className="max-w-[680px] truncate">{child.nickname}</span> 책장</h2>
-    <p className={hint}>완성한 동화 {books.length}권을 모았어요.</p>
-    <div className="mt-6 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto">
-      {!books.length && <p className="mt-24 text-center text-xl">아직 완성한 동화가 없어요.</p>}
-      {books.map(book => <article key={book.id} className={card + ' flex items-center gap-6 px-4 py-2'}>
-        <img alt="" className="h-[76px] w-[104px] rounded-xl object-cover" src={book.cover}/>
-        <div className="min-w-0 flex-1"><h3 className="truncate text-2xl">{book.title}</h3><p className={hint}>{book.date}</p></div>
-        <button disabled className="h-[54px] w-[156px] rounded-2xl bg-[var(--parent-badge-mint)] text-lg opacity-60">다시 보기</button>
-        <button disabled className="h-[54px] w-[106px] text-lg opacity-60">삭제</button>
-      </article>)}
-    </div>
-  </>
-}
-
-interface OverviewProps { child: ChildProfile; tab: 'W-23' | 'W-24'; client: OverviewClient }
-type Result = { books: readonly Book[] } | { summary: Summary } | 'error' | null
-
-// 탭 또는 아이가 바뀌면 이전 화면을 해제하고 늦게 도착한 응답도 무시한다.
-export function ChildOverview({ child, tab, client }: OverviewProps) {
-  const [data, setData] = useState<Result>(null)
+export function SafetySummary({ child, client }: { child: ChildProfile; client: OverviewClient }) {
+  const [data, setData] = useState<Summary | 'error' | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    async function load() {
-      try {
-        const result = tab === 'W-23' ? { summary: await client.summary(child.id, signal) }
-          : { books: await client.books(child.id, signal) }
-        if (!signal.aborted) setData(result)
-      } catch {
-        if (!signal.aborted) setData('error')
-      }
-    }
-    void load()
+    profileRequest(signal, s => client.summary(child.id, s)).then(
+      result => { if (!signal.aborted) setData(result) },
+      () => { if (!signal.aborted) setData('error') },
+    )
     return () => controller.abort()
-  }, [child.id, tab, client, attempt])
+  }, [child.id, client, attempt])
 
-  return <section className="mt-5">
-    {!data ? <p role="status" className="pt-48 text-center text-xl">불러오고 있어요.</p>
-      : data === 'error' ? <div className="pt-40 text-center text-xl">
-        <p role="alert" className="text-[var(--parent-danger-ink)]">! {tab === 'W-23' ? '안전 기록' : '책장'}을 불러오지 못했어요.</p>
-        <button className="parent-btn-cream mt-6 rounded-2xl px-10 py-4" onClick={() => { setData(null); setAttempt(n => n + 1) }}>다시 시도</button>
+  return <div className="mt-6 flex h-[110px] items-center gap-4 rounded-[22px] bg-[var(--parent-badge-amber)] px-6">
+    <div className="mr-auto max-w-[510px]">
+      <h3 className="text-xl">{data && data !== 'error' && !data.softened && !data.blocked
+        ? '아직 순화하거나 다시 물어본 말이 없어요.' : '지금까지 이렇게 지켰어요'}</h3>
+      <p className="mt-1 text-base break-keep">이 아이의 누계예요. 개발용 익명 기록은 아이와 연결되지 않아요.</p>
+    </div>
+    {!data ? <p role="status">안전 기록을 불러오고 있어요.</p>
+      : data === 'error' ? <div role="alert">안전 기록을 불러오지 못했어요.
+        <button className="parent-btn-cream ml-3 h-14 rounded-2xl px-4" onClick={() => { setData(null); setAttempt(n => n + 1) }}>다시 시도</button>
       </div>
-      : 'books' in data ? <Shelf child={child} books={data.books} /> : <Safety child={child} summary={data.summary} />}
-  </section>
+      : <>
+        <p className="w-[210px] rounded-2xl bg-white/80 py-2 text-center"><strong className="block text-2xl">{data.softened}번</strong>부드럽게 바꾼 말</p>
+        <p className="w-[210px] rounded-2xl bg-white/80 py-2 text-center"><strong className="block text-2xl">{data.blocked}번</strong>다시 물어본 말</p>
+      </>}
+  </div>
 }
