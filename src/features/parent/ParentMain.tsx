@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
 import { PaperPanel, PaperShell } from '../../components/paper'
 import { useSession } from '../../stores/session'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
 import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
-import { ChildOverview, Settings, type OverviewClient } from './ParentPanels'
+import { BookShelf, type ReaderProps } from './BookShelf'
+import { Settings, type OverviewClient } from './ParentPanels'
+import { SafetySettings } from './SafetySettings'
 import { VoiceManagement } from './VoiceManagement'
 import type { VoiceClient, VoiceLibrary } from './voice'
 
@@ -15,6 +17,8 @@ interface Props {
   profiles: readonly ChildProfile[]
   client: ProfileClient
   overview: OverviewClient
+  BookReader: ComponentType<ReaderProps>
+  onBookDeleted: (childId: string, bookId: string) => void
   provider: string
   initialLibrary?: VoiceLibrary
   voiceClient: VoiceClient
@@ -25,9 +29,13 @@ interface Props {
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
-export function ParentMain({ profiles, client, overview, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+export function ParentMain({ profiles, client, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode }: Props) {
+  const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
+  const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
   const [library, setLibrary] = useState<VoiceLibrary | null>(initialLibrary ?? null)
+  // 탭 이탈로 요청이 중단돼도 같은 아이의 저장 결과를 먼저 확인한다.
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlyMap<string, ChildProfile['filterLevel']>>(new Map())
   const [recording, setRecording] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
@@ -49,6 +57,10 @@ export function ParentMain({ profiles, client, overview, provider, voiceClient, 
     return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
       onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
+  }
+
+  if (reading && active.id === reading.childId) {
+    return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
   return <PaperShell>
@@ -81,7 +93,27 @@ export function ParentMain({ profiles, client, overview, provider, voiceClient, 
           </nav>
           {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
-            <ChildOverview key={active.id + tab} child={active} tab={tab} client={overview} />}
+            tab === 'W-23' ? <SafetySettings key={active.id} child={active} overview={overview} client={client}
+              unconfirmed={unconfirmed.get(active.id)}
+              onSaving={level => setUnconfirmed(previous => new Map(previous).set(active.id, level))}
+              onConfirmed={filterLevel => {
+                setUnconfirmed(previous => {
+                  const next = new Map(previous)
+                  next.delete(active.id)
+                  return next
+                })
+                if (filterLevel === active.filterLevel) return
+                const updated = { ...active, filterLevel }
+                onProfilesChange(profiles.map(p => p.id === active.id ? updated : p))
+                useSession.setState({ profile: updated, safetyMode: filterLevel })
+              }} /> :
+            <BookShelf key={active.id} child={active} client={overview}
+              onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
+              isRemoved={id => removedBooks.has(id)}
+              onRemoved={id => {
+                setRemovedBooks(previous => new Set(previous).add(id))
+                onBookDeleted(active.id, id)
+              }} />}
         </>}
       </PaperPanel>
     </div>

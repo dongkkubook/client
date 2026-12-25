@@ -1,9 +1,10 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useSession } from '../../stores/session'
 import type { ChildProfile } from './ChildProfiles'
 import { ParentMain } from './ParentMain'
+import type { ReaderProps } from './BookShelf'
 import type { OverviewClient } from './ParentPanels'
 
 const a: ChildProfile = { id: 'a', nickname: '별', age: 5, filterLevel: 'active_protection' }
@@ -25,6 +26,8 @@ afterEach(() => {
 
 async function setup(profiles = [a, b], lookup: 'ready' | 'pending' | 'failed' | 'books' = 'ready') {
   const overview = {
+    saveLevel: vi.fn<OverviewClient['saveLevel']>().mockResolvedValue(undefined),
+    deleteBook: vi.fn<OverviewClient['deleteBook']>().mockResolvedValue('deleted'),
     books: vi.fn<OverviewClient['books']>().mockResolvedValue([]),
     summary: vi.fn<OverviewClient['summary']>().mockResolvedValue({ softened: 2, blocked: 1 }),
   }
@@ -35,11 +38,19 @@ async function setup(profiles = [a, b], lookup: 'ready' | 'pending' | 'failed' |
   if (lookup === 'pending') voiceClient.read.mockImplementation(() => new Promise(() => {}))
   const exit = vi.fn()
   const client = { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }
-  await act(async () => root.render(<ParentMain profiles={profiles} provider="카카오"
+  const removed = vi.fn()
+  function Reader({ book, childId, from, onClose }: ReaderProps) {
+    return <button onClick={onClose}>{from}/{childId}/{book.id} 닫기</button>
+  }
+  function Host() {
+    const [current, setCurrent] = useState<readonly ChildProfile[]>(profiles)
+    return <ParentMain profiles={current} BookReader={Reader} onBookDeleted={removed} provider="카카오"
     initialTab={lookup === 'books' ? 'W-24' : 'W-21'}
     initialLibrary={lookup === 'ready' ? initialLibrary : undefined} voiceClient={voiceClient}
-    client={client} overview={overview} onProfilesChange={vi.fn()} onDeleted={vi.fn()} onExitToKidMode={exit} />))
-  return { overview, exit }
+    client={client} overview={overview} onProfilesChange={setCurrent} onDeleted={vi.fn()} onExitToKidMode={exit} />
+  }
+  await act(async () => root.render(<Host />))
+  return { overview, exit, client, removed }
 }
 
 function click(label: string) {
@@ -113,4 +124,176 @@ test.each(['pending', 'failed', 'books'] as const)('목록 미확인(%s) 상태�
   await click('아이 모드로')
   expect(exit).toHaveBeenCalledExactlyOnceWith(a, 'v1')
   expect(useSession.getState().voiceId).toBe('v1')
+})
+
+function radio(name: string) {
+  return node.querySelector<HTMLInputElement>('input[aria-label="' + name + '"]')!
+}
+
+test('세 단계를 저장하고 탭과 아이 모드에 마지막 확정값을 전달한다', async () => {
+  const { overview, exit } = await setup()
+  await click('안전 설정')
+  expect(radio('적극 보호').checked).toBe(true)
+  for (const name of ['균형 보호', '적극 보호', '상상 존중']) {
+    await act(async () => radio(name).click())
+    expect(radio(name).checked).toBe(true)
+  }
+  expect(overview.saveLevel).toHaveBeenCalledTimes(3)
+  expect(overview.saveLevel).toHaveBeenLastCalledWith('a', 'respect_imagination', expect.anything())
+  expect(node.textContent).toContain('안전 단계를 바꿨어요')
+  await click('책장')
+  await click('안전 설정')
+  expect(radio('상상 존중').checked).toBe(true)
+  await click('아이 모드로')
+  expect(exit).toHaveBeenCalledWith({ ...a, filterLevel: 'respect_imagination' }, 'v1')
+  expect(useSession.getState().safetyMode).toBe('respect_imagination')
+})
+
+test('저장 실패하면 직전 단계를 복원하고 같은 단계로 재시도한다', async () => {
+  const { overview, client } = await setup()
+  overview.saveLevel.mockRejectedValueOnce(Error())
+  client.list.mockResolvedValue([a, b])
+  await click('안전 설정')
+  await act(async () => radio('균형 보호').click())
+  expect(radio('적극 보호').checked).toBe(true)
+  expect(node.textContent).toContain('안전 단계를 바꾸지 못했어요')
+  await click('안전 단계 저장 다시 시도')
+  expect(radio('균형 보호').checked).toBe(true)
+  expect(overview.saveLevel).toHaveBeenCalledTimes(2)
+})
+
+test('응답 유실 후 재조회까지 실패하면 확인만 재시도하고 중복 저장하지 않는다', async () => {
+  const { overview, client } = await setup()
+  overview.saveLevel.mockRejectedValueOnce(Error())
+  client.list.mockRejectedValueOnce(Error()).mockResolvedValue([{ ...a, filterLevel: 'balanced_protection' }])
+  await click('안전 설정')
+  await act(async () => radio('균형 보호').click())
+  expect(node.textContent).toContain('저장 여부를 확인하지 못했어요')
+  await click('저장 여부 다시 확인')
+  expect(overview.saveLevel).toHaveBeenCalledOnce()
+  expect(radio('균형 보호').checked).toBe(true)
+})
+
+test('요약 실패 중에도 단계 변경이 가능하고 요약만 다시 조회해 0건을 표시한다', async () => {
+  const { overview } = await setup()
+  overview.summary.mockRejectedValueOnce(Error()).mockResolvedValue({ softened: 0, blocked: 0 })
+  await click('안전 설정')
+  expect(node.textContent).toContain('안전 기록을 불러오지 못했어요')
+  await act(async () => radio('상상 존중').click())
+  await click('다시 시도')
+  expect(node.textContent).toContain('아직 순화하거나 다시 물어본 말이 없어요')
+  expect(radio('상상 존중').checked).toBe(true)
+  expect(overview.saveLevel).toHaveBeenCalledOnce()
+})
+
+test('저장 중 연타를 막고 자녀를 바꾸면 이전 응답을 무시한다', async () => {
+  const { overview } = await setup()
+  let finish!: () => void
+  overview.saveLevel.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  await click('안전 설정')
+  await act(async () => { radio('상상 존중').click(); radio('균형 보호').click() })
+  expect(overview.saveLevel).toHaveBeenCalledOnce()
+  expect(node.textContent).toContain('저장하고 있어요')
+  await click('아이 전환, 별 5세')
+  await click('달 프로필 열기')
+  expect(overview.saveLevel.mock.calls[0][2].aborted).toBe(true)
+  await act(async () => finish())
+  expect(radio('균형 보호').checked).toBe(true)
+  expect(useSession.getState().profile).toEqual(b)
+  expect(node.textContent).not.toContain('바꿨어요')
+})
+
+test('저장 중 탭을 나갔다가 돌아오면 다시 보내기 전에 저장 결과를 확인한다', async () => {
+  const { overview, client } = await setup()
+  overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
+  client.list.mockResolvedValue([{ ...a, filterLevel: 'respect_imagination' }, b])
+  await click('안전 설정')
+  await act(async () => radio('상상 존중').click())
+  await click('책장')
+  await click('안전 설정')
+  expect(radio('균형 보호').matches(':disabled')).toBe(true)
+  await click('저장 여부 다시 확인')
+  expect(radio('상상 존중').checked).toBe(true)
+  expect(overview.saveLevel).toHaveBeenCalledOnce()
+})
+
+test('응답 없는 저장은 제한 시간 뒤 조회하고 미반영이면 선택을 복원한다', async () => {
+  vi.useFakeTimers()
+  try {
+    const { overview, client } = await setup()
+    overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
+    client.list.mockResolvedValue([a, b])
+    await click('안전 설정')
+    await act(async () => radio('균형 보호').click())
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(overview.saveLevel.mock.calls[0][2].aborted).toBe(true)
+    expect(client.list).toHaveBeenCalledOnce()
+    expect(radio('적극 보호').checked).toBe(true)
+    expect(radio('상상 존중').matches(':disabled')).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+const whale = { id: 'whale', title: '파란 고래', cover: null, date: '2026.12.20', voiceId: null }
+const pig = { ...whale, id: 'pig', title: '아기 돼지' }
+
+test('부모 책장에서 연 책에는 삭제가 없고 닫으면 같은 아이의 책장으로 돌아온다', async () => {
+  const { overview } = await setup()
+  overview.books.mockResolvedValue([whale, pig])
+  await click('책장')
+  await click('다시 보기')
+  expect(node.textContent).not.toContain('삭제')
+  await click('W-24/a/whale 닫기')
+  expect(node.textContent).toContain('파란 고래')
+  expect(overview.books).toHaveBeenLastCalledWith('a', expect.anything())
+})
+
+test('한 권 삭제 취소와 실패는 목록을 보존하고 재시도 성공 후 이전 응답으로 복원하지 않는다', async () => {
+  const { overview, removed } = await setup()
+  overview.books.mockResolvedValue([whale, pig])
+  overview.deleteBook.mockResolvedValueOnce('failed')
+  await click('책장')
+  await click('삭제')
+  expect(node.querySelector('[role=dialog]')?.textContent).toContain('파란 고래')
+  await click('취소')
+  expect(overview.deleteBook).not.toHaveBeenCalled()
+  await click('삭제')
+  await click('동화책 삭제')
+  expect(node.textContent).toContain('파란 고래')
+  expect(removed).not.toHaveBeenCalled()
+  await click('다시 시도')
+  await click('동화책 삭제')
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  await click('안전 설정')
+  await click('책장')
+  expect(node.textContent).not.toContain('파란 고래')
+  expect(node.textContent).toContain('아기 돼지')
+})
+
+test('삭제 응답과 재조회가 끊기면 다시 확인만 하고 마지막 책 삭제 결과를 반영한다', async () => {
+  const { overview, removed } = await setup()
+  overview.books.mockResolvedValueOnce([whale]).mockRejectedValueOnce(Error()).mockResolvedValue([])
+  overview.deleteBook.mockRejectedValueOnce(Error())
+  await click('책장')
+  await click('삭제')
+  const confirm = node.querySelectorAll<HTMLButtonElement>('[role=dialog] button')[1]
+  await act(async () => { confirm.click(); confirm.click() })
+  expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
+  await click('다시 확인')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  expect(node.textContent).toContain('아직 완성한 동화가 없어요')
+})
+
+test('자녀 전환 후 이전 아이의 책장 응답은 무시한다', async () => {
+  const { overview } = await setup()
+  let finish!: (books: typeof whale[]) => void
+  overview.books.mockImplementationOnce(() => new Promise(resolve => { finish = resolve })).mockResolvedValue([pig])
+  await click('책장')
+  await click('아이 전환, 별 5세')
+  await click('달 프로필 열기')
+  await act(async () => finish([whale]))
+  expect(node.textContent).toContain('아기 돼지')
+  expect(node.textContent).not.toContain('파란 고래')
 })
