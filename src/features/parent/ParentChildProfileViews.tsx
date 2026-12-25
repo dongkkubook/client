@@ -1,16 +1,16 @@
 import type { FormEvent, ReactNode } from 'react'
 import { PaperSurface, StageBackdrop } from './ParentSurface'
-import { AGE_GROUP_LABEL, MAX_NICKNAME_LENGTH, profileAsset, type ChildAgeGroup, type ChildAvatarId, type ChildProfile } from './childProfileModel'
+import { AGE_GROUP_LABEL, MAX_NICKNAME_LENGTH, countNicknameChars, profileAsset, type ChildAgeGroup, type ChildAvatarId, type ChildProfile } from './childProfileModel'
 
 const LOGO_LAYERS = [
   ['book-logo-ribbon.svg', 'inset-[49.73%_3.75%_8.63%_3.75%]', 'inset-[-6.45%_-2.86%_-13.62%_-2.47%]'],
   ['book-logo-lettering.svg', 'inset-[7.43%_8.01%_28.95%_8.17%]', 'inset-[-4.69%_-3.36%_-9.38%_-2.94%]'],
   ['book-logo-crayon-and-book.svg', 'inset-[59.04%_30.18%_19.94%_38.84%]', 'inset-[-9.94%_-7.39%_-24.15%_-6.25%]'],
 ] as const
-const AGE_OPTIONS: readonly ChildAgeGroup[] = ['5', '6-7']
+const AGE_OPTIONS: readonly ChildAgeGroup[] = ['5', '6', '7']
 const BTN = 'absolute flex cursor-pointer disabled:cursor-not-allowed items-center justify-center rounded-[18px] tracking-[-0.013em]'
-const BTN_CREAM = `${BTN} border-[1.5px] border-solid border-[var(--kids-stitch-brown)] bg-[var(--kids-paper-cream)] text-[var(--kids-ink-espresso)]`
-const BTN_GREEN = `${BTN} border-[1.5px] border-solid border-[#327335] bg-[var(--kids-leaf-green)] text-white`
+const BTN_CREAM = `parent-btn-cream ${BTN}`
+const BTN_GREEN = `parent-btn-green ${BTN}`
 
 function PaperProfileFrame({ x, y, w, h, children }: { x: number; y: number; w: number; h: number; children: ReactNode }) {
   return (
@@ -29,7 +29,7 @@ function ChildAvatar({ avatar, sizeClass }: { avatar: ChildAvatarId; sizeClass: 
   return (
     <div className={`relative overflow-clip rounded-full ${isRabbit ? 'bg-[#fff0be]' : 'bg-[#e6f3d8]'} ${sizeClass}`}>
       <div className={`absolute ${isRabbit ? 'left-0 top-[8%] h-[142%] w-full' : 'left-[5%] top-[2%] h-[106%] w-[90%]'}`}>
-        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src={isRabbit ? '/assets/parent/book-rabbit.png' : profileAsset('dinosaur-character.png')} />
+        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src={isRabbit ? '/assets/parent/book-rabbit.png' : profileAsset('dinosaur-character.webp')} />
       </div>
     </div>
   )
@@ -52,19 +52,19 @@ export function ProfileFormView({ nickname, ageGroup, avatar, error, onNicknameC
       </div>
       <form onSubmit={handleFormSubmit} noValidate>
         <button type="button" onClick={onBack} className={`${BTN} left-[448.5px] top-[35.5px] h-[48px] w-[148px] whitespace-pre text-[18px] font-bold leading-[25px] text-[var(--parent-subtext-muted)]`}>{'‹   돌아가기'}</button>
-        <button type="button" {...slot(onSkipLater)} className={`${BTN} left-[811.5px] top-[34.5px] h-[52px] w-[188px] bg-[var(--parent-mint-bg)] text-[18px] font-bold leading-[25px] text-[var(--parent-mint-ink)]`}>나중에 하기</button>
+        <button type="button" {...slot(onSkipLater)} className={`${BTN} left-[811.5px] top-[34.5px] h-[52px] w-[188px] bg-[var(--parent-badge-mint)] text-[18px] font-bold leading-[25px] text-[var(--parent-mint-ink)]`}>나중에 하기</button>
         <h1 className="absolute left-[473.5px] top-[111.5px] m-0 whitespace-nowrap text-[37px] font-black leading-[52px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">자녀 프로필</h1>
         <p className="absolute left-[473.5px] top-[176.5px] m-0 whitespace-nowrap text-[20px] font-medium leading-[28px] tracking-[-0.013em] text-[var(--parent-subtext-muted)]">애칭과 나이대를 골라 주세요. 사진은 선택 사항이에요.</p>
         <label htmlFor="child-nickname" className="absolute left-[473.5px] top-[248.5px] whitespace-nowrap text-[20px] font-bold leading-[28px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">애칭</label>
         <div className={`absolute left-[473.5px] top-[292.5px] h-[68px] w-[526px] rounded-[16px] border-[1.5px] border-solid bg-white ${error ? 'border-[var(--parent-danger-ink)]' : 'border-[var(--kids-stitch-brown)]'}`}>
-          <input id="child-nickname" type="text" value={nickname} maxLength={MAX_NICKNAME_LENGTH} placeholder="예: 도윤이" aria-invalid={error !== null} onChange={(e) => onNicknameChange(e.target.value.slice(0, MAX_NICKNAME_LENGTH))} className="absolute left-[20.5px] top-[15px] h-[34px] w-[395px] border-0 bg-transparent p-0 text-[23px] font-bold leading-[32px] tracking-[-0.013em] text-[var(--kids-ink-espresso)] outline-none placeholder:text-[#b89c76]" />
-          <span aria-live="polite" className="pointer-events-none absolute left-[430.5px] top-[19.5px] whitespace-nowrap text-[17px] font-medium leading-[24px] tracking-[-0.013em] text-[var(--parent-subtext-muted)]">{`${nickname.length} / ${MAX_NICKNAME_LENGTH}`}</span>
+          <input id="child-nickname" type="text" value={nickname} placeholder="예: 도윤이" aria-invalid={error !== null} onChange={(e) => onNicknameChange(e.target.value)} className="absolute left-[20.5px] top-[15px] h-[34px] w-[395px] border-0 bg-transparent p-0 text-[23px] font-bold leading-[32px] tracking-[-0.013em] text-[var(--kids-ink-espresso)] outline-none placeholder:text-[#b89c76]" />
+          <span aria-live="polite" className="pointer-events-none absolute left-[430.5px] top-[19.5px] whitespace-nowrap text-[17px] font-medium leading-[24px] tracking-[-0.013em] text-[var(--parent-subtext-muted)]">{`${countNicknameChars(nickname)} / ${MAX_NICKNAME_LENGTH}`}</span>
         </div>
         {error && <p role="alert" className="absolute left-[473.5px] top-[366px] m-0 whitespace-nowrap text-[15px] font-bold leading-[21px] tracking-[-0.013em] text-[var(--parent-danger-ink)]">{error}</p>}
         <p className="absolute left-[473.5px] top-[396.5px] m-0 whitespace-nowrap text-[20px] font-bold leading-[28px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">나이대</p>
         {AGE_OPTIONS.map((option, idx) => {
           const selected = ageGroup === option
-          return <button key={option} type="button" aria-label={AGE_GROUP_LABEL[option]} aria-pressed={selected} onClick={() => onAgeGroupChange(option)} style={{ left: idx === 0 ? 473.5 : 745.5 }} className={`${selected ? `${BTN} bg-[var(--parent-mint-bg)] text-[var(--parent-mint-ink)]` : BTN_CREAM} top-[439.5px] h-[62px] w-[254px] whitespace-pre text-[21px] font-bold leading-[29px]`}>{selected ? `✓   ${AGE_GROUP_LABEL[option]}` : AGE_GROUP_LABEL[option]}</button>
+          return <button key={option} type="button" aria-label={AGE_GROUP_LABEL[option]} aria-pressed={selected} onClick={() => onAgeGroupChange(option)} style={{ left: 473.5 + idx * 180 }} className={`${selected ? `${BTN} bg-[var(--parent-badge-mint)] text-[var(--parent-mint-ink)]` : BTN_CREAM} top-[439.5px] h-[62px] w-[166px] whitespace-pre text-[21px] font-bold leading-[29px]`}>{selected ? `✓   ${AGE_GROUP_LABEL[option]}` : AGE_GROUP_LABEL[option]}</button>
         })}
         <p className="absolute left-[473.5px] top-[515.5px] m-0 whitespace-nowrap text-[17px] font-medium leading-[24px] tracking-[-0.013em] text-[var(--parent-subtext-muted)]">나이대에 맞춰 동화를 알맞게 만들어요.</p>
         <button type="submit" className={`${BTN_GREEN} left-[473.5px] top-[562.5px] h-[68px] w-[526px] text-[22px] font-bold leading-[31px]`}>저장하고 시작하기</button>
@@ -85,10 +85,10 @@ export function ProfileSelectView({ profiles, selectedChildId = null, onSelect, 
         {profiles.map((profile) => {
           const isSelected = selectedChildId === profile.id
           return (
-            <button key={profile.id} type="button" aria-label={`${profile.nickname} 프로필 열기`} aria-pressed={isSelected} onClick={() => onSelect(profile)} className={`relative block h-[308px] w-[286px] shrink-0 cursor-pointer rounded-[30px] border-2 border-solid bg-[var(--kids-paper-cream)] p-0 ${isSelected ? 'border-[var(--kids-leaf-green)] ring-4 ring-[var(--parent-mint-bg)]' : 'border-[var(--kids-stitch-brown)]'}`}>
+            <button key={profile.id} type="button" aria-label={`${profile.nickname} 프로필 열기`} aria-pressed={isSelected} onClick={() => onSelect(profile)} className={`relative block h-[308px] w-[286px] shrink-0 cursor-pointer rounded-[30px] border-2 border-solid bg-[var(--kids-paper-cream)] p-0 ${isSelected ? 'border-[var(--kids-leaf-green)] ring-4 ring-[var(--parent-badge-mint)]' : 'border-[var(--kids-stitch-brown)]'}`}>
               <div className="absolute left-[72px] top-[25px] size-[138px] overflow-clip rounded-[69px] bg-white"><ChildAvatar avatar={profile.avatar} sizeClass="size-[138px]" /></div>
               <span className="absolute left-[141px] top-[178px] w-[246px] -translate-x-1/2 truncate text-center text-[28px] font-black leading-[39px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">{profile.nickname}</span>
-              <span className={`absolute left-[82px] top-[233px] flex h-[34px] w-[118px] items-center justify-center rounded-[17px] text-[16px] font-bold leading-[22px] tracking-[-0.013em] text-[var(--kids-ink-espresso)] ${profile.ageGroup === '6-7' ? 'bg-[var(--parent-amber-bg)]' : 'bg-[var(--parent-mint-bg)]'}`}>{AGE_GROUP_LABEL[profile.ageGroup]}</span>
+              <span className={`absolute left-[82px] top-[233px] flex h-[34px] w-[118px] items-center justify-center rounded-[17px] text-[16px] font-bold leading-[22px] tracking-[-0.013em] text-[var(--kids-ink-espresso)] ${profile.ageGroup === '5' ? 'bg-[var(--parent-badge-mint)]' : 'bg-[var(--parent-badge-amber)]'}`}>{AGE_GROUP_LABEL[profile.ageGroup]}</span>
             </button>
           )
         })}
@@ -122,7 +122,7 @@ export function ProfileManageView({ profiles, onBack, onAdd, onEdit, onDelete }:
           </div>
         ))}
       </div>
-      <div className="absolute left-[51.5px] top-[590.5px] h-[89px] w-[942px] rounded-[20px] bg-[var(--parent-amber-bg)]">
+      <div className="absolute left-[51.5px] top-[590.5px] h-[89px] w-[942px] rounded-[20px] bg-[var(--parent-badge-amber)]">
         <img alt="" className="pointer-events-none absolute left-[24px] top-[9px] h-[69px] w-[70px] max-w-none object-contain" src={profileAsset('bookshelf-icon.png')} />
         <p className="absolute left-[114px] top-[28px] m-0 whitespace-nowrap text-[20px] font-bold leading-[28px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">프로필을 삭제하면 그 아이의 동화와 학습 기록도 함께 삭제돼요.</p>
       </div>
@@ -140,7 +140,7 @@ export function ProfileDeleteView({ profile, onCancel, onConfirm }: ProfileDelet
         <span className="absolute left-[21.5px] top-[21.5px] flex h-[34px] w-[122px] items-center justify-center rounded-[17px] bg-[var(--parent-danger-bg)] text-[16px] font-bold leading-[22px] tracking-[-0.013em] text-[var(--parent-danger-ink)]">삭제돼요</span>
         <p className="absolute left-[167.5px] top-[23.5px] m-0 whitespace-nowrap text-[19px] font-bold leading-[27px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">선택한 아이의 프로필, 저장한 동화, 학습 기록</p>
         <div aria-hidden className="absolute left-[22.5px] top-[76.5px] h-px w-[728px] bg-[var(--parent-border-soft)]" />
-        <span className="absolute left-[21.5px] top-[99.5px] flex h-[34px] w-[122px] items-center justify-center rounded-[17px] bg-[var(--parent-mint-bg)] text-[16px] font-bold leading-[22px] tracking-[-0.013em] text-[var(--parent-mint-ink)]">유지돼요</span>
+        <span className="absolute left-[21.5px] top-[99.5px] flex h-[34px] w-[122px] items-center justify-center rounded-[17px] bg-[var(--parent-badge-mint)] text-[16px] font-bold leading-[22px] tracking-[-0.013em] text-[var(--parent-mint-ink)]">유지돼요</span>
         <p className="absolute left-[167.5px] top-[101.5px] m-0 whitespace-nowrap text-[19px] font-medium leading-[27px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">보호자 계정과 다른 아이의 기록</p>
       </div>
       <button type="button" onClick={onCancel} className={`${BTN_CREAM} left-[51.5px] top-[506.5px] h-[76px] w-[374px] text-[23px] font-bold leading-[32px]`}>취소</button>
