@@ -15,7 +15,7 @@ const ON_TOP: Layer[] = [
   { n: '어두운 층', id: 'leave-dim', x: 0, y: 0, w: 1194, h: 834 },
   STAY,
   LEAVE,
-  { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'pe55eb8970c', x: 219, y: 614, w: 756, h: 199, txt: '더 볼까요, / 그만 볼까요?' },
+  { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'xleave-ask', x: 219, y: 572, w: 756, h: 241, txt: '더 볼까요, / 그만 볼까요?' },
 ]
 
 const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
