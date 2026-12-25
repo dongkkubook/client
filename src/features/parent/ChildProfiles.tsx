@@ -18,6 +18,25 @@ export interface ProfileClient {
   update(id: string, input: Fields, signal: AbortSignal): Promise<ChildProfile>
   remove(id: string, signal: AbortSignal): Promise<void>
 }
+
+const LIST_TIMEOUT_MS = 9000
+
+async function refreshProfiles(client: ProfileClient, signal: AbortSignal) {
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), LIST_TIMEOUT_MS)
+  const lookup = AbortSignal.any([signal, timeout.signal])
+  try {
+    return await Promise.race([
+      client.list(lookup),
+      new Promise<never>((_, reject) => lookup.addEventListener('abort', () => reject(lookup.reason), { once: true })),
+    ])
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 interface Props {
   profiles: readonly ChildProfile[]
   client: ProfileClient
@@ -94,8 +113,13 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
     setFailed(false)
     try {
       // 등록 결과가 불확실하면 재시도와 화면 이탈 모두 목록 확인이 먼저다.
-      const current = createId.current ? await client.list(signal) : profiles
+      const current = createId.current ? await refreshProfiles(client, signal) : profiles
       if (signal.aborted) return
+      if (!current) {
+        // 첫 등록은 재진입 시 온보딩에서 다시 조회한다. 추가 등록은 기존 ID를 유지한다.
+        if (first && leave) return leave()
+        return setFailed(true)
+      }
       if (leave) {
         onProfilesChange(current)
         leave()
