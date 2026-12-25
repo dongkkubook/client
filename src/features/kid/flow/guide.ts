@@ -2,8 +2,10 @@
 import type { Action, Flow, Hot, Reaction, ScreenDef, Transition } from '../data/types'
 import { evaluate, type Vars } from './expr'
 
-/** 눌림 느낌이 보인 뒤 연결을 따라가기까지(ms) */
+/** 눌림 느낌이 보인 뒤 다른 장면으로 넘어가기까지(ms) */
 const TAP_DELAY = 150
+/** 방금 누른 버튼이 그 자리에 남았을 때, 화면이 다 바뀐 뒤에도 더 쉬는 시간(ms) */
+const REST_MARGIN = 300
 /** 새로 나타난 누를 곳이 눌리지 않는 시간(ms). 앞 화면을 누르던 손가락으로 새 버튼을 잘못 누르지 않게 한다 */
 export const FRESH_MS = 1000
 
@@ -21,8 +23,10 @@ export type GuideCustom = {
 
 /** 길잡이가 화면 쪽에 시키는 일. 화면 그리기는 layers/player.ts, 나머지는 kidApp.ts가 맡는다 */
 export type GuideHost = {
-  /** 화면을 바꾼다. 다 바뀔 때까지 누르기를 막을 시간(ms)을 돌려준다 */
+  /** 화면을 바꾼다. 누르기를 모두 막을 시간(ms)을 돌려준다 */
   show(id: string, from: string | null, duration: number): number
+  /** 지금 장면에서 이어 그리는 화면인지 */
+  joins(id: string): boolean
   /** 그 층이 보이기 시작할 때까지 남은 시간(ms). 앞 화면에서도 보이던 층이면 null */
   appears(layer: string): number | null
   /** 직접 그리는 화면이 스스로 다음 상태에 닿았다 */
@@ -65,6 +69,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   let lockUntil = 0
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
+  /** 지금 따라가는 연결의 누를 곳(HotSpot.index). 저절로 옮길 때는 -1 */
+  let pushed = -1
   let timers: ReturnType<typeof setTimeout>[] = []
   let disposed = false
   /** 그림을 기다리는 이동의 차례. 더 늦게 시작한 이동이 이긴다 */
@@ -106,13 +112,14 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
   // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
-  // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 화면이 다 바뀌면 바로 눌린다
-  const freshen = (id: string) => {
+  // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
+  // 방금 누른 것이 그 자리에 그대로 있으면(뒤로) 화면이 다 바뀔 때까지 쉰다. 연달아 눌러 두 화면을 한꺼번에 돌아가지 않게 한다
+  const freshen = (id: string, duration = 0) => {
     const { hots } = store.get()
     pressableFrom = new Map(
       hotSpots(id).map(({ index, name, box, layer }) => {
         const same = hots.find((h) => h.name === name && h.box.join() === box.join())
-        if (same) return [index, pressableFrom.get(same.index) ?? 0]
+        if (same) return [index, same.index === pushed ? now() + duration + REST_MARGIN : (pressableFrom.get(same.index) ?? 0)]
         const wait = layer ? host.appears(layer) : 0
         return [index, wait === null ? 0 : now() + wait + FRESH_MS]
       }),
@@ -161,7 +168,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     const duration = !tr || tr.type === 'INSTANT' ? 0 : Math.round((tr.d ?? 0.3) * 1000)
     lockFor(host.show(id, from, duration))
     // 앞 화면이 없으면 누르던 손가락도 없다
-    if (from) freshen(id)
+    if (from) freshen(id, duration)
     settle(id, duration)
   }
 
@@ -178,8 +185,17 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       exec(on.a)
       return
     }
+    const follow = () => {
+      if (disposed || cur() !== at) return
+      pushed = index
+      exec(on.a)
+      pushed = -1
+    }
+    // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
+    const next = destinations(on.a)
+    if (next.length && next.every(host.joins)) return follow()
     lockFor(300)
-    setTimeout(() => { if (!disposed && cur() === at) exec(on.a) }, calm ? 0 : TAP_DELAY)
+    setTimeout(follow, calm ? 0 : TAP_DELAY)
   }
 
   return {
