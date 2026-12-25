@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { kidData } from '../data'
+import type { Expr, Flow } from '../data/types'
+import { HOME, HOME_OPENING } from '../layers/screens/home'
+import { evaluate } from './expr'
+import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideState } from './guide'
+
+const LOADED = '685:16968'
+const START = '685:17234'
+let state: GuideState
+let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
+
+function make(o: { calm?: boolean; lock?: number; flow?: Flow } = {}) {
+  state = initialGuideState(kidData.flow)
+  host = {
+    show: vi.fn(() => o.lock ?? 0), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
+    ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
+  }
+  const custom = Object.fromEntries([...HOME_OPENING, HOME].map((id) => [id, { group: 'home', busy: (at: string) => at !== HOME }]))
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+}
+const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
+/** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
+const tap = (guide: ReturnType<typeof make>, word: string) => {
+  vi.advanceTimersByTime(FRESH_MS)
+  guide.tap(spot(word))
+  vi.advanceTimersByTime(300)
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
+test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이 펼쳐진 뒤 홈에 닿는다', () => {
+  const guide = make()
+  guide.go(kidData.flow.start)
+  expect(host.show).toHaveBeenLastCalledWith(kidData.flow.start, null, 0)
+  vi.advanceTimersByTime(2700)
+  expect(state.cur).toBe(LOADED)
+  vi.advanceTimersByTime(600)
+  expect(state.cur).toBe(START)
+  expect(host.show).toHaveBeenLastCalledWith(START, LOADED, 300)
+  expect(state.hots.map((h) => h.name)).toEqual(['시작', '부모 모드'])
+  // 다음에 갈 화면의 그림을 미리 부른다
+  expect(host.settled).toHaveBeenLastCalledWith(START, [HOME_OPENING[0]])
+
+  tap(guide, '시작')
+  expect(state.cur).toBe(HOME_OPENING[0])
+  // 펼쳐지는 동안에는 Figma 타이머도 누를 곳도 없다
+  vi.advanceTimersByTime(5000)
+  expect(state).toMatchObject({ cur: HOME_OPENING[0], hots: [] })
+  guide.arrive(HOME)
+  expect(state.cur).toBe(HOME)
+  expect(state.hots).toHaveLength(7)
+})
+
+test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
+  const guide = make()
+  guide.go(HOME)
+  for (const word of ['탁자', '이젤', '책장', '액자']) {
+    host.toast.mockClear()
+    tap(guide, word)
+    expect(host.toast, word).toHaveBeenCalledExactlyOnceWith()
+  }
+  tap(guide, '소파')
+  expect(host.toast).toHaveBeenLastCalledWith('"같이 만들어요!"는 아직 구현하지 않았어요')
+  expect(state.cur).toBe(HOME)
+})
+
+test('시작 화면과 홈의 자물쇠는 알림만 띄우고, 음악은 기다리지 않고 바로 바뀐다', () => {
+  const guide = make()
+  for (const id of [START, HOME]) {
+    guide.go(id)
+    tap(guide, '부모 모드')
+    expect(host.toast).toHaveBeenLastCalledWith('보호자 확인은 아직 연결하지 않았어요')
+    expect(state.cur).toBe(id)
+  }
+  expect(host.toast).toHaveBeenCalledTimes(2)
+  expect(host.open).not.toHaveBeenCalled()
+  guide.tap(spot('음악'))
+  expect(host.toggle).toHaveBeenCalledWith('music')
+})
+
+test('연결 자료에 open을 적으면 바깥 화면을 이름으로 연다', () => {
+  const flow = structuredClone(kidData.flow)
+  flow.screens[HOME].hots.find((hot) => hot.n === '부모 모드')!.on = [{ t: { type: 'ON_CLICK' }, a: [{ open: 'parentGate' }] }]
+  const guide = make({ flow })
+  guide.go(HOME)
+  tap(guide, '부모 모드')
+  expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
+  expect(state.cur).toBe(HOME)
+})
+
+test('새로 나타난 버튼은 보이기 시작한 때부터 1초 동안 눌리지 않고, 막힌 누름은 뒤늦게 이루어지지 않는다', () => {
+  const guide = make()
+  guide.go(LOADED)
+  host.appears.mockImplementation((layer) => (layer === '685:17266' ? 170 : 0))
+  vi.advanceTimersByTime(600)
+  expect(state.cur).toBe(START)
+  vi.advanceTimersByTime(FRESH_MS)
+  expect([guide.resting(spot('시작')), guide.resting(spot('부모 모드'))]).toEqual([true, false])
+  guide.tap(spot('시작'))
+  expect(host.pressed).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(170)
+  expect(state.cur).toBe(START)
+  guide.tap(spot('시작'))
+  vi.advanceTimersByTime(150)
+  expect(state.cur).toBe(HOME_OPENING[0])
+})
+
+test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 않는다', () => {
+  const guide = make({ lock: 450 })
+  guide.go(START)
+  guide.tap(spot('부모 모드'))
+  expect(host.pressed).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(450)
+  guide.tap(spot('부모 모드'))
+  guide.tap(spot('부모 모드'))
+  vi.advanceTimersByTime(300)
+  expect(host.toast).toHaveBeenCalledOnce()
+})
+
+test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {
+  const guide = make()
+  guide.go(START)
+  let done = () => {}
+  host.ready.mockReturnValue(false)
+  host.prepare.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+  tap(guide, '시작')
+  expect(state.cur).toBe(START)
+  host.ready.mockReturnValue(true)
+  done()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(HOME_OPENING[0])
+})
+
+test('움직임 줄이기에서는 기다리는 시간을 줄이고, 치운 뒤에는 화면을 옮기지 않는다', () => {
+  const calm = make({ calm: true })
+  calm.go(kidData.flow.start)
+  vi.advanceTimersByTime(120)
+  expect(state.cur).toBe(START)
+
+  const gone = make()
+  gone.go(kidData.flow.start)
+  gone.dispose()
+  vi.advanceTimersByTime(5000)
+  expect(state.cur).toBe(kidData.flow.start)
+})
+
+test('Figma 조건식을 셈하고, 모르는 식은 알리고 거짓으로 본다', () => {
+  const vars = { n: 2, yes: true, no: false }
+  const cases: [Expr, unknown][] = [
+    ['$n', 2],
+    [['EQUALS', '$n', 2], true],
+    [['LESS_THAN_OR_EQUAL', '$n', 1], false],
+    [['GREATER_THAN_OR_EQUAL', '$n', 2], true],
+    [['OR', ['AND', '$yes', '$no'], ['EQUALS', '$no', false]], true],
+  ]
+  for (const [expr, value] of cases) expect(evaluate(expr, vars), JSON.stringify(expr)).toBe(value)
+  const warn = vi.fn()
+  expect(evaluate(['POWER', 2, 3], vars, warn)).toBe(false)
+  expect(warn).toHaveBeenCalledOnce()
+})

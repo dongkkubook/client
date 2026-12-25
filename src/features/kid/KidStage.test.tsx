@@ -1,0 +1,107 @@
+import { act, StrictMode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import App from '../../App'
+import { kidData } from './data'
+import { createKidApp } from './kidApp'
+import { resolveKidScreen } from './kidScreen'
+import { freshKidState, useKid } from './kidStore'
+import { HOME } from './layers/screens/home'
+
+vi.mock('./kidApp')
+
+let container: HTMLDivElement
+let root: Root
+let apps: { open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
+const visit = (path: string) =>
+  act(() =>
+    root.render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </StrictMode>,
+    ),
+  )
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('innerWidth', 1194)
+  vi.stubGlobal('innerHeight', 834)
+  apps = []
+  vi.mocked(createKidApp).mockImplementation(() => {
+    const app = { open: vi.fn(), dispose: vi.fn() }
+    apps.push(app)
+    return app
+  })
+  useKid.setState({ ...freshKidState(), music: true })
+  container = document.body.appendChild(document.createElement('div'))
+  root = createRoot(container)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+test('/kid는 PaperShell 안에서 로딩부터 열고, StrictMode에서도 엔진 하나만 남기고 떠날 때 치운다', () => {
+  visit('/kid')
+  expect(apps).toHaveLength(2)
+  expect(apps[0].dispose).toHaveBeenCalledOnce()
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  const { stage, views } = vi.mocked(createKidApp).mock.lastCall![0]
+  expect(container.querySelector('[data-testid="paper-shell-content"]')?.firstElementChild).toBe(stage)
+  expect(stage.contains(views)).toBe(true)
+  expect(container.textContent).toContain('조금만 기다려요!')
+
+  act(() => root.render(null))
+  expect(apps[1].dispose).toHaveBeenCalledOnce()
+})
+
+test('엔진이 보호자 확인을 열라고 하면 부모 확인 화면으로 가고, "아이 모드로"를 누르면 아이 모드로 돌아온다', () => {
+  visit('/kid')
+  act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
+  expect(apps[1].dispose).toHaveBeenCalledOnce()
+
+  act(() => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
+  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
+  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
+  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+})
+
+test('첫 화면에 아이 모드 링크가 있다', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  visit('/')
+  expect(container.querySelector('a[href="/kid"]')?.textContent).toBe('아이 모드')
+})
+
+test('주소의 화면 코드는 개발 중에만 읽고, 배포판은 늘 로딩에서 시작한다', () => {
+  expect(resolveKidScreen('SCR-01', true)).toBe(HOME)
+  expect(resolveKidScreen('SCR-11B', true)).toBe('685:17234')
+  expect(resolveKidScreen('685:16968', true)).toBe('685:16968')
+  expect(resolveKidScreen('SCR-99', true)).toBe(kidData.flow.start)
+  expect(resolveKidScreen('SCR-01', false)).toBe(kidData.flow.start)
+})
+
+test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
+  visit('/kid')
+  act(() =>
+    useKid.setState({
+      cur: HOME,
+      hots: [{ index: 6, name: '음악', box: [910, 26, 120, 120], layer: '685:17051' }],
+      music: false,
+      toast: '이 화면은 아직 넣지 않았어요',
+      toastOn: true,
+    }),
+  )
+  expect(container.textContent).not.toContain('조금만 기다려요!')
+  const button = container.querySelector<HTMLButtonElement>('button[data-hot="6"]')!
+  expect(button.getAttribute('aria-label')).toBe('음악')
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  expect(button.dataset.layer).toBe('685:17051')
+  expect(button.style.left).toBe('910px')
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('이 화면은 아직 넣지 않았어요')
+})
