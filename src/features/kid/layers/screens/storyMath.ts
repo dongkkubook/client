@@ -1,5 +1,5 @@
 // 책이 열리는 장면의 시간표와, 시각마다 책·무대·주인공이 있을 자리를 셈한다. DOM을 모른다.
-import { mix, seg } from '../../home/unfold'
+import { io as ease, mix, seg, spring } from '../../home/unfold'
 
 /** 시간표(ms) */
 export const OPEN = {
@@ -29,12 +29,9 @@ export const CENTER = { x: 597, y: 400 }
 
 /** 크기처럼 곱으로 바뀌는 값 */
 const scaleMix = (a: number, b: number, t: number) => a * (b / a) ** t
-export const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)
 const smooth = (t: number) => t * t * (3 - 2 * t)
 /** 0 → 1 → 0 */
 const bump = (t: number, from: number, to: number) => Math.sin(seg(t, from, to) * Math.PI)
-/** 끝에서 한 번 넘어갔다 돌아오는 용수철 */
-const spring = (t: number) => 1 - Math.exp(-5 * t) * (Math.cos(9.6 * t) + (5 / 9.6) * Math.sin(9.6 * t)) * (1 - t ** 4)
 
 /** 누워 있던 종이가 일어서는 모습. 설 때 살짝 늘었다 줄어든다 */
 export function fold(u: number, perspective = 1500) {

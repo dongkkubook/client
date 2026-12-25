@@ -1,10 +1,10 @@
 // 이야기 열기: 고른 주인공이 비켜서고, 새 책이 펼쳐지고, 주인공이 책 속으로 뛰어들면 책이 앞으로 와 첫 장면이 된다.
 // 책 속의 무대를 첫 장면과 같은 자리(1194×834)에 그려 두고 줄였다 키운다. 다 커지면 책만 치우므로 화면이 바뀌는 이음매가 없다.
-import { mix, seg } from '../../home/unfold'
+import { io as ease, mix, seg } from '../../home/unfold'
 import type { Layer, ScreenDef } from '../../data/types'
 import { calm } from '../calm'
 import type { View } from '../view'
-import { CENTER, coverAt, ease, fold, heroAt, near, OPEN, zoomAt, type Spot } from './storyMath'
+import { CENTER, coverAt, fold, heroAt, near, OPEN, zoomAt, type Spot } from './storyMath'
 import { buildVillage, GROUND, VILLAGE, VILLAGE_MS } from './village'
 
 /** 첫 장면마다 주인공 그림 안의 발끝 자리와, 그림자를 뺀 몸의 크기. 고르는 화면에서 바닥에 서 있지 않으면 그 자리(doll)도 적는다 */
