@@ -150,13 +150,26 @@ test('응답 유실 후 돌아가기 전에 등록된 아이를 목록에 반영
   expect(node.querySelector('input')).toBeNull()
 })
 
-test('나중에 하기 전 조회가 실패하면 입력을 유지한다', async () => {
-  const { client, onSkipLater } = await loseResponse()
+test.each(['나중에 하기', '‹ 돌아가기'])('첫 등록 후 조회가 실패해도 %s로 나간다', async label => {
+  const { client, onSkipLater, onExitToKidMode, onProfilesChange } = await loseResponse()
   client.list.mockRejectedValueOnce(new Error())
-  await click('나중에 하기')
-  expect(onSkipLater).not.toHaveBeenCalled()
-  await click('나중에 하기')
-  expect(onSkipLater).toHaveBeenCalledTimes(1)
+  await click(label)
+  expect(label === '나중에 하기' ? onSkipLater : onExitToKidMode).toHaveBeenCalledTimes(1)
+  expect(onProfilesChange).not.toHaveBeenCalled()
+})
+
+test('첫 등록 뒤 목록 조회가 응답하지 않으면 조회를 중단하고 나간다', async () => {
+  const { client, onSkipLater } = await loseResponse()
+  client.list.mockReturnValue(new Promise(() => {}))
+  vi.useFakeTimers()
+  try {
+    await click('나중에 하기')
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(client.list.mock.calls[0][0].aborted).toBe(true)
+    expect(onSkipLater).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('randomUUID가 없는 환경에서도 UUID v4로 등록한다', async () => {

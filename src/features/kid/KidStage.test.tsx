@@ -1,6 +1,6 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
@@ -76,6 +76,20 @@ test.each([
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
   expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(expected)
+})
+
+test.each([startScreen, HOME])('브라우저 뒤로 가기로 자물쇠를 연 화면 %s에 복귀한다', screen => {
+  function Back() {
+    const navigate = useNavigate()
+    return <button id="back" onClick={() => navigate(-1)} />
+  }
+  act(() => root.render(<MemoryRouter initialEntries={['/', '/kid']}><App /><Back /></MemoryRouter>))
+  act(() => useKid.setState({ cur: screen }))
+  act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
+  act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
+  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
+  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(screen)
 })
 
 test('첫 화면에 아이 모드 링크가 있다', () => {
