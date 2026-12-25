@@ -79,7 +79,6 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
   function changeEditor(next: Editor | null) {
     setFailed(false)
     setEditor(next)
-    createId.current = null
   }
 
   function select(profile: ChildProfile) {
@@ -104,8 +103,10 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
 
   async function submit(fields?: Fields, leave?: () => void) {
     if (!editor || request.current) return
-    if (leave && !createId.current) return leave()
     const { child, deleting, first } = editor
+    // 등록 결과를 모르는 아이가 있다. 화면을 나가도 ID를 남겨 다음 등록 때 이어서 확인한다.
+    const uncertain = !child && createId.current !== null
+    if (leave && !uncertain) return leave()
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
@@ -113,15 +114,12 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
     setFailed(false)
     try {
       // 등록 결과가 불확실하면 재시도와 화면 이탈 모두 목록 확인이 먼저다.
-      const current = createId.current ? await refreshProfiles(client, signal) : profiles
+      const current = uncertain ? await refreshProfiles(client, signal) : profiles
       if (signal.aborted) return
-      if (!current) {
-        // 첫 등록은 재진입 시 온보딩에서 다시 조회한다. 추가 등록은 기존 ID를 유지한다.
-        if (first && leave) return leave()
-        return setFailed(true)
-      }
+      if (!current) return leave ? leave() : setFailed(true)
       if (leave) {
         onProfilesChange(current)
+        createId.current = null
         leave()
         return
       }
@@ -140,6 +138,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
           ? current.map(p => p.id === saved.id ? saved : p)
           : [...current, saved])
         if (saved.id === activeId) useSession.setState({ profile: saved })
+        if (!child) createId.current = null
         if (first) select(saved)
       }
       changeEditor(null)

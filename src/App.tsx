@@ -16,7 +16,7 @@ export default function App() {
 
   function returnToKid() {
     if (state?.fromKid) navigate(-1)
-    else navigate('/kid', { replace: true, state: { kidScreen: state?.kidScreen } })
+    else navigate('/kid', { replace: true })
   }
 
   return (

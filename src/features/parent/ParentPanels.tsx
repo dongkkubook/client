@@ -24,7 +24,7 @@ export function Settings({ child, provider, onBack }: { child: ChildProfile; pro
         <h2 className="mt-2 truncate text-[26px] font-black">{child.nickname} 보호자</h2>
         <p className={hint}>{provider} 계정으로 로그인 중</p>
       </section>
-      <div>
+      <div className="space-y-4">
         {['로그아웃', '동화·목소리 모두 삭제', '회원 탈퇴'].map((label, index) =>
           <div key={label}>
             {index === 1 && <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>}
@@ -100,7 +100,7 @@ function Shelf({ child, books }: { child: ChildProfile; books: readonly Book[] }
     <img alt="" src="/assets/kid/home/shelf.webp" className="float-right mr-24 h-24" />
     <h2 className={title + ' flex gap-2'}><span className="max-w-[680px] truncate">{child.nickname}</span> 책장</h2>
     <p className={hint}>완성한 동화 {books.length}권을 모았어요.</p>
-    <div className="mt-6 grid max-h-[420px] gap-3 overflow-y-auto">
+    <div className="mt-6 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto">
       {!books.length && <p className="mt-24 text-center text-xl">아직 완성한 동화가 없어요.</p>}
       {books.map(book => <article key={book.id} className={card + ' flex items-center gap-6 px-4 py-2'}>
         <img alt="" className="h-[76px] w-[104px] rounded-xl object-cover" src={book.cover}/>
