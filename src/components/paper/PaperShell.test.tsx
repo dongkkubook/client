@@ -35,6 +35,14 @@ test('세로 강제 모드에서 SCR-18A 오버레이를 띄우고 본문은 마
   expect(container.textContent).toContain('태블릿을 옆으로'); expect(container.textContent).toContain('돌려 봐요!'); expect(container.textContent).toContain('본문'); expectBlocked(true)
   for (const img of Array.from(container.querySelectorAll('img'))) expect(img.getAttribute('src')).toMatch(/^\/assets\/paper\//)
 })
+test('친구를 넘기면 회전 안내에서 그 친구가 말하고, 없으면 토끼 친구가 말한다. 소리 안내는 늘 토끼 친구다', () => {
+  const friend = { name: '콩이', image: '/assets/kid/home/friend.webp' }
+  const show = (o: 'landscape' | 'portrait', f?: typeof friend) => act(() => { root.render(<PaperShell forceOrientation={o} showSoundGuide friend={f}><p>본문</p></PaperShell>) })
+  const stands = () => container.querySelector(`img[src="${friend.image}"]`) !== null
+  show('portrait', friend); expect(container.textContent).toContain('콩이'); expect(container.textContent).not.toContain('토끼 친구'); expect(stands()).toBe(true)
+  show('portrait'); expect(container.textContent).toContain('토끼 친구'); expect(stands()).toBe(false)
+  show('landscape', friend); expect(container.textContent).toContain('토끼 친구'); expect(stands()).toBe(false)
+})
 test('소리 안내 모드에서 SCR-18B를 표시하고 소리 켜기 클릭 시 콜백을 1회 호출한다', () => {
   const onEnableSound = vi.fn()
   act(() => { root.render(<PaperShell forceOrientation="landscape" showSoundGuide onEnableSound={onEnableSound}><p>본문</p></PaperShell>) })

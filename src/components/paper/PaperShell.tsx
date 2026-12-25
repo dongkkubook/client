@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PaperSpeechBubble } from './PaperSpeechBubble'
+import { PaperSpeechBubble, type PaperFriend } from './PaperSpeechBubble'
+import './rotateGuide.css'
 import { useIsPortrait } from './useIsPortrait'
 
 const paperAsset = (file: string) => `/assets/paper/${file}`
 
-/** SCR-18A (W-28) 세로 회전 안내 화면 (834×1194). */
-export function PaperRotateGuide() {
+/** 태블릿의 골판지 옆면과 앞면. 아래에 깔리는 것부터 [그림, 위에서의 자리] */
+const TABLET = [
+  ['rotate-tablet-side-light.webp', 298.5], ['rotate-tablet-side-dark.webp', 293], ['rotate-tablet-side-light.webp', 291.5],
+  ['rotate-tablet-side-dark.webp', 286], ['rotate-tablet-side-light.webp', 284.5], ['rotate-tablet.webp', 278.5],
+] as const
+
+/** SCR-18A (W-28) 세로 회전 안내 화면 (834×1194). friend가 있으면 그 친구가, 없으면 토끼 친구가 말한다. */
+export function PaperRotateGuide({ friend }: { friend?: PaperFriend }) {
   return (
     <div role="status" data-screen="SCR-18A" data-step="W-28" className="relative h-[1194px] w-[834px] overflow-hidden bg-[var(--border-scenery)]">
       <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 flex h-[1194px] w-[834px] items-center justify-center">
@@ -14,10 +21,13 @@ export function PaperRotateGuide() {
       <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[1194px] w-[834px] max-w-none" src={paperAsset('portrait-green-wall.svg')} />
       <div className="absolute inset-0 flex flex-col items-center pb-[56px] pt-[26px]">
         <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
-        <div className="flex min-h-px w-full flex-[1_0_0] items-center justify-center">
-          <img alt="태블릿을 가로로 돌리는 안내 그림" className="block h-[562.14px] w-[740px] shrink-0 max-w-none" src={paperAsset('tablet-rotation-house-arrow.svg')} />
+        <div role="img" aria-label="태블릿을 가로로 돌리는 안내 그림" className="relative h-[804px] w-full shrink-0">
+          <img alt="" className="absolute left-[84px] top-[45.5px] h-[263px] w-[676px] max-w-none" src={paperAsset('rotate-arrow.webp')} />
+          <div className="rotate-guide-tablet absolute inset-0">
+            {TABLET.map(([file, top]) => <img key={top} alt="" style={{ top }} src={paperAsset(file)} />)}
+          </div>
         </div>
-        <PaperSpeechBubble lead="태블릿을 옆으로" highlight="돌려 봐요!" />
+        <PaperSpeechBubble lead="태블릿을 옆으로" highlight="돌려 봐요!" friend={friend} />
       </div>
     </div>
   )
@@ -58,10 +68,12 @@ export function PaperSoundGuide({ onEnableSound }: PaperSoundGuideProps) {
 export interface PaperShellProps {
   forceOrientation?: 'landscape' | 'portrait'; showSoundGuide?: boolean
   onEnableSound?: () => void; className?: string; children?: ReactNode
+  /** 세로로 들었을 때 말하는 친구. 없으면 토끼 친구 */
+  friend?: PaperFriend
 }
 
 /** 1194×834 가로 / 834×1194 세로 비율을 유지해 중앙 스케일링하는 공용 쉘. */
-export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableSound, className = '', children }: PaperShellProps) {
+export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableSound, className = '', children, friend }: PaperShellProps) {
   const detectedPortrait = useIsPortrait()
   const isPortrait = forceOrientation ? forceOrientation === 'portrait' : detectedPortrait
   const isBlocked = isPortrait || showSoundGuide
@@ -93,7 +105,7 @@ export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableS
             className={`relative z-0 h-[834px] w-[1194px] ${className} ${isBlocked ? 'invisible pointer-events-none' : ''}`}>
             {children}
           </div>
-          {isBlocked ? <div data-testid="paper-shell-overlay" className="absolute inset-0 z-20">{isPortrait ? <PaperRotateGuide /> : <PaperSoundGuide onEnableSound={onEnableSound} />}</div> : null}
+          {isBlocked ? <div data-testid="paper-shell-overlay" className="absolute inset-0 z-20">{isPortrait ? <PaperRotateGuide friend={friend} /> : <PaperSoundGuide onEnableSound={onEnableSound} />}</div> : null}
         </section>
       </div>
     </main>
