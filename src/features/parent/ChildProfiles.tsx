@@ -1,3 +1,4 @@
+import { createId as createProfileId } from './createId'
 import { useEffect, useRef, useState } from 'react'
 import { PaperShell } from '../../components/paper'
 import { useSession } from '../../stores/session'
@@ -48,16 +49,6 @@ interface Props {
   onCancelSelection?: () => void
   onSkipLater: () => void
   onDeleted: (id: string) => void
-}
-
-function createProfileId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  // HTTP로 접속한 태블릿에서는 randomUUID가 제공되지 않을 수 있다.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
 type Editor = { child?: ChildProfile; first?: boolean; deleting?: boolean }

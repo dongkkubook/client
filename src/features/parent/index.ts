@@ -2,3 +2,4 @@ export { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './ParentGate
 export { ParentOnboarding, type OnboardingClient } from './ParentOnboarding'
 export { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
 export { ParentMain } from './ParentMain'
+export type { Voice, VoiceClient, VoiceLibrary } from './voice'
