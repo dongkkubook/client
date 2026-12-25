@@ -46,4 +46,3 @@ export function OutlinedText({ text, size = 44, lineHeight = 56, strokeWidth = 6
     </svg>
   )
 }
-export { PaperModal, type PaperModalProps } from './PaperModal'

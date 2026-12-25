@@ -2,7 +2,7 @@ import { act, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { OutlinedText, PaperButton, PaperModal, PaperPanel, PaperShell, useIsPortrait } from './index'
-import { PaperModal as DirectPaperModal, type PaperModalProps } from './PaperPrimitives'
+import { PaperModal as DirectPaperModal, type PaperModalProps } from './PaperModal'
 
 const actEnv = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }, prevActEnv = actEnv.IS_REACT_ACT_ENVIRONMENT
 const origMM = window.matchMedia, origW = Object.getOwnPropertyDescriptor(window, 'innerWidth'), origH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
