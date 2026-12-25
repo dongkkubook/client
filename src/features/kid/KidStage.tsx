@@ -7,7 +7,7 @@ import { HotSpots, Toast, Waiting } from './KidChrome'
 import { resolveKidScreen } from './kidScreen'
 
 export interface KidStageProps {
-  /** 자물쇠(보호자 확인)를 눌렀을 때 */
+  /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때. 지금은 자물쇠가 알림만 띄워 부르는 곳이 없다 */
   onOpenParentGate: () => void
 }
 

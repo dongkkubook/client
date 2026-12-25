@@ -2,6 +2,9 @@
 .kid-view { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .kid-item { position: absolute; }
 .kid-item > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+/* 0.6초 뒤에도 기다리고 있을 때만 나타난다 */
+.kid-late { animation: kid-late .2s .6s both; }
+@keyframes kid-late { from { opacity: 0; } }
 /* 홈의 위쪽 줄: 다 펼쳐지면 위에서 내려온다 */
 .kid-hud { opacity: 0; transform: translateY(-130px); transition: transform .45s cubic-bezier(.3, 1.35, .5, 1), opacity .2s; }
 .kid-hud.on { opacity: 1; transform: none; }

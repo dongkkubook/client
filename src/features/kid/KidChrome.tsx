@@ -33,10 +33,10 @@ export function HotSpots() {
 const card =
   'pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-[14px] border-2 border-[var(--paper-stitch)] bg-[var(--paper-cushion)] px-5 py-3 text-[17px] font-bold whitespace-nowrap'
 
-/** 첫 화면의 그림을 부르는 동안 */
+/** 로딩 막대조차 늦게 올 때만 보이는 안내. 곧바로 뜨면 막대로 바뀌며 깜빡이므로 조금 늦게 나타난다 */
 export function Waiting() {
   const cur = useKid((s) => s.cur)
-  return cur ? null : <p role="status" className={`${card} bottom-1/2`}>동꾸북을 준비하고 있어요</p>
+  return cur ? null : <p role="status" className={`${card} kid-late bottom-1/2`}>조금만 기다려요!</p>
 }
 
 /** 알림. 아래쪽 버튼을 가리지 않게 위에서 살짝 내려온다 */

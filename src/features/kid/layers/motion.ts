@@ -72,6 +72,11 @@ export class Motion {
     this.loop(i, [{ transform: 'none' }, { transform: 'scale(1.05)' }], BEAT / 2)
   }
 
+  /** 별처럼 반짝인다. 자리를 옮기는 translate와 따로 움직인다 */
+  twinkle(el: Element) {
+    this.loop(el, [{ scale: 0.92, rotate: '-9deg' }, { scale: 1.16, rotate: '9deg' }], BEAT / 4)
+  }
+
   /** 되풀이만 멈춘다. 나타난 모습은 남는다 */
   quiet() {
     this.loops.forEach((a) => a.cancel())

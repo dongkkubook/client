@@ -12,6 +12,9 @@ export type ImageIo<E> = {
   now(url: string): E
 }
 
+/** 이 시간(ms) 안에 못 받은 그림은 못 불러온 것으로 보고 화면을 넘긴다 */
+const FETCH_TIMEOUT = 9000
+
 const element = (url: string) => {
   const image = new Image()
   image.decoding = 'sync'
@@ -23,7 +26,7 @@ const element = (url: string) => {
 
 const browserIo: ImageIo<HTMLImageElement> = {
   async fetch(fileUrl) {
-    const response = await fetch(fileUrl)
+    const response = await fetch(fileUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
     if (!response.ok) throw new Error(`그림을 불러오지 못함: ${fileUrl}`)
     const url = URL.createObjectURL(await response.blob())
     return { url, release: () => URL.revokeObjectURL(url) }

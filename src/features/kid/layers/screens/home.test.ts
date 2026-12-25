@@ -9,7 +9,7 @@ const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 
 /** init이 실패하면 WebGL을 못 쓰는 기기다 */
-const open = async (id: string, init: () => Promise<void> = async () => {}) => {
+const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0) => {
   let done = false
   const stage = {
     canvas: document.createElement('canvas'), END: 5, init, onHud: null,
@@ -18,7 +18,9 @@ const open = async (id: string, init: () => Promise<void> = async () => {}) => {
   }
   const arrive = vi.fn()
   const home = createHomeScreen({ def, load: async () => stage as unknown as HomeStage, pic, arrive, scale: () => 0.5, music: () => true, base: '/home/' })
-  await home.prepare()
+  const prepared = home.prepare()
+  await vi.advanceTimersByTimeAsync(wait)
+  await prepared
   const view = new View(document.body, pic)
   home.mount(view, id)
   /** 지금 가만히 있지 않은 물건들 */
@@ -110,4 +112,28 @@ test('입체 홈을 못 쓰면 그림으로 보여 준다. 소파에는 자물�
   expect(view.named('액자 속 안내 친구')!.g.parentElement).toBe(view.items.find((o) => o.L.n.includes('(액자)'))!.g)
   vi.advanceTimersByTime(0)
   expect(arrive).toHaveBeenCalledOnce()
+})
+
+test('조각 그림이 오지 않으면 9초 뒤에 그림으로 된 홈으로 넘어가고, 늦게 와도 바꾸지 않는다', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  let late = () => {}
+  const { stage, home, view, arrive } = await open(HOME_OPENING[0], () => new Promise<void>((ok) => { late = ok }), 9000)
+  expect(warn).toHaveBeenCalledOnce()
+  expect(stage.dispose).toHaveBeenCalledOnce()
+  expect(home.ready()).toBe(true)
+  expect(view.items).toHaveLength(def.layers.length)
+  vi.advanceTimersByTime(0)
+  expect(arrive).toHaveBeenCalledOnce()
+
+  late()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage.lock).not.toHaveBeenCalled()
+  expect(stage.dispose).toHaveBeenCalledOnce()
+})
+
+test('제한 시간 안에 준비되면 9초가 지나도 입체 홈을 그대로 쓴다', async () => {
+  const { stage, view } = await open(HOME, () => new Promise<void>((ok) => { setTimeout(ok, 8000) }), 8000)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(stage.dispose).not.toHaveBeenCalled()
+  expect(view.root.contains(stage.canvas)).toBe(true)
 })

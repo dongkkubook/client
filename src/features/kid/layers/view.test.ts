@@ -41,32 +41,40 @@ test('이름이 같은 층을 앞에서부터 하나씩 잇는다', () => {
   expect(matchLayers(now, next)).toEqual([0, 1, -1, 2, -1])
 })
 
-test('로딩에서 시작 화면까지 배경·표지판·안내 친구는 그대로 있고, 막대만 시작 버튼으로 바뀐다', () => {
+test('로딩에서 시작 화면까지 배경·표지판·안내 친구는 그대로 있고, 막대가 시작 버튼으로 바뀌며 자물쇠가 나타난다', () => {
   const view = new View(document.body, pic)
   view.fill(screens[loadingScreen])
-  playLoading(view, pic)
+  const fillBar = playLoading(view, pic)
   const bar = view.named('로딩 막대')!
-  const kept = ['마을 배경', '표지판', '안내 친구', '부모 모드'].map((n) => view.named(n)!)
-  // 별이 막대 머리를 타고 간다: 막대가 드러난 끝과 별 가운데가 같이 움직인다
-  expect([...bar.g.children].map((i) => (i as HTMLImageElement).alt)).toEqual([bar.L.k, 'xbar100n', 'xstar'])
-  expect(played.slice(-2).map((p) => p.frames[1])).toEqual([{ clipPath: 'inset(0 32px 0 0)' }, { transform: 'translateX(328px)' }])
+  const kept = ['마을 배경', '표지판', '안내 친구'].map((n) => view.named(n)!)
+  const pictures = () => [...bar.g.children].map((i) => (i as HTMLImageElement).alt)
+  expect(pictures()).toEqual(['xbar0', 'xbar100n', 'xstar'])
+  // 별이 막대 머리를 타고 간다: 막대가 드러난 끝과 별 가운데가 같이 움직이고, 준비될 때까지는 끝에 닿지 않는다
+  const [fill, star] = [...bar.g.children].slice(1).map((el) => played.find((p) => p.el === el)!.frames.at(-1)!)
+  const reached = 816 - parseFloat(String(fill.clipPath).split(' ')[1])
+  expect(reached).toBeCloseTo(456 + parseFloat(String(star.translate)))
+  expect(reached).toBeLessThan(784)
 
+  // 다 준비되면 같은 막대가 끝까지 찬다
   view.morph(screens[LOADED], 0)
-  expect([...bar.g.children].map((i) => (i as HTMLImageElement).alt)).toEqual(['xbar100'])
+  fillBar()
+  expect(pictures()).toEqual(['xbar0', 'xbar100n', 'xstar'])
+  expect((bar.g.children[1] as HTMLElement).style.clipPath).toContain('32px')
 
   played = []
   view.morph(screens[START], 300)
-  expect(kept.map((o) => view.items.includes(o))).toEqual([true, true, true, true])
+  expect(kept.map((o) => view.items.includes(o))).toEqual([true, true, true])
   expect(view.items.includes(bar)).toBe(false)
   const start = view.named('시작')!
   expect(start.wait).toBe(170)
-  // 새로 움직이는 것은 사라지는 막대와 나타나는 시작 버튼뿐이다
-  expect(new Set(played.map((p) => p.el))).toEqual(new Set([bar.g, start.g, start.i]))
+  // 새로 움직이는 것은 사라지는 막대와 나타나는 시작 버튼·보호자 확인(자물쇠와 이름표)뿐이다
+  const gate = ['부모 모드', '이름표'].map((n) => view.named(n)!.g)
+  expect(new Set(played.map((p) => p.el))).toEqual(new Set([bar.g, start.g, start.i, ...gate]))
 })
 
 test('자물쇠와 이름표는 한 덩어리로 함께 내려온다', () => {
   const view = new View(document.body, pic)
-  view.fill(screens[loadingScreen])
+  view.fill(screens[START])
   expect(view.named('부모 모드')!.wait).toBe(60)
   expect(view.named('이름표')!.wait).toBe(60)
 })

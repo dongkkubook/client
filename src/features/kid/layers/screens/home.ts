@@ -13,6 +13,8 @@ export const HOME = '685:17038'
 const OPEN_DELAY = 650
 /** 화면이 가려져 그리기가 멈춰도 이 시간(ms) 뒤에는 다 펼친다 */
 const OPEN_TIMEOUT = 9000
+/** 입체 홈의 코드와 조각 그림이 이 시간(ms) 안에 준비되지 않으면 그림으로 보여 준다 */
+const PREPARE_TIMEOUT = OPEN_TIMEOUT
 const MUSIC_OFF = 'music-off-home'
 const MUSIC_FADE = 180
 
@@ -43,7 +45,7 @@ export type HomeScreenOptions = {
 
 export function createHomeScreen({ def, load, pic, arrive, scale, music, base }: HomeScreenOptions) {
   let stage: HomeStage | null = null
-  // WebGL이 안 되거나 조각을 못 불러오면 Figma 그림으로 보여 준다
+  // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
   let flat = false
   let loading: Promise<void> | null = null
   /** 지금 무대가 들어가 있는 화면 */
@@ -66,6 +68,32 @@ export function createHomeScreen({ def, load, pic, arrive, scale, music, base }:
       if (target) stage.touch(target, target === held ? 'down' : target === hovered ? 'hover' : 'rest', feelOf(L))
     }
   }
+
+  /** 입체 홈을 만들고 준비한다. 제한 시간을 넘기면 실패하고, 늦게 온 것은 쓰지 않고 치운다 */
+  const build = () =>
+    new Promise<HomeStage>((ok, fail) => {
+      let made: HomeStage | null = null
+      let over = false
+      const giveUp = (e: unknown) => {
+        if (over) return
+        over = true
+        clearTimeout(timer)
+        made?.dispose()
+        fail(e)
+      }
+      const timer = setTimeout(() => giveUp(new Error('홈 준비가 제한 시간을 넘김')), PREPARE_TIMEOUT)
+      load()
+        .then(async (next) => {
+          if (over) return next.dispose()
+          made = next
+          await next.init()
+          if (over) return
+          over = true
+          clearTimeout(timer)
+          ok(next)
+        })
+        .catch(giveUp)
+    })
 
   const mountFlat = (view: View) => {
     view.fill(def)
@@ -144,14 +172,8 @@ export function createHomeScreen({ def, load, pic, arrive, scale, music, base }:
     images: () => [...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), MUSIC_OFF],
     ready: () => flat || !!stage,
     prepare: () =>
-      (loading ??= load()
-        .then(async (made) => {
-          try {
-            await made.init()
-          } catch (e) {
-            made.dispose()
-            throw e
-          }
+      (loading ??= build()
+        .then((made) => {
           if (disposed) return made.dispose()
           stage = made
           HOME_LOCKED.forEach(made.lock)

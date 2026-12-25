@@ -18,7 +18,10 @@ export type Layer = {
 /** layers는 아래 → 위 순서 */
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }
 export type ScreensFile = { W: number; H: number; screens: Record<string, ScreenDef> }
-export type ScreensPatch = { move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k'>>>> }
+export type ScreensPatch = {
+  move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k'>>>>
+  hide?: Record<string, string[]>
+}
 
 export type VarValue = number | boolean | string
 /** "$<변수 id>"는 변수 값, 배열은 [연산 이름, 인자…] */

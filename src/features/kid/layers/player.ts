@@ -4,9 +4,9 @@ import type { GuideHost } from '../flow/guide'
 import { calm } from './calm'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
-import { feelOf, sameScene } from './kind'
+import { feelOf, kindOf, sameScene } from './kind'
 import type { HomeScreen } from './screens/home'
-import { loadingScreen, LOADING_IMAGES, playLoading } from './screens/loading'
+import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { View, type Item } from './view'
 
 export type PlayerOptions = {
@@ -25,12 +25,34 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
   let id = ''
   let disposed = false
   const isHome = () => home.ids.includes(id)
+  /** 로딩 막대를 끝까지 채운다 */
+  let fillBar = () => {}
 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] =>
     home.ids.includes(screenId)
       ? home.images()
       : screens[screenId].layers.flatMap((L) => (L.k ? [L.k] : [])).concat(screenId === loadingScreen ? LOADING_IMAGES : [])
+
+  /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
+  const waitsFor = (screenId: string): string[][] => {
+    // 처음에는 막대만 오면 바로 띄우고, 막대가 다 차는 것은 시작 화면까지 준비된 뒤다
+    if (screenId === loadingScreen && !view) return [barOnly(screens[screenId]).layers.flatMap((L) => (L.k ? [L.k] : [])).concat(LOADING_IMAGES)]
+    if (screenId === loadedScreen) return [needs(loadedScreen), needs(startScreen)]
+    return [needs(screenId)]
+  }
+  const usesHome = (screenId: string) => screenId === loadedScreen || home.ids.includes(screenId)
+
+  /** 막대부터 보여 주고, 마을 그림이 다 오면 그 뒤에 나타나게 한다 */
+  const showLoading = (fresh: View, def: ScreenDef) => {
+    fresh.fill(barOnly(def))
+    fillBar = playLoading(fresh, images.take)
+    images.ensure(needs(loadingScreen)).then(() => {
+      if (disposed || view !== fresh || id !== loadingScreen) return
+      fresh.morph(def, 300)
+      for (const o of fresh.items) if (kindOf(o.L) === 'still') o.m.fade(o, 0)
+    })
+  }
 
   // 손길 느낌은 층의 겉에 scale·translate로 건다. transform은 등장 움직임이 쓰므로 서로 부딪히지 않는다 (kid.css의 .kid-feel)
   let hovered: Item | undefined
@@ -81,13 +103,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
       root.style.background = def.bg ?? ''
       if (before && from && !isHome() && sameScene(screens[from], def)) {
         before.morph(def, duration)
+        if (next === loadedScreen) fillBar()
         return duration + 150
       }
       // 다른 장면: 새 화면이 겹쳐 나타난 뒤에 앞 화면을 치운다
       const fresh = (view = new View(root, images.take))
       if (isHome()) home.mount(fresh, next)
+      else if (next === loadingScreen) showLoading(fresh, def)
       else fresh.fill(def)
-      if (next === loadingScreen) playLoading(fresh, images.take)
       const fade = calm ? 0 : Math.max(duration, 280)
       const done = () => before?.destroy()
       if (before && fade) fresh.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
@@ -106,8 +129,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
         if (disposed) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
-        // 첫 화면이 뜬 뒤에 홈을 뒤에서 준비해 둔다
-        home.prepare()
+        // 지금 화면의 그림이 다 온 뒤에 홈을 뒤에서 준비해 둔다
+        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare() })
       }, 0)
     },
     pressed(hot: Hot) {
@@ -118,10 +141,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, resting
       }
       if (isHome()) home.press(hot.n)
     },
-    ready: (one) => (!home.ids.includes(one) || home.ready()) && images.ready(needs(one)),
+    ready: (one) => (!usesHome(one) || home.ready()) && waitsFor(one).every(images.ready),
     async prepare(one) {
-      if (home.ids.includes(one)) await home.prepare()
-      await images.ensure(needs(one))
+      // 로딩 중에는 화면에 보일 그림이 먼저다
+      if (one === loadedScreen) await images.ensure(needs(one))
+      if (usesHome(one)) await home.prepare()
+      await Promise.all(waitsFor(one).map(images.ensure))
     },
     dispose() {
       disposed = true

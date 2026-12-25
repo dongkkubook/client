@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { kidData } from '../data'
+import type { ImageCache } from './images'
+import { createPlayer } from './player'
+import type { HomeScreen } from './screens/home'
+import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
+
+const { screens } = kidData
+const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
+let root: HTMLElement
+/** 다 온 그림 */
+let came: Set<string>
+let waiting: { keys: string[]; done: () => void }[]
+let homeReady: boolean
+const prepareHome = vi.fn(async () => { homeReady = true })
+
+/** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
+const arrive = async (keys: string[]) => {
+  keys.forEach((key) => came.add(key))
+  waiting = waiting.filter((w) => (w.keys.every((key) => came.has(key)) ? w.done() : true))
+  await vi.advanceTimersByTimeAsync(0)
+}
+const make = () => {
+  const ready = (keys: string[]) => keys.every((key) => came.has(key))
+  const images = {
+    take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
+    ready,
+    ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
+    keep: vi.fn(), clear: vi.fn(),
+  } as unknown as ImageCache
+  const home = { ids: ['home'], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn() } as unknown as HomeScreen
+  return createPlayer(root, { screens, images, home, resting: () => false })
+}
+const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
+  came = new Set()
+  waiting = []
+  homeReady = false
+  prepareHome.mockClear()
+})
+afterEach(() => {
+  document.body.replaceChildren()
+  Reflect.deleteProperty(Element.prototype, 'animate')
+  vi.useRealTimers()
+})
+
+test('막대 그림만 오면 로딩을 바로 띄우고, 마을은 다 온 뒤에 나타난다. 홈은 그다음에 준비한다', async () => {
+  const player = make()
+  expect(player.ready(loadingScreen)).toBe(false)
+  await arrive(['xbar0', 'xbar100n', 'xstar'])
+  expect(player.ready(loadingScreen)).toBe(true)
+  player.show(loadingScreen, null, 0)
+  player.settled(loadingScreen, [loadedScreen])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual(['xbar0', 'xbar100n', 'xstar'])
+  expect(prepareHome).not.toHaveBeenCalled()
+
+  await arrive(keysOf(loadingScreen))
+  expect(shown()).toHaveLength(keysOf(loadingScreen).length + 2)
+  expect(prepareHome).toHaveBeenCalled()
+  player.dispose()
+})
+
+test('막대는 홈과 시작 화면의 그림까지 준비돼야 다 찬다', async () => {
+  const player = make()
+  await arrive([...keysOf(loadingScreen), 'xbar100n', 'xstar'])
+  player.show(loadingScreen, null, 0)
+  expect(player.ready(loadedScreen)).toBe(false)
+  homeReady = true
+  expect(player.ready(loadedScreen)).toBe(false)
+  await arrive(keysOf(startScreen))
+  expect(player.ready(loadedScreen)).toBe(true)
+  homeReady = false
+  expect(player.ready(loadedScreen)).toBe(false)
+  player.dispose()
+})

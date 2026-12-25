@@ -18,6 +18,10 @@ test('패치를 합쳐도 원본은 그대로이고, 가리키는 것이 없으�
   expect(screens.screens.a.layers[0]).toMatchObject({ x: 9, y: 2 })
   expect(file.screens.a.layers[0].x).toBe(1)
   expect(warn).toHaveBeenCalledTimes(3)
+
+  expect(mergeScreens(file, { hide: { a: ['표지판', '구름'] } }, warn).screens.a.layers).toEqual([])
+  expect(file.screens.a.layers).toHaveLength(1)
+  expect(warn).toHaveBeenCalledTimes(4)
 })
 
 test('실제 자료: 패치가 모두 제자리를 찾고, 표지판은 로딩과 시작 화면에서 같은 자리에 있다', async () => {
@@ -31,4 +35,11 @@ test('실제 자료: 패치가 모두 제자리를 찾고, 표지판은 로딩�
 
   const signs = Object.values(kidData.screens).flatMap(({ layers }) => layers.filter((L) => L.n === '표지판').map(({ x, y }) => [x, y]))
   expect(signs).toEqual([[838, 564], [838, 564], [838, 564]])
+})
+
+test('보호자 확인 자물쇠는 로딩 중에는 없고, 로딩이 끝난 시작 화면부터 있다', () => {
+  const locks = (id: string) => kidData.screens[id].layers.filter((L) => L.n === '부모 모드' || L.n === '이름표').map((L) => L.n)
+  expect(locks('685:17003')).toEqual([])
+  expect(locks('685:16968')).toEqual([])
+  expect(locks('685:17234')).toEqual(['부모 모드', '이름표'])
 })

@@ -31,7 +31,7 @@ export default function App() {
           </main>
         }
       />
-      <Route path="/parent" element={<ParentGateLoginFlow onExitToKidMode={() => navigate('/')} onPreviewStory={() => navigate('/')} />} />
+      <Route path="/parent" element={<ParentGateLoginFlow onExitToKidMode={() => navigate('/kid')} onPreviewStory={() => navigate('/')} />} />
       <Route path="/kid/*" element={<KidStage onOpenParentGate={() => navigate('/parent')} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

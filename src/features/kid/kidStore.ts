@@ -16,3 +16,6 @@ export const freshKidState = () => ({ ...initialGuideState(kidData.flow), toast:
 
 // 엔진은 getState·setState로 읽고 쓰고, React는 필요한 값만 골라 읽는다
 export const useKid = create<KidState>(() => ({ ...freshKidState(), music: true }))
+
+// 개발 중에 자료나 상태 파일을 고치면 새 상태가 만들어져, 돌고 있던 엔진과 React가 서로 다른 상태를 본다. 그때는 화면을 새로 연다
+import.meta.hot?.accept(() => window.location.reload())

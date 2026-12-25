@@ -3,7 +3,6 @@
 import {
   BufferGeometry,
   CanvasTexture,
-  Color,
   DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
@@ -18,11 +17,12 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   Scene,
-  ShadowMaterial,
+  type ShaderMaterial,
   Texture,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
 import piecesJson from './pieces.json'
 import { createTouch, type TouchFeel, type TouchState } from './touch'
 import { END, mix, unfoldAt, type Shot, FRONT } from './unfold'
@@ -36,7 +36,7 @@ type Piece = {
   /** 눕히고 누르는 움직임 */
   q: Group
   /** 그림 면 */
-  f: Mesh
+  f: Mesh<BufferGeometry, ShaderMaterial>
   /** 바닥 그림자 */
   b: Mesh | null
   /** 골판지 옆면 */
@@ -48,10 +48,6 @@ type Piece = {
   e?: number
 }
 type StandOptions = { plain?: boolean; shadow?: 0; sh?: number; foot?: boolean; y?: number }
-type PaperOptions = { solid?: boolean; sh?: number; dark?: number; color?: string; back?: boolean }
-/** 잠근 물건을 흐리게 할 때 섞는 종이색과 그 정도 (투명도 50%를 색으로 옮긴 값) */
-const WASH = '#F6EBD6'
-const WASH_MIX = 0.5
 type MeshOptions = { get?: 0; cast?: boolean; order?: number }
 type Xyz = [number, number, number]
 
@@ -61,6 +57,8 @@ const H = 834
 const D = 3000
 const TC = 82
 const R = Math.PI / 180
+/** 그리는 배율의 상한 (ADR-01) */
+const MAX_PIXEL_RATIO = 1.5
 
 // 누르면 통 하고 눌리는 물건 묶음
 const TARGETS = {
@@ -82,10 +80,6 @@ export type HomeStageOptions = {
   /** 움직임 줄이기 */
   calm?: boolean
 }
-
-// 이 무대는 그림의 색을 바꾸지 않고 그대로 그린다. 전역 색 관리는 다른 three.js 무대와 함께 쓰므로 끄지 않고,
-// 색마다 변환하지 않을 값이라고 알려 준다
-const raw = (hex: string) => new Color().setStyle(hex, LinearSRGBColorSpace)
 
 const geo = (P: number[], U: number[], C?: number[]) => {
   const g = new BufferGeometry()
@@ -161,7 +155,7 @@ const sides = (m: PieceMeta, t: number) => {
   }
   return geo(P, U, C)
 }
-const mesh = (g: BufferGeometry, mat: Material, par: Object3D, o: MeshOptions = {}) => {
+const mesh = <M extends Material>(g: BufferGeometry, mat: M, par: Object3D, o: MeshOptions = {}) => {
   const q = new Mesh(g, mat)
   q.receiveShadow = o.get !== 0
   q.castShadow = !!o.cast
@@ -202,24 +196,6 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   sun.shadow.bias = -0.0032
   scene.add(sun, sun.target)
 
-  // ---- 종이 재질: 그림 위에 그림자를 갈색으로 얹는다 ----
-  const paper = (map: Texture | null, o: PaperOptions = {}) => {
-    const m = new ShadowMaterial({ transparent: !o.solid, depthWrite: true, side: DoubleSide })
-    const u = { tA: { value: map }, uS: { value: o.sh ?? 0.34 }, uD: { value: o.dark || 0 }, uC: { value: raw(o.color || '#ffffff') }, uM: { value: map ? 1 : 0 }, uF: { value: 0 }, uW: { value: raw(WASH) } }
-    m.userData.u = u
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, u)
-      s.vertexShader = 'varying vec2 vA;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vA = uv;\n#include <begin_vertex>')
-      s.fragmentShader = 'uniform sampler2D tA; uniform float uS, uD, uM, uF; uniform vec3 uC, uW; varying vec2 vA;\n' + s.fragmentShader.replace(/gl_FragColor = [^;]+;/, 'vec4 t = uM > .5 ? texture2D(tA, vA) : vec4(uC, 1.); if (t.a < .04) discard; vec3 k = vec3(.306, .22, .141); gl_FragColor = vec4(mix(mix(mix(t.rgb, k, uD), k, uS * (1. - getShadowMask())), uW, uF), t.a);')
-    }
-    if (o.back) {
-      m.polygonOffset = true
-      m.polygonOffsetFactor = 0
-      m.polygonOffsetUnits = 26000
-    }
-    m.shadowSide = DoubleSide
-    return m
-  }
   // 골판지 옆면
   const flute = (() => {
     const { c, g } = canvas2d(64, 64)
@@ -270,10 +246,14 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   })()
 
   const T: Record<string, Texture> = {}
+  /** 아직 내려받는 중인 조각 그림 */
+  const pending = new Set<HTMLImageElement>()
   const load = (n: string) =>
     new Promise<void>((ok, fail) => {
       const i = new Image()
+      pending.add(i)
       i.onload = () => {
+        pending.delete(i)
         const t = new Texture(i)
         t.colorSpace = NoColorSpace
         t.anisotropy = renderer!.capabilities.getMaxAnisotropy()
@@ -281,7 +261,10 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
         T[n] = t
         ok()
       }
-      i.onerror = () => fail(new Error(`홈 조각을 불러오지 못함: ${n}`))
+      i.onerror = () => {
+        pending.delete(i)
+        fail(new Error(`홈 조각을 불러오지 못함: ${n}`))
+      }
       i.src = `${base}${n}.webp`
     })
 
@@ -517,7 +500,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
   let fine = 1
   const size = () => {
     if (!renderer) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio * (scale || 1), 2) * fine)
+    renderer.setPixelRatio(Math.min(devicePixelRatio * (scale || 1), MAX_PIXEL_RATIO) * fine)
     renderer.setSize(W, H, false)
   }
   const view = (px: number, py: number) => {
@@ -688,7 +671,7 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
       locked.add(target)
       for (const n of TARGETS[target]) {
         const p = P[n]
-        ;((p.f.material as Material).userData.u as { uF: { value: number } }).uF.value = WASH_MIX
+        fadePaper(p.f.material)
         if (p.k && p.k.material === kraft) p.k.material = kraftFaded
       }
       const at = LOCK_AT[target]
@@ -704,6 +687,12 @@ export function createHomeStage({ base, calm = false }: HomeStageOptions) {
     dispose() {
       if (!renderer) return
       renderer.setAnimationLoop(null)
+      // 내려받던 그림은 멈춘다. 남겨 두면 그림으로 된 홈이 쓸 연결을 붙잡는다
+      for (const i of pending) {
+        i.onload = i.onerror = null
+        i.src = ''
+      }
+      pending.clear()
       for (const t of Object.values(T)) t.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

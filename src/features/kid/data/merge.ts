@@ -12,6 +12,13 @@ export function mergeScreens(file: ScreensFile, patch: ScreensPatch, warn: Warn 
       for (const layer of layers) Object.assign(layer, value)
     }
   }
+  for (const [screenId, names] of Object.entries(patch.hide ?? {})) {
+    const screen = merged.screens[screenId]
+    for (const name of names) {
+      if (!screen?.layers.some((layer) => layer.n === name)) warn(`screens.patch가 가리키는 층이 없음: ${screenId} ${name}`)
+    }
+    if (screen) screen.layers = screen.layers.filter((layer) => !names.includes(layer.n))
+  }
   return merged
 }
 

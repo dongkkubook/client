@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
-import type { Expr } from '../data/types'
+import type { Expr, Flow } from '../data/types'
 import { HOME, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
 import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideState } from './guide'
@@ -10,14 +10,14 @@ const START = '685:17234'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME].map((id) => [id, { group: 'home', busy: (at: string) => at !== HOME }]))
-  return createGuide({ ...kidData, custom, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -66,16 +66,28 @@ test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈
   expect(state.cur).toBe(HOME)
 })
 
-test('시작 화면과 홈의 자물쇠는 부모 확인을 열고, 음악은 기다리지 않고 바로 바뀐다', () => {
+test('시작 화면과 홈의 자물쇠는 알림만 띄우고, 음악은 기다리지 않고 바로 바뀐다', () => {
   const guide = make()
   for (const id of [START, HOME]) {
     guide.go(id)
     tap(guide, '부모 모드')
-    expect(host.open).toHaveBeenLastCalledWith('parentGate')
+    expect(host.toast).toHaveBeenLastCalledWith('보호자 확인은 아직 연결하지 않았어요')
+    expect(state.cur).toBe(id)
   }
-  expect(host.open).toHaveBeenCalledTimes(2)
+  expect(host.toast).toHaveBeenCalledTimes(2)
+  expect(host.open).not.toHaveBeenCalled()
   guide.tap(spot('음악'))
   expect(host.toggle).toHaveBeenCalledWith('music')
+})
+
+test('연결 자료에 open을 적으면 바깥 화면을 이름으로 연다', () => {
+  const flow = structuredClone(kidData.flow)
+  flow.screens[HOME].hots.find((hot) => hot.n === '부모 모드')!.on = [{ t: { type: 'ON_CLICK' }, a: [{ open: 'parentGate' }] }]
+  const guide = make({ flow })
+  guide.go(HOME)
+  tap(guide, '부모 모드')
+  expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
+  expect(state.cur).toBe(HOME)
 })
 
 test('새로 나타난 버튼은 보이기 시작한 때부터 1초 동안 눌리지 않고, 막힌 누름은 뒤늦게 이루어지지 않는다', () => {
@@ -104,7 +116,7 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
   guide.tap(spot('부모 모드'))
   guide.tap(spot('부모 모드'))
   vi.advanceTimersByTime(300)
-  expect(host.open).toHaveBeenCalledOnce()
+  expect(host.toast).toHaveBeenCalledOnce()
 })
 
 test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {
