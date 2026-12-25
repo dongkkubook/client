@@ -2,7 +2,8 @@
 import type { Layer, ScreenDef } from '../data/types'
 import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
-import { Motion, OUT, SPRING, type Movable } from './motion'
+import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
+import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './screens/heroPick'
 
 /** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾼다 */
 export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void }
@@ -53,11 +54,12 @@ export class View {
     const old = this.items
     const pairs = matchLayers(old.map((o) => o.L), def.layers)
     const fresh: Item[] = []
+    const picked = duration > 0 && def.layers.some((L, z) => old[pairs[z]] && isPicked(old[pairs[z]].L, L))
     this.items = def.layers.map((L, z) => {
       const same = old[pairs[z]]
       if (same) {
         same.kept = true
-        this.move(same, L, duration)
+        this.move(same, L, duration, picked)
         return same
       }
       const o = this.make(L)
@@ -68,34 +70,80 @@ export class View {
     // 이미 놓인 층은 옮기지 않고 새 층만 제 순서에 끼운다
     this.items.forEach((o, z) => { o.g.style.zIndex = String(z) })
     this.root.append(...fresh.map((o) => o.g))
-    this.enter(fresh, Math.round(duration * 0.3), false)
+    this.enter(fresh, Math.round(duration * 0.3), false, picked)
   }
 
-  private move(o: Item, L: Layer, duration: number) {
+  private move(o: Item, L: Layer, duration: number, picked: boolean) {
     const was = o.L
     o.L = L
     if (o.change) return o.change(L)
-    if (L.k && L.k !== was.k) return this.swap(o, was, L.k, duration)
+    // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르거나 뒤로 가면 제자리로 줄어든다
+    if (L.k && L.n.startsWith('고르기 / ') && L.w !== was.w) return picked && !calm && isPicked(was, L) ? this.hop(o, was, L.k) : this.blend(o, was, L.k, duration)
+    if (L.k && L.k !== was.k) {
+      if (L.n === '안내 띠') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
+      if (picked && !calm) return this.light(o, L.k)
+      return this.blend(o, was, L.k, duration)
+    }
     if (was.x === L.x && was.y === L.y && was.w === L.w && was.h === L.h) return
     if (duration && !calm) o.g.animate([rect(was), rect(L)], { duration, easing: OUT })
     Object.assign(o.g.style, rect(L))
   }
 
   /** 그림이 바뀌는 층(글이 바뀌는 안내 띠): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다 */
-  private swap(o: Item, was: Layer, key: string, duration: number) {
+  private swap(o: Item, was: Layer, key: string, duration: number, delay: number) {
     const { L, i: old } = o
     o.m.quiet()
     o.i = this.pic(key)
     Object.assign(o.g.style, rect(L))
     if (duration && !calm) {
-      const timing = { duration: Math.max(duration, 320) }
+      const timing = { duration: Math.max(duration, 320), delay, fill: 'backwards' as const }
       const gone = () => old.remove()
       Object.assign(old.style, rect({ ...was, x: was.x - L.x, y: was.y - L.y }))
       o.g.append(o.i)
-      old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)', offset: 0.3 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).finished.then(gone, gone)
+      old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)', offset: 0.3 }, { opacity: 0 }], { ...timing, fill: 'both' }).finished.then(gone, gone)
       o.i.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 0, transform: 'scale(.9)', offset: 0.33 }, { opacity: 1, transform: 'scale(1.04)', offset: 0.72 }, { opacity: 1, transform: 'none' }], timing)
     } else o.g.replaceChildren(o.i)
     this.idle(o, kindOf(L))
+  }
+
+  /** 새 그림을 앞 그림 위에 얹고, 앞 그림을 치우는 함수를 돌려준다. 빠르게 거듭 바꾸면 그 앞 그림이 아직 남아 있을 수 있어 함께 치운다 */
+  private cover(o: Item, key: string) {
+    const old = o.i
+    for (const el of [...o.g.children]) if (el !== old) el.remove()
+    o.i = this.pic(key)
+    o.g.append(o.i)
+    return () => old.remove()
+  }
+
+  /** 고른 것: 작은 자리에서 앞자리로 통통 뛰어나온 뒤 천천히 흔들린다 */
+  private hop(o: Item, was: Layer, key: string) {
+    const gone = this.cover(o, key)
+    Object.assign(o.g.style, rect(o.L), { transformOrigin: HOP_ORIGIN })
+    // 두 그림은 크기만 달라 꼭 겹친다. 뛰어오르는 동안 또렷한 큰 그림으로 바꾼다
+    o.i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: HOP * 0.2, delay: CUE.hop + HOP * 0.15, fill: 'backwards' }).finished.then(gone, gone)
+    o.m.play(o.g, hopFrames(was, o.L), HOP, CUE.hop, 'linear')
+    o.m.swayAfter(o, CUE.hop + HOP)
+  }
+
+  /** 무대 조명: 불 켜진 무대를 위에서부터 드러내 빛이 내려오는 것처럼 보인다 */
+  private light(o: Item, key: string) {
+    const gone = this.cover(o, key)
+    o.i.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0)' }], { duration: LIGHT, delay: CUE.light, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'backwards' }).finished.then(gone, gone)
+  }
+
+  /** 같은 것이 밝아지거나 커지는 층: 두 그림이 함께 커지고, 새 그림이 다 나타난 뒤에 앞 그림이 사라진다. 뒤가 비쳐 보이지 않는다 */
+  private blend(o: Item, was: Layer, key: string, duration: number) {
+    const { L, i: old } = o
+    // 뛰어나오던 것이면 멈추고 제자리에서 줄어든다
+    o.m.stop()
+    const gone = this.cover(o, key)
+    Object.assign(o.g.style, rect(L))
+    if (!duration || calm) return gone()
+    const before = { transformOrigin: '0 0', transform: `translate(${was.x - L.x}px, ${was.y - L.y}px) scale(${was.w / L.w}, ${was.h / L.h})` }
+    const after = { transformOrigin: '0 0', transform: 'none' }
+    for (const el of [old, o.i]) el.animate([before, after], { duration, easing: OUT })
+    o.i.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], duration)
+    old.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration, fill: 'forwards' }).finished.then(gone, gone)
   }
 
   private drop(o: Item, duration: number) {
@@ -105,16 +153,20 @@ export class View {
     o.g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(140, duration * 0.7), fill: 'forwards' }).finished.then(gone, gone)
   }
 
-  private enter(list: Item[], base: number, first: boolean) {
+  private enter(list: Item[], base: number, first: boolean, picked = false) {
     // 위쪽 막대는 하나씩 차례로 내려오되, 여러 층으로 나뉜 것은 한 덩어리로 내려온다
     const tops: string[] = []
+    let choices = 0
+    let stars = 0
     for (const o of list) {
       const kind = kindOf(o.L)
       if (kind === 'top') {
         const name = topGroup(o.L) ?? o.L.id
         if (!tops.includes(name)) tops.push(name)
         o.m.drop(o, (o.wait = base + 60 + tops.indexOf(name) * 45))
-      } else if (kind === 'button') o.m.pop(o, (o.wait = base + 80))
+      } else if (kind === 'button') o.m.pop(o, (o.wait = picked ? CUE.go : base + 80))
+      else if (kind === 'choice') o.m.pop(o, (o.wait = base + 80 + choices++ * 55))
+      else if (kind === 'twinkle') o.m.pop(o, (o.wait = picked ? CUE.stars + stars++ * CUE.starGap : base + 360 + stars++ * 60))
       else if (kind === 'char') o.m.rise(o, (o.wait = base + 80))
       else if (kind === 'hint') o.m.pop(o, (o.wait = base + 650))
       else if (kind === 'fade' && !first) o.m.fade(o, (o.wait = base))
@@ -127,6 +179,12 @@ export class View {
     if (kind === 'char') o.m.sway(o)
     else if (kind === 'button') o.m.pulse(o)
     else if (kind === 'hint') o.m.nudge(o)
+    // 꾸밈이라 누를 것보다 느리게, 자리마다 반 박자씩 어긋나 번갈아 반짝인다
+    else if (kind === 'twinkle') {
+      o.m.twinkle(o.i, BEAT, (Math.round(o.L.x) % 4) * (BEAT / 2))
+      const spots = spotsOf(o.L)
+      if (spots.length) o.m.wander(o.i, spots, STAR_HOLD, CUE.go)
+    }
   }
 
   destroy() {

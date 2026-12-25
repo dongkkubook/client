@@ -37,6 +37,17 @@ test('실제 자료: 패치가 모두 제자리를 찾고, 표지판은 로딩�
   expect(signs).toEqual([[838, 564], [838, 564], [838, 564]])
 })
 
+test('주인공 고르기의 이젤은 고르지 않은 인형과 크기가 비슷하고, 누르는 자리도 그림 안에 있다', () => {
+  for (const [id, { layers }] of Object.entries(kidData.screens)) {
+    const easel = layers.find((L) => L.n === '고르기 / 이젤')
+    if (!easel || id.endsWith('-easel')) continue
+    const { x, y, w, h } = easel
+    expect({ k: easel.k, x, y, w, h }, id).toEqual({ k: 'xeasel', x: 223, y: 285, w: 328, h: 391 })
+    const [bx, by, bw, bh] = kidData.flow.screens[id].hots.find((hot) => hot.id === easel.id)!.box!
+    expect(bx >= x && by >= y && bx + bw <= x + w && by + bh <= y + h, id).toBe(true)
+  }
+})
+
 test('보호자 확인 자물쇠는 로딩 중에는 없고, 로딩이 끝난 시작 화면부터 있다', () => {
   const locks = (id: string) => kidData.screens[id].layers.filter((L) => L.n === '부모 모드' || L.n === '이름표').map((L) => L.n)
   expect(locks('685:17003')).toEqual([])

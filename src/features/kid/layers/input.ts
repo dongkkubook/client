@@ -27,6 +27,9 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     blocked = hot !== null && guide.resting(hot)
   }
   const onUp = () => { setTimeout(() => { blocked = false }, 0) }
+  // 브라우저는 손으로 누른 버튼에도 아무 키나 눌리면 초점 테두리를 켠다. Tab으로 다닐 때만 보이고, 다시 손으로 누르면 끈다
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab') stage.dataset.keys = '' }
+  const onTouch = () => { delete stage.dataset.keys }
   const onMove = (e: PointerEvent) => {
     const box = stage.getBoundingClientRect()
     const scale = box.width / W || 1
@@ -43,7 +46,12 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   stage.addEventListener('click', onClick)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('pointerdown', onTouch, true)
   return () => {
+    onTouch()
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('pointerdown', onTouch, true)
     stage.removeEventListener('pointerdown', onDown)
     stage.removeEventListener('click', onClick)
     window.removeEventListener('pointermove', onMove)

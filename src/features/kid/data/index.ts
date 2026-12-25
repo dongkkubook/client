@@ -1,3 +1,4 @@
+import { addEaselPicks } from './easelPick'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
 import { mergeFlow, mergeScreens } from './merge'
@@ -10,6 +11,7 @@ export const kidData = {
   screens: mergeScreens(screensFile as ScreensFile, screensPatch as ScreensPatch).screens,
   flow: mergeFlow(flowFile as unknown as FlowFile, flowPatch as unknown as FlowPatch),
 }
+addEaselPicks(kidData.screens, kidData.flow)
 
 export const LAYER_BASE = '/assets/kid/layers/'
 export const HOME_BASE = '/assets/kid/home/'

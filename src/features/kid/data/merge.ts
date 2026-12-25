@@ -31,6 +31,13 @@ export function mergeFlow(file: FlowFile, patch: FlowPatch, warn: Warn = console
       else warn(`flow.patch가 가리키는 노드가 없음: ${screenId} ${nodeId}`)
     }
   }
+  for (const [screenId, boxes] of Object.entries(patch.box ?? {})) {
+    for (const [nodeId, box] of Object.entries(boxes)) {
+      const hot = flow.screens[screenId]?.hots.find((h) => h.id === nodeId)
+      if (hot) hot.box = box
+      else warn(`flow.patch가 가리키는 노드가 없음: ${screenId} ${nodeId}`)
+    }
+  }
   for (const [screenId, hots] of Object.entries(patch.add ?? {})) {
     const screen = flow.screens[screenId]
     if (screen) screen.hots.push(...structuredClone(hots))
