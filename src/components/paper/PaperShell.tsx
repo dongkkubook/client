@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PaperSpeechBubble } from './PaperSpeechBubble'
+import { useIsPortrait } from './useIsPortrait'
+
+const paperAsset = (file: string) => `/assets/paper/${file}`
+
+/** SCR-18A (W-28) 세로 회전 안내 화면 (834×1194). */
+export function PaperRotateGuide() {
+  return (
+    <div role="status" data-screen="SCR-18A" data-step="W-28" className="relative h-[1194px] w-[834px] overflow-hidden bg-[var(--border-scenery)]">
+      <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 flex h-[1194px] w-[834px] items-center justify-center">
+        <div className="flex-none rotate-90"><div className="relative h-[834px] w-[1194px]"><img alt="" className="absolute inset-0 block size-full max-w-none object-cover" src={paperAsset('cardboard-texture.webp')} /></div></div>
+      </div>
+      <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[1194px] w-[834px] max-w-none" src={paperAsset('portrait-green-wall.svg')} />
+      <div className="absolute inset-0 flex flex-col items-center pb-[56px] pt-[26px]">
+        <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
+        <div className="flex min-h-px w-full flex-[1_0_0] items-center justify-center">
+          <img alt="태블릿을 가로로 돌리는 안내 그림" className="block h-[562.14px] w-[740px] shrink-0 max-w-none" src={paperAsset('tablet-rotation-house-arrow.svg')} />
+        </div>
+        <PaperSpeechBubble lead="태블릿을 옆으로" highlight="돌려 봐요!" />
+      </div>
+    </div>
+  )
+}
+
+export interface PaperSoundGuideProps { onEnableSound?: () => void }
+
+/** SCR-18B (W-28) 가로 소리 켜기 안내 화면 (1194×834). */
+export function PaperSoundGuide({ onEnableSound }: PaperSoundGuideProps) {
+  return (
+    <div data-screen="SCR-18B" data-step="W-28" className="relative h-[834px] w-[1194px] overflow-hidden bg-[var(--border-scenery)]">
+      <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px] max-w-none object-cover" src={paperAsset('cardboard-texture.webp')} />
+      <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px] max-w-none" src={paperAsset('landscape-green-wall.svg')} />
+      <div className="absolute inset-0 flex flex-col items-center pb-[24px] pt-[26px]">
+        <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
+        <div className="flex min-h-px w-full flex-[1_0_0] items-center justify-center">
+          <button type="button" aria-label="소리 켜기" onClick={onEnableSound} className="relative flex h-[386px] w-[312px] min-h-16 min-w-16 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0">
+            <img aria-hidden="true" alt="" className="pointer-events-none absolute left-[-37px] top-0 size-[386px] max-w-none" src={paperAsset('sound-outer-ring.svg')} />
+            <img aria-hidden="true" alt="" className="pointer-events-none absolute left-[-37px] top-0 size-[386px] max-w-none" src={paperAsset('sound-inner-ring.svg')} />
+            <span aria-hidden="true" className="pointer-events-none absolute left-[24px] top-[61px] block h-[274px] w-[264px]">
+              <span className="absolute inset-[0_-0.27%_-2.15%_-1.06%] block"><img alt="" className="block size-full max-w-none" src={paperAsset('sound-cardboard-disc.svg')} /></span>
+            </span>
+            <img aria-hidden="true" alt="" className="pointer-events-none relative block size-[201.6px] shrink-0 max-w-none" src={paperAsset('sound-speaker-waves.svg')} />
+          </button>
+        </div>
+        <PaperSpeechBubble lead="콕 누르면" highlight="소리가 나와요!" />
+        <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-[834px] w-[1194px]">
+          <div className="absolute left-[652px] top-[402px] size-[120px]">
+            <img alt="" className="absolute inset-0 block size-full max-w-none" src={paperAsset('tap-guide-ring.svg')} />
+            <div className="absolute inset-[0_-2.22%_-9.17%_0]"><img alt="" className="block size-full max-w-none" src={paperAsset('tap-guide-hand.svg')} /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export interface PaperShellProps {
+  forceOrientation?: 'landscape' | 'portrait'; showSoundGuide?: boolean
+  onEnableSound?: () => void; className?: string; children?: ReactNode
+}
+
+/** 1194×834 가로 / 834×1194 세로 비율을 유지해 중앙 스케일링하는 공용 쉘. */
+export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableSound, className = '', children }: PaperShellProps) {
+  const detectedPortrait = useIsPortrait()
+  const isPortrait = forceOrientation ? forceOrientation === 'portrait' : detectedPortrait
+  const isBlocked = isPortrait || showSoundGuide
+  const canvasW = isPortrait ? 834 : 1194, canvasH = isPortrait ? 1194 : 834
+  const viewportRef = useRef<HTMLElement>(null), contentRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const updateScale = () => {
+      const box = viewportRef.current, pad = box ? getComputedStyle(box) : null
+      const w = (box?.clientWidth || window.innerWidth) - (parseFloat(pad?.paddingLeft ?? '0') + parseFloat(pad?.paddingRight ?? '0'))
+      const h = (box?.clientHeight || window.innerHeight) - (parseFloat(pad?.paddingTop ?? '0') + parseFloat(pad?.paddingBottom ?? '0'))
+      setScale(w > 0 && h > 0 ? Math.min(w / canvasW, h / canvasH) : 1)
+    }
+    updateScale(); window.addEventListener('resize', updateScale); window.addEventListener('orientationchange', updateScale)
+    return () => { window.removeEventListener('resize', updateScale); window.removeEventListener('orientationchange', updateScale) }
+  }, [canvasW, canvasH])
+  useEffect(() => {
+    if (!isBlocked) return
+    const active = document.activeElement
+    if ((active instanceof HTMLElement || active instanceof SVGElement) && contentRef.current?.contains(active)) active.blur()
+  }, [isBlocked])
+  return (
+    <main ref={viewportRef} className="paper-stage-viewport flex h-dvh w-screen items-center justify-center overflow-hidden">
+      <div className="relative shrink-0" style={{ width: canvasW * scale, height: canvasH * scale }}>
+        <section data-testid="paper-shell" data-orientation={isPortrait ? 'portrait' : 'landscape'} data-sound-guide={showSoundGuide}
+          className="relative overflow-hidden bg-[var(--border-scenery)]"
+          style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+          <div ref={contentRef} data-testid="paper-shell-content" aria-hidden={isBlocked} inert={isBlocked}
+            className={`relative z-0 h-[834px] w-[1194px] ${className} ${isBlocked ? 'invisible pointer-events-none' : ''}`}>
+            {children}
+          </div>
+          {isBlocked ? <div data-testid="paper-shell-overlay" className="absolute inset-0 z-20">{isPortrait ? <PaperRotateGuide /> : <PaperSoundGuide onEnableSound={onEnableSound} />}</div> : null}
+        </section>
+      </div>
+    </main>
+  )
+}
