@@ -13,6 +13,9 @@ const TABLET = [
 
 /** SCR-18A (W-28) 세로 회전 안내 화면 (834×1194). friend가 있으면 그 친구가, 없으면 토끼 친구가 말한다. */
 export function PaperRotateGuide({ friend }: { friend?: PaperFriend }) {
+  // 인터넷이 느리면 옆면이 앞면보다 먼저 보인다. 화살표 두 장과 태블릿이 다 온 뒤에 함께 보이고, 그때부터 움직인다
+  const [loaded, setLoaded] = useState(0)
+  const onLoad = () => setLoaded((n) => n + 1)
   return (
     <div role="status" data-screen="SCR-18A" data-step="W-28" className="relative h-[1194px] w-[834px] overflow-hidden bg-[var(--border-scenery)]">
       <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 flex h-[1194px] w-[834px] items-center justify-center">
@@ -21,17 +24,17 @@ export function PaperRotateGuide({ friend }: { friend?: PaperFriend }) {
       <img aria-hidden="true" alt="" className="pointer-events-none absolute left-0 top-0 h-[1194px] w-[834px] max-w-none" src={paperAsset('portrait-green-wall.svg')} />
       <div className="absolute inset-0 flex flex-col items-center pb-[56px] pt-[26px]">
         <div aria-hidden="true" className="h-[120px] w-full shrink-0" />
-        <div role="img" aria-label="태블릿을 가로로 돌리는 안내 그림" className="relative h-[804px] w-full shrink-0">
-          <img alt="" className="absolute left-[84px] top-[45.5px] h-[263px] w-[676px] max-w-none" src={paperAsset('rotate-arrow-blank.webp')} />
+        <div role="img" aria-label="태블릿을 가로로 돌리는 안내 그림" className={`rotate-guide relative h-[804px] w-full shrink-0 ${loaded >= TABLET.length + 2 ? 'is-ready' : ''}`}>
+          <img alt="" className="absolute left-[84px] top-[45.5px] h-[263px] w-[676px] max-w-none" src={paperAsset('rotate-arrow-blank.webp')} onLoad={onLoad} />
           <div className="rotate-guide-tablet absolute inset-0">
             {/* 빈 화살표 위에 노란 화살표를 얹고, 화살표를 따라가는 굵은 선으로 꼬리부터 드러낸다 */}
             <svg className="absolute left-[84px] top-[45.5px]" width="676" height="252">
               <mask id="rotate-guide-fill" maskUnits="userSpaceOnUse" x="0" y="0" width="676" height="252">
                 <path className="rotate-guide-fill" pathLength="100" d="M20.9 215.8A372 372 0 0 1 661.3 243.7" fill="none" stroke="#fff" strokeWidth="130" />
               </mask>
-              <image href={paperAsset('rotate-arrow.webp')} width="676" height="252" mask="url(#rotate-guide-fill)" />
+              <image href={paperAsset('rotate-arrow.webp')} width="676" height="252" mask="url(#rotate-guide-fill)" onLoad={onLoad} />
             </svg>
-            {TABLET.map(([file, top]) => <img key={top} alt="" style={{ top }} src={paperAsset(file)} />)}
+            {TABLET.map(([file, top]) => <img key={top} alt="" style={{ top }} src={paperAsset(file)} onLoad={onLoad} />)}
           </div>
         </div>
         <PaperSpeechBubble lead="태블릿을 옆으로" highlight="돌려 봐요!" friend={friend} />

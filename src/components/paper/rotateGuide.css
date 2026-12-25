@@ -1,11 +1,13 @@
 /* 옆으로 돌리기(SCR-18A). 태블릿은 세로 0.8초 → 1초 동안 가로로 → 가로 1.5초 → 0.25초 흐려졌다 다시 세로로, 모두 3.55초를 되풀이한다.
    옆면도 앞면과 같은 각도로 제자리에서 돌아, 두께가 늘 화면 아래쪽에 보인다.
    화살표는 태블릿보다 0.2초 먼저(0.6초) 채워지기 시작해 0.2초 먼저 끝나고, 태블릿과 함께 흐려진다. */
+/* 그림이 다 오기 전에는 숨긴다 */
+.rotate-guide:not(.is-ready) { opacity: 0; }
 .rotate-guide-tablet img { position: absolute; left: 134.5px; width: 565px; height: 371px; max-width: none; transform: rotate(-38deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .rotate-guide-tablet { animation: rotate-guide-fade 3.55s linear infinite; }
-  .rotate-guide-fill { stroke-dasharray: 100; animation: rotate-guide-fill 3.55s linear infinite; }
-  .rotate-guide-tablet img { animation: rotate-guide-turn 3.55s linear infinite; }
+  .is-ready .rotate-guide-tablet { animation: rotate-guide-fade 3.55s linear infinite; }
+  .is-ready .rotate-guide-fill { stroke-dasharray: 100; animation: rotate-guide-fill 3.55s linear infinite; }
+  .is-ready .rotate-guide-tablet img { animation: rotate-guide-turn 3.55s linear infinite; }
 }
 @keyframes rotate-guide-turn {
   0% { transform: rotate(-90deg); }
