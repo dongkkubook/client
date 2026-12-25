@@ -102,3 +102,15 @@ test.each([[HOME, 'music-off-home'], ['685:19325', 'music-off']])('음악을 끄
   expect(button()).toEqual([off])
   again.dispose()
 })
+
+test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 아니고, 가자! 버튼은 새로 나온 것이다', () => {
+  const [none, hood, pigs] = ['685:19325', '685:19350', '685:17269']
+  const player = make()
+  const appears = (id: string, name: string) => player.appears(screens[id].layers.find((L) => L.n === name)!.id)
+  player.show(none, null, 0)
+  expect(appears(none, '책 / 빨간 모자')).toBe(0)
+  player.show(hood, none, 300)
+  expect(appears(hood, '가자! 버튼')).toBeGreaterThan(0)
+  player.show(pigs, hood, 300)
+  expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
+})

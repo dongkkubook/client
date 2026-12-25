@@ -4,8 +4,8 @@ import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { Motion, OUT, SPRING, type Movable } from './motion'
 
-/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾼다 */
-export type Item = Movable & { L: Layer; m: Motion; wait: number; change?: (L: Layer) => void }
+/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾼다 */
+export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void }
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
 
@@ -56,6 +56,7 @@ export class View {
     this.items = def.layers.map((L, z) => {
       const same = old[pairs[z]]
       if (same) {
+        same.kept = true
         this.move(same, L, duration)
         return same
       }

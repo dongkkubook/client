@@ -89,15 +89,22 @@ test('홈의 탁자를 누르면 이야기 고르기로 가고, 책을 고르면
   expect(state.cur).toBe(HOME)
 })
 
-test('책을 바꿔 고를 때 앞 화면에도 있던 버튼은 바로 눌리고, 새로 나온 가자! 버튼과 방금 내려놓은 책은 1초 동안 쉰다', () => {
+test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼은 1초 동안 쉰다', () => {
   const guide = make()
+  // 책 그림은 네 화면에 모두 있다
+  host.appears.mockImplementation((id) => (kidData.screens[state.cur!].layers.find((L) => L.id === id)?.n.startsWith('책 / ') ? null : 0))
   guide.go(STORIES)
   tap(guide, '빨간 모자')
   expect(['뒤로', '음악', '아기돼지', '토끼', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, false, false, true])
   guide.tap(spot('아기돼지'))
   vi.advanceTimersByTime(300)
   expect(state.cur).toBe(PICKED['아기돼지 삼형제'])
-  expect(['토끼', '빨간 모자', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, true, true])
+  expect(['토끼', '빨간 모자', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, true])
+  // 0.8초 간격으로 다시 눌러도 받는다
+  vi.advanceTimersByTime(500)
+  guide.tap(spot('빨간 모자'))
+  vi.advanceTimersByTime(300)
+  expect(state.cur).toBe(PICKED['빨간 모자'])
 })
 
 test('시작 화면과 홈의 자물쇠는 매번 보호자 확인을 열고, 음악은 기다리지 않고 바로 바뀐다', () => {

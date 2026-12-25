@@ -129,7 +129,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
     },
-    appears: (layer) => view?.find(layer)?.wait ?? 0,
+    appears: (layer) => {
+      const o = view?.find(layer)
+      return o?.kept ? null : (o?.wait ?? 0)
+    },
     arrive(next) {
       id = next
     },
