@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { PaperShell } from '../../components/paper'
-import { readLockoutUntil } from './gateRules'
+import { gateStorage } from './gateRules'
 import { ParentGate, type ParentGateProps } from './ParentGate'
 import { ParentLogin, type ParentLoginProps } from './ParentLogin'
 import { isLoginScreen, resolveInitialScreen, type ParentScreen } from './parentScreen'
 
-type GateOptions = Pick<ParentGateProps, 'initialProblemIndex' | 'randomFn' | 'onExitToKidMode'>
+type GateOptions = Pick<ParentGateProps, 'storage' | 'initialProblemIndex' | 'randomFn' | 'onExitToKidMode'>
 type LoginOptions = Pick<ParentLoginProps, 'loginClient' | 'onPreviewStory' | 'onLoginSuccess'>
 export interface ParentGateLoginFlowProps extends GateOptions, LoginOptions {
   initialScreen?: ParentScreen
@@ -13,6 +13,7 @@ export interface ParentGateLoginFlowProps extends GateOptions, LoginOptions {
 
 /** 부모 확인을 통과하면 로그인을 보인다. 둘의 내부 상태는 각 컴포넌트가 맡는다. */
 export function ParentGateLoginFlow({
+  storage = gateStorage,
   initialScreen,
   initialProblemIndex,
   randomFn,
@@ -20,7 +21,7 @@ export function ParentGateLoginFlow({
   ...loginOptions
 }: ParentGateLoginFlowProps) {
   const [firstScreen] = useState(() => initialScreen ?? resolveInitialScreen(window.location.search, import.meta.env.DEV))
-  const [passed, setPassed] = useState(() => isLoginScreen(firstScreen) && readLockoutUntil() === null)
+  const [passed, setPassed] = useState(() => isLoginScreen(firstScreen) && storage.readLockoutUntil() === null)
 
   return (
     <PaperShell>
@@ -32,6 +33,7 @@ export function ParentGateLoginFlow({
         />
       ) : (
         <ParentGate
+          storage={storage}
           initialScreen={isLoginScreen(firstScreen) ? undefined : firstScreen}
           initialProblemIndex={initialProblemIndex}
           randomFn={randomFn}
