@@ -7,7 +7,7 @@ const LOGO_LAYERS = [
   ['book-logo-crayon-and-book.svg', 'inset-[59.04%_30.18%_19.94%_38.84%]', 'inset-[-9.94%_-7.39%_-24.15%_-6.25%]'],
 ] as const
 
-export function ParentLoginPanel({ screen, children }: { screen: string; children: ReactNode }) {
+export function ParentLoginPanel({ screen, children, illustration }: { illustration?: ReactNode; screen: string; children: ReactNode }) {
   return (
     <div data-screen={screen} className="relative size-full">
       <StageBackdrop dim="var(--parent-dim-login)" />
@@ -25,7 +25,7 @@ export function ParentLoginPanel({ screen, children }: { screen: string; childre
                 </div>
               ))}
             </div>
-            <img alt="동꾸북 토끼" className="pointer-events-none absolute left-[77px] top-[227px] h-[348px] w-[242px] max-w-none object-contain" src="/assets/parent/book-rabbit.png" />
+            {illustration ?? <img alt="동꾸북 토끼" className="pointer-events-none absolute left-[77px] top-[227px] h-[348px] w-[242px] max-w-none object-contain" src="/assets/parent/book-rabbit.png" />}
           </div>
           {children}
         </div>
