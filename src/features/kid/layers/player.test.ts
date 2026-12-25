@@ -14,6 +14,7 @@ let came: Set<string>
 let waiting: { keys: string[]; done: () => void }[]
 let homeReady: boolean
 let music: boolean
+const arrived = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
@@ -31,7 +32,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false })
+  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 

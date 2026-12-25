@@ -4,7 +4,7 @@ import { easelPickOf } from '../data/easelPick'
 import type { Expr, Flow } from '../data/types'
 import { HOME, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
-import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideState } from './guide'
+import { createGuide, FRESH_MS, initialGuideState, type GuideCustom, type GuideHost, type GuideState } from './guide'
 
 const LOADED = '685:16968'
 const START = '685:17234'
@@ -13,22 +13,22 @@ const STORIES = '685:19325'
 const PICKED = { '빨간 모자': '685:19350', '아기돼지 삼형제': '685:17269', '토끼와 거북이': '685:19375' }
 /** 주인공 고르기: 책마다 고르기 전과 고른 뒤 */
 const HEROES = [
-  { book: '빨간 모자', hero: '빨간 모자', before: '714:15973', after: '714:16246' },
-  { book: '아기돼지 삼형제', hero: '막내 돼지', before: '726:14963', after: '726:15233' },
-  { book: '토끼와 거북이', hero: '거북이', before: '726:15818', after: '726:16086' },
+  { book: '빨간 모자', hero: '빨간 모자', before: '714:15973', after: '714:16246', start: '685:19973' },
+  { book: '아기돼지 삼형제', hero: '막내 돼지', before: '726:14963', after: '726:15233', start: '1054:17014' },
+  { book: '토끼와 거북이', hero: '거북이', before: '726:15818', after: '726:16086', start: '1054:17600' },
 ] as const
 const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom> } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME].map((id) => [id, { group: 'home', busy: (at: string) => at !== HOME }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -108,14 +108,11 @@ test.each(HEROES)('$book 책에서 가자!를 누르면 내 친구가 있어도 
   }
 })
 
-test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누르면 고르기 전으로 온다. 가자!는 아직 알림만 띄운다', ({ hero, before, after }) => {
+test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누르면 고르기 전으로 온다', ({ hero, before, after }) => {
   const guide = make()
   guide.go(before)
   expect(state.hots.map((h) => h.name)).not.toContain('가자!')
   tap(guide, hero)
-  expect(state.cur).toBe(after)
-  tap(guide, '가자!')
-  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
   expect(state.cur).toBe(after)
   tap(guide, '뒤로')
   expect(state.cur).toBe(before)
@@ -137,6 +134,24 @@ test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바�
   expect(state.vars[STORY]).toBe(HEROES.findIndex((h) => h.book === book) + 1)
   tap(guide, '뒤로')
   expect(state.cur).toBe(before)
+})
+
+test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈으로 갈 수 있다', ({ after, start }) => {
+  let opening = true
+  const guide = make({ custom: { [start]: { group: 'story', busy: () => opening } } })
+  guide.go(after)
+  tap(guide, '가자!')
+  expect(state.cur).toBe(start)
+  expect(state.hots).toEqual([])
+  opening = false
+  guide.arrive(start)
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '멈춤', '음악'])
+  // 다음 장면을 넣기 전이라 저절로 넘어가지 않는다
+  vi.advanceTimersByTime(20000)
+  expect(state.cur).toBe(start)
+  expect(host.toast).not.toHaveBeenCalled()
+  tap(guide, '홈')
+  expect(state.cur).toBe(HOME)
 })
 
 test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼은 1초 동안 쉰다', () => {

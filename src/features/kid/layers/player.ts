@@ -9,6 +9,7 @@ import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/books'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
+import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { View, type Item } from './view'
 
 export type PlayerOptions = {
@@ -19,24 +20,28 @@ export type PlayerOptions = {
   /** 음악을 켰는지 */
   music: () => boolean
   resting: (index: number) => boolean
+  /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
+  arrive: (id: string) => void
 }
 
 /** 톡 치고 바로 떼어도 눌린 모습이 이만큼(ms)은 보인다 */
 const PRESS_MIN = 90
 
-export function createPlayer(root: HTMLElement, { screens, images, home, music, resting }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, music, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
   const isHome = () => home.ids.includes(id)
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
+  /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
+  let hurry: (() => void) | null = null
 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = screens[screenId]
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -117,7 +122,13 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
       const fresh = (view = new View(root, images.take))
       if (isHome()) home.mount(fresh, next)
       else if (next === loadingScreen) showLoading(fresh, def)
-      else fresh.fill(def)
+      else if (STORY_STARTS.includes(next)) {
+        hurry = openStory(fresh, def, from ? screens[from] : undefined, () => {
+          hurry = null
+          if (!music()) dressMusic(fresh, false, false)
+          arrive(next)
+        })
+      } else fresh.fill(def)
       makeBooks(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
@@ -126,6 +137,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
       else done()
       return fade + 150
     },
+    /** 책이 열리는 중인지. 그동안에는 누를 곳이 없다 */
+    opening: () => !!hurry,
+    hurry: () => hurry?.(),
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
     },
@@ -170,5 +184,5 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { setMusic(on: boolean): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { opening(): boolean; hurry(): void; setMusic(on: boolean): void; dispose(): void }
 }

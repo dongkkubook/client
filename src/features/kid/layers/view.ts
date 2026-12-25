@@ -168,6 +168,7 @@ export class View {
       else if (kind === 'choice') o.m.pop(o, (o.wait = base + 80 + choices++ * 55))
       else if (kind === 'twinkle') o.m.pop(o, (o.wait = picked ? CUE.stars + stars++ * CUE.starGap : base + 360 + stars++ * 60))
       else if (kind === 'char') o.m.rise(o, (o.wait = base + 80))
+      else if (kind === 'bubble') o.m.rise(o, (o.wait = base + 260))
       else if (kind === 'hint') o.m.pop(o, (o.wait = base + 650))
       else if (kind === 'fade' && !first) o.m.fade(o, (o.wait = base))
       this.idle(o, kind)
