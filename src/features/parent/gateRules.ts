@@ -43,14 +43,22 @@ const writeNumber = (key: string, value: number): void => {
   }
 }
 
-export const readLockoutUntil = (): number | null => {
-  const until = readNumber(GATE_LOCKOUT_KEY)
-  return until > Date.now() ? until : null
+export function createGateStorage(prefix: string) {
+  const lock = prefix + GATE_LOCKOUT_KEY
+  const attempts = prefix + GATE_ATTEMPTS_KEY
+  return {
+    readLockoutUntil(): number | null {
+      const until = readNumber(lock)
+      return until > Date.now() ? until : null
+    },
+    writeLockoutUntil: (until: number | null) => writeNumber(lock, until ?? 0),
+    readWrongAttempts(): number {
+      const count = readNumber(attempts)
+      return Number.isInteger(count) && count > 0 && count < MAX_GATE_ATTEMPTS ? count : 0
+    },
+    writeWrongAttempts: (count: number) => writeNumber(attempts, count),
+  }
 }
-export const writeLockoutUntil = (until: number | null): void => writeNumber(GATE_LOCKOUT_KEY, until ?? 0)
 
-export const readWrongAttempts = (): number => {
-  const count = readNumber(GATE_ATTEMPTS_KEY)
-  return Number.isInteger(count) && count > 0 && count < MAX_GATE_ATTEMPTS ? count : 0
-}
-export const writeWrongAttempts = (count: number): void => writeNumber(GATE_ATTEMPTS_KEY, count)
+export const gateStorage = createGateStorage('')
+export const { readLockoutUntil, writeLockoutUntil, readWrongAttempts, writeWrongAttempts } = gateStorage

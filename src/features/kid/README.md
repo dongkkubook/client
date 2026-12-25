@@ -10,7 +10,7 @@
 
 기준은 하나임. **Figma 층 그림으로 재생하는 화면과 홈은 JSON 흐름, React나 `stage-engine`으로 만든 화면은 라우터가 엶.** 떠날 때 홈의 3D 캔버스를 치우므로 두 무대가 함께 돌지 않음.
 
-자물쇠(보호자 확인)는 이 길이 준비돼 있지만 아직 잇지 않아, 누르면 알림만 뜸. 이을 때는 `data/flow.patch.json`에서 자물쇠의 `toast` 두 곳을 `{ "open": "parentGate" }`로 바꾸면 됨. 그러면 `onOpenParentGate` → `navigate('/parent')`로 이어짐.
+시작 화면과 홈의 자물쇠는 `parentGate`를 통해 매번 보호자 확인을 연다. 취소하면 진입한 아이 화면으로 돌아간다.
 
 ## 예시: 홈의 "내가 만들어요!"에서 React 그림판 열기
 

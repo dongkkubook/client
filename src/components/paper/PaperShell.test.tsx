@@ -2,7 +2,7 @@ import { act, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { OutlinedText, PaperButton, PaperModal, PaperPanel, PaperShell, useIsPortrait } from './index'
-import { PaperModal as DirectPaperModal, type PaperModalProps } from './PaperPrimitives'
+import { PaperModal as DirectPaperModal, type PaperModalProps } from './PaperModal'
 
 const actEnv = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }, prevActEnv = actEnv.IS_REACT_ACT_ENVIRONMENT
 const origMM = window.matchMedia, origW = Object.getOwnPropertyDescriptor(window, 'innerWidth'), origH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
@@ -88,6 +88,15 @@ test('PaperPanel·PaperButton·OutlinedText·PaperModal의 직접 import·포커
   expect(d.getAttribute('aria-label')).toBe('알림'); expect(d.getAttribute('aria-modal')).toBe('true'); expect(document.activeElement).toBe(cancelBtn)
   key('Tab', true); expect(document.activeElement).toBe(okBtn); key('Tab'); expect(document.activeElement).toBe(cancelBtn); key('Enter'); expect(onClose).not.toHaveBeenCalled()
   findBtn('비탭')!.focus(); key('Tab', true); expect(document.activeElement).toBe(okBtn); findBtn('비탭')!.focus(); key('Tab'); expect(document.activeElement).toBe(cancelBtn)
+  okBtn.focus()
+  renderAll(true, { pending: true })
+  expect(document.activeElement).toBe(d)
+  key('Escape')
+  expect(onClose).not.toHaveBeenCalled()
+  renderAll(true, { confirmLabel: '다시 시도' })
+  expect(document.activeElement).toBe(d)
+  key('Tab')
+  expect(document.activeElement).toBe(cancelBtn)
   const prevented = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }); prevented.preventDefault(); act(() => { window.dispatchEvent(prevented) }); expect(onClose).not.toHaveBeenCalled()
   key('Escape'); expect(onClose).toHaveBeenCalledTimes(1); act(() => { okBtn.click() }); expect(onConfirm).toHaveBeenCalledTimes(1); act(() => { cancelBtn.click() }); expect(onCancel).toHaveBeenCalledTimes(1)
   renderAll(false); expect(document.activeElement).toBe(trigger); key('Escape'); expect(onClose).toHaveBeenCalledTimes(1)
