@@ -6,5 +6,6 @@ test('공용 세션은 프로필, 낭독 목소리, 안전 수준이 모두 비�
     profile: null,
     voiceId: null,
     safetyMode: null,
+    pendingSafety: new Map(),
   })
 })

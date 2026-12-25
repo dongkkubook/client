@@ -2,7 +2,7 @@ import { profileRequest } from './profileRequest'
 import { createId as createProfileId } from './createId'
 import { useEffect, useRef, useState } from 'react'
 import { PaperShell } from '../../components/paper'
-import { useSession } from '../../stores/session'
+import { setPendingSafety, useSession, type SafetyLevel } from '../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
 
 /** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
@@ -11,7 +11,7 @@ export interface ChildProfile {
   readonly nickname: string
   readonly age: 5 | 6 | 7
   readonly avatar?: 'rabbit' | 'dino'
-  readonly filterLevel: 'respect_imagination' | 'balanced_protection' | 'active_protection'
+  readonly filterLevel: SafetyLevel
 }
 type Fields = Pick<ChildProfile, 'nickname' | 'age'>
 export interface ProfileClient {
@@ -101,6 +101,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
         await client.remove(child.id, signal)
         if (signal.aborted) return
         if (child.id === activeId) useSession.setState({ profile: null, safetyMode: null })
+        setPendingSafety(child.id, null)
         onDeleted(child.id)
         onProfilesChange(profiles.filter(p => p.id !== child.id))
       } else if (fields) {

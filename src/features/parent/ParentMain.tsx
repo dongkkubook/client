@@ -1,6 +1,6 @@
 import { useState, type ComponentType } from 'react'
-import { PaperPanel, PaperShell } from '../../components/paper'
-import { useSession } from '../../stores/session'
+import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
+import { setPendingSafety, useSession } from '../../stores/session'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
 import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
@@ -34,16 +34,23 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
   const [library, setLibrary] = useState<VoiceLibrary | null>(initialLibrary ?? null)
-  // 탭 이탈로 요청이 중단돼도 같은 아이의 저장 결과를 먼저 확인한다.
-  const [unconfirmed, setUnconfirmed] = useState<ReadonlyMap<string, ChildProfile['filterLevel']>>(new Map())
-  const [recording, setRecording] = useState(false)
-  const [tab, setTab] = useState<Tab>(initialTab)
-  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
+  const [savingSafety, setSavingSafety] = useState(false)
+  const [exitWarning, setExitWarning] = useState<string | null>(null)
   const activeId = useSession(s => (s.profile as ChildProfile | null)?.id)
+  const unconfirmed = useSession(s => activeId ? s.pendingSafety.get(activeId) : undefined)
+  const [recording, setRecording] = useState(false)
+  const [tab, setTab] = useState<Tab>(unconfirmed ? 'W-23' : initialTab)
+  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
   const active = profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
 
   function enterKidMode(child: ChildProfile | null) {
+    if (savingSafety) return
+    if (child && unconfirmed && exitWarning !== child.id) {
+      setExitWarning(child.id)
+      return
+    }
+    setExitWarning(null)
     const selected = useSession.getState().voiceId
     let voiceId = typeof selected === 'string' ? selected : null
     if (library && (!library.consented || !library.voices.some(v => v.id === selected && v.status === 'ready'))) {
@@ -63,14 +70,15 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
     return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
+  const showWarning = exitWarning === active.id && !!unconfirmed
   return <PaperShell>
     <div data-screen={page === 'settings' ? 'P-28A' : tab}
       className="relative size-full px-[48px] pt-[28px] pb-[50px] text-[var(--text-primary)]">
       <StageBackdrop dim="var(--parent-dim-login)" />
-      <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
+      <PaperPanel inert={showWarning} className="size-full px-[37px] pt-[17px] font-bold">
         {page === 'settings' ? <Settings child={active} provider={provider} onBack={back} /> : <>
           <header inert={recording} className="relative flex h-[52px] items-center justify-between">
-            <button className="parent-btn-cream h-full w-[162px] rounded-[18px] text-lg"
+            <button disabled={savingSafety} className="parent-btn-cream disabled:opacity-50 h-full w-[162px] rounded-[18px] text-lg"
               onClick={() => enterKidMode(active)}>아이 모드로</button>
             <h1 className="absolute left-1/2 -translate-x-1/2 text-[28px] font-black">부모 모드</h1>
             <div className="flex h-full gap-4">
@@ -94,14 +102,9 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
           {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
             tab === 'W-23' ? <SafetySettings key={active.id} child={active} overview={overview} client={client}
-              unconfirmed={unconfirmed.get(active.id)}
-              onSaving={level => setUnconfirmed(previous => new Map(previous).set(active.id, level))}
+              unconfirmed={unconfirmed} onBusy={setSavingSafety}
               onConfirmed={filterLevel => {
-                setUnconfirmed(previous => {
-                  const next = new Map(previous)
-                  next.delete(active.id)
-                  return next
-                })
+                setPendingSafety(active.id, null)
                 if (filterLevel === active.filterLevel) return
                 const updated = { ...active, filterLevel }
                 onProfilesChange(profiles.map(p => p.id === active.id ? updated : p))
@@ -116,6 +119,11 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
               }} />}
         </>}
       </PaperPanel>
+      <PaperModal open={showWarning} title="안전 단계 저장 여부를 확인하지 못했어요"
+        description="지금 나가면 기존 안전 단계로 시작해요. 안전 설정에서 저장 여부를 다시 확인할 수 있어요."
+        cancelLabel="안전 설정으로" confirmLabel="기존 단계로 나가기"
+        onCancel={() => { setExitWarning(null); setTab('W-23') }}
+        onConfirm={() => enterKidMode(active)} />
     </div>
   </PaperShell>
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { setPendingSafety } from '../../stores/session'
 import { profileRequest } from './profileRequest'
 import type { ChildProfile, ProfileClient } from './ChildProfiles'
 import { SafetySummary, type OverviewClient } from './ParentPanels'
@@ -11,7 +12,7 @@ interface Props {
   overview: OverviewClient
   client: ProfileClient
   unconfirmed?: Level
-  onSaving: (level: Level) => void
+  onBusy: (busy: boolean) => void
   onConfirmed: (level: Level) => void
 }
 
@@ -21,7 +22,7 @@ const levels = [
   ['active_protection', '적극 보호', '무서운 표현이 나오면 다른 방법을 생각해 보도록 다시 물어요.', '공룡과 괴물이 싸우지 않고 할 수 있는 놀이는 뭘까요?'],
 ] as const
 
-export function SafetySettings({ child, overview, client, unconfirmed, onSaving, onConfirmed }: Props) {
+export function SafetySettings({ child, overview, client, unconfirmed, onBusy, onConfirmed }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(
     unconfirmed ? { kind: 'unknown', level: unconfirmed } : null,
   )
@@ -30,7 +31,10 @@ export function SafetySettings({ child, overview, client, unconfirmed, onSaving,
   const selected = saving ? feedback.level : child.filterLevel
   const recommended = child.age === 5 ? 'active_protection' : 'balanced_protection'
 
-  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => () => {
+    request.current?.abort()
+    onBusy(false)
+  }, [onBusy])
   useEffect(() => {
     if (feedback?.kind !== 'saved') return
     const timer = setTimeout(() => setFeedback(null), 3000)
@@ -42,12 +46,13 @@ export function SafetySettings({ child, overview, client, unconfirmed, onSaving,
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
+    onBusy(true)
     setFeedback({ kind: 'saving', level })
 
     // 응답만 유실됐을 수 있으므로 저장 여부를 확인하기 전에는 재전송하지 않는다.
     let verify = feedback?.kind === 'unknown'
     if (!verify) {
-      onSaving(level)
+      setPendingSafety(child.id, level)
       try {
         await profileRequest(signal, s => overview.saveLevel(child.id, level, s))
       } catch {
@@ -60,6 +65,7 @@ export function SafetySettings({ child, overview, client, unconfirmed, onSaving,
       : level
     if (signal.aborted) return
     request.current = null
+    onBusy(false)
     if (confirmed) onConfirmed(confirmed)
     if (!confirmed) setFeedback({ kind: 'unknown', level })
     else setFeedback({ kind: confirmed === level ? 'saved' : 'failed', level })
