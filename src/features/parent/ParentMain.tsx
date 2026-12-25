@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import { PaperPanel, PaperShell } from '../../components/paper'
+import { useSession } from '../../stores/session'
+import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
+import { ChildAvatar } from './ProfileViews'
+import { StageBackdrop } from './ParentSurface'
+import { ChildOverview, Settings, Voices, type OverviewClient, type Voice } from './ParentPanels'
+
+const tabs = { 'W-21': '목소리', 'W-23': '안전 설정', 'W-24': '책장' }
+type Tab = keyof typeof tabs
+
+interface Props {
+  profiles: readonly ChildProfile[]
+  client: ProfileClient
+  overview: OverviewClient
+  provider: string
+  voices: readonly Voice[]
+  initialTab?: Tab
+  onProfilesChange: (profiles: readonly ChildProfile[]) => void
+  onDeleted: (id: string) => void
+  onExitToKidMode: (profile: ChildProfile, voiceId: string | null) => void
+}
+
+export function ParentMain({ profiles, client, overview, provider, voices, initialTab = 'W-21',
+  onProfilesChange, onDeleted, onExitToKidMode }: Props) {
+  const [tab, setTab] = useState<Tab>(initialTab)
+  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
+  const activeId = useSession(s => (s.profile as ChildProfile | null)?.id)
+  const active = profiles.find(p => p.id === activeId)
+  const back = () => setPage('main')
+
+  if (page === 'profiles' || !active) {
+    return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
+      onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
+      onSkipLater={back} />
+  }
+
+  function enterKidMode(child: ChildProfile) {
+    const selected = useSession.getState().voiceId
+    const voiceId = voices.find(voice => voice.id === selected)?.id ?? null
+    useSession.setState({ profile: child, safetyMode: child.filterLevel, voiceId })
+    onExitToKidMode(child, voiceId)
+  }
+
+  return <PaperShell>
+    <div data-screen={page === 'settings' ? 'P-28A' : tab}
+      className="relative size-full px-[48px] pt-[28px] pb-[50px] text-[var(--text-primary)]">
+      <StageBackdrop dim="var(--parent-dim-login)" />
+      <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
+        {page === 'settings' ? <Settings child={active} provider={provider} onBack={back} /> : <>
+          <header className="relative flex h-[52px] items-center justify-between">
+            <button className="parent-btn-cream h-full w-[162px] rounded-[18px] text-lg"
+              onClick={() => enterKidMode(active)}>아이 모드로</button>
+            <h1 className="absolute left-1/2 -translate-x-1/2 text-[28px] font-black">부모 모드</h1>
+            <div className="flex h-full gap-4">
+              <button className="parent-btn-cream grid size-[52px] place-items-center rounded-[18px]" aria-label="설정" onClick={() => setPage('settings')}>
+                <svg aria-hidden viewBox="0 0 24 24" className="size-7" fill="currentColor" fillRule="evenodd">
+                  <path d="M10 1h4l.7 2.5 2 .9 2.4-1.2 2.8 3-1.2 2.3.8 2 2.5.7v3.6l-2.7.6-.9 1.9 1.1 2.3-2.8 2.7-2.3-1.3-2 .7-.6 2.3H10l-.6-2.5-2-.9-2.3 1.2-2.8-2.9 1.2-2.3-.8-2L0 14v-4l2.6-.6.9-2-1-2.3 2.8-2.6 2.2 1.3 2-.6ZM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8"/>
+                </svg>
+              </button>
+              <button className="flex w-[196px] items-center gap-2 rounded-[18px] bg-[var(--parent-badge-sand)] px-4"
+                aria-label={'아이 전환, ' + active.nickname + ' ' + active.age + '세'} onClick={() => setPage('profiles')}>
+                <ChildAvatar avatar={active.avatar} sizeClass="size-9 shrink-0" />
+                <span className="truncate">{active.nickname}</span>
+                <span className="shrink-0">· {active.age}세  ›</span>
+              </button>
+            </div>
+          </header>
+          <nav aria-label="부모 모드 메뉴" className="mt-[18px] grid h-[62px] grid-cols-3 rounded-[22px] bg-[var(--parent-badge-sand)] p-[5px]">
+            {(Object.keys(tabs) as Tab[]).map(id => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
+              className="rounded-[18px] text-xl text-[var(--parent-subtext-muted)] aria-pressed:bg-[var(--paper-green)] aria-pressed:text-white">{tabs[id]}</button>)}
+          </nav>
+          {tab === 'W-21' ? <Voices voices={voices} /> :
+            <ChildOverview key={active.id + tab} child={active} tab={tab} client={overview} />}
+        </>}
+      </PaperPanel>
+    </div>
+  </PaperShell>
+}

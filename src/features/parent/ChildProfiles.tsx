@@ -25,7 +25,8 @@ interface Props {
   initialScreen?: 'W-20' | 'W-20A' | 'W-20E'
   onProfilesChange: (profiles: readonly ChildProfile[]) => void
   onSelectChild: (child: ChildProfile) => void
-  onExitToKidMode: () => void
+  onExitToKidMode?: () => void
+  onCancelSelection?: () => void
   onSkipLater: () => void
   onDeleted: (id: string) => void
 }
@@ -43,7 +44,7 @@ function createProfileId() {
 type Editor = { child?: ChildProfile; first?: boolean; deleting?: boolean }
 
 export function ChildProfiles({ profiles, listState, initialScreen, client, onProfilesChange, onSelectChild,
-  onExitToKidMode, onSkipLater, onDeleted }: Props) {
+  onExitToKidMode, onSkipLater, onCancelSelection, onDeleted }: Props) {
   const [editor, setEditor] = useState<Editor | null>(() => {
     if (initialScreen === 'W-20E' && profiles.length) return { child: profiles[0], deleting: true }
     if (initialScreen === 'W-20') return profiles.length ? { child: profiles[0] } : { first: true }
@@ -137,10 +138,10 @@ export function ChildProfiles({ profiles, listState, initialScreen, client, onPr
 
   return <PaperShell>
     {editor ? <ProfileEditor {...editor} pending={pending} failed={failed}
-      onBack={() => submit(undefined, editor.first ? onExitToKidMode : () => changeEditor(null))}
+      onBack={() => submit(undefined, editor.first && onExitToKidMode ? onExitToKidMode : () => changeEditor(null))}
       onSkip={() => submit(undefined, onSkipLater)}
       onDeletePrompt={deleting => changeEditor({ ...editor, deleting })} onSubmit={submit} />
       : <ProfileList profiles={profiles} onSelect={select} onEdit={child => changeEditor({ child })}
-          onExit={onExitToKidMode} />}
+          onExit={onExitToKidMode} onCancel={onCancelSelection} />}
   </PaperShell>
 }

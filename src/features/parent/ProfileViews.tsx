@@ -4,7 +4,7 @@ import type { ChildProfile } from './ChildProfiles'
 import { ParentLoginPanel } from './ParentLoginPanel'
 import { StageBackdrop } from './ParentSurface'
 
-function ChildAvatar({ avatar, sizeClass }: { avatar: ChildProfile['avatar']; sizeClass: string }) {
+export function ChildAvatar({ avatar, sizeClass }: { avatar: ChildProfile['avatar']; sizeClass: string }) {
   const isRabbit = avatar !== 'dino'
   return (
     <div className={`relative overflow-clip rounded-full ${isRabbit ? 'bg-[#fff0be]' : 'bg-[#e6f3d8]'} ${sizeClass}`}>
@@ -19,14 +19,15 @@ interface ListProps {
   profiles: readonly ChildProfile[]
   onSelect: (child: ChildProfile) => void
   onEdit: (child?: ChildProfile) => void
-  onExit: () => void
+  onExit?: () => void
+  onCancel?: () => void
 }
 
-export function ProfileList({ profiles, onSelect, onEdit, onExit }: ListProps) {
+export function ProfileList({ profiles, onSelect, onEdit, onExit, onCancel }: ListProps) {
   return <div data-screen="W-20A" className="relative size-full p-[48px] text-center font-bold text-[var(--text-primary)]">
     <StageBackdrop dim="var(--parent-dim-login)" />
     <PaperPanel className="size-full pt-[36px]">
-      <button className="parent-btn-cream absolute left-10 top-8 h-[52px] w-[162px] rounded-2xl text-xl" onClick={onExit}>‹ 아이 모드로</button>
+      {(onCancel || onExit) && <button className="parent-btn-cream absolute left-10 top-8 h-[52px] w-[162px] rounded-2xl text-xl" onClick={onCancel ?? onExit}>‹ {onCancel ? '돌아가기' : '아이 모드로'}</button>}
       <h1 className="text-[26px] font-black">아이 프로필</h1>
       <h2 className="mt-[64px] text-[36px] font-black">{profiles.length ? '누구의 프로필을 열까요?' : '등록된 아이가 없어요.'}</h2>
       <p className="mt-4 text-xl text-[var(--parent-subtext-muted)]">아이마다 만든 동화를 따로 볼 수 있어요.</p>
