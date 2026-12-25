@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import type { ImageCache } from './images'
 import { createPlayer } from './player'
-import type { HomeScreen } from './screens/home'
+import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
+import type { View } from './view'
 
 const { screens } = kidData
 const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
@@ -12,6 +13,7 @@ let root: HTMLElement
 let came: Set<string>
 let waiting: { keys: string[]; done: () => void }[]
 let homeReady: boolean
+let music: boolean
 const prepareHome = vi.fn(async () => { homeReady = true })
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
@@ -28,8 +30,8 @@ const make = () => {
     ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
-  const home = { ids: ['home'], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn() } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, resting: () => false })
+  const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
+  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -40,6 +42,7 @@ beforeEach(() => {
   came = new Set()
   waiting = []
   homeReady = false
+  music = true
   prepareHome.mockClear()
 })
 afterEach(() => {
@@ -77,4 +80,37 @@ test('막대는 홈과 시작 화면의 그림까지 준비돼야 다 찬다', a
   homeReady = false
   expect(player.ready(loadedScreen)).toBe(false)
   player.dispose()
+})
+
+test.each([[HOME, 'music-off-home'], ['685:19325', 'music-off']])('음악을 끄고 켜면 그 층의 그림만 바뀌고, 끈 채로 들어온 화면은 꺼진 모습으로 열린다 (%s)', async (id, off) => {
+  const button = () => shown().filter((key) => key === off || key === on)
+  const on = screens[id].layers.find((L) => L.n === '음악')!.k!
+  const player = make()
+  player.show(id, null, 0)
+  const before = shown()
+  player.setMusic(false)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(button()).toEqual([off])
+  player.setMusic(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual(before)
+  player.dispose()
+
+  music = false
+  const again = make()
+  again.show(id, null, 0)
+  expect(button()).toEqual([off])
+  again.dispose()
+})
+
+test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 아니고, 가자! 버튼은 새로 나온 것이다', () => {
+  const [none, hood, pigs] = ['685:19325', '685:19350', '685:17269']
+  const player = make()
+  const appears = (id: string, name: string) => player.appears(screens[id].layers.find((L) => L.n === name)!.id)
+  player.show(none, null, 0)
+  expect(appears(none, '책 / 빨간 모자')).toBe(0)
+  player.show(hood, none, 300)
+  expect(appears(hood, '가자! 버튼')).toBeGreaterThan(0)
+  player.show(pigs, hood, 300)
+  expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
 })

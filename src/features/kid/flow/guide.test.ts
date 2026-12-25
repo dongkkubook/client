@@ -7,6 +7,9 @@ import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideSta
 
 const LOADED = '685:16968'
 const START = '685:17234'
+/** 이야기 고르기: 고르기 전, 그리고 고른 책마다 한 화면 */
+const STORIES = '685:19325'
+const PICKED = { '빨간 모자': '685:19350', '아기돼지 삼형제': '685:17269', '토끼와 거북이': '685:19375' }
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
@@ -56,7 +59,7 @@ test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이
 test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
   const guide = make()
   guide.go(HOME)
-  for (const word of ['탁자', '이젤', '책장', '액자']) {
+  for (const word of ['이젤', '책장', '액자']) {
     host.toast.mockClear()
     tap(guide, word)
     expect(host.toast, word).toHaveBeenCalledExactlyOnceWith()
@@ -64,6 +67,44 @@ test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈
   tap(guide, '소파')
   expect(host.toast).toHaveBeenLastCalledWith('"같이 만들어요!"는 아직 구현하지 않았어요')
   expect(state.cur).toBe(HOME)
+})
+
+test('홈의 탁자를 누르면 이야기 고르기로 가고, 책을 고르면 가자! 버튼이 나오며, 뒤로를 누르면 홈으로 온다', () => {
+  const guide = make()
+  guide.go(HOME)
+  expect(host.settled).toHaveBeenLastCalledWith(HOME, [STORIES])
+  tap(guide, '탁자')
+  expect(state.cur).toBe(STORIES)
+  expect(state.hots.map((h) => h.name)).not.toContain('가자! 버튼')
+  for (const [book, id] of Object.entries(PICKED)) {
+    tap(guide, book)
+    expect(state.cur, book).toBe(id)
+    // 이미 고른 책은 다시 누를 수 없다
+    expect(state.hots.some((h) => h.name.includes(book))).toBe(false)
+    tap(guide, '가자!')
+    expect(host.toast).toHaveBeenLastCalledWith()
+    expect(state.cur, book).toBe(id)
+  }
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(HOME)
+})
+
+test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼은 1초 동안 쉰다', () => {
+  const guide = make()
+  // 책 그림은 네 화면에 모두 있다
+  host.appears.mockImplementation((id) => (kidData.screens[state.cur!].layers.find((L) => L.id === id)?.n.startsWith('책 / ') ? null : 0))
+  guide.go(STORIES)
+  tap(guide, '빨간 모자')
+  expect(['뒤로', '음악', '아기돼지', '토끼', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, false, false, true])
+  guide.tap(spot('아기돼지'))
+  vi.advanceTimersByTime(300)
+  expect(state.cur).toBe(PICKED['아기돼지 삼형제'])
+  expect(['토끼', '빨간 모자', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, true])
+  // 0.8초 간격으로 다시 눌러도 받는다
+  vi.advanceTimersByTime(500)
+  guide.tap(spot('빨간 모자'))
+  vi.advanceTimersByTime(300)
+  expect(state.cur).toBe(PICKED['빨간 모자'])
 })
 
 test('시작 화면과 홈의 자물쇠는 매번 보호자 확인을 열고, 음악은 기다리지 않고 바로 바뀐다', () => {

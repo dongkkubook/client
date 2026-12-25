@@ -23,8 +23,8 @@ export type GuideCustom = {
 export type GuideHost = {
   /** 화면을 바꾼다. 다 바뀔 때까지 누르기를 막을 시간(ms)을 돌려준다 */
   show(id: string, from: string | null, duration: number): number
-  /** 그 층이 보이기 시작할 때까지 남은 시간(ms) */
-  appears(layer: string): number
+  /** 그 층이 보이기 시작할 때까지 남은 시간(ms). 앞 화면에서도 보이던 층이면 null */
+  appears(layer: string): number | null
   /** 직접 그리는 화면이 스스로 다음 상태에 닿았다 */
   arrive(id: string): void
   /** 화면이 자리를 잡았다. around는 한 번에 갈 수 있는 화면들 */
@@ -105,9 +105,18 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       ? []
       : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
-  // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다
+  // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
+  // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 화면이 다 바뀌면 바로 눌린다
   const freshen = (id: string) => {
-    pressableFrom = new Map(hotSpots(id).map(({ index, layer }) => [index, now() + (layer ? host.appears(layer) : 0) + FRESH_MS]))
+    const { hots } = store.get()
+    pressableFrom = new Map(
+      hotSpots(id).map(({ index, name, box, layer }) => {
+        const same = hots.find((h) => h.name === name && h.box.join() === box.join())
+        if (same) return [index, pressableFrom.get(same.index) ?? 0]
+        const wait = layer ? host.appears(layer) : 0
+        return [index, wait === null ? 0 : now() + wait + FRESH_MS]
+      }),
+    )
   }
   /** 새로 나타나 아직 눌리지 않는 곳인지 */
   const resting = (index: number) => now() < (pressableFrom.get(index) ?? 0)

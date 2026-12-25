@@ -39,13 +39,11 @@ export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) 
     def: screens[HOME],
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
     load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, calm }),
-    pic: images.take,
     arrive: () => guide.arrive(HOME),
     scale: () => stage.getBoundingClientRect().width / W || 1,
-    music: () => useKid.getState().music,
     base: HOME_BASE,
   })
-  const player = createPlayer(views, { screens, images, home, resting: (index) => guide.resting(index) })
+  const player = createPlayer(views, { screens, images, home, music: () => useKid.getState().music, resting: (index) => guide.resting(index) })
   const guide: Guide = createGuide({
     screens,
     flow,
@@ -56,7 +54,7 @@ export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) 
       toggle() {
         const music = !useKid.getState().music
         useKid.setState({ music })
-        home.setMusic(music)
+        player.setMusic(music)
       },
       open: onOpenParentGate,
     },

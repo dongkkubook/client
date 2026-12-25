@@ -31,8 +31,12 @@ test('층 이름과 경로로 기본 움직임을 정한다', () => {
 })
 
 test('작은 버튼은 비율로 더, 큰 것은 덜 눌린다', () => {
-  expect(feelOf(layer('홈', { w: 120, h: 120 }))).toEqual({ press: 0.9, hover: 1.06 })
-  expect(feelOf(layer('탁자', { w: 650, h: 386 }))).toEqual({ press: 0.97, hover: expect.closeTo(1.015, 3) })
+  expect(feelOf(layer('홈', { w: 120, h: 120 }))).toEqual({ press: 0.9, hover: 1.06, lift: 3, sink: 3 })
+  expect(feelOf(layer('탁자', { w: 650, h: 386 }))).toEqual({ press: 0.97, hover: expect.closeTo(1.015, 3), lift: 3, sink: 3 })
+})
+
+test('책은 눌러도 들어가지 않고 책장에서 꺼내듯 들린다', () => {
+  expect(feelOf(layer('책 / 빨간 모자', { w: 341, h: 336 }))).toEqual({ press: 1.045, hover: 1.045, lift: 9, sink: -9 })
 })
 
 test('이름이 같은 층을 앞에서부터 하나씩 잇는다', () => {

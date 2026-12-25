@@ -17,7 +17,7 @@ const open = async (id: string, init: () => Promise<void> = async () => {}, wait
     open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
   }
   const arrive = vi.fn()
-  const home = createHomeScreen({ def, load: async () => stage as unknown as HomeStage, pic, arrive, scale: () => 0.5, music: () => true, base: '/home/' })
+  const home = createHomeScreen({ def, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
   const prepared = home.prepare()
   await vi.advanceTimersByTimeAsync(wait)
   await prepared
@@ -86,18 +86,6 @@ test('화면이 가려져 그리기가 멈춰도 9초 뒤에는 홈에 닿고, �
   vi.advanceTimersByTime(10_000)
   expect(left.arrive).not.toHaveBeenCalled()
   expect(left.stage.stop).toHaveBeenCalledOnce()
-})
-
-test('음악을 끄고 켜면 그 층의 그림만 바뀐다', async () => {
-  const { home, view } = await open(HOME)
-  const shown = () => [...view.named('음악')!.g.children].map((i) => (i as HTMLImageElement).alt)
-  const on = shown()
-  home.setMusic(false)
-  await vi.advanceTimersByTimeAsync(0)
-  expect(shown()).toEqual(['music-off-home'])
-  home.setMusic(true)
-  await vi.advanceTimersByTimeAsync(0)
-  expect(shown()).toEqual(on)
 })
 
 test('입체 홈을 못 쓰면 그림으로 보여 준다. 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {

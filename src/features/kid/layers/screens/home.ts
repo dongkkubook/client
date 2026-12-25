@@ -4,7 +4,8 @@ import type { HomeStage, HomeTarget } from '../../home/homeStage'
 import { calm } from '../calm'
 import { feelOf } from '../kind'
 import { H, W } from '../motion'
-import type { Item, View } from '../view'
+import { musicOffImages } from '../music'
+import type { View } from '../view'
 
 /** 책이 펼쳐지는 동안의 Figma 화면 */
 export const HOME_OPENING = ['685:19319', '685:19321', '685:19323']
@@ -15,8 +16,6 @@ const OPEN_DELAY = 650
 const OPEN_TIMEOUT = 9000
 /** 입체 홈의 코드와 조각 그림이 이 시간(ms) 안에 준비되지 않으면 그림으로 보여 준다 */
 const PREPARE_TIMEOUT = OPEN_TIMEOUT
-const MUSIC_OFF = 'music-off-home'
-const MUSIC_FADE = 180
 
 /** 아직 구현하지 않아 잠가 둔 물건. 흐리게 하고 자물쇠를 붙이며, 누르면 알림만 뜬다(data/flow.patch.json) */
 const HOME_LOCKED: HomeTarget[] = ['같이 만들어요!']
@@ -33,17 +32,15 @@ export type HomeScreenOptions = {
   def: ScreenDef
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
   load: () => Promise<HomeStage>
-  pic: (key: string) => HTMLImageElement
   /** 다 펼쳐졌다 */
   arrive: () => void
   /** 창에 맞춰 줄인 배율. 그리는 해상도를 여기에 맞춘다 */
   scale: () => number
-  music: () => boolean
   /** 홈 조각 그림이 있는 자리 (끝에 / 포함) */
   base: string
 }
 
-export function createHomeScreen({ def, load, pic, arrive, scale, music, base }: HomeScreenOptions) {
+export function createHomeScreen({ def, load, arrive, scale, base }: HomeScreenOptions) {
   let stage: HomeStage | null = null
   // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
   let flat = false
@@ -154,22 +151,11 @@ export function createHomeScreen({ def, load, pic, arrive, scale, music, base }:
     })
   }
 
-  /** 음악 층의 그림을 켜짐·꺼짐에 맞춘다. 새 그림이 다 나타난 뒤에 예전 그림이 사라져 깜빡이지 않는다 */
-  const dressMusic = (o: Item, on: boolean, fade: boolean) => {
-    const was = o.i
-    o.i = pic(on ? o.L.k! : MUSIC_OFF)
-    o.g.append(o.i)
-    const gone = () => was.remove()
-    if (!fade || calm) return gone()
-    o.i.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], MUSIC_FADE)
-    was.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: MUSIC_FADE, fill: 'forwards' }).finished.then(gone, gone)
-  }
-
   return {
     ids: [...HOME_OPENING, HOME],
     /** 펼쳐지는 동안은 Figma 타이머 대신 three.js 움직임이 끝나기를 기다린다 */
     busy: (id: string) => id !== HOME,
-    images: () => [...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), MUSIC_OFF],
+    images: () => [...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
     ready: () => flat || !!stage,
     prepare: () =>
       (loading ??= build()
@@ -187,14 +173,8 @@ export function createHomeScreen({ def, load, pic, arrive, scale, music, base }:
       const opening = id !== HOME
       if (stage) mountStage(view, stage, opening && !calm)
       else mountFlat(view)
-      const button = view.named('음악')
-      if (button && !music()) dressMusic(button, false, false)
       // 펼칠 것이 없으면 화면이 놓이자마자 홈에 닿는다
       if (opening && (!stage || calm)) setTimeout(() => { if (shown === view) arrive() }, 0)
-    },
-    setMusic(on: boolean) {
-      const button = shown?.named('음악')
-      if (button) dressMusic(button, on, true)
     },
     /** 펼쳐지는 동안 화면을 누르면 바로 다 펼친다 */
     click() {
