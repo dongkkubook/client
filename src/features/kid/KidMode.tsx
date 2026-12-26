@@ -1,0 +1,79 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useParams } from 'react-router-dom'
+import { PaperShell, useIsPortrait } from '../../components/paper'
+import StoryStage from '../../stages/story/StoryStage'
+import { useSession } from '../../stores/session'
+import './kid.css'
+import { HOME_BASE } from './data'
+import { demoBooks } from './data/myBooks'
+import { homeFriend } from './data/friendPicks'
+import { createKidEngine } from './kidEngine'
+import { HotSpots, Toast, Waiting } from './KidOverlay'
+import { resolveKidScreen } from './kidScreen'
+import { useKid } from './kidStore'
+
+const watchHidden = (onChange: () => void) => {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+export interface KidModeProps {
+  /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때 */
+  onOpenParentGate: () => void
+  /** 위에 부모 모드 팝업이 덮여 있는지 */
+  covered?: boolean
+}
+
+/** 아이 화면 엔진(kidEngine)을 감싸는 얇은 컴포넌트. 비율 맞춤과 세로 회전 안내는 PaperShell이 맡는다. */
+export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const viewsRef = useRef<HTMLDivElement>(null)
+  const appRef = useRef<ReturnType<typeof createKidEngine> | null>(null)
+  const openGateRef = useRef(onOpenParentGate)
+  // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
+  const { name: friend, key } = useKid((s) => homeFriend(s.vars))
+  const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
+  /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
+  const away = useIsPortrait() || hidden
+  const name = useParams()['*']
+  const child = useSession((state) => (state.profile as { id: string } | null)?.id)
+  const story = useKid((state) => state.stage)
+  const screen = resolveKidScreen(name, import.meta.env.DEV)
+
+  useEffect(() => {
+    openGateRef.current = onOpenParentGate
+  }, [onOpenParentGate])
+
+  useEffect(() => {
+    const stage = stageRef.current
+    const views = viewsRef.current
+    if (!stage || !views) return
+    const app = createKidEngine({
+      stage,
+      views,
+      books: demoBooks(window.location.search, import.meta.env.DEV),
+      onOpenParentGate: () => openGateRef.current(),
+    })
+    appRef.current = app
+    app.open(screen)
+    return app.dispose
+    // 아이 화면을 연 채 아이가 바뀌면 새로 열어, 앞 아이가 정한 친구가 남지 않게 한다
+  }, [screen, child])
+
+  // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
+  useEffect(() => appRef.current?.hold(away), [away, screen, child])
+
+  return (
+    <div aria-hidden={covered || undefined} inert={covered}>
+      <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
+        <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
+          {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
+          <div ref={viewsRef} className="absolute inset-0" />
+          <HotSpots />
+          <Waiting />
+          <Toast />
+        </div>
+      </PaperShell>
+    </div>
+  )
+}

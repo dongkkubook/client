@@ -3,7 +3,7 @@ import { kidData } from '../../data'
 import { MIC, talkingOf, turnOf } from '../../data/talk'
 import { View } from '../view'
 import { DOTS, makeMic } from './mic'
-import { BAR_MIN, BARS } from './voice'
+import { BAR_MIN, BARS } from './fakeVoice'
 
 const QUESTION = '685:20009'
 const [turn, talking] = [turnOf, talkingOf].map((of) => kidData.screens[of(QUESTION)])

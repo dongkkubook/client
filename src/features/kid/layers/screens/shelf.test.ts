@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/books'
+import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { View } from '../view'
 import { mountShelf, shelfWidth } from './shelf'

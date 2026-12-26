@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import StoryStage from './stages/story/StoryStage'
-import { KidStage } from './features/kid'
+import { KidMode } from './features/kid'
 import { ParentGateLoginFlow } from './features/parent'
 import { sampleScene } from './stages/story/scenes/sample'
 
@@ -17,7 +17,7 @@ export default function App() {
 
   function openParentGate() {
     if (parentOpen) return
-    // KidStage가 inert로 바뀌며 초점이 빠지기 전에 연 버튼을 기억한다
+    // KidMode가 inert로 바뀌며 초점이 빠지기 전에 연 버튼을 기억한다
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     navigate({ pathname, search, hash }, { state: { parent: true } })
   }
@@ -59,7 +59,7 @@ export default function App() {
         path="/*"
         element={
           <>
-            <KidStage onOpenParentGate={openParentGate} covered={parentOpen} />
+            <KidMode onOpenParentGate={openParentGate} covered={parentOpen} />
             {parentOpen && (
               <div ref={popupRef} role="dialog" aria-modal="true" aria-label="부모 모드" tabIndex={-1} className="parent-popup fixed inset-0 z-30 outline-none">
                 <ParentGateLoginFlow onExitToKidMode={closeParentGate} onPreviewStory={closeParentGate} />

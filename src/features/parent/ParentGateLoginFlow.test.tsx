@@ -4,13 +4,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from '../kid/data'
-import { createKidApp } from '../kid/kidApp'
-import * as gate from './gateRules'
+import { createKidEngine } from '../kid/kidEngine'
+import * as gate from './gate/gateRules'
 import { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './index'
-import type { ParentLoginClient } from './loginClient'
+import type { ParentLoginClient } from './login/loginClient'
 import { resolveInitialScreen } from './parentScreen'
 
-vi.mock('../kid/kidApp')
+vi.mock('../kid/kidEngine')
 
 const LOGIN_LABELS = ['카카오로 로그인', 'Google로 로그인', '네이버로 로그인']
 let container: HTMLDivElement
@@ -217,7 +217,7 @@ test('배포판은 주소의 state를 무시하고, 첫 문제는 무작위이�
 
 test('없는 주소는 아이 화면을 연다', () => {
   const open = vi.fn()
-  vi.mocked(createKidApp).mockReturnValue({ open, hold: vi.fn(), dispose: vi.fn() })
+  vi.mocked(createKidEngine).mockReturnValue({ open, hold: vi.fn(), dispose: vi.fn() })
   resize(1194, 834)
   act(() =>
     root.render(
