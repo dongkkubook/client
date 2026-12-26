@@ -16,11 +16,12 @@ export interface ParentGateProps {
   randomFn?: () => number
   onPass: () => void
   onExitToKidMode?: () => void
+  exitLabel?: string
 }
 
 const lockoutFromNow = () => Date.now() + LOCKOUT_SECONDS * 1000
 
-export function ParentGate({ storage = gateStorage, initialScreen, initialProblemIndex, randomFn, onPass, onExitToKidMode }: ParentGateProps) {
+export function ParentGate({ storage = gateStorage, initialScreen, initialProblemIndex, randomFn, onPass, onExitToKidMode, exitLabel }: ParentGateProps) {
   const { readLockoutUntil, readWrongAttempts, writeLockoutUntil, writeWrongAttempts } = storage
   const [problemIndex, setProblemIndex] = useState(() => initialProblemIndex ?? pickRandomProblemIndex(undefined, randomFn))
   const [digits, setDigits] = useState('')
@@ -72,6 +73,7 @@ export function ParentGate({ storage = gateStorage, initialScreen, initialProble
       onBackspace={() => setDigits((prev) => prev.slice(0, -1))}
       onSubmit={submit}
       onExitToKidMode={onExitToKidMode}
+      exitLabel={exitLabel}
     />
   )
 }
