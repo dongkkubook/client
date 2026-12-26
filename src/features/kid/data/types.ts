@@ -16,6 +16,8 @@ export type Layer = {
   txt?: string
   /** 기본보다 이만큼(ms) 늦게 나타난다. Figma에는 없고 코드에서만 쓴다 */
   after?: number
+  /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */
+  page?: number
 }
 /** layers는 아래 → 위 순서 */
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }

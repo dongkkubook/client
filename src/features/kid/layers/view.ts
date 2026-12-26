@@ -94,7 +94,7 @@ export class View {
     // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르면 제자리로 줄어든다
     if (L.k && L.n.startsWith('고르기 / ') && L.w !== was.w) return picked && !calm && isPicked(was, L) ? this.hop(o, was, L.k) : this.blend(o, was, L.k, duration)
     if (L.k && L.k !== was.k) {
-      if (L.n === '안내 띠') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
+      if (L.n === '안내 띠' || L.n === '내레이션 말풍선') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
       if (picked && !calm) return this.light(o, L.k)
       return this.blend(o, was, L.k, duration)
     }
@@ -103,7 +103,7 @@ export class View {
     Object.assign(o.g.style, rect(L))
   }
 
-  /** 그림이 바뀌는 층(글이 바뀌는 안내 띠): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다 */
+  /** 그림이 바뀌는 층(글이 바뀌는 안내 띠와 책의 말풍선): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다 */
   private swap(o: Item, was: Layer, key: string, duration: number, delay: number) {
     const { L, i: old } = o
     o.m.quiet()

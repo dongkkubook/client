@@ -5,6 +5,7 @@ import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
+import { BOOK_COVER } from '../data/storyBook'
 import type { Expr, Flow } from '../data/types'
 import { EMPTY_SHELF } from '../data/myBooks'
 import { HOME, HOME_INVITE, HOME_OPENING } from '../layers/screens/home'
@@ -505,6 +506,22 @@ test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면�
   expect(state.cur).toBe(HOME_OPENING[0])
 })
 
+test('저절로 넘어가는 화면에서 누른 홈은, 홈의 그림을 기다리는 사이에 취소되지 않는다', async () => {
+  const guide = make()
+  guide.go('685:18741')
+  vi.advanceTimersByTime(1000)
+  let done = () => {}
+  host.ready.mockImplementation((id) => id !== HOME)
+  host.prepare.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+  tap(guide, '홈')
+  vi.advanceTimersByTime(9000)
+  expect(state.cur).toBe('685:18741')
+  host.ready.mockReturnValue(true)
+  done()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(HOME)
+})
+
 test('움직임 줄이기에서는 기다리는 시간을 줄이고, 치운 뒤에는 화면을 옮기지 않는다', () => {
   const calm = make({ calm: true })
   calm.go(kidData.flow.start)
@@ -552,18 +569,24 @@ test('장면을 꾸밀 때 바로 만져도 읽어 주기(8초)를 다 듣고, �
   guide.go(play)
   tap(guide, '주인공')
   vi.advanceTimersByTime(6900)
-  expect(host.toast).not.toHaveBeenCalled()
+  expect(state.cur).toBe(play)
   for (const who of ['주인공', '아이 그림', '주인공']) {
     guide.tap(spot(who))
     vi.advanceTimersByTime(PLAY_MS - 1)
-    expect(host.toast).not.toHaveBeenCalled()
+    expect(state.cur).toBe(play)
   }
   expect(host.show).toHaveBeenCalledTimes(1)
-  // 완성 책을 아직 넣지 않았으면 알림만 뜨고 그대로 놀 수 있다
+  expect(host.pressed).toHaveBeenCalledTimes(4)
   vi.advanceTimersByTime(1)
-  expect(host.toast).toHaveBeenCalledTimes(1)
-  guide.tap(spot('주인공'))
-  expect(host.pressed).toHaveBeenCalledTimes(5)
+  expect(state.cur).toBe(BOOK_COVER)
+  expect(host.toast).not.toHaveBeenCalled()
+})
+
+test('장면을 꾸미다가 홈을 누르면 나갈지 묻고, 책으로 넘어가지 않는다', () => {
+  const play = '685:20009-play'
+  const guide = make()
+  guide.go(play)
   tap(guide, '홈')
+  vi.advanceTimersByTime(20000)
   expect(state.cur).toBe(leaveAskOf(play))
 })

@@ -1,0 +1,57 @@
+// 완성 책(SCR-08): 표지를 누르면 책이 열리고, 다 읽은 장에서만 귀퉁이가 나온다.
+// Figma에는 읽어 주는 중인 화면이 첫 장에만 있어, 나머지 장은 다 읽은 화면에서 귀퉁이를 빼고 만든다.
+import type { Vars } from '../flow/expr'
+import { go } from './leaveAsk'
+import type { Flow, Hot, Layer, ScreenDef } from './types'
+
+/** 책이 나왔어요(SCR-08A) */
+export const BOOK_COVER = '685:18700'
+/** 첫 장을 읽어 주는 중(SCR-08B) */
+const FIRST = '685:18741'
+/** 다 읽은 뒤의 화면. 앞에서부터 차례로 첫 장, 둘째 장, 내가 그린 친구 */
+const PAGES = ['685:18773', '685:18808', '685:18842']
+/** 책장에 꽂기(SCR-08F) */
+export const BOOK_SLOT = '685:18876'
+/** 다 읽은 화면 id → 그 장을 읽어 주는 중인 화면 id */
+export const readingOf = (page: string) => (page === PAGES[0] ? FIRST : `${page}-reading`)
+/** 책장 귀퉁이와 그것을 가리키는 손가락 */
+export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
+/** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */
+export const isReading = (id: string) => PAGES.some((page) => readingOf(page) === id)
+
+/** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이) */
+export const TALE = 'VariableID:726:16679'
+/** 동화마다 주인공이 다른 그림: 표지, 뒤의 장면 카드, 펼친 책 세 장, 책장에 꽂는 책 둘, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
+export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'pd2fe5c42f9', 'p8e7280480d', 'p16174c3fe4', 'pfdbd8f2059']
+/** 고른 동화의 주인공. 동화를 고르지 않고 주소로 열면 빨간 모자다 */
+export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle' })[Number(vars[TALE])] ?? 'hood'
+/** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다 */
+export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
+/** 개발할 때만 주소에 ?tale=<1~3>을 붙여 다른 동화의 책을 본다 */
+export const demoTale = (search: string, allowAddress: boolean) => (allowAddress ? Number(new URLSearchParams(search).get('tale')) || 0 : 0)
+
+export function addStoryBook(screens: Record<string, ScreenDef>, flow: Flow) {
+  ;[FIRST, ...PAGES].forEach((id, i) => {
+    screens[id].layers = screens[id].layers.map((L) => (L.n === '펼친 책' ? { ...L, page: Math.max(1, i) } : L))
+  })
+  // Figma의 첫 장을 읽어 주는 화면에는 목소리 얼굴이 보이는데 연결이 없다. 다 읽은 화면과 같게 한다
+  const VOICE = '읽어 주는 목소리'
+  const voice = flow.screens[PAGES[0]].hots.find(({ n }) => n === VOICE)!
+  flow.screens[FIRST].hots.push({ ...voice, layer: screens[FIRST].layers.find(({ n }) => n === VOICE)!.id })
+
+  // 손가락 안내는 늦게 나타나고 그때까지 눌리지 않는다. 먼저 나온 표지와 귀퉁이를 가리지 않게 맨 아래에 둔다
+  const isHint = ({ n }: Hot) => Number(n === '손가락 안내')
+  for (const id of [BOOK_COVER, PAGES[0], BOOK_SLOT]) flow.screens[id].hots.sort((a, b) => isHint(b) - isHint(a))
+  const wait = flow.screens[FIRST].hots.find((hot) => hot.self)!
+  PAGES.slice(1).forEach((page, i) => {
+    const id = readingOf(page)
+    const { layers } = screens[page]
+    screens[id] = { ...screens[page], id, code: `${screens[page].code}-reading`, layers: layers.filter((L) => !isCorner(L)) }
+    flow.screens[id] = {
+      hots: [...flow.screens[page].hots.filter((hot) => !isCorner(hot)), { ...wait, on: [{ ...wait.on[0], a: go(page) }] }],
+    }
+    for (const on of flow.screens[PAGES[i]].hots.flatMap((hot) => hot.on)) {
+      on.a = on.a.map((a) => ('go' in a && a.go === page ? { ...a, go: id } : a))
+    }
+  })
+}
