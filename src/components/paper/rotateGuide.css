@@ -3,6 +3,8 @@
    화살표는 태블릿보다 0.2초 먼저(0.6초) 채워지기 시작해 0.2초 먼저 끝나고, 태블릿과 함께 흐려진다. */
 /* 그림이 다 오기 전에는 숨긴다 */
 .rotate-guide:not(.is-ready) { opacity: 0; }
+.rotate-guide-enter { animation: rotate-guide-enter 0.3s ease-out; }
+@keyframes rotate-guide-enter { from { opacity: 0; } }
 .rotate-guide-tablet img { position: absolute; left: 134.5px; width: 565px; height: 371px; max-width: none; transform: rotate(-38deg); }
 .is-ready .rotate-guide-tablet { animation: rotate-guide-fade 3.55s linear infinite; }
 .is-ready .rotate-guide-fill { stroke-dasharray: 100; animation: rotate-guide-fill 3.55s linear infinite; }
