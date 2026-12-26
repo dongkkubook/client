@@ -1,6 +1,7 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { Book } from '../data/books'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
+import { leaveAskOf } from '../data/leaveAsk'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
 import { createTimers } from '../flow/timers'
@@ -172,6 +173,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
             before.morph(def, 300)
           })
         } else before.morph(def, duration)
+        if (from === leaveAskOf(next)) before.returnTop()
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()

@@ -353,6 +353,17 @@ test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 �
   expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
 })
 
+test('나가기 확인에서 돌아오면 위쪽 버튼은 기다리지 않고 바로 눌리고, 새로 뜨는 큰 버튼은 잠깐 쉰다', () => {
+  const player = make()
+  const appears = (name: string) => player.appears(screens[QUESTION].layers.find((L) => L.n === name)!.id)
+  player.show(QUESTION, null, 0)
+  player.show(leaveAskOf(QUESTION), QUESTION, 300)
+  player.show(QUESTION, leaveAskOf(QUESTION), 300)
+  expect([appears('홈'), appears('음악')]).toEqual([null, null])
+  expect(appears('그릴래!')).toBeGreaterThan(0)
+  player.dispose()
+})
+
 test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르고, 그 사이에 떠났으면 부르지 않는다', async () => {
   const [stories, friends] = ['685:19325', '819:21784']
   const asked = (id: string) => waiting.some(({ keys }) => keysOf(id).every((key) => keys.includes(key)))

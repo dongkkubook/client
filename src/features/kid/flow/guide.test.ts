@@ -374,6 +374,17 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
   expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
 })
 
+test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 홈을 막지 않는다', () => {
+  const guide = make()
+  guide.go('685:20009')
+  vi.advanceTimersByTime(FRESH_MS)
+  guide.tap(spot('그릴래!'))
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
+  guide.tap(spot('홈'))
+  vi.advanceTimersByTime(150)
+  expect(state.cur).toBe(leaveAskOf('685:20009'))
+})
+
 test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {
   const guide = make()
   guide.go(START)

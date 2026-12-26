@@ -212,8 +212,9 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     if (!on) return
     finger = point
     host.pressed(hot)
-    // 켜고 끄는 버튼은 화면을 옮기지 않으므로 기다리지 않는다
-    if (on.a.every((a) => 'toggle' in a)) {
+    const next = destinations(on.a)
+    // 켜고 끄는 버튼과 아직 없는 화면으로 가는 버튼은 화면을 옮기지 않으므로 기다리지 않고, 다음 누르기도 막지 않는다
+    if (on.a.every((a) => 'toggle' in a) || (next.length && !next.some(has))) {
       exec(on.a)
       return
     }
@@ -221,7 +222,6 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       if (!disposed && still(at)) exec(on.a, index)
     }
     // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
-    const next = destinations(on.a)
     if (next.length && next.every(host.joins)) return follow()
     // 화면을 옮기면 새 화면이 뜬 뒤부터는 새 화면의 규칙(freshen)을 따른다
     lockFor(next.length ? TAP_DELAY : 300)
