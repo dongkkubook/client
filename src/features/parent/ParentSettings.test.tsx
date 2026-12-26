@@ -132,7 +132,7 @@ for (const [kind, label, done] of [['logout', '로그아웃', 'onLoggedOut'], ['
       ok.click()
     })
     expect([client[kind].mock.calls.length, Boolean(dialog().querySelector('[role=alert]')?.textContent?.includes('못했어요')), revoke.mock.calls.length, useSession.getState().profile]).toEqual([1, true, 0, child])
-    act(() => useSession.setState({ pendingBookDeletes: new Map([[child.id, { bookId: 'book' }]]) }))
+    act(() => useSession.setState({ pendingBookDeletes: new Map([[child.id, new Map([['book', {}]])]]) }))
     await click(label)
     expect([revoke.mock.calls[0]?.[0], cb[done].mock.calls.length, node.innerHTML]).toEqual(['blob:voice-1', 1, ''])
     if (kind === 'withdraw') expect(cb.onProfilesChange).toHaveBeenCalledWith([])

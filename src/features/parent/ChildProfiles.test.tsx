@@ -85,7 +85,7 @@ test('수정과 삭제 취소는 자녀를 선택하지 않고 기존 안전 단
 
 test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이를 해제한다', async () => {
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
-    pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, { bookId: 'book' }]]) })
+    pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, new Map([['book', {}]])]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockResolvedValueOnce('failed').mockResolvedValueOnce('deleted')
   await click('수정')
@@ -112,7 +112,7 @@ test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서
   const other = { ...child, id: 'b', nickname: '별' }
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
     pendingSafety: new Map([['a', child.filterLevel], ['b', other.filterLevel]]),
-    pendingBookDeletes: new Map([['a', { bookId: '1' }], ['b', { bookId: '2' }]]) })
+    pendingBookDeletes: new Map([['a', new Map([['1', {}]])], ['b', new Map([['2', {}]])]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockRejectedValueOnce(new ApiError(code))
   client.list.mockResolvedValueOnce([other])
@@ -122,7 +122,7 @@ test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서
   expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([other])
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
   expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingSafety: new Map([['b', other.filterLevel]]), pendingBookDeletes: new Map([['b', { bookId: '2' }]]) })
+    pendingSafety: new Map([['b', other.filterLevel]]), pendingBookDeletes: new Map([['b', new Map([['2', {}]])]]) })
   expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
 })
 
@@ -254,7 +254,7 @@ test('등록 복구로 목록을 다시 읽을 때도 사라진 아이의 미확
   const { client, saved, onDeleted, onProfilesChange } = await loseResponse(false)
   act(() => useSession.setState({ profile: child, safetyMode: child.filterLevel, voiceId: 'voice',
     pendingProfileDeletes: new Set(['a', 'b']), pendingSafety: new Map([['a', child.filterLevel]]),
-    pendingBookDeletes: new Map([['a', { bookId: 'book' }]]) }))
+    pendingBookDeletes: new Map([['a', new Map([['book', {}]])]]) }))
   const other = { ...child, id: 'b' }
   client.list.mockResolvedValueOnce([other, saved])
   await click('다시 시도')
