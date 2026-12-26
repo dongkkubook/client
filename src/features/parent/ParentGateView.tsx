@@ -11,11 +11,12 @@ export interface ParentGateViewProps {
   onBackspace: () => void
   onSubmit: () => void
   onExitToKidMode?: () => void
+  exitLabel?: string
 }
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'BS']
 
-export function ParentGateView({ screen, problem, digits, remainingSeconds, onDigit, onBackspace, onSubmit, onExitToKidMode }: ParentGateViewProps) {
+export function ParentGateView({ screen, problem, digits, remainingSeconds, onDigit, onBackspace, onSubmit, onExitToKidMode, exitLabel = '아이 모드로' }: ParentGateViewProps) {
   const isWrong = screen === 'W-18B'
   const activeIndex = digits.length === 0 ? 0 : 1
   const elapsed = Math.max(0, Math.min(LOCKOUT_SECONDS, LOCKOUT_SECONDS - remainingSeconds))
@@ -24,7 +25,7 @@ export function ParentGateView({ screen, problem, digits, remainingSeconds, onDi
     <div data-screen={screen} className="relative size-full">
       <StageBackdrop dim="var(--parent-dim-gate)" />
       <button type="button" onClick={onExitToKidMode} className="parent-btn-cream absolute left-[44px] top-[36px] flex h-[54px] w-[170px] cursor-pointer items-center justify-center rounded-[18px] text-[19px] font-bold leading-[27px] tracking-[-0.013em]">
-        아이 모드로
+        {exitLabel}
       </button>
       {screen === 'W-18C' ? (
         <div className="absolute left-[277px] top-[229px] flex h-[376px] w-[640px] flex-col items-center justify-center gap-[12px] rounded-[var(--parent-radius-gate)] px-[56px] py-[48px] shadow-[var(--parent-shadow-panel)]">

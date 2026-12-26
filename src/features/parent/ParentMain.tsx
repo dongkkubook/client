@@ -6,7 +6,7 @@ import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
 import { BookShelf, type ReaderProps } from './BookShelf'
 import type { OverviewClient } from './ParentPanels'
-import { ParentSettings, type ParentSettingsProps } from './ParentSettings'
+import { ParentSettings } from './ParentSettings'
 import { SafetySettings } from './SafetySettings'
 import type { SettingsClient } from './settings'
 import { VoiceManagement } from './VoiceManagement'
@@ -19,7 +19,7 @@ type SettingsExitProps =
   | Partial<Record<'settingsClient' | 'onLoggedOut' | 'onAccountDeleted', never>>
   | ({ settingsClient: SettingsClient } & Record<'onLoggedOut' | 'onAccountDeleted', () => void>)
 
-type Props = SettingsExitProps & Pick<ParentSettingsProps, 'accountEmail' | 'familyCount'> & {
+type Props = SettingsExitProps & {
   profiles: readonly ChildProfile[]
   client: ProfileClient
   overview: OverviewClient
@@ -36,7 +36,7 @@ type Props = SettingsExitProps & Pick<ParentSettingsProps, 'accountEmail' | 'fam
 }
 
 export function ParentMain({ profiles, client, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
-  onProfilesChange, onDeleted, onExitToKidMode, settingsClient, accountEmail, familyCount, onLoggedOut, onAccountDeleted }: Props) {
+  onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
   const [library, setLibrary] = useState<VoiceLibrary | null>(initialLibrary ?? null)
@@ -47,6 +47,7 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
   const [recording, setRecording] = useState(false)
   const [tab, setTab] = useState<Tab>(unconfirmed ? 'W-23' : initialTab)
   const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
+  const [withdrawUnknown, setWithdrawUnknown] = useState(false)
   const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
   const active = profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
@@ -56,11 +57,11 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
     setLibrary(null)
     setRemovedBooks(new Set())
     setReading(null)
+    setWithdrawUnknown(false)
     useSession.setState({ profile: null, voiceId: null, safetyMode: null, pendingSafety: new Map() })
     setEnded(kind)
     if (kind === 'withdraw') onProfilesChange([])
-    if (kind === 'logout') onLoggedOut?.()
-    else onAccountDeleted?.()
+    ;(kind === 'logout' ? onLoggedOut : onAccountDeleted)?.()
   }
 
   function enterKidMode(child: ChildProfile | null) {
@@ -93,7 +94,7 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
 
   if (page === 'settings') {
     return <PaperShell><ParentSettings child={active} provider={provider} client={settingsClient}
-      accountEmail={accountEmail} familyCount={familyCount} onBack={back}
+      withdrawUnknown={withdrawUnknown} onWithdrawUnknownChange={setWithdrawUnknown} onBack={back}
       onLoggedOut={() => finishSettings('logout')} onAccountDeleted={() => finishSettings('withdraw')} /></PaperShell>
   }
 

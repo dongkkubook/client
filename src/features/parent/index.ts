@@ -4,4 +4,4 @@ export { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildPro
 export { ParentMain } from './ParentMain'
 export type { Voice, VoiceClient, VoiceLibrary } from './voice'
 export type { ReaderProps, ShelfBook } from './BookShelf'
-export type { SettingsClient } from './settings'
+export { SettingsRequestError, type AccountStatus, type SettingsClient } from './settings'
