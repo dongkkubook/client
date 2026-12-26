@@ -69,7 +69,8 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   const [page, setPage] = useState<'main' | 'settings' | 'profiles'>(clear.locked ? 'settings' : 'main')
   const [withdrawUnknown, setWithdrawUnknown] = useState(false)
   const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
-  const active = profiles.find(p => p.id === activeId)
+  const deletingActive = useSession(s => !!activeId && s.pendingProfileDeletes.has(activeId))
+  const active = deletingActive ? undefined : profiles.find(p => p.id === activeId)
   function currentChild() {
     return (useSession.getState().profile as ChildProfile | null)?.id
   }

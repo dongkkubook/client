@@ -51,13 +51,29 @@ export const profileClient: ProfileClient = {
     return savedProfile(await apiRequest('/v1/children', { method: 'POST', body, signal }), id)
   },
 
-  async update(id, { nickname, age }, signal) {
-    // 안전 단계 변경은 W-23에서만 처리한다.
-    return patchChild(id, { nickname, age }, signal)
+  async update(id, { nickname, age, applyAgeDefault }, signal) {
+    // POST만 나이별 기본값을 정한다. 등록 복구 중 나이를 바꾼 경우에만 같은 PATCH로 보정한다.
+    const body: UpdateBody = { nickname, age }
+    if (applyAgeDefault) body.filter_level = age === 5 ? 'active_protection' : 'balanced_protection'
+    const saved = await patchChild(id, body, signal)
+    if (applyAgeDefault && (saved.age !== age || saved.filterLevel !== body.filter_level)) {
+      throw new ApiError('INVALID_RESPONSE')
+    }
+    return saved
   },
 
   async remove(id, signal) {
-    await apiRequest(childPath(id), { method: 'DELETE', signal })
+    try {
+      const result = await apiRequest(childPath(id), { method: 'DELETE', signal })
+      if (result !== undefined) throw new ApiError('INVALID_RESPONSE')
+      return 'deleted'
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if ([400, 401, 403, 404, 422, 429].includes(error.status)) return 'failed'
+        if (error.status === 0 && ['INVALID_REQUEST', 'INVALID_API_URL', 'LOGIN_REQUIRED'].includes(error.code)) return 'failed'
+      }
+      throw error
+    }
   },
 }
 

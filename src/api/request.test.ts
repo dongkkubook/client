@@ -198,15 +198,58 @@ it('등록 ID를 유지하고 수정 시 애칭과 나이만 전송한다', asyn
   expect(updated.age).toBe(7)
   expect(send.mock.calls[1][1]).toMatchObject({ method: 'PATCH', body: JSON.stringify({ nickname: '별', age: 7 }) })
   send.mockResolvedValueOnce(new Response(null, { status: 204 }))
-  await profileClient.remove(input.id, signal)
+  expect(await profileClient.remove(input.id, signal)).toBe('deleted')
   expect(send.mock.calls[2][1]?.method).toBe('DELETE')
   for (const [url] of send.mock.calls.slice(1)) expect(String(url)).toBe('http://localhost:8000/v1/children/' + input.id)
+})
+
+it.each([
+  [5, 'active_protection'],
+  [6, 'balanced_protection'],
+  [7, 'balanced_protection'],
+] as const)('등록 재시도 중 %i세로 변경하면 PATCH 한 번에 기본 안전 단계까지 보낸다', async (age, level) => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const fields = { nickname: '달', age }
+  const body = { ...fields, filter_level: level }
+  send.mockResolvedValueOnce(Response.json({ id: childId, ...body }))
+  await profileClient.update(childId, { ...fields, applyAgeDefault: true }, new AbortController().signal)
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(send.mock.calls[0][1]).toMatchObject({ method: 'PATCH', body: JSON.stringify(body) })
+})
+
+it('등록 복구 응답의 안전 단계가 새 나이와 맞지 않으면 저장 완료로 받아들이지 않는다', async () => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const fields = { nickname: '별', age: 5, applyAgeDefault: true } as const
+  send.mockResolvedValueOnce(Response.json({ id: childId, nickname: '별', age: 5, filter_level: 'balanced_protection' }))
+  await expect(profileClient.update(childId, fields, new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it.each([400, 401, 403, 404, 422, 429])('프로필 삭제를 거절한 %i 응답은 실패로 구분한다', async status => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  send.mockResolvedValueOnce(Response.json({ code: 'INVALID_REQUEST' }, { status }))
+  expect(await profileClient.remove(childId, new AbortController().signal)).toBe('failed')
+})
+
+it.each(['VITE_API_BASE_URL', 'VITE_TEST_TOKEN'])('%s 누락으로 전송하지 못한 삭제는 실패로 구분한다', async key => {
+  vi.stubEnv(key, '')
+  const { profileClient } = await import('../features/parent/profileClient')
+  expect(await profileClient.remove(childId, new AbortController().signal)).toBe('failed')
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('프로필 삭제 거절과 결과를 알 수 없는 응답을 구분한다', async () => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  send.mockResolvedValueOnce(Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }))
+  await expect(profileClient.remove(childId, signal)).rejects.toMatchObject({ status: 500 })
+  send.mockResolvedValueOnce(Response.json({}))
+  await expect(profileClient.remove(childId, signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
 })
 
 it('잘못된 삭제 경로와 다른 아이의 저장 응답을 거부한다', async () => {
   const { profileClient } = await import('../features/parent/profileClient')
   const signal = new AbortController().signal
-  await expect(profileClient.remove('../account', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(await profileClient.remove('../account', signal)).toBe('failed')
   expect(send).not.toHaveBeenCalled()
   const fields = { nickname: '별', age: 5 } as const
   send.mockResolvedValueOnce(Response.json({ ...fields, id: crypto.randomUUID(), filter_level: 'active_protection' }))
