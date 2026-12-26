@@ -1,5 +1,5 @@
 import type { components } from './schema'
-import { testToken } from './testToken'
+import { currentAccess, endSession, sessionRevision } from './access'
 
 // OpenAPI 타입은 실행 시 사라지므로 실제로 처리할 수 있는 코드만 허용한다.
 const serverCodes = new Set<string>([
@@ -69,8 +69,10 @@ async function readResponse(response: Response): Promise<unknown> {
 
 export async function apiRequest(path: `/v1/${string}`, options: Options = {}): Promise<unknown> {
   const url = endpoint(path)
-  if (!testToken?.trim()) throw new ApiError('LOGIN_REQUIRED')
-  const headers = new Headers({ Authorization: `Bearer ${testToken.trim()}` })
+  const token = currentAccess()
+  const revision = sessionRevision()
+  if (!token) throw new ApiError('LOGIN_REQUIRED')
+  const headers = new Headers({ Authorization: `Bearer ${token}` })
   let body
   if (options.body instanceof FormData) {
     body = options.body
@@ -88,7 +90,12 @@ export async function apiRequest(path: `/v1/${string}`, options: Options = {}): 
     response = await fetch(url, {
       method: options.method, body, headers, signal, redirect: 'error', credentials: 'omit',
     })
-    return await readResponse(response)
+    signal.throwIfAborted()
+    if (response.status === 401) endSession(revision)
+    const result = await readResponse(response)
+    signal.throwIfAborted()
+    if (sessionRevision() !== revision) throw new ApiError('LOGIN_REQUIRED', 401)
+    return result
   } catch (error) {
     options.signal?.throwIfAborted()
     if (timeout.signal.aborted) throw new ApiError('TIMEOUT')

@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import { currentProvider, endSession, sessionRevision, startSession, subscribeToSessionEnd } from '../../api/access'
+import { setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../stores/session'
+import type { ParentLoginClient } from './login/loginClient'
+import { ParentOnboarding } from './login/ParentOnboarding'
+import { ParentGateLoginFlow } from './ParentGateLoginFlow'
+import { ParentMain } from './ParentMain'
+import type { ChildProfile } from './profile/ChildProfiles'
+import type { SettingsClient } from './settings/settings'
+
+export interface ParentModeProps {
+  onClose: () => void
+  loginClient?: ParentLoginClient
+}
+
+type Entry = { screen: 'gate' | 'login' | 'onboarding' }
+  | { screen: 'main'; profiles: readonly ChildProfile[] }
+
+const providerNames = { kakao: '카카오', google: 'Google', naver: '네이버' }
+// 매 렌더마다 새 객체를 만들면 설정 화면이 열린 확인창을 닫는다.
+const deviceSettingsClient: SettingsClient = { logout: async () => {} }
+
+function forgetChild(id: string) {
+  setPendingProfileDelete(id, false)
+  setPendingBookDelete(id, null)
+  setPendingSafety(id, null)
+  setFriendPick(id, null)
+}
+
+export function ParentMode({ onClose, loginClient }: ParentModeProps) {
+  const [entry, setEntry] = useState<Entry>({ screen: 'gate' })
+  const previous = useSession(s => (s.profile as ChildProfile | null)?.id)
+  const gate = () => setEntry({ screen: 'gate' })
+  const onboarding = () => setEntry({ screen: 'onboarding' })
+
+  useEffect(() => subscribeToSessionEnd(() => {
+    setEntry(current => current.screen === 'gate' ? current : { screen: 'login' })
+  }), [])
+
+  if (entry.screen === 'onboarding') {
+    return <ParentOnboarding previousChildId={previous} onBack={gate} onPreview={onClose}
+      onReady={(destination, profiles) => {
+        const { pendingProfileDeletes, pendingSafety } = useSession.getState()
+        for (const id of pendingProfileDeletes) {
+          if (!profiles.some(child => child.id === id)) forgetChild(id)
+        }
+        for (const child of profiles) {
+          if (child.filterLevel === pendingSafety.get(child.id)) setPendingSafety(child.id, null)
+        }
+        const profile = destination.screen === 'W-21' && !pendingProfileDeletes.has(destination.childId)
+          ? profiles.find(child => child.id === destination.childId) ?? null : null
+        useSession.setState({ profile, safetyMode: profile?.filterLevel ?? null })
+        setEntry({ screen: 'main', profiles })
+      }} />
+  }
+
+  const provider = currentProvider()
+  const revision = sessionRevision()
+  const signOut = () => endSession(revision)
+  if (entry.screen === 'main' && provider) {
+    return <ParentMain profiles={entry.profiles} provider={provider} initialTab="W-23"
+      settingsClient={deviceSettingsClient} onLoggedOut={signOut} onAccountDeleted={signOut}
+      onProfilesChange={profiles => setEntry({ screen: 'main', profiles })}
+      onExitToKidMode={onClose} />
+  }
+
+  return <ParentGateLoginFlow key={entry.screen} initialScreen={entry.screen === 'login' ? 'W-19' : 'W-18'}
+    onVerified={provider ? onboarding : undefined} loginClient={loginClient}
+    onPreviewStory={onClose} onExitToKidMode={onClose}
+    onLoginSuccess={({ accessToken, provider }) => {
+      if (!startSession(accessToken, providerNames[provider])) return gate()
+      onboarding()
+    }} />
+}

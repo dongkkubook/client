@@ -28,14 +28,14 @@ type Props = SettingsExitProps & {
   profiles: readonly ChildProfile[]
   client?: ProfileClient
   overview?: BooksClient | OverviewClient
-  BookReader: ComponentType<ReaderProps>
-  onBookDeleted: (childId: string, bookId: string) => void
+  BookReader?: ComponentType<ReaderProps>
+  onBookDeleted?: (childId: string, bookId: string) => void
   provider: string
   initialLibrary?: VoiceLibrary
-  voiceClient: VoiceClient
+  voiceClient?: VoiceClient
   initialTab?: Tab
   onProfilesChange: (profiles: readonly ChildProfile[]) => void
-  onDeleted: (id: string) => void
+  onDeleted?: (id: string) => void
   /** 등록하거나 고른 아이가 없으면 profile은 null이다 */
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
@@ -50,11 +50,11 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
   const clear = useClearContents(settingsClient, contentSession, async signal => {
     const [voices, ...books] = await Promise.all([
-      voiceClient.read(signal), ...profiles.map(child => overview.books(child.id, signal)),
+      voiceClient ? voiceClient.read(signal) : Promise.resolve(null), ...profiles.map(child => overview.books(child.id, signal)),
     ])
     signal.throwIfAborted()
-    setLibrary(voices)
-    return voices.voices.length > 0 || books.some(list => list.length > 0)
+    if (voices) setLibrary(voices)
+    return (voices?.voices.length ?? 0) > 0 || books.some(list => list.length > 0)
   }, () => {
     setReading(null)
     setLibrary(null)
@@ -82,7 +82,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
 
   function bookDeleted(childId: string, bookId: string) {
     setRemovedBooks(previous => new Set(previous).add(childId + '/' + bookId))
-    onBookDeleted(childId, bookId)
+    onBookDeleted?.(childId, bookId)
   }
 
   // 책장 탭을 떠나도 미확정 삭제는 목록 조회로만 확인한다.
@@ -146,12 +146,12 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   if (ended) return null
 
   if ((page === 'profiles' && !clear.pending) || !active) {
-    return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
+    return <ChildProfiles initialScreen={profiles.length ? undefined : 'W-20'} profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
-      onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
+      onExitToKidMode={() => enterKidMode(null)} onSkipLater={() => enterKidMode(null)} />
   }
 
-  if (!clear.pending && reading && active.id === reading.childId) {
+  if (!clear.pending && BookReader && reading && active.id === reading.childId) {
     return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
@@ -190,8 +190,9 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
             {(Object.keys(tabs) as Tab[]).map(id => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
               className="rounded-[18px] text-xl text-[var(--parent-subtext-muted)] aria-pressed:bg-[var(--paper-green)] aria-pressed:text-white">{tabs[id]}</button>)}
           </nav>
-          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
-            onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
+          {tab === 'W-21' ? (voiceClient ? <VoiceManagement client={voiceClient} library={library}
+            onChange={setLibrary} recording={recording} setRecording={setRecording} />
+            : <p className="pt-48 text-center text-xl text-[var(--parent-subtext-muted)]">목소리 기능은 준비 중이에요.</p>) :
             tab === 'W-23' ? <SafetySettings key={active.id} child={active} client={client}
               overview={'saveLevel' in overview ? overview : safetyClient}
               unconfirmed={unconfirmed} onBusy={setSavingSafety}
@@ -204,7 +205,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
                 useSession.setState({ profile: updated, safetyMode: filterLevel })
               }} /> :
             <BookShelf key={active.id} child={active} client={overview}
-              onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
+              onRead={BookReader ? book => setReading({ book, childId: active.id, from: 'W-24' }) : undefined}
               isRemoved={id => removedBooks.has(active.id + '/' + id)}
               onRemoved={id => bookDeleted(active.id, id)} />}
       </PaperPanel>

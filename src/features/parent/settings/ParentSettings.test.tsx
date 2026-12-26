@@ -53,7 +53,7 @@ async function setup(withStatusCheck = false, contents: Omit<SettingsClient, 'lo
   const voice = { consentText: '', reading: '문장', read: vi.fn().mockResolvedValue(lib), grant: vi.fn(), revoke: vi.fn(), remove: vi.fn(), submit: vi.fn(), retry: vi.fn(), begin: vi.fn() }
   const overview = { saveLevel: vi.fn(), deleteBook: vi.fn(), books: vi.fn().mockResolvedValue([]), summary: vi.fn().mockResolvedValue({ softened: 0, blocked: 0 }) }
   const cb = { onLoggedOut: vi.fn(), onAccountDeleted: vi.fn(), onProfilesChange: vi.fn() }
-  const client = { ...contents, logout: vi.fn<SettingsClient['logout']>(), withdraw: vi.fn<SettingsClient['withdraw']>(), ...(withStatusCheck ? { checkAccountStatus: vi.fn<NonNullable<SettingsClient['checkAccountStatus']>>() } : {}) }
+  const client = { ...contents, logout: vi.fn<SettingsClient['logout']>(), withdraw: vi.fn<NonNullable<SettingsClient['withdraw']>>(), ...(withStatusCheck ? { checkAccountStatus: vi.fn<NonNullable<SettingsClient['checkAccountStatus']>>() } : {}) }
   const auth = new AbortController()
   const owner = createContentSession('first', auth.signal)
   const render = (contentSession = owner, adapter = client, list = [child, sibling]) => act(async () => root.render(
@@ -409,4 +409,18 @@ test.each(['삭제', '조회'])('W-25 계정 교체 후 이전 인증의 늦은 
   expect(btn(clearLabel).disabled).toBe(false)
   expect(useSession.getState().voiceId).toBe('다른 계정 목소리')
   expect(node.textContent).not.toMatch(/삭제했어요|목록을 불러오지 못했어요/)
+})
+
+test.each([
+  ['NETWORK_ERROR', 0, true],
+  ['TIMEOUT', 0, true],
+  ['INVALID_REQUEST', 403, false],
+] as const)('탈퇴 %s(%i) 오류는 미확정과 실패를 구분한다', async (code, status, uncertain) => {
+  const { client } = await setup()
+  client.withdraw.mockRejectedValueOnce(new ApiError(code, status))
+  await submitWithdraw()
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
+    uncertain ? '탈퇴 여부를 확인하지 못했어요' : '회원 탈퇴를 완료하지 못했어요',
+  )
+  expect(box().disabled).toBe(uncertain)
 })
