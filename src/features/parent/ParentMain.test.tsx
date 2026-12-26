@@ -254,12 +254,13 @@ test('저장 중 탭을 나갔다가 돌아오면 다시 보내기 전에 저장
   expect(overview.saveLevel).toHaveBeenCalledOnce()
 })
 
-test('시간 초과 직후 이전 값이 보이면 다시 확인한 뒤에만 재시도를 허용한다', async () => {
+test('시간 초과 뒤 이전 값이 두 번 보여도 재저장하지 않고 늦은 저장을 확인한다', async () => {
   vi.useFakeTimers()
   try {
     const { overview, client } = await setup()
     overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
-    client.list.mockResolvedValue([a, b])
+    client.list.mockResolvedValueOnce([a, b]).mockResolvedValueOnce([a, b])
+      .mockResolvedValueOnce([{ ...a, filterLevel: 'balanced_protection' }, b])
     await click('안전 설정')
     await act(async () => radio('균형 보호').click())
     await act(async () => vi.advanceTimersByTimeAsync(9000))
@@ -271,9 +272,36 @@ test('시간 초과 직후 이전 값이 보이면 다시 확인한 뒤에만 �
     await click('저장 여부 다시 확인')
     expect(overview.saveLevel).toHaveBeenCalledOnce()
     expect(client.list).toHaveBeenCalledTimes(2)
-    expect(node.textContent).toContain('안전 단계를 바꾸지 못했어요')
+    expect(node.textContent).toContain('저장 여부를 확인하지 못했어요')
     expect(radio('적극 보호').checked).toBe(true)
-    expect(radio('상상 존중').matches(':disabled')).toBe(false)
+    expect(radio('상상 존중').matches(':disabled')).toBe(true)
+    await click('저장 여부 다시 확인')
+    expect(client.list).toHaveBeenCalledTimes(3)
+    expect(radio('균형 보호').checked).toBe(true)
+    expect(node.textContent).toContain('안전 단계를 바꿨어요')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('미확정 안전 저장은 backoff 조회로 늦게 반영된 값까지 자동 확인한다', async () => {
+  vi.useFakeTimers()
+  try {
+    const { overview, client } = await setup()
+    overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
+    client.list.mockResolvedValueOnce([a, b])
+      .mockResolvedValueOnce([{ ...a, filterLevel: 'respect_imagination' }, b])
+    await click('안전 설정')
+    await act(async () => radio('상상 존중').click())
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(client.list).toHaveBeenCalledOnce()
+    expect(useSession.getState().pendingSafety.get(a.id)).toBe('respect_imagination')
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(client.list).toHaveBeenCalledTimes(2)
+    expect(overview.saveLevel).toHaveBeenCalledOnce()
+    expect(radio('상상 존중').checked).toBe(true)
+    expect(useSession.getState().pendingSafety.has(a.id)).toBe(false)
+    expect(useSession.getState().safetyMode).toBe('respect_imagination')
   } finally {
     vi.useRealTimers()
   }
@@ -490,4 +518,26 @@ test('저장 미확정 시 안내 후 나갈 수 있고 재진입하면 같은 �
   expect(next.overview.saveLevel).not.toHaveBeenCalled()
   await click('아이 모드로')
   expect(next.exit).toHaveBeenCalledExactlyOnceWith({ ...a, filterLevel: 'balanced_protection' }, 'v1')
+})
+
+test('자동 조회 횟수를 넘겨도 재연결하면 저장 요청 없이 현재 아이의 단계만 확인한다', async () => {
+  vi.useFakeTimers()
+  try {
+    const { overview, client } = await setup()
+    overview.saveLevel.mockRejectedValueOnce(new Error())
+    client.list.mockResolvedValue([a, b])
+    await click('안전 설정')
+    await act(async () => radio('균형 보호').click())
+    for (const ms of [1000, 2000, 4000, 8000, 16000, 30000, 60000]) {
+      await act(async () => vi.advanceTimersByTimeAsync(ms))
+    }
+    expect(client.list).toHaveBeenCalledTimes(7)
+    client.list.mockResolvedValue([b, { ...a, filterLevel: 'balanced_protection' }])
+    await act(async () => window.dispatchEvent(new Event('online')))
+    expect(overview.saveLevel).toHaveBeenCalledOnce()
+    expect(radio('균형 보호').checked).toBe(true)
+    expect(useSession.getState().pendingSafety.has(a.id)).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
 })
