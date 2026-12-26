@@ -4,6 +4,631 @@
  */
 
 export interface paths {
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그인
+         * @description W-19. 앱이 소셜에서 받은 토큰을 확인하고 우리 토큰을 줌. 처음이면 계정도 만들어짐.
+         *
+         *     이어서 자녀 목록이 비어 있으면 `child-ai` 동의를 받고 W-20으로 감.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 토큰 갱신
+         * @description W-01과, 다른 요청이 `LOGIN_REQUIRED`로 실패했을 때. 쓴 `refresh_token`은 다시 못 씀.
+         *
+         *     `REFRESH_INVALID`면 W-19 로그인으로 감.
+         */
+        post: operations["refresh_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그아웃
+         * @description 갱신 토큰을 못 쓰게 함.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 자녀 목록
+         * @description W-02 홈에서 자녀를 고를 때.
+         */
+        get: operations["list_children"];
+        put?: never;
+        /**
+         * 자녀 등록
+         * @description W-20. 등록하기 전에 `child-ai` 동의를 먼저 받음. 안전 단계는 서버가 나이에 맞게 정함.
+         */
+        post: operations["create_child"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 자녀 프로필 삭제
+         * @description W-20. 그 자녀의 동화, 그림, 마스코트, 안전 횟수를 함께 삭제. 부모 목소리는 남음.
+         */
+        delete: operations["delete_child"];
+        options?: never;
+        head?: never;
+        /**
+         * 자녀 수정
+         * @description W-20 수정, W-23 안전 설정. 바꿀 것만 보냄. 안전 단계는 다음 답부터 적용됨.
+         *
+         *     | `filter_level` | 위험한 내용 | 애매한 내용 |
+         *     | --- | --- | --- |
+         *     | `active_protection` (5세 기본) | 다시 물어봄 | 다시 물어봄 |
+         *     | `balanced_protection` (6~7세 기본) | 다시 물어봄 | 부드럽게 바꿔서 진행 |
+         *     | `respect_imagination` | 다시 물어봄 | 그대로 진행 |
+         *
+         *     나이를 바꿔도 안전 단계는 그대로 (잠정).
+         */
+        patch: operations["update_child"];
+        trace?: never;
+    };
+    "/v1/children/{child_id}/safety-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 안전 요약
+         * @description W-23의 숫자 2개. 지금까지의 합계.
+         */
+        get: operations["get_safety_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/mascots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 마스코트 목록
+         * @description W-02, W-04, W-05, W-06. 최근에 등록한 순서로 최대 3개.
+         */
+        get: operations["list_mascots"];
+        put?: never;
+        /**
+         * 마스코트 등록
+         * @description W-12를 마스코트 등록으로 열었을 때.
+         *
+         *     - 오리기까지 끝나야 목록에 들어감. `asset.updated` 알림이 오면 목록을 다시 조회
+         *     - 새로 등록한 것이 바로 선택됨
+         *     - 4번째를 등록하면 가장 오래된 것이 목록에서 빠짐. 그 마스코트가 나온 예전 책은 그대로
+         */
+        post: operations["create_mascot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/selected-mascot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 마스코트 선택
+         * @description W-04. 목록 순서는 바뀌지 않음. `NOT_FOUND`면 목록을 다시 조회.
+         */
+        put: operations["select_mascot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/drawings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 주인공 그리기
+         * @description W-06 "직접 새로 그리기". 아직 동화가 없을 때 그림을 먼저 보냄.
+         *
+         *     받은 `asset_id`를 동화 만들기의 `hero_asset_id`에 담음. 마스코트 목록에는 들어가지 않음.
+         */
+        post: operations["create_drawing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 시작할 때 말하기
+         * @description W-06 "말로 바로 시작하기". 장면이 아직 없을 때만 씀. 녹음은 저장하지 않음.
+         *
+         *     받은 `keyword`를 동화 만들기에 담음.
+         */
+        post: operations["create_start_speech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 그림 하나
+         * @description `asset.updated` 알림을 받은 뒤. 주인공 미리 보기와, 재생 중인 장면에 리깅을 붙일 때 씀.
+         */
+        get: operations["get_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 동화 목록
+         * @description 이어하기는 맨 위의 한 권을 보여 줌. 비어 있으면 버튼을 숨김.
+         */
+        get: operations["list_stories"];
+        put?: never;
+        /**
+         * 동화 만들기
+         * @description W-05 명작, W-06 자유 동화, W-07 릴레이에서 시작할 때.
+         *
+         *     - `keyword`를 보내려면 `child-ai` 동의가 있어야 함
+         *     - `keyword`가 위험하면 그 낱말을 빼고 안전한 첫 문장으로 시작함
+         *     - 첫 장면이 `generating`이면 알림을 기다림
+         *     - 예시의 `id`는 더미 데이터에 이미 있어서 그 동화가 나옴. 새로 만들려면 `id`를 새 UUID로 바꿈
+         */
+        post: operations["create_story"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stories/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 동화 상태
+         * @description 이어하기, 다시 연결, 릴레이 차례 안내(W-08).
+         *
+         *     `current_scene.status`가 `waiting_input`이면 질문, `generating`이면 놀이, `ready`면 재생으로 감.
+         */
+        get: operations["get_story"];
+        put?: never;
+        post?: never;
+        /**
+         * 동화 삭제
+         * @description W-24, W-25. 부모 화면에서만 부름. 만들던 작업도 취소됨.
+         *
+         *     그 동화에서 그린 그림도 함께 삭제하고, 마스코트는 남김.
+         */
+        delete: operations["delete_story"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stories/{story_id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 다음 장
+         * @description W-10, W-16.
+         *
+         *     | 응답 | 앱이 갈 곳 |
+         *     | --- | --- |
+         *     | `current_participant_id`가 바뀜 | W-08 차례 안내 |
+         *     | `status`가 `completed` | W-17 뷰어, 릴레이면 W-09 |
+         *     | 그 밖 | 다음 장면 |
+         *
+         *     `SCENE_NOT_READY`면 장면을 다시 조회 (아직 답하지 않은 장면이면 알림이 오지 않음).
+         */
+        post: operations["go_to_next_scene"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stories/{story_id}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 책 보기
+         * @description W-09, W-17, W-24. 완성한 책만.
+         */
+        get: operations["get_book"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stories/{story_id}/narrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 낭독 만들기
+         * @description W-17에서 목소리를 바꿨는데 그 목소리의 낭독이 아직 없을 때. 이미 있으면 `ready`.
+         *
+         *     `narration.updated` 알림이 오면 책 보기를 다시 조회.
+         */
+        post: operations["create_narrations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 장면 내용
+         * @description W-10, W-11, W-16. `scene.updated` 알림을 받으면 다시 조회.
+         *
+         *     - 부모 목소리 낭독이 실패하면 서버가 기본 성우로 바꿈
+         *     - 오리기가 늦거나 실패하면 서버가 마스코트로 바꿈. 마스코트도 없으면 `bundled_key`만 있음
+         */
+        get: operations["get_scene"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scenes/{scene_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 답 보내기
+         * @description W-12 "완성! 다음으로", W-13 "응, 맞아!". 둘 중 하나는 있어야 함. 검사까지 마친 뒤 응답.
+         *
+         *     - 부드럽게 바꿔서 진행한 경우도 `accepted`. 아이에게 따로 알리지 않음
+         *     - 검사 서비스가 응답하지 않아도 `accepted`. 서버가 안전 문장과 배경으로 바꿔서 진행
+         */
+        post: operations["create_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scenes/{scene_id}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 장면에서 말하기
+         * @description W-13. 녹음은 저장하지 않고, 아직 답으로 처리되지 않음.
+         *
+         *     `STT_UNAVAILABLE`이면 "그림만 입력"으로 바꿈.
+         */
+        post: operations["create_scene_speech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/consents/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 동의 조회
+         * @description 보호자가 동의했는지.
+         *
+         *     | `kind` | 무엇에 대한 동의 | 언제 받나 |
+         *     | --- | --- | --- |
+         *     | `child-ai` | 아이의 그림과 말을 외부 AI로 보내는 것 | 처음 로그인하고 자녀를 등록하기 전 |
+         *     | `voice-clone` | 부모 목소리를 등록해 낭독에 쓰는 것 | W-21에서 목소리를 추가하기 전 |
+         */
+        get: operations["get_consent"];
+        /**
+         * 동의하기
+         * @description 보호자가 읽은 동의 문구의 판을 보냄.
+         */
+        put: operations["agree_consent"];
+        post?: never;
+        /**
+         * 동의 철회
+         * @description - `voice-clone`: 등록한 목소리와 그 목소리의 낭독도 함께 삭제
+         *     - `child-ai`: 그때부터 그림과 말을 보낼 수 없고, 전에 한 말도 AI로 보내지 않음.
+         *       만들어 둔 책은 남고 볼 수 있음
+         */
+        delete: operations["withdraw_consent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 목소리 목록
+         * @description W-07, W-17, W-21.
+         */
+        get: operations["list_voices"];
+        put?: never;
+        /**
+         * 목소리 등록
+         * @description W-22. `voice-clone` 동의가 먼저 있어야 함. 녹음은 등록에 성공하면 삭제.
+         */
+        post: operations["create_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/voices/{voice_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 목소리 다시 시도
+         * @description W-21. `failed`인 목소리를 다시 녹음하지 않고 등록함. `registering`으로 바뀌어 나옴.
+         *
+         *     `failed`가 아니면 아무것도 하지 않고 지금 상태를 돌려줌.
+         */
+        post: operations["retry_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/voices/{voice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 목소리 삭제
+         * @description W-21, W-25. 그 목소리의 낭독도 삭제되고, 책은 기본 성우로 읽음.
+         */
+        delete: operations["delete_voice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 전체 삭제
+         * @description W-24, W-25. 모든 자녀의 동화, 그림, 마스코트, 목소리를 영구 삭제.
+         *
+         *     로그인과 자녀 프로필은 남음.
+         */
+        delete: operations["delete_all_contents"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 회원 탈퇴
+         * @description 부모 확인(W-18)을 거친 뒤에만 부름. 모든 정보를 삭제하고 모든 기기에서 로그아웃됨.
+         *
+         *     같은 소셜 계정으로 다시 가입하면 새 계정이 됨.
+         */
+        delete: operations["delete_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children/{child_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 진행 알림 (SSE)
+         * @description W-02 홈에서 연결하고 앱을 쓰는 동안 유지함. 무엇이 바뀌었는지만 알리고 내용은 다시 조회.
+         *
+         *     | 알림 | 언제 | 담긴 값 | 앱이 할 일 |
+         *     | --- | --- | --- | --- |
+         *     | `sync` | 연결 직후 1번 | `event_seq` | 갖고 있는 값과 다르면 지금 화면을 다시 조회 |
+         *     | `scene.updated` | 장면 상태가 바뀜 | `story_id`, `scene_id`, `status` | 장면 내용 |
+         *     | `asset.updated` | 오리기나 리깅이 끝나거나 실패함 | `asset_id`, `revision`, `status` | 그림 하나, 마스코트 목록 |
+         *     | `narration.updated` | 낭독이 끝나거나 실패함 | `story_id`, `voice_id`, `status` | 책 보기 |
+         *     | `story.deleted` | 다른 기기에서 동화를 지움 | `story_id` | 화면과 캐시에서 제거 |
+         *
+         *     - 모든 알림에 `event_seq`가 있음. 갖고 있는 값보다 작거나 같으면 무시
+         *     - 끊기면 다시 연결하고 `sync`를 받으면 됨. 놓친 알림을 다시 보내 주지는 않음
+         *     - 15초마다 빈 신호(`: ping`)를 보내 연결을 유지함
+         *     - 연결이 끝나지 않으므로 Swagger의 Execute 대신 `curl -N`으로 확인
+         */
+        get: operations["stream_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -15,7 +640,7 @@ export interface paths {
          * Health
          * @description 서버 프로세스가 살아 있는지만 봄. EC2·로드밸런서 상태 검사용.
          */
-        get: operations["health_health_get"];
+        get: operations["health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -35,7 +660,7 @@ export interface paths {
          * Health Db
          * @description DB 연결까지 되는지 봄.
          */
-        get: operations["health_db_health_db_get"];
+        get: operations["health_db"];
         put?: never;
         post?: never;
         delete?: never;
@@ -47,7 +672,1244 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        /** Actor */
+        Actor: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "mascot" | "hero" | "drawn";
+            /**
+             * Bundled Key
+             * @description `asset`이 `null`이면 앱에 든 이 인형을 씀
+             */
+            bundled_key: string | null;
+            asset: components["schemas"]["Asset"] | null;
+        };
+        /**
+         * AnswerResult
+         * @example {
+         *       "result": "accepted",
+         *       "scene_status": "generating"
+         *     }
+         * @example {
+         *       "result": "retry",
+         *       "scene_status": "waiting_input"
+         *     }
+         */
+        AnswerResult: {
+            /** @description `retry`면 W-26 다시 물어보기 */
+            result: components["schemas"]["CheckResult"];
+            scene_status: components["schemas"]["SceneStatus"];
+        };
+        /**
+         * Asset
+         * @description 그림 하나.
+         * @example {
+         *       "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *       "revision": 1,
+         *       "status": "cutout_ready",
+         *       "cutout_url": "https://example.com/cutout.png",
+         *       "coordinate_space": {
+         *         "width_px": 812,
+         *         "height_px": 640,
+         *         "pivot_px": [
+         *           406,
+         *           600
+         *         ],
+         *         "transform": "texel_edge_y_up_by_height",
+         *         "uv_origin": "bottom-left"
+         *       },
+         *       "rig_url": null
+         *     }
+         * @example {
+         *       "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *       "revision": 1,
+         *       "status": "done",
+         *       "cutout_url": "https://example.com/cutout.png",
+         *       "coordinate_space": {
+         *         "width_px": 812,
+         *         "height_px": 640,
+         *         "pivot_px": [
+         *           406,
+         *           600
+         *         ],
+         *         "transform": "texel_edge_y_up_by_height",
+         *         "uv_origin": "bottom-left"
+         *       },
+         *       "rig_url": "https://example.com/rig.json"
+         *     }
+         */
+        Asset: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Revision */
+            revision: number;
+            /** @description `processing` 오리는 중, `cutout_ready` 오린 그림으로 먼저 재생, `done` 리깅까지 끝남, `failed` 오리기 실패 */
+            status: components["schemas"]["AssetStatus"];
+            /**
+             * Cutout Url
+             * @description 잠깐만 열리는 주소. `processing`이면 `null`
+             */
+            cutout_url: string | null;
+            coordinate_space: components["schemas"]["CoordinateSpace"] | null;
+            /**
+             * Rig Url
+             * @description `done`인데 `null`이면 리깅 실패. 오린 그림의 팝업 동작을 그대로 씀
+             */
+            rig_url: string | null;
+        };
+        /**
+         * AssetStatus
+         * @enum {string}
+         */
+        AssetStatus: "processing" | "cutout_ready" | "done" | "failed";
+        /** Background */
+        Background: {
+            /** Url */
+            url: string | null;
+            /**
+             * Prefab Key
+             * @description `url`이 `null`이면 앱에 든 이 배경을 씀
+             */
+            prefab_key: string | null;
+        };
+        /** Body_create_answer */
+        Body_create_answer: {
+            /**
+             * Drawing
+             * @description 배경이 투명한 PNG, 5MB까지 (잠정)
+             */
+            drawing?: string | null;
+            /**
+             * Keyword
+             * @description 아이가 확인한 핵심어나 누른 힌트의 `keyword`
+             */
+            keyword?: string | null;
+        };
+        /** Body_create_drawing */
+        Body_create_drawing: {
+            /**
+             * Id
+             * Format: uuid
+             * @description 앱이 만든 UUID
+             */
+            id: string;
+            /**
+             * Drawing
+             * Format: binary
+             * @description 배경이 투명한 PNG, 5MB까지 (잠정)
+             */
+            drawing: string;
+        };
+        /** Body_create_mascot */
+        Body_create_mascot: {
+            /**
+             * Id
+             * Format: uuid
+             * @description 앱이 만든 UUID
+             */
+            id: string;
+            /**
+             * Drawing
+             * Format: binary
+             * @description 배경이 투명한 PNG, 5MB까지 (잠정)
+             */
+            drawing: string;
+        };
+        /** Body_create_scene_speech */
+        Body_create_scene_speech: {
+            /**
+             * Audio
+             * Format: binary
+             * @description 녹음 파일. m4a로 가정 (확인 필요)
+             */
+            audio: string;
+        };
+        /** Body_create_start_speech */
+        Body_create_start_speech: {
+            /**
+             * Audio
+             * Format: binary
+             * @description 녹음 파일. m4a로 가정 (확인 필요)
+             */
+            audio: string;
+        };
+        /** Body_create_voice */
+        Body_create_voice: {
+            /**
+             * Id
+             * Format: uuid
+             * @description 앱이 만든 UUID
+             */
+            id: string;
+            /**
+             * Label
+             * @description 엄마, 아빠, 직접 입력
+             */
+            label: string;
+            /**
+             * Audio
+             * Format: binary
+             * @description 녹음 파일. m4a로 가정 (확인 필요)
+             */
+            audio: string;
+        };
+        /**
+         * Book
+         * @example {
+         *       "id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "title": "공룡과 파란 고래",
+         *       "pages": [
+         *         {
+         *           "scene_id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *           "scene_no": 2,
+         *           "lines": [
+         *             "첨벙첨벙! 파란 고래가 공룡을 등에 태우고 강을 건너요."
+         *           ],
+         *           "narration": {
+         *             "status": "ready",
+         *             "url": "https://example.com/narration.mp3",
+         *             "voice_id": null
+         *           },
+         *           "background": {
+         *             "url": null,
+         *             "prefab_key": "river"
+         *           },
+         *           "bgm_mood": "adventure",
+         *           "action_effects": [
+         *             "splash"
+         *           ],
+         *           "actors": [
+         *             {
+         *               "role": "drawn",
+         *               "bundled_key": null,
+         *               "asset": {
+         *                 "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *                 "revision": 1,
+         *                 "status": "cutout_ready",
+         *                 "cutout_url": "https://example.com/cutout.png",
+         *                 "coordinate_space": {
+         *                   "width_px": 812,
+         *                   "height_px": 640,
+         *                   "pivot_px": [
+         *                     406,
+         *                     600
+         *                   ],
+         *                   "transform": "texel_edge_y_up_by_height",
+         *                   "uv_origin": "bottom-left"
+         *                 },
+         *                 "rig_url": null
+         *               }
+         *             }
+         *           ]
+         *         }
+         *       ],
+         *       "my_drawings": [
+         *         {
+         *           "scene_id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *           "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *           "cutout_url": "https://example.com/cutout.png"
+         *         }
+         *       ],
+         *       "credits": {
+         *         "drawings": [
+         *           "도윤",
+         *           "엄마"
+         *         ],
+         *         "voices": [
+         *           "엄마",
+         *           "기본 성우"
+         *         ]
+         *       }
+         *     }
+         */
+        Book: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Pages */
+            pages: components["schemas"]["BookPage"][];
+            /**
+             * My Drawings
+             * @description "내가 그린 친구". 말로만 만든 책이면 빈 배열
+             */
+            my_drawings: components["schemas"]["MyDrawing"][];
+            /** @description 릴레이가 아니면 `null` */
+            credits: components["schemas"]["Credits"] | null;
+        };
+        /** BookPage */
+        BookPage: {
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Scene No */
+            scene_no: number;
+            /** Lines */
+            lines: string[];
+            /** @description 읽을 문장이 없으면 `null` */
+            narration: components["schemas"]["Narration"] | null;
+            background: components["schemas"]["Background"];
+            /** Bgm Mood */
+            bgm_mood: string;
+            /** Action Effects */
+            action_effects: string[];
+            /** Actors */
+            actors: components["schemas"]["Actor"][];
+        };
+        /**
+         * CheckResult
+         * @description 안전 검사 결과. 이유는 알려 주지 않음.
+         * @enum {string}
+         */
+        CheckResult: "accepted" | "retry";
+        /**
+         * Child
+         * @example {
+         *       "id": "c1f0a7d2-5b1e-4c3a-9f60-2d8e7b41a001",
+         *       "nickname": "도윤",
+         *       "age": 6,
+         *       "filter_level": "balanced_protection"
+         *     }
+         */
+        Child: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nickname */
+            nickname: string;
+            /** Age */
+            age: number;
+            filter_level: components["schemas"]["FilterLevel"];
+        };
+        /**
+         * ChildCreate
+         * @example {
+         *       "id": "c1f0a7d2-5b1e-4c3a-9f60-2d8e7b41a001",
+         *       "nickname": "도윤",
+         *       "age": 6
+         *     }
+         */
+        ChildCreate: {
+            /**
+             * Id
+             * Format: uuid
+             * @description 앱이 만든 UUID. 다시 보내면 이미 만든 것을 돌려줌
+             */
+            id: string;
+            /**
+             * Nickname
+             * @description 애칭. 실명은 받지 않음
+             */
+            nickname: string;
+            /** Age */
+            age: number;
+        };
+        /**
+         * ChildList
+         * @example {
+         *       "children": [
+         *         {
+         *           "id": "c1f0a7d2-5b1e-4c3a-9f60-2d8e7b41a001",
+         *           "nickname": "도윤",
+         *           "age": 6,
+         *           "filter_level": "balanced_protection"
+         *         }
+         *       ]
+         *     }
+         */
+        ChildList: {
+            /** Children */
+            children: components["schemas"]["Child"][];
+        };
+        /**
+         * ChildUpdate
+         * @description 바꿀 것만 보냄.
+         * @example {
+         *       "filter_level": "active_protection"
+         *     }
+         */
+        ChildUpdate: {
+            /** Nickname */
+            nickname?: string | null;
+            /** Age */
+            age?: number | null;
+            filter_level?: components["schemas"]["FilterLevel"] | null;
+        };
+        /**
+         * ClassicKey
+         * @enum {string}
+         */
+        ClassicKey: "three_pigs" | "red_hood" | "tortoise_hare";
+        /**
+         * Consent
+         * @example {
+         *       "agreed": true,
+         *       "version": "2026-12",
+         *       "latest_version": "2026-12",
+         *       "agreed_at": "2026-12-24T03:00:00Z"
+         *     }
+         */
+        Consent: {
+            /** Agreed */
+            agreed: boolean;
+            /**
+             * Version
+             * @description 동의한 문구의 판. 동의한 적이 없으면 `null`
+             */
+            version: string | null;
+            /** Latest Version */
+            latest_version: string;
+            /** Agreed At */
+            agreed_at: string | null;
+        };
+        /**
+         * ConsentAgree
+         * @example {
+         *       "version": "2026-12"
+         *     }
+         */
+        ConsentAgree: {
+            /** Version */
+            version: string;
+        };
+        /**
+         * ConsentKind
+         * @enum {string}
+         */
+        ConsentKind: "child-ai" | "voice-clone";
+        /**
+         * CoordinateSpace
+         * @description 리깅 연동 계약(rigging-v1)의 coordinate_space와 같음.
+         */
+        CoordinateSpace: {
+            /** Width Px */
+            width_px: number;
+            /** Height Px */
+            height_px: number;
+            /** Pivot Px */
+            pivot_px: [
+                number,
+                number
+            ];
+            /**
+             * Transform
+             * @constant
+             */
+            transform: "texel_edge_y_up_by_height";
+            /**
+             * Uv Origin
+             * @constant
+             */
+            uv_origin: "bottom-left";
+        };
+        /**
+         * Cover
+         * @description 첫 장면 배경과 주인공 그림. 앱이 겹쳐서 그림.
+         */
+        Cover: {
+            background: components["schemas"]["Background"];
+            /** Cutout Url */
+            cutout_url: string | null;
+        };
+        /** Credits */
+        Credits: {
+            /** Drawings */
+            drawings: string[];
+            /** Voices */
+            voices: string[];
+        };
+        /** CurrentScene */
+        CurrentScene: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Scene No */
+            scene_no: number;
+            kind: components["schemas"]["SceneKind"];
+            status: components["schemas"]["SceneStatus"];
+        };
+        /**
+         * DrawingResult
+         * @description 그림을 보낸 결과 (마스코트 등록, 주인공 그리기).
+         * @example {
+         *       "result": "accepted",
+         *       "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003"
+         *     }
+         * @example {
+         *       "result": "retry",
+         *       "asset_id": null
+         *     }
+         */
+        DrawingResult: {
+            /** @description `retry`면 W-26 다시 물어보기 */
+            result: components["schemas"]["CheckResult"];
+            /** Asset Id */
+            asset_id: string | null;
+        };
+        /** ErrorResponse */
+        ErrorResponse: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "LOGIN_REQUIRED" | "REFRESH_INVALID" | "SOCIAL_LOGIN_FAILED" | "SOCIAL_LOGIN_UNAVAILABLE" | "CONSENT_REQUIRED" | "NO_MASCOT" | "SCENE_NOT_WAITING" | "SCENE_NOT_READY" | "STORY_NOT_COMPLETED" | "FILE_TOO_LARGE" | "UNSUPPORTED_FILE" | "EMPTY_ANSWER" | "NO_SPEECH" | "STT_UNAVAILABLE" | "SAFETY_CHECK_UNAVAILABLE" | "VOICE_NOT_READY" | "VOICE_SAMPLE_UNUSABLE" | "VOICE_SERVICE_UNAVAILABLE" | "NOT_FOUND" | "ID_CONFLICT" | "INVALID_REQUEST" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR";
+            /**
+             * Message
+             * @description 개발자용 설명. 화면에 그대로 보여 주지 않음
+             */
+            message: string;
+        };
+        /**
+         * FilterLevel
+         * @description 안전 단계. 셋 다 위험한 내용은 다시 물어보고, 애매한 내용만 다르게 다룸.
+         * @enum {string}
+         */
+        FilterLevel: "active_protection" | "balanced_protection" | "respect_imagination";
+        /**
+         * Hint
+         * @description 말이 안 나올 때 누르는 그림 힌트. 그림과 소리는 앱에 들어 있음.
+         */
+        Hint: {
+            /** Key */
+            key: string;
+            /**
+             * Keyword
+             * @description 누르면 이 값을 답 보내기에 담아 보냄
+             */
+            keyword: string;
+        };
+        /**
+         * LoginRequest
+         * @example {
+         *       "provider": "kakao",
+         *       "token": "social-token"
+         *     }
+         */
+        LoginRequest: {
+            provider: components["schemas"]["SocialProvider"];
+            /**
+             * Token
+             * @description 카카오·구글은 ID 토큰, 네이버는 접근 토큰
+             */
+            token: string;
+        };
+        /** Mascot */
+        Mascot: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Selected */
+            selected: boolean;
+            asset: components["schemas"]["Asset"];
+        };
+        /**
+         * MascotList
+         * @example {
+         *       "mascots": [
+         *         {
+         *           "id": "d5a1c3e4-7f02-4b8d-8a11-6c9f0e52b002",
+         *           "selected": true,
+         *           "asset": {
+         *             "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *             "revision": 1,
+         *             "status": "done",
+         *             "cutout_url": "https://example.com/cutout.png",
+         *             "coordinate_space": {
+         *               "width_px": 812,
+         *               "height_px": 640,
+         *               "pivot_px": [
+         *                 406,
+         *                 600
+         *               ],
+         *               "transform": "texel_edge_y_up_by_height",
+         *               "uv_origin": "bottom-left"
+         *             },
+         *             "rig_url": "https://example.com/rig.json"
+         *           }
+         *         }
+         *       ]
+         *     }
+         */
+        MascotList: {
+            /**
+             * Mascots
+             * @description 최근에 등록한 순서
+             */
+            mascots: components["schemas"]["Mascot"][];
+        };
+        /**
+         * MascotSelect
+         * @example {
+         *       "mascot_id": "d5a1c3e4-7f02-4b8d-8a11-6c9f0e52b002"
+         *     }
+         */
+        MascotSelect: {
+            /**
+             * Mascot Id
+             * Format: uuid
+             */
+            mascot_id: string;
+        };
+        /** MyDrawing */
+        MyDrawing: {
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Cutout Url */
+            cutout_url: string;
+        };
+        /** Narration */
+        Narration: {
+            status: components["schemas"]["NarrationStatus"];
+            /**
+             * Url
+             * @description `null`이면 앱이 기기 음성으로 읽음
+             */
+            url: string | null;
+            /**
+             * Voice Id
+             * @description `null`이면 기본 성우
+             */
+            voice_id: string | null;
+        };
+        /**
+         * NarrationCreate
+         * @example {
+         *       "voice_id": "9c2e5b87-61d4-4f3e-8d09-c0b7a2f6e007"
+         *     }
+         */
+        NarrationCreate: {
+            /**
+             * Voice Id
+             * @description `null`이면 기본 성우
+             */
+            voice_id: string | null;
+        };
+        /**
+         * NarrationState
+         * @example {
+         *       "status": "generating"
+         *     }
+         */
+        NarrationState: {
+            status: components["schemas"]["NarrationStatus"];
+        };
+        /**
+         * NarrationStatus
+         * @enum {string}
+         */
+        NarrationStatus: "generating" | "ready" | "failed";
+        /**
+         * NextRequest
+         * @example {
+         *       "from_scene_no": 2
+         *     }
+         */
+        NextRequest: {
+            /**
+             * From Scene No
+             * @description 지금 보고 있는 장면. 두 번 눌러도 한 장만 넘어감
+             */
+            from_scene_no: number;
+        };
+        /** Participant */
+        Participant: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Turn Order */
+            turn_order: number;
+            /** Name */
+            name: string;
+            /** Voice Id */
+            voice_id: string | null;
+        };
+        /** ParticipantCreate */
+        ParticipantCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Voice Id
+             * @description 비우면 기본 성우
+             */
+            voice_id?: string | null;
+        };
+        /** PreviousTurn */
+        PreviousTurn: {
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Summary */
+            summary: string;
+            /** Audio Url */
+            audio_url: string | null;
+        };
+        /** Question */
+        Question: {
+            /** Text */
+            text: string;
+            /** Audio Url */
+            audio_url: string | null;
+            /**
+             * Recall Cutout Url
+             * @description 앞에서 그린 그림을 다시 보여 줄 때만 있음
+             */
+            recall_cutout_url: string | null;
+            /** Hints */
+            hints: components["schemas"]["Hint"][];
+        };
+        /**
+         * RefreshRequest
+         * @example {
+         *       "refresh_token": "refresh-token"
+         *     }
+         */
+        RefreshRequest: {
+            /** Refresh Token */
+            refresh_token: string;
+        };
+        /** Relay */
+        Relay: {
+            /** Participants */
+            participants: components["schemas"]["Participant"][];
+            /**
+             * Current Participant Id
+             * Format: uuid
+             * @description 지금 차례. 서버가 정하므로 앱은 이 값만 보면 됨
+             */
+            current_participant_id: string;
+            /** @description 첫 차례면 `null` */
+            previous: components["schemas"]["PreviousTurn"] | null;
+        };
+        /**
+         * SafetySummary
+         * @example {
+         *       "softened": 3,
+         *       "blocked": 1
+         *     }
+         */
+        SafetySummary: {
+            /**
+             * Softened
+             * @description 부드럽게 바꾼 횟수 (지금까지 합계)
+             */
+            softened: number;
+            /**
+             * Blocked
+             * @description 다시 물어본 횟수 (지금까지 합계)
+             */
+            blocked: number;
+        };
+        /**
+         * Scene
+         * @example {
+         *       "id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *       "story_id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "scene_no": 2,
+         *       "kind": "participate",
+         *       "status": "ready",
+         *       "participant_id": null,
+         *       "question": {
+         *         "text": "공룡을 도와줄 친구나 물건을 그려 볼까?",
+         *         "audio_url": "https://example.com/question.mp3",
+         *         "recall_cutout_url": null,
+         *         "hints": [
+         *           {
+         *             "key": "bridge",
+         *             "keyword": "다리"
+         *           },
+         *           {
+         *             "key": "whale",
+         *             "keyword": "고래"
+         *           }
+         *         ]
+         *       },
+         *       "lines": [
+         *         "첨벙첨벙! 파란 고래가 공룡을 등에 태우고 강을 건너요."
+         *       ],
+         *       "narration": {
+         *         "status": "ready",
+         *         "url": "https://example.com/narration.mp3",
+         *         "voice_id": null
+         *       },
+         *       "background": {
+         *         "url": null,
+         *         "prefab_key": "river"
+         *       },
+         *       "bgm_mood": "adventure",
+         *       "action_effects": [
+         *         "splash"
+         *       ],
+         *       "actors": [
+         *         {
+         *           "role": "drawn",
+         *           "bundled_key": null,
+         *           "asset": {
+         *             "asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *             "revision": 1,
+         *             "status": "cutout_ready",
+         *             "cutout_url": "https://example.com/cutout.png",
+         *             "coordinate_space": {
+         *               "width_px": 812,
+         *               "height_px": 640,
+         *               "pivot_px": [
+         *                 406,
+         *                 600
+         *               ],
+         *               "transform": "texel_edge_y_up_by_height",
+         *               "uv_origin": "bottom-left"
+         *             },
+         *             "rig_url": null
+         *           }
+         *         }
+         *       ],
+         *       "event_seq": 43
+         *     }
+         * @example {
+         *       "id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *       "story_id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "scene_no": 2,
+         *       "kind": "participate",
+         *       "status": "waiting_input",
+         *       "participant_id": null,
+         *       "question": {
+         *         "text": "공룡을 도와줄 친구나 물건을 그려 볼까?",
+         *         "audio_url": "https://example.com/question.mp3",
+         *         "recall_cutout_url": null,
+         *         "hints": [
+         *           {
+         *             "key": "bridge",
+         *             "keyword": "다리"
+         *           },
+         *           {
+         *             "key": "whale",
+         *             "keyword": "고래"
+         *           }
+         *         ]
+         *       },
+         *       "lines": [],
+         *       "narration": null,
+         *       "background": {
+         *         "url": null,
+         *         "prefab_key": "river"
+         *       },
+         *       "bgm_mood": "adventure",
+         *       "action_effects": [],
+         *       "actors": [],
+         *       "event_seq": 41
+         *     }
+         * @example {
+         *       "id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *       "story_id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "scene_no": 2,
+         *       "kind": "participate",
+         *       "status": "generating",
+         *       "participant_id": null,
+         *       "question": {
+         *         "text": "공룡을 도와줄 친구나 물건을 그려 볼까?",
+         *         "audio_url": "https://example.com/question.mp3",
+         *         "recall_cutout_url": null,
+         *         "hints": [
+         *           {
+         *             "key": "bridge",
+         *             "keyword": "다리"
+         *           },
+         *           {
+         *             "key": "whale",
+         *             "keyword": "고래"
+         *           }
+         *         ]
+         *       },
+         *       "lines": [],
+         *       "narration": null,
+         *       "background": {
+         *         "url": null,
+         *         "prefab_key": "river"
+         *       },
+         *       "bgm_mood": "adventure",
+         *       "action_effects": [],
+         *       "actors": [],
+         *       "event_seq": 42
+         *     }
+         */
+        Scene: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Story Id
+             * Format: uuid
+             */
+            story_id: string;
+            /** Scene No */
+            scene_no: number;
+            kind: components["schemas"]["SceneKind"];
+            /** @description `waiting_input` 질문하고 답을 기다림, `generating` 미니 게임, `ready` 바로 재생 */
+            status: components["schemas"]["SceneStatus"];
+            /**
+             * Participant Id
+             * @description 릴레이에서 이 장면을 맡은 사람
+             */
+            participant_id: string | null;
+            /** @description 감상 장면이면 `null` */
+            question: components["schemas"]["Question"] | null;
+            /** Lines */
+            lines: string[];
+            /** @description 아직 이야기가 없으면 `null` */
+            narration: components["schemas"]["Narration"] | null;
+            background: components["schemas"]["Background"];
+            /** Bgm Mood */
+            bgm_mood: string;
+            /** Action Effects */
+            action_effects: string[];
+            /** Actors */
+            actors: components["schemas"]["Actor"][];
+            /** Event Seq */
+            event_seq: number;
+        };
+        /**
+         * SceneKind
+         * @enum {string}
+         */
+        SceneKind: "watch" | "participate";
+        /**
+         * SceneStatus
+         * @enum {string}
+         */
+        SceneStatus: "waiting_input" | "generating" | "ready";
+        /**
+         * SocialProvider
+         * @enum {string}
+         */
+        SocialProvider: "kakao" | "google" | "naver";
+        /** SpeechConfirm */
+        SpeechConfirm: {
+            /** Text */
+            text: string;
+            /** Audio Url */
+            audio_url: string;
+        };
+        /**
+         * SpeechResult
+         * @description 녹음을 보낸 결과 (시작할 때, 장면에서).
+         * @example {
+         *       "result": "accepted",
+         *       "transcript": "파란 고래가 태워 줘!",
+         *       "keyword": "파란 고래",
+         *       "confirm": {
+         *         "text": "파란 고래가 공룡을 태워 줄까?",
+         *         "audio_url": "https://example.com/confirm.mp3"
+         *       }
+         *     }
+         * @example {
+         *       "result": "retry",
+         *       "transcript": null,
+         *       "keyword": null,
+         *       "confirm": null
+         *     }
+         */
+        SpeechResult: {
+            /** @description `retry`면 W-26 다시 물어보기 */
+            result: components["schemas"]["CheckResult"];
+            /**
+             * Transcript
+             * @description 아이가 한 말 그대로. 다시 물어보거나 부드럽게 바꿨으면 `null`
+             */
+            transcript: string | null;
+            /**
+             * Keyword
+             * @description "응, 맞아!"를 누르면 이 값을 다음 요청에 담아 보냄
+             */
+            keyword: string | null;
+            confirm: components["schemas"]["SpeechConfirm"] | null;
+        };
+        /**
+         * Story
+         * @example {
+         *       "id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "kind": "free",
+         *       "classic_key": null,
+         *       "title": null,
+         *       "status": "in_progress",
+         *       "voice_id": null,
+         *       "outline": [
+         *         "watch",
+         *         "participate",
+         *         "watch",
+         *         "participate",
+         *         "watch"
+         *       ],
+         *       "current_scene": {
+         *         "id": "e2b7046c-3a9d-4d58-8e6f-a41c2b97e005",
+         *         "scene_no": 2,
+         *         "kind": "participate",
+         *         "status": "waiting_input"
+         *       },
+         *       "relay": {
+         *         "participants": [
+         *           {
+         *             "id": "a0014d3b-2e75-4a96-b8c1-f7d50e39a008",
+         *             "turn_order": 1,
+         *             "name": "도윤",
+         *             "voice_id": null
+         *           },
+         *           {
+         *             "id": "a0028f6e-9b13-4c7d-a5e0-38c4d1b6f009",
+         *             "turn_order": 2,
+         *             "name": "엄마",
+         *             "voice_id": "9c2e5b87-61d4-4f3e-8d09-c0b7a2f6e007"
+         *           }
+         *         ],
+         *         "current_participant_id": "a0028f6e-9b13-4c7d-a5e0-38c4d1b6f009",
+         *         "previous": {
+         *           "scene_id": "e2b69d15-84f7-4c0a-a3b2-5fe8d071c006",
+         *           "summary": "도윤이가 파란 고래를 그려서 공룡이 강을 건넜어요!",
+         *           "audio_url": "https://example.com/summary.mp3"
+         *         }
+         *       },
+         *       "event_seq": 41
+         *     }
+         */
+        Story: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["StoryKind"];
+            classic_key: components["schemas"]["ClassicKey"] | null;
+            /** Title */
+            title: string | null;
+            status: components["schemas"]["StoryStatus"];
+            /**
+             * Voice Id
+             * @description `null`이면 기본 성우
+             */
+            voice_id: string | null;
+            /**
+             * Outline
+             * @description 진행 점과 별표용. 장면 수는 동화마다 다름
+             */
+            outline: components["schemas"]["SceneKind"][];
+            /** @description 완성했으면 `null` */
+            current_scene: components["schemas"]["CurrentScene"] | null;
+            /** @description 릴레이가 아니면 `null` */
+            relay: components["schemas"]["Relay"] | null;
+            /** Event Seq */
+            event_seq: number;
+        };
+        /**
+         * StoryCreate
+         * @description 자유 동화는 with_mascot, hero_asset_id, keyword 중 하나는 있어야 함.
+         * @example {
+         *       "id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *       "kind": "free",
+         *       "classic_key": null,
+         *       "with_mascot": false,
+         *       "hero_asset_id": "b7d3f1a9-0c46-4e2b-b5d7-13a8c6f4d003",
+         *       "keyword": null,
+         *       "voice_id": null,
+         *       "participants": null
+         *     }
+         */
+        StoryCreate: {
+            /**
+             * Id
+             * Format: uuid
+             * @description 앱이 만든 UUID. 다시 보내면 이미 만든 것을 돌려줌
+             */
+            id: string;
+            kind: components["schemas"]["StoryKind"];
+            /** @description 명작일 때 필수 */
+            classic_key?: components["schemas"]["ClassicKey"] | null;
+            /**
+             * With Mascot
+             * @description 고른 마스코트를 함께 등장시킬지. 릴레이에서는 못 씀
+             * @default false
+             */
+            with_mascot: boolean;
+            /**
+             * Hero Asset Id
+             * @description 주인공 그리기로 받은 값
+             */
+            hero_asset_id?: string | null;
+            /**
+             * Keyword
+             * @description 시작할 때 말하기로 받은 값. 서버가 다시 검사함
+             */
+            keyword?: string | null;
+            /**
+             * Voice Id
+             * @description 낭독 목소리. 비우면 기본 성우
+             */
+            voice_id?: string | null;
+            /**
+             * Participants
+             * @description 릴레이일 때만. 순서대로
+             */
+            participants?: components["schemas"]["ParticipantCreate"][] | null;
+        };
+        /**
+         * StoryKind
+         * @enum {string}
+         */
+        StoryKind: "classic" | "free";
+        /**
+         * StoryList
+         * @example {
+         *       "stories": [
+         *         {
+         *           "id": "51aa9e60-d8b3-47f1-9c24-7b0e5d13f004",
+         *           "kind": "free",
+         *           "classic_key": null,
+         *           "title": "공룡과 파란 고래",
+         *           "status": "completed",
+         *           "is_relay": false,
+         *           "cover": {
+         *             "background": {
+         *               "url": null,
+         *               "prefab_key": "river"
+         *             },
+         *             "cutout_url": "https://example.com/cutout.png"
+         *           },
+         *           "updated_at": "2026-12-24T03:00:00Z",
+         *           "completed_at": "2026-12-24T03:00:00Z"
+         *         }
+         *       ]
+         *     }
+         */
+        StoryList: {
+            /**
+             * Stories
+             * @description 최근 순서
+             */
+            stories: components["schemas"]["StorySummary"][];
+        };
+        /**
+         * StoryStatus
+         * @enum {string}
+         */
+        StoryStatus: "in_progress" | "completed";
+        /** StorySummary */
+        StorySummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["StoryKind"];
+            classic_key: components["schemas"]["ClassicKey"] | null;
+            /** Title */
+            title: string | null;
+            status: components["schemas"]["StoryStatus"];
+            /** Is Relay */
+            is_relay: boolean;
+            cover: components["schemas"]["Cover"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Completed At */
+            completed_at: string | null;
+        };
+        /**
+         * TokenPair
+         * @example {
+         *       "access_token": "access-token",
+         *       "refresh_token": "refresh-token",
+         *       "expires_in": 3600
+         *     }
+         */
+        TokenPair: {
+            /** Access Token */
+            access_token: string;
+            /** Refresh Token */
+            refresh_token: string;
+            /**
+             * Expires In
+             * @description access_token이 만료되기까지 남은 초
+             */
+            expires_in: number;
+        };
+        /**
+         * Voice
+         * @example {
+         *       "id": "9c2e5b87-61d4-4f3e-8d09-c0b7a2f6e007",
+         *       "label": "엄마",
+         *       "status": "registering",
+         *       "preview_url": null
+         *     }
+         */
+        Voice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** @description `registering`이면 3초마다 다시 조회 */
+            status: components["schemas"]["VoiceStatus"];
+            /** Preview Url */
+            preview_url: string | null;
+        };
+        /**
+         * VoiceList
+         * @example {
+         *       "voices": [
+         *         {
+         *           "id": "9c2e5b87-61d4-4f3e-8d09-c0b7a2f6e007",
+         *           "label": "엄마",
+         *           "status": "ready",
+         *           "preview_url": "https://example.com/preview.mp3"
+         *         }
+         *       ]
+         *     }
+         */
+        VoiceList: {
+            /**
+             * Voices
+             * @description 기본 성우는 없음. 앱이 항상 보여 줌
+             */
+            voices: components["schemas"]["Voice"][];
+        };
+        /**
+         * VoiceStatus
+         * @enum {string}
+         */
+        VoiceStatus: "registering" | "ready" | "failed";
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -56,7 +1918,2255 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    health_health_get: {
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description SOCIAL_LOGIN_FAILED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SOCIAL_LOGIN_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description REFRESH_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_children: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildList"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_child: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Child"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_child: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_child: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Child"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_safety_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySummary"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_mascots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MascotList"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_mascot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_mascot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingResult"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMPTY_ANSWER, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SAFETY_CHECK_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    select_mascot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MascotSelect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MascotList"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_drawing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_drawing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawingResult"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMPTY_ANSWER, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SAFETY_CHECK_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_start_speech: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_start_speech"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechResult"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_SPEECH, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STT_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_stories: {
+        parameters: {
+            query: {
+                /** @description `in_progress` 홈의 이어하기, `completed` 책장 */
+                status: components["schemas"]["StoryStatus"];
+            };
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryList"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Story"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ID_CONFLICT, NO_MASCOT, VOICE_NOT_READY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Story"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    go_to_next_scene: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Story"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SCENE_NOT_READY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_book: {
+        parameters: {
+            query?: {
+                /** @description 비우면 만들 때 쓴 목소리, `default`면 기본 성우, ID면 그 목소리 */
+                voice_id?: string | "default" | null;
+            };
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STORY_NOT_COMPLETED, VOICE_NOT_READY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_narrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NarrationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NarrationState"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STORY_NOT_COMPLETED, VOICE_NOT_READY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_scene: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scene"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_answer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerResult"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SCENE_NOT_WAITING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMPTY_ANSWER, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_scene_speech: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_scene_speech"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechResult"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SCENE_NOT_WAITING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_SPEECH, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STT_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["ConsentKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agree_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["ConsentKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentAgree"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    withdraw_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["ConsentKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_voices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceList"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_voice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_voice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voice"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONSENT_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FILE_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNSUPPORTED_FILE */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VOICE_SAMPLE_UNUSABLE, INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VOICE_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retry_voice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voice"];
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_voice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_all_contents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stream_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description LOGIN_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                    "text/event-stream": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                    "text/event-stream": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                    "text/event-stream": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                    "text/event-stream": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    health: {
         parameters: {
             query?: never;
             header?: never;
@@ -78,7 +4188,7 @@ export interface operations {
             };
         };
     };
-    health_db_health_db_get: {
+    health_db: {
         parameters: {
             query?: never;
             header?: never;

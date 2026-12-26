@@ -1,3 +1,4 @@
+import { profileClient } from './profileClient'
 import { useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
 import { setPendingSafety, useSession } from '../../stores/session'
@@ -21,7 +22,7 @@ type SettingsExitProps =
 
 type Props = SettingsExitProps & {
   profiles: readonly ChildProfile[]
-  client: ProfileClient
+  client?: ProfileClient
   overview: OverviewClient
   BookReader: ComponentType<ReaderProps>
   onBookDeleted: (childId: string, bookId: string) => void
@@ -35,7 +36,7 @@ type Props = SettingsExitProps & {
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
-export function ParentMain({ profiles, client, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+export function ParentMain({ profiles, client = profileClient, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())

@@ -1,3 +1,4 @@
+import { onboardingClient } from './onboardingClient'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperButton, PaperShell } from '../../components/paper'
 import { ParentLoginPanel } from './ParentLoginPanel'
@@ -18,7 +19,7 @@ export function childDestination(ids: readonly string[], previous?: string): Des
 }
 
 interface Props {
-  client: OnboardingClient
+  client?: OnboardingClient
   previousChildId?: string
   onReady: (destination: Destination) => void
   onPreview: () => void
@@ -38,7 +39,7 @@ const errors = {
 type Task = keyof typeof progress
 type State = { step: 'ask' } | { step: 'busy' | 'error'; task: Task }
 
-export function ParentOnboarding({ client, previousChildId, onReady, onPreview, onBack }: Props) {
+export function ParentOnboarding({ client = onboardingClient, previousChildId, onReady, onPreview, onBack }: Props) {
   const [state, setState] = useState<State>({ step: 'busy', task: 'consent' })
   const active = useRef<AbortController | null>(null)
 
