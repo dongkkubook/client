@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   setPixelRatio: vi.fn(),
   clear: vi.fn(),
   dispose: vi.fn(),
+  forceContextLoss: vi.fn(),
   setOptions: vi.fn(),
   load: vi.fn<(url: string) => Promise<ImageBitmap>>(),
 }))
@@ -34,6 +35,7 @@ vi.mock('three', async (importOriginal) => {
     setPixelRatio = mocks.setPixelRatio
     clear = mocks.clear
     dispose = mocks.dispose
+    forceContextLoss = mocks.forceContextLoss
   }
   class ImageBitmapLoader {
     setOptions(options: ImageBitmapOptions) {
@@ -262,6 +264,16 @@ test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dis
   stage.dispose()
   expect(mocks.clear).toHaveBeenCalledTimes(2)
   expect(mocks.dispose).toHaveBeenCalledOnce()
+})
+
+test('dispose는 화면에서 사라진 캔버스의 그래픽 연결만 끊는다', () => {
+  createStage(Object.assign(canvas, { isConnected: true })).dispose()
+  expect(mocks.forceContextLoss).not.toHaveBeenCalled()
+
+  const stage = createStage(Object.assign(canvas, { isConnected: false }))
+  stage.dispose()
+  stage.dispose()
+  expect(mocks.forceContextLoss).toHaveBeenCalledOnce()
 })
 
 test('그래픽 연결이 돌아오면 현재 장면을 다시 그리고 해제한 뒤에는 반응하지 않는다', async () => {
