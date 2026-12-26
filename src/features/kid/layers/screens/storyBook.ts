@@ -2,7 +2,6 @@
 // 어느 화면으로 갈지는 길잡이가 정한다. 여기서는 끈 것을 누른 것으로 바꿔 주고, 바뀌는 모습만 그린다.
 import { isCorner } from '../../data/storyBook'
 import type { Layer } from '../../data/types'
-import { calm } from '../calm'
 import { H, OUT, SPRING, W } from '../motion'
 import type { Item, View } from '../view'
 
@@ -47,7 +46,6 @@ function turnPage(o: Item, was: Layer, pic: View['pic']) {
   for (const el of [...o.g.children]) if (el !== old) el.remove()
   o.i = pic(next.k!)
   o.g.prepend(o.i)
-  if (calm) return old.remove()
   old.style.clipPath = half(ahead)
   const [front, back] = [pic(was.k!), pic(next.k!)]
   front.style.clipPath = half(!ahead, EDGE)
@@ -79,7 +77,6 @@ function land(o: Item, was: Layer, view: View) {
   o.i = view.pic(L.k!)
   o.g.prepend(o.i)
   Object.assign(o.g.style, rectOf(L), { transition: '' })
-  if (calm) return old.remove()
   old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: 'both' }).finished.then(() => old.remove(), () => old.remove())
   const from = `translate(${was.x + was.w / 2 - L.x - L.w / 2}px,${was.y + was.h / 2 - L.y - L.h / 2}px) scale(${was.w / L.w})`
   o.g.animate([{ transform: from, easing: OUT }, { transform: 'translateY(-16px) scale(1.05)', offset: 0.55, easing: 'ease-in' }, { transform: 'scale(.96)', offset: 0.8, easing: 'ease-out' }, { transform: 'none' }], LAND_MS)
@@ -136,7 +133,7 @@ export function bindBookDrag(stage: HTMLElement, named: (name: string) => Item |
     const at = dragged.get(o)
     dragged.delete(o)
     Object.assign(o.g.style, rectOf(o.L), { transition: '' })
-    if (at && !calm) o.g.animate([rectOf(at), rectOf(o.L)], { duration: 460, easing: SPRING })
+    if (at) o.g.animate([rectOf(at), rectOf(o.L)], { duration: 460, easing: SPRING })
     named(SLOT)?.g.classList.remove('kid-glow')
     const hint = named('손가락 안내')
     if (hint) hint.g.style.visibility = ''
