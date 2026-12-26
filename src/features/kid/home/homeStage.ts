@@ -2,7 +2,6 @@
 // 조각 그림은 public/assets/kid/home/<조각>.webp, 조각의 자리와 테두리 길은 pieces.json에 있다.
 import {
   BufferGeometry,
-  CanvasTexture,
   DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
@@ -24,6 +23,7 @@ import {
 } from 'three'
 import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
 import { badgeFont, shelfLook } from '../data/books'
+import { drawnTexture, readDrawing } from './drawnTexture'
 import { inviteAt, type InviteLook } from './invite'
 import piecesJson from './pieces.json'
 import { createTouch, type TouchFeel, type TouchState } from './touch'
@@ -174,11 +174,12 @@ const mesh = <M extends Material>(g: BufferGeometry, mat: M, par: Object3D, o: M
   par.add(q)
   return q
 }
-const canvas2d = (width: number, height: number) => {
+/** 그린 뒤 점을 읽을 캔버스는 그래픽 장치 대신 메모리에 그려 빨리 읽는다 */
+const canvas2d = (width: number, height: number, willReadFrequently = true) => {
   const c = document.createElement('canvas')
   c.width = width
   c.height = height
-  return { c, g: c.getContext('2d')! }
+  return { c, g: c.getContext('2d', { willReadFrequently })! }
 }
 
 export function createHomeStage({ base, books = 0, calm = false }: HomeStageOptions) {
@@ -209,7 +210,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
 
   // 골판지 옆면
   const flute = (() => {
-    const { c, g } = canvas2d(64, 64)
+    const { g } = canvas2d(64, 64)
     g.fillStyle = '#B98650'
     g.fillRect(0, 0, 64, 64)
     g.strokeStyle = '#E3C08F'
@@ -220,23 +221,21 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     g.fillStyle = '#EBCD9F'
     g.fillRect(0, 0, 64, 9)
     g.fillRect(0, 55, 64, 9)
-    const t = new CanvasTexture(c)
+    const t = drawnTexture(g)
     t.wrapS = t.wrapT = RepeatWrapping
-    t.colorSpace = NoColorSpace
     t.anisotropy = 8
     return t
   })()
   const kraft = new MeshBasicMaterial({ map: flute, vertexColors: true, side: DoubleSide })
   // 잠근 물건의 옆면: 같은 골판지를 종이색으로 흐리게
   const kraftFaded = (() => {
-    const { c, g } = canvas2d(64, 64)
-    g.drawImage(flute.image as HTMLCanvasElement, 0, 0)
+    const { g } = canvas2d(64, 64)
+    g.putImageData(flute.image, 0, 0)
     g.globalAlpha = WASH_MIX
     g.fillStyle = WASH
     g.fillRect(0, 0, 64, 64)
-    const t = new CanvasTexture(c)
+    const t = drawnTexture(g)
     t.wrapS = t.wrapT = RepeatWrapping
-    t.colorSpace = NoColorSpace
     t.anisotropy = 8
     return new MeshBasicMaterial({ map: t, vertexColors: true, side: DoubleSide })
   })()
@@ -244,23 +243,22 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   const plain = new MeshBasicMaterial({ color: raw('#FFF6E2'), vertexColors: true, side: DoubleSide })
   // 바닥 그림자
   const blob = (() => {
-    const { c, g } = canvas2d(64, 64)
+    const { g } = canvas2d(64, 64)
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
     r.addColorStop(0, 'rgba(62,44,28,1)')
     r.addColorStop(0.5, 'rgba(62,44,28,.62)')
     r.addColorStop(1, 'rgba(62,44,28,0)')
     g.fillStyle = r
     g.fillRect(0, 0, 64, 64)
-    const t = new CanvasTexture(c)
-    t.colorSpace = NoColorSpace
+    const t = drawnTexture(g)
     return new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.5 })
   })()
 
   /** 숫자 없는 동그라미에 책 수를 쓴다. 글꼴 파일이 커서 기다리지 않고, 늦게 오면 그때 다시 쓴다 */
   const numbered = (badge: HTMLImageElement) => {
     const { width, height } = badge
-    const { c, g } = canvas2d(width, height)
-    const t = new Texture(c)
+    const { g } = canvas2d(width, height)
+    const t = drawnTexture(g)
     const font = `800 ${width * badgeFont(books)}px ${BADGE_FAMILY}`
     const write = () => {
       g.clearRect(0, 0, width, height)
@@ -268,6 +266,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       Object.assign(g, { font, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
       // 글꼴의 여백이 아니라 숫자의 키로 가운데를 맞춘다
       g.fillText(String(books), width / 2, height / 2 + g.measureText('0').actualBoundingBoxAscent / 2)
+      t.image = readDrawing(g)
       t.needsUpdate = true
       wake = 2
     }
@@ -386,14 +385,13 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     mesh(grid(1, 1, (s, t) => [-1450 + 2900 * s, -63, -880 + 1780 * t, s, 1 - t]), paper(T.desk, { solid: true, sh: 0.4 }), scene)
     // 책: 오른쪽은 그대로, 왼쪽은 책등을 축으로 넘어온다
     const rim = (() => {
-      const { c, g } = canvas2d(8, 32)
+      const { g } = canvas2d(8, 32)
       g.fillStyle = '#A93F2A'
       g.fillRect(0, 0, 8, 32)
       g.fillStyle = '#FFF6E2'
       g.fillRect(0, 26, 8, 6)
       g.fillRect(0, 0, 8, 3)
-      const t = new CanvasTexture(c)
-      t.colorSpace = NoColorSpace
+      const t = drawnTexture(g)
       return paper(t, { solid: true, sh: 0 })
     })()
     const cov = paper(T.cover, { solid: true })
@@ -534,7 +532,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   /** 끝낸 뒤에도 하던 움직임을 마저 하도록 이만큼(ms) 더 그린다 */
   const LINGER = 1400
   /** 어두운 층 위에 얹는 캔버스. 같은 장면에서 밝게 남길 것만 한 번 더 그린다 */
-  const bright = canvas2d(W, H)
+  const bright = canvas2d(W, H, false)
   bright.c.style.cssText = canvas.style.cssText
   const poseInvite = ({ easel, table: desk, friend }: InviteLook) => {
     for (const [p, look] of [[P.easel, easel], [P.l_easel, easel], [P.l_table, desk]] as const) {
