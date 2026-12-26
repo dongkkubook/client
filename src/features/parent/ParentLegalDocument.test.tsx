@@ -5,7 +5,7 @@ import { PaperShell } from '../../components/paper'
 import { useSession } from '../../stores/session'
 import { LEGAL_DOCUMENTS, ParentLegalDocument, ParentMain, type LegalDocument, type LegalDocumentKind, type LegalDocumentSection, type ParentLegalDocumentProps } from './index'
 
-const EXCLUDED_COPY = /가족 초대|대표 보호자|이용권|결제|가격|갱신일|구독|학습 기록|가족에게 공유|문의하기|시안|예시 문구|시연|v1\.0\.0|@|시행일|개정일/
+const EXCLUDED_COPY = /가족 초대|대표 보호자|이용권|결제|가격|갱신일|구독|학습 기록|가족에게 공유|문의하기|시안|예시 문구|시연|v1\.0\.0|@/
 const child = { id: 'a', nickname: '도윤이', age: 6, filterLevel: 'balanced_protection' } as const
 let root: ReturnType<typeof createRoot>
 const node = document.createElement('div')
@@ -53,7 +53,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('정본 문구, 제외 문구 0건 및 읽기 전용 보장', async () => {
+test('임시 요약 문구·배지, 제외 문구 0건 및 읽기 전용 보장', async () => {
   await setupMain()
   for (const kind of ['P-28K', 'P-28L'] as const satisfies readonly LegalDocumentKind[]) {
     const doc = LEGAL_DOCUMENTS[kind]
@@ -61,11 +61,32 @@ test('정본 문구, 제외 문구 0건 및 읽기 전용 보장', async () => {
     await click(doc.title)
     const screen = node.querySelector(`[data-screen="${kind}"]`)!
     expect(screen.textContent).toContain(doc.subtitle)
+    expect(screen.textContent).toContain('문구는 법무 확인 전')
+    expect(screen.textContent).not.toMatch(/시행일|개정일/)
     expect(screen.textContent).not.toMatch(EXCLUDED_COPY)
+    if (kind === 'P-28L') {
+      expect(screen.textContent).toContain('외부 AI 서비스')
+      expect(screen.textContent).toContain('외부 음성 서비스')
+    }
     expect(screen.querySelectorAll('input, form, [type="submit"]')).toHaveLength(0)
     expect(backdropCount()).toBe(1)
     await click('← 설정')
   }
+})
+
+test('정본 교체 시 version 배지 표시 및 배지 생략 호환', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  rotate(1194, 834)
+  root = createRoot(document.body.appendChild(node))
+  const versioned: LegalDocument = { ...LEGAL_DOCUMENTS['P-28K'], statusLabel: undefined, version: '시행일 2026-01-01' }
+  await act(async () => root.render(<PaperShell><ParentLegalDocument kind="P-28K" document={versioned} onBack={vi.fn()} /></PaperShell>))
+  expect(node.textContent).toContain('시행일 2026-01-01')
+  expect(node.textContent).not.toContain('문구는 법무 확인 전')
+  const plain: LegalDocument = { ...LEGAL_DOCUMENTS['P-28K'], statusLabel: undefined, version: undefined }
+  await act(async () => root.render(<PaperShell><ParentLegalDocument kind="P-28K" document={plain} onBack={vi.fn()} /></PaperShell>))
+  expect(node.textContent).not.toContain('문구는 법무 확인 전')
+  expect(node.textContent).not.toContain('시행일 2026-01-01')
+  expect(node.querySelector('header > span')).toBeNull()
 })
 
 test('P-28A↔K·L 왕복, K↔L 교차 전환 scrollTop 초기화, 최초 포커스 복원 및 W-24 유지', async () => {

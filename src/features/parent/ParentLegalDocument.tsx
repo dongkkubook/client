@@ -30,6 +30,7 @@ export function ParentLegalDocument({
   onSwitchKind,
 }: ParentLegalDocumentProps) {
   const doc = customDocument ?? LEGAL_DOCUMENTS[kind]
+  const headerBadge = doc.statusLabel ?? doc.version
   const backText = backLabel.replace(/^←\s*/, '')
   const rootRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
@@ -72,7 +73,12 @@ export function ParentLegalDocument({
               </svg>
               <span>{backText}</span>
             </button>
-            <h1 className="pointer-events-none w-[640px] text-center text-[31px] leading-[46px] font-black">{doc.title}</h1>
+            <h1 className="pointer-events-none max-w-[560px] text-center text-[31px] leading-[46px] font-black">{doc.title}</h1>
+            {headerBadge && (
+              <span className="pointer-events-none absolute top-[9px] right-0 inline-flex h-[34px] items-center rounded-[17px] bg-[var(--parent-badge-amber)] px-[18px] text-[16px] leading-[22px] font-bold whitespace-nowrap text-[var(--parent-amber-ink)]">
+                {headerBadge}
+              </span>
+            )}
           </header>
           <h2 className="mt-[35px] shrink-0 px-[40px] text-[28px] leading-[39px] font-black">{doc.subtitle}</h2>
           <div
@@ -84,7 +90,7 @@ export function ParentLegalDocument({
           >
             <ul className="divide-y divide-[#dfceae] px-[26px]">
               {doc.sections.map((section, index) => (
-                <li key={`${index}-${section.title}`} className="flex items-start gap-[22px] pt-[24px] pb-[40px] last:pb-[28px]">
+                <li key={`${index}-${section.title}`} className="flex items-start gap-[22px] pt-[24px] pb-[30px] last:pb-[24px]">
                   <span aria-hidden="true" className={`mt-[11px] grid size-[56px] shrink-0 place-items-center rounded-full text-[#285f31] ${TONE_BG[section.tone]}`}>
                     <svg viewBox="0 0 24 24" className="size-[31px]" fill="currentColor" fillRule={section.icon === 'lock' ? 'evenodd' : undefined}>
                       <path d={SECTION_ICON_PATHS[section.icon]} />
