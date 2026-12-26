@@ -102,6 +102,9 @@
 .kid-tool[data-off] .kid-pic { opacity: .4; }
 /* 되돌릴 것이 없다. opacity는 등장 움직임이 쓰므로 filter로 흐리게 한다 */
 .kid-undo[data-off] { filter: opacity(.4); }
+/* 그림을 알아볼 수 없으면 "다 했어요!"와 그 둘레의 꾸밈을 숨긴다 */
+.kid-done { transition: filter .25s ease-out; }
+.kid-done[data-off] { filter: opacity(0); }
 .kid-pen { clip-path: inset(-12px -1px -12px -64px); }
 .kid-pen-box { position: absolute; left: 0; top: 0; width: 76px; height: 64px; transform: scale(1.0625); transform-origin: 0 0; }
 .kid-pen-box > .kid-on { opacity: 0; transform: translateX(38px); }

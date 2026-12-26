@@ -4,14 +4,21 @@ import { ART, canDraw, DRAW, DRAW_IDS, INPUT, START_COLOR, TALK_IDS } from '../.
 import type { Hot } from '../../data/types'
 import type { View } from '../view'
 import { build, dress } from './drawTools'
+import { createJudge } from './recognize'
 
 /** 막 들어왔을 때 콕 찍은 것을 그림으로 치지 않는 시간(ms). "그릴래!"를 두 번 누른 손가락이 점을 찍지 않게 한다. 선은 바로 그어진다 */
 const TAP_REST = 1000
+const DONE = '다 했어요!'
+/** "다 했어요!"와 함께 숨기는 꾸밈 */
+const isDone = (name: string) => name === DONE || /^반짝$|^다 했으면 누르기 안내$/.test(name)
 
-export function createDrawBoard(go: (id: string) => void) {
-  const blank = () => new Drawing({ tools: { color: START_COLOR } })
-  let doc = blank()
+/** go는 그림에 맞는 화면으로 옮기고, refresh는 "다 했어요!"를 누를 곳을 다시 놓는다 */
+export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
+  let doc: Drawing
+  let judge: ReturnType<typeof createJudge> | undefined
   let surface: Surface | null = null
+  /** 그림이 칠해진 캔버스. 말하기에 가 있는 동안에도 마지막 모습이 남는다 */
+  let art: HTMLCanvasElement
   let view: View | null = null
   let at = ''
   let unwatch = () => {}
@@ -24,16 +31,31 @@ export function createDrawBoard(go: (id: string) => void) {
   const show = () => {
     for (const o of view?.items ?? []) {
       if (o.L.id.startsWith('draw:')) dress(o, doc)
+      if (isDone(o.L.n)) {
+        o.g.classList.add('kid-done')
+        o.g.toggleAttribute('data-off', !judge?.ready)
+      }
       if (o.L.n !== '되돌리기') continue
       o.g.classList.add('kid-undo')
       o.g.toggleAttribute('data-off', !doc.undoable)
     }
   }
+  /** 새 그림을 시작한다. 판단은 그림 한 장에 하나씩이라 말하기에 다녀와도 이어진다 */
+  const renew = () => {
+    judge?.stop()
+    doc = new Drawing({ tools: { color: START_COLOR } })
+    judge = createJudge(doc, () => art, () => {
+      show()
+      refresh()
+    })
+  }
+  renew()
   const mount = (into: View) => {
     const host = into.find(ART.id)!.g
     host.classList.add('kid-draw-art')
     const mine = (surface = createSurface(host, doc, { tapRest: TAP_REST }))
     into.onDestroy.push(() => mine.destroy())
+    art = mine.base
     unwatch = doc.subscribe((change) => {
       show()
       if (change !== 'tools') follow()
@@ -49,7 +71,7 @@ export function createDrawBoard(go: (id: string) => void) {
         surface?.bind(null)
         unwatch()
         surface = view = null
-        if (!TALK_IDS.includes(id)) doc = blank()
+        if (!TALK_IDS.includes(id)) renew()
         return
       }
       view = next
@@ -75,5 +97,7 @@ export function createDrawBoard(go: (id: string) => void) {
     active: () => DRAW_IDS.includes(at),
     /** 긋는 동안에는 화면을 떠나는 버튼을 받지 않는다. 도구와 되돌리기만 받는다 */
     shuts: (hot: Hot) => !!doc.live && !hot.id.startsWith('draw:'),
+    hides: (hot: Hot) => DRAW_IDS.includes(at) && hot.n === DONE && !judge?.ready,
+    dispose: () => judge?.stop(),
   }
 }
