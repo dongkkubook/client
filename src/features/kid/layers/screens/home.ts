@@ -88,7 +88,6 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
   let gen = 0
   /** 지금 무대가 들어가 있는 화면 */
   let shown: View | null = null
-  let disposed = false
   /** 펼치는 동안 화면을 눌러 바로 다 펼쳤다 */
   let hurried = false
   let hovered: HomeTarget | null = null
@@ -112,36 +111,42 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
   }
 
   /** 입체 홈을 만들고 준비한다. 제한 시간을 넘기거나 취소되면 실패하고, 늦게 온 것은 쓰지 않고 치운다 */
-  const build = (mine: number) =>
+  const build = () =>
     new Promise<HomeStage>((ok, fail) => {
       let made: HomeStage | null = null
       let over = false
       const giveUp = (e: unknown) => {
         if (over) return
         over = true
-        if (cancelBuild === cancel) cancelBuild = null
         clearTimeout(timer)
         made?.dispose()
-        made = null
         fail(e)
       }
-      const cancel = () => giveUp(new Error('홈 준비가 취소됨'))
-      cancelBuild = cancel
+      cancelBuild = () => giveUp(new Error('홈 준비가 취소됨'))
       const timer = setTimeout(() => giveUp(new Error('홈 준비가 제한 시간을 넘김')), PREPARE_TIMEOUT)
       load()
         .then(async (next) => {
-          if (over || disposed || gen !== mine) return next.dispose()
+          if (over) return next.dispose()
           made = next
           await next.init()
           if (over) return
-          if (disposed || gen !== mine) return giveUp(new Error('홈 준비가 취소됨'))
           over = true
-          if (cancelBuild === cancel) cancelBuild = null
           clearTimeout(timer)
           ok(next)
         })
         .catch(giveUp)
     })
+
+  /** 동화를 보는 동안 입체 홈 캔버스를 치운다. 홈이 화면에 떠 있을 때는 건드리지 않는다 */
+  const release = () => {
+    if (shown) return
+    gen++
+    cancelBuild?.()
+    loading = null
+    flat = false
+    stage?.dispose()
+    stage = null
+  }
 
   const mountFlat = (view: View) => {
     view.onDestroy.push(() => { if (shown === view) shown = null })
@@ -259,37 +264,21 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     ready: () => flat || !!stage?.hasFriend(friend().key),
     /** everyone이면 정한 친구만이 아니라 고를 수 있는 친구의 그림을 모두 받아 둔다 */
     prepare(everyone = false) {
-      if (!loading) {
-        const mine = gen
-        loading = build(mine)
-          .then((made) => {
-            if (disposed || gen !== mine) return made.dispose()
-            stage = made
-            HOME_LOCKED.forEach(made.lock)
-          })
-          .catch((e) => {
-            if (disposed || gen !== mine) return
-            flat = true
-            console.warn('입체 홈 대신 그림으로 보여 줌', e)
-          })
-      }
       const mine = gen
-      return loading.then(() => {
-        if (disposed || gen !== mine) return
-        return stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key))
-      })
+      loading ??= build()
+        .then((made) => {
+          if (gen !== mine) return made.dispose()
+          stage = made
+          HOME_LOCKED.forEach(made.lock)
+        })
+        .catch((e) => {
+          if (gen !== mine) return
+          flat = true
+          console.warn('입체 홈 대신 그림으로 보여 줌', e)
+        })
+      return loading.then(() => stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key)))
     },
-    /** 동화를 보는 동안 입체 홈 캔버스를 치운다. 홈이 화면에 떠 있을 때는 건드리지 않는다 */
-    release() {
-      if (shown) return
-      gen++
-      cancelBuild?.()
-      cancelBuild = null
-      loading = null
-      flat = false
-      stage?.dispose()
-      stage = null
-    },
+    release,
     mount(view: View, id: string) {
       shown = view
       const opening = HOME_OPENING.includes(id)
@@ -326,13 +315,8 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
       if (shown) stage?.look(x, y)
     },
     dispose() {
-      disposed = true
-      gen++
-      cancelBuild?.()
-      cancelBuild = null
-      loading = null
-      stage?.dispose()
-      stage = null
+      shown = null
+      release()
     },
   }
 }
