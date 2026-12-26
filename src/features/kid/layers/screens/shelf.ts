@@ -107,6 +107,8 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
       const way = Math.sign(shelf.scrollLeft - drag.left)
       slide(Math.round(shelf.scrollLeft / PITCH + way * 0.3) * PITCH)
       snapTimer = setTimeout(() => { shelf.style.scrollSnapType = '' }, SNAP_BACK)
+      // 손을 뗄 때 곧바로 따라오는 click만 막는다. 계속 막으면 다음에 키보드로 누른 책이 열리지 않는다
+      setTimeout(() => { dragged = false })
     }
     drag = null
   }

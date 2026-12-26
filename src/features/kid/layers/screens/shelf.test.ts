@@ -49,7 +49,7 @@ test('다 보이는 책은 열고, 잘려 보이는 책은 다 보이게 민다.
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
 })
 
-test('마우스로 밀고 나면 책이 열리지 않고 칸에 맞춰 선다', () => {
+test('마우스로 밀고 손을 뗄 때는 책이 열리지 않고 칸에 맞춰 서며, 그 뒤에 키보드로 누르면 열린다', () => {
   const { shelf, books, slid } = mount(12)
   vi.advanceTimersByTime(FRESH_MS)
   const at = (type: string, clientX: number) => new MouseEvent(type, { clientX, bubbles: true })
@@ -57,9 +57,13 @@ test('마우스로 밀고 나면 책이 열리지 않고 칸에 맞춰 선다', 
   window.dispatchEvent(at('pointermove', 400))
   expect(shelf.scrollLeft).toBe(200)
   window.dispatchEvent(at('pointerup', 400))
-  books[0].click()
+  books[2].click()
   expect(opened).not.toHaveBeenCalled()
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+  // 키보드의 Enter는 pointerdown 없이 click만 온다
+  vi.advanceTimersByTime(0)
+  books[2].click()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.pigs)
 })
 
 test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', () => {
