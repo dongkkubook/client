@@ -573,16 +573,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   let idle = 0
   let wake = 2
   let next = -Infinity
-  let running = false
-  let pausedAt: number | null = null
   // 컨텍스트가 돌아오면 그림자 맵이 비어 있으므로 다시 그린다
-  canvas.addEventListener('webglcontextrestored', () => {
-    wake = 3
-    if (!running && pausedAt !== null) {
-      render()
-      if (invite) drawBright()
-    }
-  })
+  canvas.addEventListener('webglcontextrestored', () => { wake = 3 })
   let scale = 1
   const tmp = new Vector3()
   // 느린 컴퓨터에서는 그림을 조금 거칠게 그려 5초쯤에 펼친다
@@ -594,11 +586,6 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     renderer.setPixelRatio(Math.min(devicePixelRatio * (scale || 1), MAX_PIXEL_RATIO) * fine)
     renderer.setSize(W, H, false)
     wake = 3
-    // setSize는 WebGL 버퍼를 비우므로 멈춘 상태(팝업 뒤)에서 창 크기가 바뀌면 정지 화면을 다시 그린다
-    if (!running && pausedAt !== null) {
-      render()
-      if (invite) drawBright()
-    }
   }
   const view = (px: number, py: number) => {
     const p = (V.pitch + py) * R
@@ -622,8 +609,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     if (!renderer) return
     if (now < next - 1) return
     next = (now - next >= FRAME_MS ? now : Math.min(next, now)) + FRAME_MS
-    const real = Math.max(0, (now - prev) / 1000)
-    const dt = Math.min(0.05, real)
+    const dt = Math.min(0.05, (now - prev) / 1000)
+    const real = (now - prev) / 1000
     const f = (r: number) => 1 - Math.exp(-dt * r)
     prev = now
     if (st.play) {
@@ -765,11 +752,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       st.play = false
       st.t = t
       pose(t)
-      pausedAt = null
-      running = true
       wake = 3
       prev = performance.now()
-      next = -Infinity
       renderer?.setAnimationLoop(draw)
     },
     /** 펼치기 시작 */
@@ -821,30 +805,9 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       if (invite) invite.until = performance.now() - invite.from
     },
     stop() {
-      if (!running) return
-      running = false
-      pausedAt = performance.now()
       renderer?.setAnimationLoop(null)
     },
-    /** 멈췄던 시점 그대로 다시 그린다. 오래 멈춰 있었어도 첫 프레임이 튀지 않게 시계를 맞춘다 */
-    resume() {
-      if (!renderer || running) return
-      const now = performance.now()
-      if (pausedAt !== null) {
-        const gap = Math.max(0, now - pausedAt)
-        if (last > 0) last += gap
-        if (invite) invite.from += gap
-        pausedAt = null
-      }
-      prev = now
-      next = -Infinity
-      wake = 3
-      running = true
-      renderer.setAnimationLoop(draw)
-    },
     dispose() {
-      running = false
-      pausedAt = null
       if (!renderer) return
       renderer.setAnimationLoop(null)
       // 내려받던 그림은 멈춘다. 남겨 두면 그림으로 된 홈이 쓸 연결을 붙잡는다

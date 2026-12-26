@@ -217,7 +217,7 @@ test('배포판은 주소의 state를 무시하고, 첫 문제는 무작위이�
 
 test('없는 주소는 아이 화면을 연다', () => {
   const open = vi.fn()
-  vi.mocked(createKidApp).mockReturnValue({ open, hold: vi.fn(), cover: vi.fn(), dispose: vi.fn() })
+  vi.mocked(createKidApp).mockReturnValue({ open, hold: vi.fn(), dispose: vi.fn() })
   resize(1194, 834)
   act(() =>
     root.render(

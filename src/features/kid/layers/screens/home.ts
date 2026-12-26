@@ -84,7 +84,6 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
   let loading: Promise<void> | null = null
   /** 지금 무대가 들어가 있는 화면 */
   let shown: View | null = null
-  let paused = false
   let disposed = false
   /** 펼치는 동안 화면을 눌러 바로 다 펼쳤다 */
   let hurried = false
@@ -190,7 +189,6 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
         arrive(hurried)
       }, 60)
     } else home.start(home.END)
-    if (paused) home.stop()
     view.onDestroy.push(() => {
       timers.forEach(clearTimeout)
       clearInterval(poll)
@@ -291,16 +289,8 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     /** 마우스를 올려도 눌러도 그대로 있는 층인지 */
     inert: isHomeLocked,
     refit: () => stage?.setScale(scale()),
-    /** 팝업 등에 가려져 있는 동안(true) 그리기를 멈추고, 걷히면 이어 간다 */
-    pause(on: boolean) {
-      if (paused === on) return
-      paused = on
-      if (!shown) return
-      if (on) stage?.stop()
-      else stage?.resume()
-    },
     look(x: number, y: number) {
-      if (shown && !paused) stage?.look(x, y)
+      if (shown) stage?.look(x, y)
     },
     dispose() {
       disposed = true

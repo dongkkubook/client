@@ -59,7 +59,6 @@ export function KidStage({ onOpenParentGate, covered = false }: KidStageProps) {
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
   useEffect(() => appRef.current?.hold(away), [away, screen])
-  useEffect(() => appRef.current?.cover(covered), [covered, screen])
 
   return (
     <div aria-hidden={covered || undefined} inert={covered}>

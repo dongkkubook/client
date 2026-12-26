@@ -15,7 +15,7 @@ vi.mock('./kidApp')
 
 let container: HTMLDivElement
 let root: Root
-let apps: { open: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; cover: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
+let apps: { open: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
 const visit = (path: string) =>
   act(() =>
     root.render(
@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 834)
   apps = []
   vi.mocked(createKidApp).mockImplementation(() => {
-    const app = { open: vi.fn(), hold: vi.fn(), cover: vi.fn(), dispose: vi.fn() }
+    const app = { open: vi.fn(), hold: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })
@@ -83,7 +83,6 @@ test.each([
   expect(kidStage.closest('[aria-hidden="true"]')).not.toBeNull()
   expect(apps).toHaveLength(2)
   expect(apps[1].dispose).not.toHaveBeenCalled()
-  expect(apps[1].cover).toHaveBeenLastCalledWith(true)
   expect(useKid.getState().cur).toBe(current)
 
   act(() => [...dialog!.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
@@ -94,7 +93,6 @@ test.each([
   expect(apps).toHaveLength(2)
   expect(apps[1].dispose).not.toHaveBeenCalled()
   expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
-  expect(apps[1].cover).toHaveBeenLastCalledWith(false)
   expect(useKid.getState().cur).toBe(current)
   expect(document.activeElement).toBe(opener)
 })
@@ -110,14 +108,12 @@ test.each([startScreen, HOME])('브라우저 뒤로 가기로 부모 팝업을 �
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(apps[0].cover).toHaveBeenLastCalledWith(true)
 
   act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[data-testid="kid-stage"]')?.closest('[inert]')).toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(apps[0].cover).toHaveBeenLastCalledWith(false)
   expect(useKid.getState().cur).toBe(screen)
 })
 
@@ -145,7 +141,6 @@ test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보�
   expect(container.querySelector('[role="dialog"]')).toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(apps[0].cover).toHaveBeenLastCalledWith(false)
   expect(useKid.getState().cur).toBe(HOME)
 
   act(() => container.querySelector<HTMLButtonElement>('#back')!.click())

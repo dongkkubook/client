@@ -16,7 +16,7 @@ const open = async (id: string, init: () => Promise<void> = async () => {}, wait
   let got: (string | undefined)[] = []
   const stage = {
     canvas: document.createElement('canvas'), END: 5, init, onHud: null,
-    lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), look: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
+    lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
     open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
     startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
     loadFriends: vi.fn(async (keys: (string | undefined)[]) => { got = got.concat(keys) }), hasFriend: (key?: string) => got.includes(key), setFriend: vi.fn(),
@@ -188,37 +188,4 @@ test('그림으로 된 홈의 책장도 책 수에 맞추고, 책이 없으면 �
     expect(shelf.i).toMatchObject({ alt: art })
     expect(shelf.g.querySelector('.kid-badge')?.textContent).toBe(badge)
   }
-})
-
-test('팝업에 가려지면 홈 그리기와 시선 움직임을 멈추고, 걷히면 다시 시작하지 않고 이어 그린다', async () => {
-  const { home, stage, view } = await open(HOME)
-  home.look(100, 200)
-  expect(stage.look).toHaveBeenCalledExactlyOnceWith(100, 200)
-
-  home.pause(true)
-  home.pause(true)
-  expect(stage.stop).toHaveBeenCalledOnce()
-  home.look(300, 400)
-  expect(stage.look).toHaveBeenCalledOnce()
-
-  home.pause(false)
-  expect(stage.resume).toHaveBeenCalledOnce()
-  expect(stage.start).toHaveBeenCalledOnce()
-  home.look(500, 600)
-  expect(stage.look).toHaveBeenLastCalledWith(500, 600)
-
-  // 홈을 떠난 뒤에는 pause를 풀어도 다시 그리지 않는다
-  view.destroy()
-  home.pause(true)
-  home.pause(false)
-  expect(stage.resume).toHaveBeenCalledOnce()
-
-  // 그림으로 된 홈에서는 멈춤과 재개가 아무 오류 없이 지나간다
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const flat = await open(HOME, () => Promise.reject(new Error('WebGL 없음')))
-  expect(() => {
-    flat.home.pause(true)
-    flat.home.look(10, 20)
-    flat.home.pause(false)
-  }).not.toThrow()
 })
