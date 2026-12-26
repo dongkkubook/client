@@ -3,10 +3,10 @@ import { createStore, useStore } from 'zustand'
 import { useSession } from '../../stores/session'
 import { createId } from './createId'
 import { profileRequest } from './profileRequest'
-import type { SettingsClient } from './settings'
+import type { ContentSnapshot, SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'unknown' | 'checking' | 'refreshing' | 'retry' | 'done' | 'failed' | 'offline'
-type State = { phase: Phase; generation: number }
+type State = { phase: Phase; generation: number; books?: ContentSnapshot['books'] }
 /** 호스트가 인증마다 한 번 생성한다. 재연결 시 유지하고 계정 전환·재로그인 전 signal을 중단한다. */
 export function createContentSession(accountId: string, signal: AbortSignal) {
   const store = createStore<State>(() => ({ phase: 'idle', generation: 0 }))
@@ -33,16 +33,13 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
   async function run() {
     if (pending || session.getState() !== snapshot) return
     if (!lifetime.current || lifetime.current.signal.aborted) return
-    if (!client || !owner?.accountId.trim() || !profiles || owner.signal.aborted) {
+    if (!client?.clearContents || !client.onContentsCleared || !invalidate ||
+      !owner?.accountId.trim() || !profiles || owner.signal.aborted) {
       if (!locked) update('offline')
       return
     }
     const signal = AbortSignal.any([lifetime.current.signal, owner.signal])
     const { clearContents, checkClearResult, onContentsCleared } = client
-    if (!onContentsCleared || !invalidate || !clearContents) {
-      if (!locked) update('offline')
-      return
-    }
     if (phase !== 'retry') {
       const checking = phase === 'unknown'
       update(checking ? 'checking' : 'sending')
@@ -59,14 +56,10 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
       }
       session.setState({ generation: generation + 1, phase: 'refreshing' })
       useSession.setState({ voiceId: null })
-      try {
-        invalidate()
-      } catch {
-        return update('retry')
-      }
     } else update('refreshing')
 
     try {
+      if (phase !== 'retry') invalidate()
       const next = session.getState().generation
       const data = await profileRequest(signal, s => onContentsCleared.call(client, s, next))
       function fresh(ids: ReadonlySet<string> | undefined, childId?: string) {
@@ -76,7 +69,10 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
         profiles.some(child => !fresh(data.books.get(child.id), child.id))) return update('retry')
       data.voices.forEach(id => seen.set(JSON.stringify([undefined, id]), next))
       profiles.forEach(child => data.books.get(child.id)?.forEach(id => seen.set(JSON.stringify([child.id, id]), next)))
-      update('done')
+      const remaining = [...useSession.getState().pendingBookDeletes].filter(([id, pending]) =>
+        data.books.get(id)?.has(pending.bookId) !== false)
+      useSession.setState({ pendingBookDeletes: new Map(remaining) })
+      session.setState({ phase: 'done', books: data.books })
     } catch {
       update('retry')
     }
@@ -85,6 +81,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
   function accept({ id }: { id: string }, childId?: string) {
     if (generation !== session.getState().generation || owner?.signal.aborted) return false
     if (phase === 'refreshing' || phase === 'retry') return false
+    if (childId && snapshot.books?.get(childId)?.has(id) === false) return false
     const key = JSON.stringify([childId, id])
     if (!seen.has(key)) seen.set(key, generation)
     return seen.get(key) === generation

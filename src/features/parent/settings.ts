@@ -2,6 +2,7 @@ export type AccountStatus = 'active' | 'deleted'
 /** 삭제 후 확인한 전체 계정의 ID 스냅샷. 이전 세대 ID는 차단하고 이후 신규 생성 ID는 허용한다. */
 export type ContentSnapshot = {
   generation: number
+  /** 호스트는 이 인증·삭제 세대에서 생성이 확인된 책만 해당 아이의 Set에 추가한다. 목록 응답 자체는 근거가 아니다. */
   books: ReadonlyMap<string, ReadonlySet<string>>
   voices: ReadonlySet<string>
 }

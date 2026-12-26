@@ -42,7 +42,8 @@ export function BookShelf({ child, client, acceptBook, isRemoved, onRead, onRemo
   const request = useRef<AbortController | null>(null)
 
   const loaded = useEffectEvent((result: readonly ShelfBook[]) => {
-    setBooks(acceptBook ? result.filter(acceptBook) : result)
+    if (acceptBook) result = result.filter(acceptBook)
+    setBooks(result)
     const pending = useSession.getState().pendingBookDeletes.get(child.id)
     if (!pending) return
     const book = result.find(b => b.id === pending.bookId)
