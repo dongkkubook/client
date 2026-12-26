@@ -74,16 +74,16 @@ export const initialGuideState = (flow: Flow): GuideState => ({
   hots: [],
 })
 
-/** 손가락이 닿은 자리. 키보드로 눌렀으면 없다 */
+/** 손가락이 닿은 자리(무대 좌표). 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
 export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
-  /** 마지막으로 누른 자리와, 그 자리를 다시 눌러도 받지 않는 곳들 */
+  /** 마지막으로 누른 자리와, 그 자리를 다시 눌러도 받지 않는 곳들. box는 같은 장면에 머물 때 방금 누른 버튼의 자리 */
   let finger: Point | undefined
-  let again = { since: 0, rests: new Map<number, number>() }
+  let again: { since: number; rests: Map<number, number>; box?: number[] } = { since: 0, rests: new Map() }
   const timers = createTimers()
   /** 화면을 보고 있지 않다 */
   let away = false
@@ -133,7 +133,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
   // 방금 누른 버튼이 그대로 남았거나(뒤로), 방금 누른 자리를 다시 누르면 SAME_SPOT_MS 동안 받지 않는다.
   // 고르기만 하는 것(책, 친구)은 되돌릴 수 있어 새 장면에서는 잠깐만, 같은 장면에 머물 때(stays)는 아예 막지 않는다.
-  // 같은 장면이어도 누른 자리에 다른 버튼이 새로 나타났으면(말할래! → 큰 마이크, 뒤로 → 홈) 고르는 것이 아니다
+  // 같은 장면이어도 누른 자리에 다른 버튼이 새로 나타났으면(말할래! → 큰 마이크, 뒤로 → 홈) 고르는 것이 아니다.
+  // 이때는 방금 누른 버튼의 안쪽이 모두 같은 자리다. 큰 버튼은 두 번 누르는 사이에 손가락이 SAME_SPOT보다 멀리 밀린다
   const freshen = (id: string, pushed?: number, rest = FRESH_MS, stays = false) => {
     const { hots } = store.get()
     const picks = (index: number) => {
@@ -144,7 +145,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       if (!picks(index) || (stays && layer && host.appears(layer) !== null)) return SAME_SPOT_MS
       return stays ? 0 : SAME_SPOT_PICK_MS
     }
-    again = { since: now(), rests: new Map(pushed === undefined ? [] : hotSpots(id).map(({ index, layer }) => [index, restOf(index, layer)])) }
+    again = { since: now(), rests: new Map(pushed === undefined ? [] : hotSpots(id).map(({ index, layer }) => [index, restOf(index, layer)])), box: stays ? hots.find((h) => h.index === pushed)?.box : undefined }
     pressableFrom = new Map(
       hotSpots(id).map(({ index, name, box, layer }) => {
         const same = hots.find((h) => h.name === name && h.box.join() === box.join())
@@ -156,10 +157,16 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       }),
     )
   }
+  /** 방금 누른 자리인지 */
+  const sameSpot = ([x, y]: Point) => {
+    if (!finger) return false
+    const [left, top, width, height] = again.box ?? [0, 0, 0, 0]
+    return Math.hypot(x - finger[0], y - finger[1]) < SAME_SPOT || (x >= left && x < left + width && y >= top && y < top + height)
+  }
   /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지 */
   const resting = (index: number, at?: Point) =>
     now() < (pressableFrom.get(index) ?? 0) ||
-    (!!at && !!finger && now() < again.since + (again.rests.get(index) ?? 0) && Math.hypot(at[0] - finger[0], at[1] - finger[1]) < SAME_SPOT)
+    (!!at && now() < again.since + (again.rests.get(index) ?? 0) && sameSpot(at))
 
   // 기다리는 시간(AFTER_DELAY)은 Figma처럼 화면이 다 바뀐 뒤(wait)부터 센다
   const settle = (id: string, wait = 0) => {

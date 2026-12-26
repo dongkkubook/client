@@ -385,6 +385,14 @@ test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 �
   expect(state.cur).toBe(turnOf(question))
   twice('뒤로', [96, 86], '홈')
   expect(state.cur).toBe(question)
+  // 큰 버튼 안에서 손가락이 밀려도 같은 자리다. 버튼 밖에 있는 마이크 한가운데는 바로 눌린다
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('말할래!'), [900, 300])
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(true)
+  expect(guide.resting(spot('큰 마이크'), [597, 384])).toBe(false)
+  vi.advanceTimersByTime(SAME_SPOT_MS - FRESH_MS)
+  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
 })
 
 test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {
