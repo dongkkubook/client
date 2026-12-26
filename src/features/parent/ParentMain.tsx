@@ -1,5 +1,6 @@
 import { profileClient } from './profileClient'
-import { useState, type ComponentType } from 'react'
+import { useClearContents, type createContentSession } from './useClearContents'
+import { useLayoutEffect, useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
 import { setPendingSafety, useSession } from '../../stores/session'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
@@ -21,6 +22,7 @@ type SettingsExitProps =
   | ({ settingsClient: SettingsClient } & Record<'onLoggedOut' | 'onAccountDeleted', () => void>)
 
 type Props = SettingsExitProps & {
+  contentSession?: ReturnType<typeof createContentSession>
   profiles: readonly ChildProfile[]
   client?: ProfileClient
   overview: OverviewClient
@@ -36,21 +38,39 @@ type Props = SettingsExitProps & {
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
-export function ParentMain({ profiles, client = profileClient, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+export function ParentMain(props: Props) {
+  return <SessionMain key={props.contentSession?.key} {...props} />
+}
+
+function SessionMain({ contentSession, profiles, client = profileClient, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
-  const [library, setLibrary] = useState<VoiceLibrary | null>(initialLibrary ?? null)
+  const clear = useClearContents(settingsClient, contentSession, profiles, () => {
+    setReading(null)
+    setLibrary(null)
+    const urls = new Set(library?.voices.map(v => v.preview_url))
+    for (const url of urls) {
+      if (url?.startsWith('blob:') && settingsClient?.ownsPreview?.(url)) URL.revokeObjectURL(url)
+    }
+  })
+  const [library, setLibrary] = useState<VoiceLibrary | null>(() => clear.generation ? null : initialLibrary ?? null)
+  useLayoutEffect(() => {
+    library?.voices.forEach(voice => clear.accept(voice))
+  }, [library, clear])
   const [savingSafety, setSavingSafety] = useState(false)
   const [exitWarning, setExitWarning] = useState<string | null>(null)
   const activeId = useSession(s => (s.profile as ChildProfile | null)?.id)
   const unconfirmed = useSession(s => activeId ? s.pendingSafety.get(activeId) : undefined)
   const [recording, setRecording] = useState(false)
   const [tab, setTab] = useState<Tab>(unconfirmed ? 'W-23' : initialTab)
-  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
+  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>(clear.locked ? 'settings' : 'main')
   const [withdrawUnknown, setWithdrawUnknown] = useState(false)
   const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
   const active = profiles.find(p => p.id === activeId)
+  function currentChild() {
+    return (useSession.getState().profile as ChildProfile | null)?.id
+  }
   const back = () => setPage('main')
 
   function finishSettings(kind: 'logout' | 'withdraw') {
@@ -66,7 +86,7 @@ export function ParentMain({ profiles, client = profileClient, overview, BookRea
   }
 
   function enterKidMode(child: ChildProfile | null) {
-    if (savingSafety) return
+    if (savingSafety || clear.locked) return
     if (child && unconfirmed && exitWarning !== child.id) {
       setExitWarning(child.id)
       return
@@ -83,18 +103,19 @@ export function ParentMain({ profiles, client = profileClient, overview, BookRea
 
   if (ended) return null
 
-  if (page === 'profiles' || !active) {
+  if ((page === 'profiles' && !clear.locked) || !active) {
     return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
       onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
   }
 
-  if (reading && active.id === reading.childId) {
+  if (!clear.locked && reading && active.id === reading.childId) {
     return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
-  if (page === 'settings') {
-    return <PaperShell><ParentSettings child={active} provider={provider} client={settingsClient}
+  if (page === 'settings' || clear.locked) {
+    return <PaperShell><ParentSettings clear={clear} currentChild={currentChild} scope={JSON.stringify(profiles.map(p => p.id).sort())}
+      child={active} provider={provider} client={settingsClient}
       withdrawUnknown={withdrawUnknown} onWithdrawUnknownChange={setWithdrawUnknown} onBack={back}
       onLoggedOut={() => finishSettings('logout')} onAccountDeleted={() => finishSettings('withdraw')} /></PaperShell>
   }
@@ -127,7 +148,7 @@ export function ParentMain({ profiles, client = profileClient, overview, BookRea
             {(Object.keys(tabs) as Tab[]).map(id => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
               className="rounded-[18px] text-xl text-[var(--parent-subtext-muted)] aria-pressed:bg-[var(--paper-green)] aria-pressed:text-white">{tabs[id]}</button>)}
           </nav>
-          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
+          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library} acceptVoice={voice => clear.accept(voice)}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
             tab === 'W-23' ? <SafetySettings key={active.id} child={active} overview={overview} client={client}
               unconfirmed={unconfirmed} onBusy={setSavingSafety}
@@ -138,7 +159,7 @@ export function ParentMain({ profiles, client = profileClient, overview, BookRea
                 onProfilesChange(profiles.map(p => p.id === active.id ? updated : p))
                 useSession.setState({ profile: updated, safetyMode: filterLevel })
               }} /> :
-            <BookShelf key={active.id} child={active} client={overview}
+            <BookShelf key={active.id} child={active} client={overview} acceptBook={book => clear.accept(book, active.id)}
               onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
               isRemoved={id => removedBooks.has(id)}
               onRemoved={id => {

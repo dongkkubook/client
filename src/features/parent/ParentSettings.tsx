@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PaperPanel } from '../../components/paper'
+import { useClearContents } from './useClearContents'
+import { PaperModal, PaperPanel } from '../../components/paper'
 import { usePortraitFocusRestore } from '../../components/paper/PaperModal'
 import type { ChildProfile } from './ChildProfiles'
 import { ParentGate } from './ParentGate'
@@ -8,6 +9,7 @@ import { StageBackdrop } from './ParentSurface'
 import { defaultSettingsClient, type SettingsClient } from './settings'
 
 const OBSCURED = '[inert],[aria-hidden="true"]'
+const RETRY = 'parent-btn-cream ml-4 rounded-xl px-5 py-3'
 const ROW = 'flex h-[84px] w-full items-center gap-4 rounded-[22px] border border-[var(--parent-badge-sand)] bg-white px-6 text-xl disabled:cursor-not-allowed disabled:opacity-65'
 const ICONS = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
@@ -29,15 +31,31 @@ function WithdrawGate({ onPass, onCancel }: { onPass: () => void, onCancel: () =
   }, [])
   return <div ref={gateRef} tabIndex={-1} className="relative size-full outline-none"><ParentGate exitLabel="← 돌아가기" onPass={onPass} onExitToKidMode={onCancel} /></div>
 }
-type OverlayKind = 'W-18' | 'P-28O' | 'P-28P'
+type OverlayKind = 'W-25' | 'W-18' | 'P-28O' | 'P-28P'
 export type ParentSettingsProps = {
+  currentChild?: () => string | undefined
+  clear?: ReturnType<typeof useClearContents>, scope?: string
   child: ChildProfile, provider: string, client?: SettingsClient, withdrawUnknown?: boolean
   onWithdrawUnknownChange?: (unknown: boolean) => void, onBack: () => void, onLoggedOut?: () => void, onAccountDeleted?: () => void
 }
 /** P-28A 1차 MVP 설정 화면. 로그아웃(P-28O)과 보호자 재확인(W-18) 후 탈퇴(P-28P)를 연결한다. */
-export function ParentSettings({ child, provider, client = defaultSettingsClient, withdrawUnknown, onWithdrawUnknownChange, onBack, onLoggedOut, onAccountDeleted }: ParentSettingsProps) {
+export function ParentSettings({ clear: provided, currentChild, scope, child, provider, client = defaultSettingsClient, withdrawUnknown, onWithdrawUnknownChange, onBack, onLoggedOut, onAccountDeleted }: ParentSettingsProps) {
+  const fallback = useClearContents()
+  const clear = provided ?? fallback
+  const { phase, locked, pending } = clear
+  const [target, setTarget] = useState({ client, scope, id: child.id })
   const [overlay, setOverlay] = useState<OverlayKind | null>(null)
   const [localWithdrawUnknown, setLocalWithdrawUnknown] = useState(false)
+  if (target.client !== client || target.scope !== scope || target.id !== child.id) {
+    setTarget({ client, scope, id: child.id })
+    setOverlay(null)
+  }
+  useEffect(() => {
+    if (phase !== 'done') return
+    const timer = setTimeout(clear.dismiss, 5000)
+    return () => clearTimeout(timer)
+  }, [phase, clear])
+  const submitting = useRef(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const prevOverlayRef = useRef<OverlayKind | null>(null)
   const isWithdrawUnknown = withdrawUnknown ?? localWithdrawUnknown
@@ -52,6 +70,7 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
     if (trigger?.isConnected && !trigger.closest(OBSCURED)) trigger.focus()
   }, [overlay])
   const open = (kind: OverlayKind) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    clear.dismiss()
     triggerRef.current = e.currentTarget
     setOverlay(kind)
   }
@@ -64,7 +83,7 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
     <div inert={Boolean(overlay)} className={`absolute inset-0 px-[48px] pt-[28px] pb-[50px] ${overlay ? 'invisible pointer-events-none' : ''}`}>
       <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
         <header className="relative flex h-[82px] justify-center border-b border-[var(--parent-badge-sand)]">
-          <button type="button" onClick={onBack} className="parent-btn-cream absolute left-0 h-[52px] w-[166px] cursor-pointer rounded-[18px] text-lg">← 돌아가기</button>
+          <button type="button" disabled={locked} onClick={onBack} className="parent-btn-cream absolute left-0 h-[52px] w-[166px] cursor-pointer rounded-[18px] text-lg">← 돌아가기</button>
           <h1 className="text-[30px] leading-[52px] font-black">설정</h1>
         </header>
         <div className="mt-8 grid grid-cols-[372px_1fr] items-start gap-6">
@@ -74,19 +93,49 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
             <p className="mt-2 text-lg font-medium text-[var(--parent-subtext-muted)]">{provider} 계정으로 로그인 중</p>
           </section>
           <div className="space-y-4">
-            <button type="button" onClick={open('P-28O')} className={`${ROW} cursor-pointer`}><MenuIcon kind="logout" />로그아웃{chevron}</button>
+            <button type="button" disabled={pending} onClick={open('P-28O')} className={`${ROW} cursor-pointer`}><MenuIcon kind="logout" />로그아웃{chevron}</button>
             <div>
               <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>
-              <button type="button" disabled className={ROW}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
+              <button type="button" disabled={locked || isWithdrawUnknown} onClick={open('W-25')} className={`${ROW} cursor-pointer`}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
             </div>
-            <button type="button" onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
+            <button type="button" disabled={locked} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
             <div className="mt-4 flex gap-4 text-[var(--parent-subtext-muted)]"><button type="button" disabled>이용약관</button>·<button type="button" disabled>개인정보처리방침</button></div>
           </div>
+        </div>
+        <div role="status" className="mt-4 text-center text-lg">
+          {phase === 'done' && '앱에서 모든 아이의 콘텐츠와 등록 목소리를 삭제했어요.'}
+          {phase === 'offline' && '삭제 서비스가 연결되지 않아 요청을 보내지 않았어요.'}
+          {phase === 'failed' && '삭제하지 못했어요. 다시 확인하고 시도해 주세요.'}
+          {phase === 'unknown' && <>삭제 결과를 확인하지 못했어요. 상태를 먼저 확인해 주세요.
+            {client.checkClearResult && <button className={RETRY} onClick={clear.run}>상태 확인</button>}</>}
+          {phase === 'retry' && <>삭제했어요. 목록을 새로 불러오지 못했어요.
+            <button className={RETRY} onClick={clear.run}>목록 다시 불러오기</button></>}
+          {pending && '처리 중이에요.'}
         </div>
       </PaperPanel>
     </div>
     {isGate && <WithdrawGate onPass={() => setOverlay('P-28P')} onCancel={() => setOverlay(null)} />}
-    {overlay && overlay !== 'W-18' && <ParentSettingsModal kind={overlay} guardianName={guardianName} provider={provider} client={client}
+    {overlay === 'W-25' && <PaperModal open danger screen="W-25" pending={pending}
+      title="동화와 목소리를 모두 삭제할까요?" confirmLabel="영구 삭제"
+      description="삭제하면 되돌릴 수 없어요." onCancel={() => setOverlay(null)}
+      onConfirm={async () => {
+        if (submitting.current || isWithdrawUnknown) return
+        if (currentChild && currentChild() !== target.id) return setOverlay(null)
+        submitting.current = true
+        try {
+          await clear.run()
+        } finally {
+          submitting.current = false
+          setOverlay(null)
+        }
+      }}>
+      <p className="max-w-[680px] break-keep text-xl leading-9">
+        모든 아이의 동화·그림·마스코트와 등록한 목소리를 삭제해요.
+        클라우드 파일과 연결된 외부 음성 서비스 자료도 삭제 대상이에요.
+        로그인과 아이 프로필은 그대로 유지돼요.
+      </p>
+    </PaperModal>}
+    {(overlay === 'P-28O' || overlay === 'P-28P') && <ParentSettingsModal kind={overlay} guardianName={guardianName} provider={provider} client={client}
       withdrawUnknown={isWithdrawUnknown} onWithdrawUnknownChange={updateWithdrawUnknown}
       onClose={() => setOverlay(null)} onSuccess={overlay === 'P-28O' ? onLoggedOut : onAccountDeleted} />}
   </div>

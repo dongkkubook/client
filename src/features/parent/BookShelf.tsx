@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperModal } from '../../components/paper'
 import type { ChildProfile } from './ChildProfiles'
 import type { OverviewClient } from './ParentPanels'
@@ -22,6 +22,7 @@ export interface ReaderProps {
 interface Props {
   child: ChildProfile
   client: OverviewClient
+  acceptBook?: (book: ShelfBook) => boolean
   isRemoved: (id: string) => boolean
   onRead: (book: ShelfBook) => void
   onRemoved: (id: string) => void
@@ -29,7 +30,7 @@ interface Props {
 
 type Notice = { kind: 'deleted' } | { kind: 'failed' | 'unknown'; book: ShelfBook }
 
-export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props) {
+export function BookShelf({ child, client, acceptBook, isRemoved, onRead, onRemoved }: Props) {
   const [books, setBooks] = useState<readonly ShelfBook[] | 'error' | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [target, setTarget] = useState<ShelfBook | null>(null)
@@ -37,11 +38,14 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
   const [pending, setPending] = useState(false)
   const request = useRef<AbortController | null>(null)
 
+  const receive = useEffectEvent((result: readonly ShelfBook[]) => {
+    setBooks(acceptBook ? result.filter(acceptBook) : result)
+  })
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     profileRequest(signal, s => client.books(child.id, s)).then(
-      result => { if (!signal.aborted) setBooks(result) },
+      result => { if (!signal.aborted) receive(result) },
       () => { if (!signal.aborted) setBooks('error') },
     )
     return () => controller.abort()

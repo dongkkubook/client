@@ -1,5 +1,20 @@
 export type AccountStatus = 'active' | 'deleted'
+/** 삭제 후 확인한 전체 계정의 ID 목록. 이후에도 해당 세대에서 확인한 신규 ID만 반영한다. */
+export type ContentSnapshot = {
+  generation: number
+  books: ReadonlyMap<string, ReadonlySet<string>>
+  voices: ReadonlySet<string>
+}
 export type SettingsClient = {
+  /** 미적용이 확실할 때만 notApplied를 반환한다. */
+  clearContents?: (signal: AbortSignal) => Promise<void | 'notApplied'>
+  /** 해당 요청에 대한 확증만 허용한다. 목록이나 로그인 여부로 추론하지 않는다. */
+  checkClearResult?: (signal: AbortSignal) => Promise<'cleared' | 'notApplied' | 'unknown'>
+  /** 이전 읽기와 연결 캐시를 즉시 폐기하고 모든 아이의 책장과 음성을 새로 읽는다.
+   * 인증 종료·중단 시 반영 금지. 삭제 전 시작한 모든 읽기를 무효화하고, 보지 않은 항목까지
+   * 포함해 새 세대임을 확증할 수 없으면 거부한다. 재시도 시 읽기만 반복한다. */
+  onContentsCleared?: (signal: AbortSignal, generation: number) => Promise<ContentSnapshot>
+  ownsPreview?: (url: string) => boolean
   logout: (signal?: AbortSignal) => Promise<void>
   withdraw: (signal?: AbortSignal) => Promise<void>
   checkAccountStatus?: (signal?: AbortSignal) => Promise<AccountStatus>
