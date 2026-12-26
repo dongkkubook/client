@@ -4,11 +4,9 @@
 /* 그림이 다 오기 전에는 숨긴다 */
 .rotate-guide:not(.is-ready) { opacity: 0; }
 .rotate-guide-tablet img { position: absolute; left: 134.5px; width: 565px; height: 371px; max-width: none; transform: rotate(-38deg); }
-@media (prefers-reduced-motion: no-preference) {
-  .is-ready .rotate-guide-tablet { animation: rotate-guide-fade 3.55s linear infinite; }
-  .is-ready .rotate-guide-fill { stroke-dasharray: 100; animation: rotate-guide-fill 3.55s linear infinite; }
-  .is-ready .rotate-guide-tablet img { animation: rotate-guide-turn 3.55s linear infinite; }
-}
+.is-ready .rotate-guide-tablet { animation: rotate-guide-fade 3.55s linear infinite; }
+.is-ready .rotate-guide-fill { stroke-dasharray: 100; animation: rotate-guide-fill 3.55s linear infinite; }
+.is-ready .rotate-guide-tablet img { animation: rotate-guide-turn 3.55s linear infinite; }
 @keyframes rotate-guide-turn {
   0% { transform: rotate(-90deg); }
   22.535% { transform: rotate(-90deg); animation-timing-function: ease-in-out; }
