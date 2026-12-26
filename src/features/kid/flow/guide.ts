@@ -1,6 +1,7 @@
 // 길잡이: Figma 프로토타입 연결(flow.json)을 따라 화면을 옮긴다. React와 DOM을 모른다.
 import type { Action, Flow, Hot, Reaction, ScreenDef, Transition } from '../data/types'
 import { evaluate, type Vars } from './expr'
+import { createTimers } from './timers'
 
 /** 눌림 느낌이 보인 뒤 다른 장면으로 넘어가기까지(ms) */
 const TAP_DELAY = 150
@@ -55,6 +56,8 @@ export type GuideOptions = {
   store: { get(): GuideState; set(part: Partial<GuideState>): void }
   host: GuideHost
   custom?: Record<string, GuideCustom>
+  /** 보고 있지 않은 동안(hold) 저절로 넘어가지 않을 화면 */
+  holds?: (id: string) => boolean
   /** 움직임 줄이기: 기다리는 시간도 줄인다 */
   calm?: boolean
 }
@@ -74,14 +77,16 @@ export const initialGuideState = (flow: Flow): GuideState => ({
 /** 손가락이 닿은 자리. 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
-export function createGuide({ screens, flow, store, host, custom = {}, calm = false }: GuideOptions) {
+export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
   /** 마지막으로 누른 자리와, 그 자리를 다시 눌러도 받지 않는 곳들 */
   let finger: Point | undefined
   let again = { since: 0, rests: new Map<number, number>() }
-  let timers: ReturnType<typeof setTimeout>[] = []
+  const timers = createTimers()
+  /** 화면을 보고 있지 않다 */
+  let away = false
   let disposed = false
   /** 그림을 기다리는 이동의 차례. 더 늦게 시작한 이동이 이긴다 */
   let waitId = 0
@@ -96,8 +101,6 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   const has = (id: string) => !!(custom[id] || screens[id]?.layers.length)
   const hotsOf = (id: string | null): Hot[] => (id ? flow.screens[id]?.hots ?? [] : [])
   const lockFor = (ms: number) => { lockUntil = Math.max(lockUntil, now() + ms) }
-  const after = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)) }
-  const clearTimers = () => { timers.forEach(clearTimeout); timers = [] }
 
   // 액션을 차례로 한다. 화면을 옮기거나 알림을 띄우면 거기서 멈춘다. pushed는 누른 곳(HotSpot.index)이고, 저절로 옮길 때는 없다
   const exec = (actions: Action[], pushed?: number): boolean => {
@@ -157,11 +160,12 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   // 기다리는 시간(AFTER_DELAY)은 Figma처럼 화면이 다 바뀐 뒤(wait)부터 센다
   const settle = (id: string, wait = 0) => {
     store.set({ hots: hotSpots(id) })
+    timers.hold(away && holds(id))
     if (!custom[id]?.busy(id)) {
       for (const { t, a } of hotsOf(id).flatMap((hot) => hot.on)) {
         if (t.type !== 'AFTER_DELAY') continue
         const ms = (t.delay ?? 0) * 1000 + wait
-        after(calm ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
+        timers.after(calm ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
       }
     }
     const next = hotsOf(id).flatMap((hot) => hot.on).flatMap((on) => destinations(on.a))
@@ -172,7 +176,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   /** 직접 그리는 화면이 스스로 다음 상태에 닿았을 때. hurried는 화면을 눌러 서둘러 끝냈다는 뜻. 그 사이에 다른 곳으로 떠났으면 따르지 않는다 */
   const arrive = (id: string, hurried = false) => {
     if (disposed || custom[id]?.group !== custom[cur() ?? '']?.group) return
-    clearTimers()
+    timers.clear()
     store.set({ cur: id })
     host.arrive(id)
     freshen(id, undefined, hurried ? MASH_MS : FRESH_MS)
@@ -189,7 +193,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       host.prepare(id).then(() => { if (!disposed && mine === waitId && still(from)) go(id, tr, pushed) })
       return
     }
-    clearTimers()
+    timers.clear()
     const stays = host.joins(id)
     store.set({ cur: id })
     const duration = !tr || tr.type === 'INSTANT' ? 0 : Math.round((tr.d ?? 0.3) * 1000)
@@ -208,8 +212,9 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     if (!on) return
     finger = point
     host.pressed(hot)
-    // 켜고 끄는 버튼은 화면을 옮기지 않으므로 기다리지 않는다
-    if (on.a.every((a) => 'toggle' in a)) {
+    const next = destinations(on.a)
+    // 켜고 끄는 버튼과 아직 없는 화면으로 가는 버튼은 화면을 옮기지 않으므로 기다리지 않고, 다음 누르기도 막지 않는다
+    if (on.a.every((a) => 'toggle' in a) || (next.length && !next.some(has))) {
       exec(on.a)
       return
     }
@@ -217,7 +222,6 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       if (!disposed && still(at)) exec(on.a, index)
     }
     // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
-    const next = destinations(on.a)
     if (next.length && next.every(host.joins)) return follow()
     // 화면을 옮기면 새 화면이 뜬 뒤부터는 새 화면의 규칙(freshen)을 따른다
     lockFor(next.length ? TAP_DELAY : 300)
@@ -229,9 +233,14 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     arrive,
     tap,
     resting,
+    /** 화면을 보고 있지 않은 동안(true) 저절로 넘어가는 시간을 멈춘다 */
+    hold(on: boolean) {
+      away = on
+      timers.hold(on && holds(cur() ?? ''))
+    },
     dispose() {
       disposed = true
-      clearTimers()
+      timers.clear()
     },
   }
 }

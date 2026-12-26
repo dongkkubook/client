@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { staysFirst } from '../data/leaveAsk'
 import { bindFeel, bindInput, readingOrder } from './input'
 
 let stage: HTMLDivElement
 let button: HTMLButtonElement
 let unbind: () => void
 const guide = { tap: vi.fn(), resting: vi.fn(() => false) }
-const host = { clickStage: vi.fn(), look: vi.fn() }
+const host = { clickStage: vi.fn(), look: vi.fn(), wins: staysFirst }
 const send = (target: EventTarget, type: string, pointerType = 'mouse', x = 0) =>
   target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x }), { pointerType, pointerId: 1 }))
 
@@ -96,6 +97,31 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     touch(button, 'pointerdown', 1)
     touch(button, 'pointerup', 1)
     expect(guide.tap).toHaveBeenCalledOnce()
+  })
+
+  test('나가기 확인의 두 버튼을 함께 누르면 어느 손을 먼저 떼어도 이야기에 남고, 손바닥을 얹어 둔 것이면 누른 쪽을 듣는다', () => {
+    stage.innerHTML = '<button data-hot="0" data-layer="leave-stay"></button><button data-hot="1" data-layer="leave-go"></button>'
+    const [stay, leave] = stage.querySelectorAll('button')
+    const together = (first: 1 | 2, rest = 0, keep = 0) => {
+      guide.tap.mockClear()
+      touch(stay, 'pointerdown', 1, 10)
+      vi.advanceTimersByTime(rest)
+      touch(leave, 'pointerdown', 2, 90)
+      vi.advanceTimersByTime(keep)
+      for (const id of [first, 3 - first]) touch(id === 1 ? stay : leave, 'pointerup', id, id === 1 ? 10 : 90)
+      return guide.tap.mock.calls[0]
+    }
+    expect(together(1)).toEqual([0, [10, 50]])
+    expect(together(2)).toEqual([0, [10, 50]])
+    expect(guide.tap).toHaveBeenCalledOnce()
+    expect(together(2, 800)).toEqual([1, [90, 50]])
+    for (const first of [1, 2] as const) {
+      // 확인이 나타나는 중이라 "더 볼래!"를 먼저 짚은 손은 버려졌을 때
+      guide.resting.mockReturnValueOnce(true)
+      expect(together(first, 400)).toEqual([0, [10, 50]])
+      // "더 볼래!"를 누른 지 0.7초가 넘어서 뗄 때
+      expect(together(first, 500, 300)).toEqual([0, [10, 50]])
+    }
   })
 
   test('밀거나, 취소되거나, 아직 쉬는 버튼에서 시작한 것은 눌러 주지 않는다', () => {

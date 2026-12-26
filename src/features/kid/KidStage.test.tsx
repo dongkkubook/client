@@ -14,7 +14,7 @@ vi.mock('./kidApp')
 
 let container: HTMLDivElement
 let root: Root
-let apps: { open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
+let apps: { open: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
 const visit = (path: string) =>
   act(() =>
     root.render(
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 834)
   apps = []
   vi.mocked(createKidApp).mockImplementation(() => {
-    const app = { open: vi.fn(), dispose: vi.fn() }
+    const app = { open: vi.fn(), hold: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })
@@ -92,6 +92,34 @@ test.each([startScreen, HOME])('브라우저 뒤로 가기로 자물쇠를 연 �
   expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(screen)
 })
 
+test('태블릿을 세워 들거나 앱을 나가면 이야기를 멈추고, 돌아오면 이어 간다', () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  visit('/kid')
+  const { hold } = apps[1]
+  const turn = (width: number, height: number) => act(() => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    window.dispatchEvent(new Event('resize'))
+  })
+  const leave = (away: boolean) => act(() => {
+    hidden.mockReturnValue(away)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  expect(hold).toHaveBeenLastCalledWith(false)
+  turn(834, 1194)
+  expect(hold).toHaveBeenLastCalledWith(true)
+  // 세워 든 채 앱을 나갔다 와도 아직 멈춰 있다
+  leave(true)
+  leave(false)
+  expect(hold).toHaveBeenLastCalledWith(true)
+  turn(1194, 834)
+  expect(hold).toHaveBeenLastCalledWith(false)
+  leave(true)
+  expect(hold).toHaveBeenLastCalledWith(true)
+  leave(false)
+  expect(hold).toHaveBeenLastCalledWith(false)
+})
+
 test('첫 화면에 아이 모드 링크가 있다', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   visit('/')
@@ -124,4 +152,21 @@ test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
   expect(button.dataset.layer).toBe('685:17051')
   expect(button.style.left).toBe('910px')
   expect(container.querySelector('[role="status"]')?.textContent).toBe('이 화면은 아직 넣지 않았어요')
+})
+
+test('이야기 무대는 화면 층 뒤에 깔고, WebGL을 못 쓰면 그림으로 보여 주도록 알린다', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  visit('/kid')
+  const { stage, views } = vi.mocked(createKidApp).mock.lastCall![0]
+  expect(stage.querySelector('canvas')).toBeNull()
+  const onError = vi.fn(() => useKid.setState({ stage: null }))
+  let behind = false
+  onError.mockImplementationOnce(() => {
+    behind = stage.querySelector('canvas')!.compareDocumentPosition(views) === Node.DOCUMENT_POSITION_FOLLOWING
+    useKid.setState({ stage: null })
+  })
+  act(() => useKid.setState({ stage: { scene: { width: 1194, height: 834, layers: [] }, onError } }))
+  expect(onError).toHaveBeenCalled()
+  expect(behind).toBe(true)
+  expect(stage.querySelector('canvas')).toBeNull()
 })

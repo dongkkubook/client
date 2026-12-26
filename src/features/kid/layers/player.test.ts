@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
-import { HOME_FRIENDS } from '../data/friendPicks'
+import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import type { ImageCache } from './images'
+import type { StageProps } from '../../../components/paper/PaperStage'
 import { createPlayer } from './player'
 import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
 import { SHELF } from './screens/shelf'
+import { createStoryStage, TALK_DELAY } from './screens/storyStage'
 import type { View } from './view'
 
 const { screens } = kidData
@@ -18,6 +20,9 @@ let came: Set<string>
 let waiting: { keys: string[]; done: () => void }[]
 let homeReady: boolean
 let music: boolean
+let friend: HomeFriend
+/** 층 뒤에 깔린 무대 */
+let stage: StageProps | null
 const arrived = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
 
@@ -36,7 +41,8 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, friend: () => HOME_FRIENDS[1], books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  const story = createStoryStage((next) => { stage = next })
+  return createPlayer(root, { screens, images, home, friend: () => friend, story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -48,6 +54,8 @@ beforeEach(() => {
   waiting = []
   homeReady = false
   music = true
+  friend = HOME_FRIENDS[1]
+  stage = null
   prepareHome.mockClear()
 })
 afterEach(() => {
@@ -201,6 +209,138 @@ test('나가기 확인은 보던 장면 위에 뜨고, 돌아오면 책을 다�
   player.dispose()
 })
 
+const [START, EVENT, QUESTION] = ['1054:17014', '1054:17332', '1054:17440']
+const BACK = 'p8c63801ab7'
+const HERO = screens[EVENT].layers.find((L) => L.n.startsWith('주인공 / '))!.k!
+const talking = (id: string) => shown().includes(withFriend(screens[id], friend).layers.find((L) => L.n.endsWith('내레이션'))!.k!)
+
+test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에서 움직이며 다리가 무너진 뒤에 말하고, 질문까지 같은 무대를 쓴다', async () => {
+  music = false
+  const player = make()
+  player.show(START, null, 0)
+  player.settled(START, [EVENT, leaveAskOf(START)])
+  expect(stage?.paused).toBe(true)
+  // 첫 장면에서 돌아와도 뒤에서 준비하던 무대는 아직 움직이지 않는다
+  player.hold(true)
+  player.hold(false)
+  expect(stage?.paused).toBe(true)
+  const { scene, onReady } = stage!
+  await arrive([...keysOf(EVENT), ...keysOf(QUESTION), 'music-off', 'music-off-cut'])
+  expect(player.ready(EVENT)).toBe(false)
+  onReady!()
+  expect(player.ready(EVENT)).toBe(true)
+
+  const home = root.querySelector('img[alt=p35b5988ce3]')
+  player.show(EVENT, START, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage).toMatchObject({ scene, paused: false })
+  // 배경과 주인공은 무대가 그리고, 버튼은 다시 만들지 않고 이어 쓴다
+  for (const key of [BACK, HERO, 'story-v-house', 'story-pig']) expect(shown()).not.toContain(key)
+  expect(root.querySelector('img[alt=p35b5988ce3]')).toBe(home)
+  expect(root.style.background).toBe('')
+  expect(talking(EVENT)).toBe(false)
+
+  // 다리가 무너지기 전에 나가기 확인을 열었다 돌아와도 말이 먼저 나오지 않는다
+  player.show(leaveAskOf(EVENT), EVENT, 0)
+  expect(stage).toMatchObject({ scene, paused: true })
+  await vi.advanceTimersByTimeAsync(TALK_DELAY)
+  expect(talking(EVENT)).toBe(false)
+  player.show(EVENT, leaveAskOf(EVENT), 0)
+  expect(stage?.paused).toBe(false)
+  expect(talking(EVENT)).toBe(false)
+
+  // 태블릿을 세워 든 동안에는 무대와 말이 함께 멈추고, 돌아오면 남은 만큼 이어 간다
+  await vi.advanceTimersByTimeAsync(TALK_DELAY - 500)
+  player.hold(true)
+  expect(stage).toMatchObject({ scene, paused: true })
+  await vi.advanceTimersByTimeAsync(TALK_DELAY)
+  expect(talking(EVENT)).toBe(false)
+  player.hold(false)
+  expect(stage?.paused).toBe(false)
+  await vi.advanceTimersByTimeAsync(499)
+  expect(talking(EVENT)).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(talking(EVENT)).toBe(true)
+
+  player.show(QUESTION, EVENT, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage?.scene).toBe(scene)
+  expect(shown()).toEqual(expect.arrayContaining(['pe625755402', 'p49cce6bde4', 'music-off-cut']))
+  expect(shown()).not.toContain('p5e44f5b72f')
+  player.show(leaveAskOf(QUESTION), QUESTION, 0)
+  // 나가기 확인이 떠 있으면 돌아와도 멈춰 있다
+  player.hold(true)
+  player.hold(false)
+  expect(stage?.paused).toBe(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).not.toContain('pe625755402')
+  expect(root.querySelectorAll('.kid-dim')).toHaveLength(1)
+
+  // 새 화면이 다 덮은 뒤에 무대를 치운다
+  player.show(HOME, leaveAskOf(QUESTION), 0)
+  expect(stage?.scene).toBe(scene)
+  expect(root.style.background).toBe('')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage).toBeNull()
+  expect(root.style.background).not.toBe('')
+  player.dispose()
+})
+
+test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가기 확인에서 말한다', async (chosen) => {
+  friend = chosen
+  const player = make()
+  player.show(START, null, 0)
+  player.settled(START, [EVENT, leaveAskOf(START)])
+  stage!.onReady!()
+  player.show(EVENT, START, 0)
+  await vi.advanceTimersByTimeAsync(TALK_DELAY)
+  const talks = () => shown().filter((k) => TALKS.some((talk) => k.startsWith(talk)))
+  const said = [talks()]
+  for (const [next, from] of [[leaveAskOf(EVENT), EVENT], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT]]) {
+    player.show(next, from, 0)
+    await vi.advanceTimersByTimeAsync(0)
+    said.push(talks())
+  }
+  const end = chosen.key ? `-${chosen.key}` : ''
+  expect(said).toEqual(['p9cd6d70569', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea'].map((k) => [k + end]))
+  player.dispose()
+})
+
+test.each(['무대를 열지 못하면', '9초 안에 준비되지 않으면'])('%s 사건과 질문을 Figma 그림으로 보여 준다', async (why) => {
+  const player = make()
+  player.show(START, null, 0)
+  player.settled(START, [EVENT, leaveAskOf(START)])
+  if (why.startsWith('9초')) await vi.advanceTimersByTimeAsync(9000)
+  else stage!.onError!()
+  expect(stage).toBeNull()
+  await arrive([...keysOf(EVENT), ...keysOf(QUESTION), 'music-off', 'music-off-cut'])
+  expect(player.ready(EVENT)).toBe(true)
+  player.show(EVENT, START, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown().sort()).toEqual(keysOf(EVENT).sort())
+  player.settled(EVENT, [QUESTION])
+  expect(stage).toBeNull()
+  player.show(QUESTION, EVENT, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown().sort()).toEqual(keysOf(QUESTION).filter(Boolean).sort())
+  player.dispose()
+})
+
+test('질문을 바로 열면 다리가 이미 무너진 모습이 다 그려진 뒤에 보여 주고, 떠나면 무대를 치운다', async () => {
+  const player = make()
+  await arrive([...keysOf(QUESTION), 'music-off-cut'])
+  void player.prepare(QUESTION)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage).toMatchObject({ paused: false, scene: { motion: { duration: 0 } } })
+  expect(player.ready(QUESTION)).toBe(false)
+  stage!.onEnd!()
+  expect(player.ready(QUESTION)).toBe(true)
+  player.show(QUESTION, null, 0)
+  expect(shown()).not.toContain(BACK)
+  player.dispose()
+  expect(stage).toBeNull()
+})
+
 test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 아니고, 가자! 버튼은 새로 나온 것이다', () => {
   const [none, hood, pigs] = ['685:19325', '685:19350', '685:17269']
   const player = make()
@@ -211,6 +351,17 @@ test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 �
   expect(appears(hood, '가자! 버튼')).toBeGreaterThan(0)
   player.show(pigs, hood, 300)
   expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
+})
+
+test('나가기 확인에서 돌아오면 위쪽 버튼은 기다리지 않고 바로 눌리고, 새로 뜨는 큰 버튼은 잠깐 쉰다', () => {
+  const player = make()
+  const appears = (name: string) => player.appears(screens[QUESTION].layers.find((L) => L.n === name)!.id)
+  player.show(QUESTION, null, 0)
+  player.show(leaveAskOf(QUESTION), QUESTION, 300)
+  player.show(QUESTION, leaveAskOf(QUESTION), 300)
+  expect([appears('홈'), appears('음악')]).toEqual([null, null])
+  expect(appears('그릴래!')).toBeGreaterThan(0)
+  player.dispose()
 })
 
 test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르고, 그 사이에 떠났으면 부르지 않는다', async () => {
