@@ -33,7 +33,7 @@ interface Props {
   onExitToKidMode?: () => void
   onCancelSelection?: () => void
   onSkipLater: () => void
-  onDeleted: (id: string) => void
+  onDeleted?: (id: string) => void
 }
 
 type Operation = 'save' | 'delete' | 'retry' | 'verify'
@@ -103,7 +103,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
     setPendingSafety(id, null)
     setPendingBookDelete(id, null)
     setFriendPick(id, null)
-    onDeleted(id)
+    onDeleted?.(id)
   }
 
   // 조회가 삭제보다 먼저 끝날 수 있으므로 목록에서 사라진 아이만 정리한다.

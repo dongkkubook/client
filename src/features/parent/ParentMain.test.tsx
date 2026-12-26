@@ -127,9 +127,10 @@ test('선택한 아이가 목록에 없으면 프로필을 다시 고른다', as
   expect(node.querySelector('[data-screen="W-21"]')).not.toBeNull()
 })
 
-test('등록된 아이가 없어도 아이 모드로 나갈 수 있다', async () => {
+test.each(['나중에 하기', '‹ 돌아가기'])('등록된 아이가 없어도 %s로 아이 모드로 나갈 수 있다', async label => {
   const { exit } = await setup([])
-  await click('‹ 아이 모드로')
+  expect(node.querySelector('[data-screen="W-20"]')).not.toBeNull()
+  await click(label)
   expect(exit).toHaveBeenCalledExactlyOnceWith(null, 'v1')
   expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null })
 })

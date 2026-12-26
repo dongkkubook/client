@@ -43,7 +43,9 @@ export const profileClient: ProfileClient = {
     const data = await apiRequest('/v1/children', { signal }) as ChildList
     // 조회 실패를 첫 자녀 등록으로 잘못 분기하지 않는다.
     if (!Array.isArray(data?.children)) throw new ApiError('INVALID_RESPONSE')
-    return data.children.map(toProfile)
+    const profiles = data.children.map(toProfile)
+    if (new Set(profiles.map(p => p.id)).size !== profiles.length) throw new ApiError('INVALID_RESPONSE')
+    return profiles
   },
 
   async create({ id, nickname, age }, signal) {

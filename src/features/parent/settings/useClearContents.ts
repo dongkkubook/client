@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createStore, useStore } from 'zustand'
-import { ApiError } from '../../../api/request'
 import { useSession } from '../../../stores/session'
 import { createId } from '../createId'
 import { profileRequest } from '../profileRequest'
-import type { SettingsClient } from './settings'
+import { isDefiniteApiFailure, type SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'checking' | 'unknown' | 'retry' | 'ready' | 'empty' | 'done' | 'failed'
 type State = { phase: Phase; confirmed: boolean; cleared: boolean; reconfirm: boolean }
@@ -48,10 +47,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
         if (result === 'notApplied') return update('failed')
         if (result !== undefined) return update('unknown')
       } catch (error) {
-        const rejected = error instanceof ApiError && [400, 401, 403, 404, 422, 429].includes(error.status)
-        const unsent = error instanceof ApiError && error.status === 0 &&
-          (error.code === 'LOGIN_REQUIRED' || error.code === 'INVALID_API_URL')
-        return update(!signal.aborted && (rejected || unsent) ? 'failed' : 'unknown')
+        return update(!signal.aborted && isDefiniteApiFailure(error) ? 'failed' : 'unknown')
       }
       session.setState({ confirmed: true, cleared: true, reconfirm: false })
       useSession.setState({ voiceId: null })

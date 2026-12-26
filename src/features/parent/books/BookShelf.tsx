@@ -26,7 +26,7 @@ interface Props {
   child: ChildProfile
   client: BooksClient
   isRemoved: (id: string) => boolean
-  onRead: (book: ShelfBook) => void
+  onRead?: (book: ShelfBook) => void
   onRemoved: (id: string) => void
 }
 
@@ -183,9 +183,9 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
             <div className="min-w-0 flex-1"><h3 className="truncate text-2xl">{book.title}</h3>
               <p className="mt-2 text-lg text-[var(--parent-subtext-muted)]">{book.date}</p>
               {uncertain && <p role="status" className="text-sm text-[var(--parent-danger-ink)]">삭제 여부를 확인하지 못했어요</p>}</div>
-            <button disabled={busy.has(book.id) || pending?.has(book.id)}
+            <button disabled={!onRead || busy.has(book.id) || pending?.has(book.id)}
               className="h-[54px] w-[156px] rounded-2xl bg-[var(--parent-badge-mint)] text-lg disabled:opacity-60"
-              onClick={() => onRead(book)}>다시 보기</button>
+              onClick={() => onRead?.(book)}>{onRead ? '다시 보기' : '준비 중'}</button>
             {uncertain && <button disabled={busy.has(book.id)} className="parent-btn-cream h-[54px] w-[112px] rounded-2xl text-lg"
               onClick={() => void remove(book, true)}>{busy.has(book.id) ? '확인 중…' : '다시 확인'}</button>}
             <button disabled={busy.has(book.id)} className="h-[54px] w-[106px] text-lg text-[var(--parent-danger-ink)] disabled:opacity-60"

@@ -104,7 +104,10 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
               <button type="button" disabled={!clear.canDelete || isWithdrawUnknown} onClick={open(clearOverlay)} className={`${ROW} cursor-pointer`}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
               {!clear.connected && <p className="mt-2">삭제 서비스가 아직 연결되지 않았어요.</p>}
             </div>
-            <button type="button" disabled={pending} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
+            <div>
+              <button type="button" disabled={pending || !client.withdraw} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
+              {!client.withdraw && <p className="mt-2">회원 탈퇴는 아직 준비 중이에요.</p>}
+            </div>
             <div className="mt-2 flex items-center gap-2 text-[var(--parent-subtext-muted)]">
               <button type="button" disabled={pending} onClick={open('P-28K')} className={LEGAL_LINK}>이용약관</button>
               <span aria-hidden="true">·</span>

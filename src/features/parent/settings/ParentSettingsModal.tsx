@@ -44,7 +44,9 @@ export function ParentSettingsModal({ kind, guardianName, provider, client, with
   }
   async function confirm() {
     if (request.current || unknown || (isWithdraw && !agreed)) return
-    const result = await run('pending', signal => (isWithdraw ? client.withdraw(signal) : client.logout(signal)))
+    const action = isWithdraw ? client.withdraw : client.logout
+    if (!action) return
+    const result = await run('pending', signal => action.call(client, signal))
     if (!result) return
     if (result.ok) return complete()
     const uncertain = isWithdraw && isUncertainSettingsError(result.error)

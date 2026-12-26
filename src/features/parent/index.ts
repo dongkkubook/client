@@ -1,4 +1,5 @@
 export { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './ParentGateLoginFlow'
+export { ParentMode, type ParentModeProps } from './ParentMode'
 export { ParentOnboarding, type OnboardingClient } from './login/ParentOnboarding'
 export { ChildProfiles, type ChildProfile, type ProfileClient } from './profile/ChildProfiles'
 export { createContentSession } from './settings/useClearContents'

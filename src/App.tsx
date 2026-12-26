@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import StoryStage from './stages/story/StoryStage'
 import { KidMode } from './features/kid'
-import { ParentGateLoginFlow } from './features/parent'
+import { ParentMode } from './features/parent'
 import { sampleScene } from './stages/story/scenes/sample'
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
@@ -62,7 +62,7 @@ export default function App() {
             <KidMode onOpenParentGate={openParentGate} covered={parentOpen} />
             {parentOpen && (
               <div ref={popupRef} role="dialog" aria-modal="true" aria-label="부모 모드" tabIndex={-1} className="parent-popup fixed inset-0 z-30 outline-none">
-                <ParentGateLoginFlow onExitToKidMode={closeParentGate} onPreviewStory={closeParentGate} />
+                <ParentMode onClose={closeParentGate} />
               </div>
             )}
           </>

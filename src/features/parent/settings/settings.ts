@@ -1,10 +1,12 @@
+import { ApiError } from '../../../api/request'
+
 export type AccountStatus = 'active' | 'deleted'
 export type SettingsClient = {
   /** 미적용이 확실할 때만 notApplied를 반환한다. */
   clearContents?: (signal: AbortSignal) => Promise<void | 'notApplied'>
   ownsPreview?: (url: string) => boolean
   logout: (signal?: AbortSignal) => Promise<void>
-  withdraw: (signal?: AbortSignal) => Promise<void>
+  withdraw?: (signal?: AbortSignal) => Promise<void>
   checkAccountStatus?: (signal?: AbortSignal) => Promise<AccountStatus>
 }
 export class SettingsRequestError extends Error {
@@ -15,7 +17,16 @@ export class SettingsRequestError extends Error {
     this.uncertain = Boolean(options?.uncertain)
   }
 }
+const REJECTED_STATUSES = [400, 401, 403, 404, 422, 429]
+
+export function isDefiniteApiFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  if (REJECTED_STATUSES.includes(error.status)) return true
+  return error.status === 0 && (error.code === 'LOGIN_REQUIRED' || error.code === 'INVALID_API_URL')
+}
+
 export function isUncertainSettingsError(error: unknown): boolean {
+  if (error instanceof ApiError) return !isDefiniteApiFailure(error)
   if (error instanceof SettingsRequestError) return error.uncertain
   if (error instanceof TypeError) return true
   if (typeof error !== 'object' || error === null) return false
