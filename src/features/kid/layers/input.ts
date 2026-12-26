@@ -5,6 +5,15 @@ import { W } from './motion'
 /** 누른 채 이만큼(px) 움직이면 놓은 것으로 본다 */
 const SLIP_DISTANCE = 28
 
+/** 이보다 오래(ms) 댄 손가락은 누른 것으로 보지 않는다. 화면에 얹어 둔 손바닥을 떼어도 아무 일이 없다 */
+const HOLD_MS = 700
+
+/** 대신 눌러 준 뒤 이만큼(ms) 안에 브라우저가 보낸 click은 같은 누르기로 본다 */
+const REPEAT_MS = 50
+
+/** 무대에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 화면에 닿았다는 뜻 */
+type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; used: boolean }
+
 /** 손가락이나 마우스가 닿은 자리. 키보드로 누른 click은 자리가 없다 */
 const pointOf = (e: MouseEvent): Point | undefined => (e.type === 'click' && !e.detail ? undefined : [e.clientX, e.clientY])
 
@@ -24,12 +33,44 @@ export type InputHost = {
 export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'resting'>, host: InputHost) {
   /** 아직 눌리지 않는 버튼 위에서 누르기 시작했다. 떼는 사이에 눌리게 되어도 아무 일도 하지 않는다 */
   let blocked = false
+  /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
+  const fingers = new Map<number, Finger>()
+  /** 대신 눌러 준 때. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
+  let filledAt = -Infinity
 
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
     blocked = hot !== null && guide.resting(hot, pointOf(e))
+    const finger = fingers.get(e.pointerId)
+    if (finger) finger.blocked = blocked
   }
-  const onUp = () => { setTimeout(() => { blocked = false }, 0) }
+  const onFinger = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return
+    // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
+    if (e.isPrimary) fingers.clear()
+    fingers.set(e.pointerId, { target: e.target, x: e.clientX, y: e.clientY, since: performance.now(), blocked: false, shared: false, used: false })
+    if (fingers.size > 1) for (const finger of fingers.values()) finger.shared = true
+  }
+  // 손가락이 둘 이상 닿아 있으면 브라우저가 click을 보내지 않는다. 짧게 누른 손가락은 여기서 대신 눌러 준다
+  const fill = (e: PointerEvent) => {
+    const finger = fingers.get(e.pointerId)
+    fingers.delete(e.pointerId)
+    if (!finger?.shared || finger.used || !(finger.target instanceof Element) || !stage.contains(finger.target)) return
+    if (performance.now() - finger.since > HOLD_MS || Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE) return
+    // 두 손가락으로 한 버튼을 함께 눌러도 한 번만 누른 것으로 본다
+    for (const other of fingers.values()) if (other.target === finger.target) other.used = true
+    blocked = finger.blocked
+    finger.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: finger.x, clientY: finger.y }))
+    filledAt = performance.now()
+  }
+  const onUp = (e: PointerEvent) => {
+    fill(e)
+    setTimeout(() => { blocked = false }, 0)
+  }
+  const onCancel = (e: PointerEvent) => { fingers.delete(e.pointerId) }
+  const onRepeat = (e: MouseEvent) => {
+    if (e.isTrusted && e.detail && performance.now() - filledAt < REPEAT_MS) e.stopPropagation()
+  }
   // 브라우저는 손으로 누른 버튼에도 아무 키나 눌리면 초점 테두리를 켠다. Tab으로 다닐 때만 보이고, 다시 손으로 누르면 끈다
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab') stage.dataset.keys = '' }
   const onTouch = () => { delete stage.dataset.keys }
@@ -46,7 +87,10 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
 
   stage.addEventListener('pointerdown', onDown)
+  stage.addEventListener('click', onRepeat, true)
   stage.addEventListener('click', onClick)
+  window.addEventListener('pointerdown', onFinger, true)
+  window.addEventListener('pointercancel', onCancel)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('keydown', onKey)
@@ -56,7 +100,10 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     window.removeEventListener('keydown', onKey)
     window.removeEventListener('pointerdown', onTouch, true)
     stage.removeEventListener('pointerdown', onDown)
+    stage.removeEventListener('click', onRepeat, true)
     stage.removeEventListener('click', onClick)
+    window.removeEventListener('pointerdown', onFinger, true)
+    window.removeEventListener('pointercancel', onCancel)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
   }

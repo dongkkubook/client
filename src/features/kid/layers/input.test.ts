@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { bindFeel, bindInput, readingOrder } from './input'
 
 let stage: HTMLDivElement
@@ -63,6 +63,54 @@ test('아직 눌리지 않는 버튼에서 누르기 시작하면, 떼기 전에
   send(button, 'pointerdown')
   button.click()
   expect(guide.tap).toHaveBeenCalledWith(3, undefined)
+})
+
+describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보내지 않으므로', () => {
+  const touch = (target: EventTarget, type: string, pointerId: number, x = 0) =>
+    target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 }), { pointerType: 'touch', pointerId, isPrimary: pointerId === 1 }))
+
+  test('한 손을 댄 채 다른 손가락으로 누른 버튼을 대신 눌러 주고, 얹어 둔 손을 떼는 것은 누르기로 보지 않는다', () => {
+    touch(document.body, 'pointerdown', 1)
+    vi.advanceTimersByTime(800)
+    touch(button, 'pointerdown', 2, 40)
+    touch(button, 'pointerup', 2, 45)
+    expect(guide.tap).toHaveBeenCalledExactlyOnceWith(3, [40, 50])
+    touch(document.body, 'pointerup', 1)
+
+    // 버튼 위에 얹어 둔 손
+    touch(button, 'pointerdown', 1)
+    touch(stage, 'pointerdown', 2)
+    vi.advanceTimersByTime(800)
+    touch(button, 'pointerup', 1)
+    expect(guide.tap).toHaveBeenCalledOnce()
+    expect(host.clickStage).not.toHaveBeenCalled()
+  })
+
+  test('두 손가락으로 한 버튼을 함께 눌러도 한 번만, 한 손가락으로 누르면 브라우저의 click만 전한다', () => {
+    touch(button, 'pointerdown', 1)
+    touch(button, 'pointerdown', 2)
+    touch(button, 'pointerup', 1)
+    touch(button, 'pointerup', 2)
+    expect(guide.tap).toHaveBeenCalledOnce()
+
+    touch(button, 'pointerdown', 1)
+    touch(button, 'pointerup', 1)
+    expect(guide.tap).toHaveBeenCalledOnce()
+  })
+
+  test('밀거나, 취소되거나, 아직 쉬는 버튼에서 시작한 것은 눌러 주지 않는다', () => {
+    touch(document.body, 'pointerdown', 1)
+    touch(button, 'pointerdown', 2)
+    touch(button, 'pointerup', 2, 60)
+    touch(button, 'pointerdown', 2)
+    touch(button, 'pointercancel', 2)
+    touch(button, 'pointerup', 2)
+    guide.resting.mockReturnValue(true)
+    touch(button, 'pointerdown', 2)
+    guide.resting.mockReturnValue(false)
+    touch(button, 'pointerup', 2)
+    expect(guide.tap).not.toHaveBeenCalled()
+  })
 })
 
 test('줄어든 무대에서도 가리키는 자리를 1194×834 좌표로 전한다', () => {
