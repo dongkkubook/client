@@ -18,6 +18,16 @@ export function createTimers() {
       live.add(timer)
       if (!held) run(timer)
     },
+    /** 남은 시간이 ms보다 짧으면 ms로 늘린다 */
+    atLeast(ms: number) {
+      for (const timer of live) {
+        const left = held ? timer.left : timer.left - (performance.now() - timer.from)
+        if (left >= ms) continue
+        clearTimeout(timer.id)
+        timer.left = ms
+        if (!held) run(timer)
+      }
+    },
     /** 멈추거나(true) 남은 시간부터 다시 센다 */
     hold(on: boolean) {
       if (on === held) return

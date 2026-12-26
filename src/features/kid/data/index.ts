@@ -1,3 +1,4 @@
+import { addClouds, linkClouds } from './clouds'
 import { addEaselPicks } from './easelPick'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
@@ -18,10 +19,12 @@ export const kidData = {
 // 빈 책장에서 온 홈(SCR-01A)에서는 홈의 이젤과 탁자만 누를 수 있다
 kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots.filter((hot) => /이젤|탁자/.test(hot.n))
 addEaselPicks(kidData.screens, kidData.flow)
+addClouds(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)
 addRests(kidData.screens, kidData.flow)
+linkClouds(kidData.flow)
 
 export const LAYER_BASE = '/assets/kid/layers/'
 export const HOME_BASE = '/assets/kid/home/'

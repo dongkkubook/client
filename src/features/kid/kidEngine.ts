@@ -7,7 +7,7 @@ import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
 import { createImageCache } from './layers/images'
-import { bindInput } from './layers/input'
+import { bindInput, bindRub } from './layers/input'
 import { W } from './layers/motion'
 import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
@@ -65,6 +65,7 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
     resting: (index, at) => guide.resting(index, at),
+    go: (next) => guide.go(next, { type: 'SMART_ANIMATE', d: 0.3 }),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({
@@ -95,6 +96,7 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
     player.hurry()
   }
   const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: staysFirst })
+  const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
     clearTimeout(refitTimer)
@@ -112,6 +114,7 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
     },
     dispose() {
       unbindInput()
+      unbindRub()
       window.removeEventListener('resize', refit)
       window.removeEventListener('orientationchange', refit)
       clearTimeout(refitTimer)

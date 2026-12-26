@@ -1,5 +1,6 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { Book } from '../data/myBooks'
+import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { restOf } from '../data/rest'
@@ -12,6 +13,7 @@ import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/storyPick'
+import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
@@ -36,6 +38,8 @@ export type PlayerOptions = {
   /** 음악을 켰는지 */
   music: () => boolean
   resting: Guide['resting']
+  /** 누르지 않고 다음 화면으로 간다 (구름을 다 걷었을 때) */
+  go: (id: string) => void
   /** 책장의 책을 눌렀다 */
   openBook: (title: string) => void
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
@@ -47,7 +51,13 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, story, books, music, openBook, resting, arrive }: PlayerOptions) {
+/** 문지를 때 다음 자리를 볼 때까지의 거리(px): 구름을 하나 걷은 뒤, 아직 걷은 것이 없을 때. 브라우저는 15px 넘게 밀린 것을 누르기로 보지 않아 그보다 짧게 둔다 */
+const RUB_STEP = 120
+const RUB_NEAR = 14
+/** 구름이 없는 곳만 이만큼(px) 문지르면 가장 가까운 구름을 걷는다. 가운데만 문지르는 아이도 막히지 않는다 */
+const RUB_EMPTY = 110
+
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -66,6 +76,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let away = false
   /** 멈췄던 커튼이 아직 열리는 중이다 */
   let shut = false
+  /** 이 화면을 띄운 때 */
+  let shownAt = 0
+  /** 구름이 없는 곳만 문지른 거리(px) */
+  let emptied = 0
   /** 보고 있고, 나가기 확인도 커튼도 없을 때만 무대를 움직인다 */
   const playStory = () => { if (screens[id] && story.draws(screens[id])) story.play(!away && !shut && !isOver(id)) }
 
@@ -73,6 +87,19 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const drawn = (screenId: string): ScreenDef => {
     const def = defOf(screenId)
     return story.draws(def) ? { ...def, layers: def.layers.filter((L) => !isScenery(L.p)) } : def
+  }
+
+  /** 무대가 다음 장면을 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둔다. 다음 화면이 뜨면 앞 화면과 함께 사라진다 */
+  const cover = async () => {
+    const at = view
+    if (!at || !screens[id] || !story.draws(screens[id])) return
+    const scene = defOf(id).layers.filter((L) => L.k && isScenery(L.p))
+    await images.ensure(scene.map((L) => L.k!))
+    if (view !== at || at.root.querySelector(':scope > .kid-story-fill')) return
+    const fill = document.createElement('div')
+    fill.className = 'kid-story-fill'
+    fill.append(...scene.map((L) => at.make(L).g))
+    at.root.prepend(fill)
   }
 
   /** 그 화면을 그리는 데 드는 그림 키 */
@@ -153,6 +180,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const def = drawn(next)
       const before = view
       id = next
+      shownAt = performance.now()
+      const step = cloudStepOf(next)
+      if (step) story.river()?.enter(step)
       talk.clear()
       const staged = story.draws(screens[next])
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
@@ -188,6 +218,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         if (from === leaveAskOf(next)) before.returnTop()
         makeMic(before)
         hangCurtain(before)
+        fillCloudBar(before, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
@@ -210,12 +241,15 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (next === SHELF) mountShelf(fresh, books, openBook)
       makeBooks(fresh)
       makeMic(fresh)
+      fillCloudBar(fresh, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
       const done = () => {
         before?.destroy()
         if (view === fresh) paint()
       }
+      // 무대는 층 뒤에 있으므로, 앞 화면이 걷혀야 보인다
+      if (before && fade && staged) before.root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, fill: 'forwards' })
       if (before && fade) fresh.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
       else done()
       return Math.min(fade, SHOW_LOCK)
@@ -237,7 +271,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     appears: (layer) => {
       const o = view?.find(layer)
-      return o?.kept ? null : (o?.wait ?? 0)
+      // 무대가 그리는 것(마지막 구름)은 층이 없다
+      return o?.kept ? null : (o?.wait ?? screens[id]?.layers.find((L) => L.id === layer)?.after ?? 0)
     },
     arrive(next) {
       id = next
@@ -276,13 +311,56 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (isHome()) home.press(hot.n)
       const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
       if (friend) respond(friend)
+      if (cloudStepOf(id) !== 'play' || !hot.layer) return
+      const rider = hot.n.startsWith('주인공 / ')
+      if (!rider && !hot.n.startsWith('아이 그림 / ')) return
+      story.river()?.touch(rider ? 'rider' : 'friend')
+      // 무대를 열지 못했으면 층이 움직인다
+      const flat = view?.find(hot.layer)
+      if (flat) respond(flat)
+      if (rider) dismiss(view?.items.find(({ L }) => isHint(L.n)))
+    },
+    /** 문지르기를 받지 않는 위쪽 버튼인지 */
+    isTop: (layer?: string) => {
+      const o = layer ? view?.find(layer) : undefined
+      return !!o && kindOf(o.L) === 'top'
+    },
+    /** 문지르는 화면이 떠 있는지 */
+    rubs: () => !!story.river(),
+    /** 구름을 문지른다. 다음 소식을 들을 때까지 문지를 거리를 돌려주고, 손길을 그만 들으려면 0이다 */
+    rub(x: number, y: number, start: boolean) {
+      const [river, step] = [story.river(), cloudStepOf(id)]
+      // 확인 화면에서도 문지르던 손이 남아 있을 수 있다. 듣기만 하고 아무 일도 하지 않는다
+      if (isOver(id)) return RUB_NEAR
+      if (!step || !river || !view || away) return 0
+      // 마지막 구름은 다 내려온 뒤에 콕 누르거나 조금이라도 문지르면 걷힌다. 누른 것은 길잡이가 받는다
+      if (step === 'last' && !start && performance.now() - shownAt > LAST_LANDS) go(cloudNext(id))
+      if (step !== 'cloud') return RUB_NEAR
+      // 빈 곳은 콕 누르면 바로, 문지르면 구름 위보다 천천히 가까운 구름이 걷힌다
+      if (!start) emptied += RUB_NEAR
+      const cloud = river.sweep(x, y, start || emptied > RUB_EMPTY)
+      if (cloud) {
+        emptied = 0
+        dismiss(view.named(`구름 ${cloud}`))
+        dismiss(view.items.find(({ L }) => isHint(L.n)))
+        fillCloudBar(view, river.cleared())
+      }
+      // 다 걷고 다음 그림을 기다리다 홈에 다녀왔으면, 다시 만질 때 넘어간다
+      if (river.cleared() === 1 && (cloud || start)) go(cloudNext(id))
+      return cloud ? RUB_STEP : RUB_NEAR
     },
     ready: (one) => (!usesHome(one) || home.ready()) && story.settled(screens[one]) && waitsFor(one).every(images.ready),
     async prepare(one) {
       // 로딩 중에는 화면에 보일 그림이 먼저다
       if (one === loadedScreen) await images.ensure(needs(one))
       if (usesHome(one)) await home.prepare()
-      if (story.isStaged(screens[one])) await story.prepare(screens[one])
+      if (story.isStaged(screens[one]) && !story.settled(screens[one])) {
+        const at = id
+        // 무대를 바꾸면 되돌릴 수 없으므로 층의 그림부터 받는다
+        await Promise.all([cover(), ...waitsFor(one).map(images.ensure)])
+        if (disposed || id !== at) return
+        await story.prepare(screens[one])
+      }
       await Promise.all(waitsFor(one).map(images.ensure))
     },
     dispose() {
@@ -294,5 +372,5 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; dispose(): void }
 }
