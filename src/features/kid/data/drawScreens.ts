@@ -88,7 +88,7 @@ export function addDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
     const hots = flow.screens[id].hots.filter((hot) => !/^(배경|그리기 안내|되돌리기|말할래!.*)$/.test(hot.n)).map((hot) => (hot.n === '새 종이' ? { ...hot, box: wide(hot.box!) } : hot))
     const [undo, music, talk] = [/^되돌리기$/, /^음악$/, /^말할래!/].map((name) => named(id, name))
     if (undo) hots.push({ id: 'draw:undo', n: undo.n, layer: undo.id, box: wide(boxOf(undo)), on: click([]) })
-    hots.push({ id: 'draw:music', n: music!.n, layer: music!.id, box: wide(boxOf(music!)), on: click([{ toggle: 'music' }]) })
+    hots.push({ id: music!.id, n: music!.n, layer: music!.id, box: wide(boxOf(music!)), on: click([{ toggle: 'music' }]) })
     hots.push({ ...say, id: talk!.id, layer: talk!.id, on: click([{ set: CAME_FROM, v: i + 1 }, toTalk]) })
     flow.screens[id] = { hots: [...hots, ...PARTS.map(partHot)] }
   })

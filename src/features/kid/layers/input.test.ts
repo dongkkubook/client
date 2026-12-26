@@ -125,7 +125,7 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     unbind = bindInput(stage, guide, { ...host, early: () => true })
     // 시험에서는 브라우저가 보낸 click(isTrusted)을 만들 수 없어, 그것을 거르는 함수를 바로 부른다
     const sift = listen.mock.calls.find(([type, , first]) => type === 'click' && first)![1] as (e: unknown) => void
-    const dropped = (pointerId: number) => {
+    const dropped = (pointerId?: number) => {
       const stopPropagation = vi.fn()
       sift({ isTrusted: true, detail: 1, pointerId, stopPropagation })
       return stopPropagation.mock.calls.length > 0
@@ -141,6 +141,12 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     touch(button, 'pointerdown', 2)
     vi.advanceTimersByTime(200)
     expect(dropped(2)).toBe(false)
+    // 손가락 번호가 없는 click은, 대신 눌러 준 뒤 새로 닿은 손가락이 없을 때만 버린다
+    touch(button, 'pointerup', 2)
+    vi.advanceTimersByTime(200)
+    expect(dropped()).toBe(true)
+    touch(button, 'pointerdown', 1)
+    expect(dropped()).toBe(false)
   })
 
   test('나가기 확인의 두 버튼을 함께 누르면 어느 손을 먼저 떼어도 이야기에 남고, 손바닥을 얹어 둔 것이면 누른 쪽을 듣는다', () => {

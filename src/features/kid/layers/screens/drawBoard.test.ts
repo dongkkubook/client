@@ -24,6 +24,7 @@ let visit: (id: string) => void = () => {}
 /** 손을 떼는 순간 누르는 화면인지 */
 let early = () => false
 const toast = vi.fn()
+const toggle = vi.fn()
 
 /** 길잡이와 이어 붙여 연다 */
 async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
@@ -36,7 +37,7 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
     screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), story: createStoryStageControl((next) => { stage = next }),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
-  const guide = createGuide({ screens, flow, shuts: player.shuts, host: { ...player, toast, toggle() {}, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const guide = createGuide({ screens, flow, shuts: player.shuts, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   early = player.drawing
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
@@ -44,9 +45,9 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
   await wait()
   stage?.onEnd?.()
   await wait(1100)
-  return async (word: string) => {
+  return async (word: string, ms = 300) => {
     guide.tap(state.hots.find((hot) => hot.name.includes(word))!.index)
-    await wait(300)
+    await wait(ms)
   }
 }
 const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
@@ -65,6 +66,7 @@ beforeEach(() => {
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   stage = null
   toast.mockClear()
+  toggle.mockClear()
 })
 afterEach(() => {
   end()
@@ -99,11 +101,14 @@ test('첫 획을 긋기 시작하면 그린 화면이 되고, 되돌리면 그�
   // 긋는 동안에는 화면을 떠나는 버튼을 받지 않고, 도구는 받는다
   await tap('뒤로')
   await tap('다 했어요!')
+  await tap('음악')
   await tap('붓')
-  expect([state.cur, toast.mock.calls.length]).toEqual([DRAW.drawn, 0])
+  expect([state.cur, toast.mock.calls.length, toggle.mock.calls.length]).toEqual([DRAW.drawn, 0, 0])
   expect(item('[data-on].kid-tool .kid-pic-on')).toBeNull()
   up()
   await wait(300)
+  await tap('음악')
+  expect(toggle).toHaveBeenCalledOnce()
   await tap('되돌리기')
   expect(state.cur).toBe(DRAW.blank)
   expect(shown()).toContain('draw-friend')
@@ -208,6 +213,31 @@ test.each(STORIES)('동화 %i을(를) 그리다가 "말할래!"로 그 동화의
   await wait(1000)
   await tap('그릴래!')
   expect([state.cur, state.hots.some((hot) => hot.name === '새 종이')]).toEqual([DRAW.blank, false])
+})
+
+test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STORIES[0][1], 'cloud')]])('"%s"를 누르고 화면이 바뀌기 전에 다시 그으면 그리기에 남고, 다 그은 뒤 다시 누르면 간다', async (word, next) => {
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  // 다음 장면을 기다리는 동안
+  await tap(word)
+  down()
+  stage!.onReady?.()
+  stage!.onEnd?.()
+  await wait(1000)
+  expect(state.cur).toBe(DRAW.drawn)
+  up()
+  await wait(1000)
+  // 다음 장면이 이미 준비되어, 누른 뒤 바로 넘어가려는 때
+  await tap(word, 50)
+  down()
+  await wait(1000)
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([DRAW.drawn, 2])
+  up()
+  await wait(1000)
+  await tap(word)
+  await wait(1000)
+  expect(state.cur).toBe(next)
 })
 
 test('도구, 굵기, 색은 하나씩만 골라지고, 색을 누르면 지우개에서 쓰던 붓으로 돌아온다. 지울 것이 없으면 지우개를 쥐지 않는다', async () => {

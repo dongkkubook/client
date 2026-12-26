@@ -206,6 +206,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     if (disposed) return
     if (!has(id)) return host.toast()
     const from = cur()
+    // 버튼을 누르고 화면이 바뀌기를 기다리는 사이에 다시 긋기 시작했으면 그리기에 남는다
+    if (pushed !== undefined && shuts(hotsOf(from)[pushed])) return
     const mine = ++waitId
     // 그림이 다 올 때까지 지금 화면에 머문다. 빈 화면이 깜빡이지 않게 한다
     if (!host.ready(id)) {
