@@ -1,6 +1,6 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
@@ -11,6 +11,7 @@ import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
 import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
+import { GATE_PROBLEMS } from '../parent/gateRules'
 
 vi.mock('./kidApp')
 
@@ -47,10 +48,11 @@ afterEach(() => {
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
-test('/kid는 PaperShell 안에서 로딩부터 열고, StrictMode에서도 엔진 하나만 남기고 떠날 때 치운다', () => {
-  visit('/kid')
+test('첫 화면은 PaperShell 안에서 로딩부터 열고, StrictMode에서도 엔진 하나만 남기고 떠날 때 치운다', () => {
+  visit('/')
   expect(apps).toHaveLength(2)
   expect(apps[0].dispose).toHaveBeenCalledOnce()
   expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
@@ -64,39 +66,116 @@ test('/kid는 PaperShell 안에서 로딩부터 열고, StrictMode에서도 엔�
 })
 
 test.each([
-  ['로딩', null, kidData.flow.start],
-  ['시작', startScreen, startScreen],
-  ['홈', HOME, HOME],
-] as const)('%s 화면에서 보호자 확인을 열고 아이 모드로 돌아오면 원래 화면을 연다', (_, current, expected) => {
-  visit('/kid')
-  act(() => useKid.setState({ cur: current }))
+  ['로딩', null],
+  ['시작', startScreen],
+  ['홈', HOME],
+] as const)('%s 화면에서 보호자 확인 팝업을 열고 아이 모드로 닫아도 아이 화면을 유지하고 초점을 되돌린다', (_, current) => {
+  visit('/')
+  act(() => useKid.setState({ cur: current, hots: [{ index: 0, name: '보호자 확인', box: [1040, 26, 120, 120] }] }))
+  const opener = container.querySelector<HTMLButtonElement>('button[data-hot="0"]')!
+  opener.focus()
   act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
-  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
-  expect(apps[1].dispose).toHaveBeenCalledOnce()
 
-  act(() => [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
+  const dialog = container.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"][aria-label="부모 모드"]')
+  const kidStage = container.querySelector('[data-testid="kid-stage"]')!
+  expect(dialog).not.toBeNull()
+  expect(dialog!.querySelector('[data-screen="W-18"]')).not.toBeNull()
+  expect(dialog!.contains(document.activeElement)).toBe(true)
+  expect(kidStage.closest('[inert]')).not.toBeNull()
+  expect(kidStage.closest('[aria-hidden="true"]')).not.toBeNull()
+  expect(apps).toHaveLength(2)
+  expect(apps[1].dispose).not.toHaveBeenCalled()
+  expect(useKid.getState().cur).toBe(current)
+
+  act(() => [...dialog!.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
+  expect(container.querySelector('[role="dialog"]')).toBeNull()
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
-  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(expected)
+  expect(kidStage.closest('[inert]')).toBeNull()
+  expect(kidStage.closest('[aria-hidden="true"]')).toBeNull()
+  expect(apps).toHaveLength(2)
+  expect(apps[1].dispose).not.toHaveBeenCalled()
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(useKid.getState().cur).toBe(current)
+  expect(document.activeElement).toBe(opener)
 })
 
-test.each([startScreen, HOME])('브라우저 뒤로 가기로 자물쇠를 연 화면 %s에 복귀한다', screen => {
+test.each([startScreen, HOME])('브라우저 뒤로 가기로 부모 팝업을 닫아도 화면 %s이 그대로 남는다', (screen) => {
   function Back() {
     const navigate = useNavigate()
     return <button id="back" onClick={() => navigate(-1)} />
   }
-  act(() => root.render(<MemoryRouter initialEntries={['/', '/kid']}><App /><Back /></MemoryRouter>))
+  act(() => root.render(<MemoryRouter initialEntries={['/']}><App /><Back /></MemoryRouter>))
   act(() => useKid.setState({ cur: screen }))
   act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
+  expect(apps).toHaveLength(1)
+  expect(apps[0].dispose).not.toHaveBeenCalled()
+
   act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
+  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
+  expect(container.querySelector('[data-testid="kid-stage"]')?.closest('[inert]')).toBeNull()
+  expect(apps).toHaveLength(1)
+  expect(apps[0].dispose).not.toHaveBeenCalled()
+  expect(useKid.getState().cur).toBe(screen)
+})
+
+test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보이지 않고, 다시 열면 W-18부터 시작한다', () => {
+  function Back() {
+    const navigate = useNavigate()
+    return <button id="back" onClick={() => navigate(-1)} />
+  }
+  const click = (label: string) => {
+    const button = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label)
+    if (!button) throw new Error(`버튼 없음: ${label}`)
+    act(() => button.click())
+  }
+  act(() => root.render(<MemoryRouter initialEntries={['/']}><App /><Back /></MemoryRouter>))
+  act(() => useKid.setState({ cur: HOME }))
+  act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
+
+  const answer = GATE_PROBLEMS.find((p) => container.textContent!.includes(p.prompt))!.answer
+  for (const ch of answer) click(ch)
+  click('확인')
+  expect(container.querySelector('[data-screen="W-19"]')).not.toBeNull()
+
+  click('먼저 동화 들어 보기')
+  expect(container.querySelector('[role="dialog"]')).toBeNull()
+  expect(apps).toHaveLength(1)
+  expect(apps[0].dispose).not.toHaveBeenCalled()
+  expect(useKid.getState().cur).toBe(HOME)
+
+  act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
+  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
+  expect(container.querySelector('[role="dialog"]')).toBeNull()
+
+  act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
+  expect(container.querySelector('[data-screen="W-19"]')).toBeNull()
+})
+
+test('‘아이 모드로’를 빠르게 두 번 눌러도 한 단계만 물러난다', () => {
+  const Path = () => <output>{useLocation().pathname}</output>
+  act(() => root.render(<MemoryRouter initialEntries={['/before', '/']} initialIndex={1}><App /><Path /></MemoryRouter>))
+  for (let round = 0; round < 2; round++) {
+    act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+    const button = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('아이 모드로'))!
+    act(() => { button.click(); button.click() })
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('output')!.textContent).toBe('/')
+  }
+})
+
+test('/parent도 없는 주소처럼 아이 화면을 연다', () => {
+  visit('/parent')
+  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(screen)
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
 })
 
 test('태블릿을 세워 들거나 앱을 나가면 이야기를 멈추고, 돌아오면 이어 간다', () => {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-  visit('/kid')
+  visit('/')
   const { hold } = apps[1]
   const turn = (width: number, height: number) => act(() => {
     vi.stubGlobal('innerWidth', width)
@@ -131,7 +210,7 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
   const friend = () => homeFriend(useKid.getState().vars).name
   const change = (id: string) => act(() => useSession.setState({ profile: { id } }))
   change('a')
-  visit('/kid')
+  visit('/')
   act(() => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 2 } })))
   expect(friend()).toBe('토토')
   // 같은 아이의 정보만 고치면 다시 열지 않는다
@@ -147,10 +226,19 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
   expect(friend()).toBe('콩이')
 })
 
-test('첫 화면에 아이 모드 링크가 있다', () => {
+test('/stage는 개발 중에만 무대 샘플을 열고, 배포판에서는 아이 화면을 연다', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  visit('/')
-  expect(container.querySelector('a[href="/kid"]')?.textContent).toBe('아이 모드')
+  visit('/stage')
+  expect(container.querySelector('[data-testid="kid-stage"]')).toBeNull()
+  expect(container.querySelector('canvas')).not.toBeNull()
+  expect(apps).toHaveLength(0)
+
+  vi.stubEnv('DEV', false)
+  act(() => root.unmount())
+  root = createRoot(container)
+  visit('/stage')
+  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
+  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
 })
 
 test('주소의 화면 코드는 개발 중에만 읽고, 배포판은 늘 로딩에서 시작한다', () => {
@@ -162,7 +250,7 @@ test('주소의 화면 코드는 개발 중에만 읽고, 배포판은 늘 로�
 })
 
 test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
-  visit('/kid')
+  visit('/')
   act(() =>
     useKid.setState({
       cur: HOME,
@@ -183,7 +271,7 @@ test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
 
 test('이야기 무대는 화면 층 뒤에 깔고, WebGL을 못 쓰면 그림으로 보여 주도록 알린다', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  visit('/kid')
+  visit('/')
   const { stage, views } = vi.mocked(createKidApp).mock.lastCall![0]
   expect(stage.querySelector('canvas')).toBeNull()
   const onError = vi.fn(() => useKid.setState({ stage: null }))

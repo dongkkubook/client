@@ -1,52 +1,73 @@
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import PaperStage from './components/paper/PaperStage'
 import { KidStage } from './features/kid'
 import { ParentGateLoginFlow } from './features/parent'
 import { sampleScene } from './stage-engine/scenes/sample'
 
+const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
+
 export default function App() {
   const navigate = useNavigate()
   const { pathname, search, hash, state } = useLocation()
+  const parentOpen = Boolean(state?.parent)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const closingRef = useRef(false)
 
-  function openParentGate(kidScreen: string | null) {
-    // 뒤로 가기와 ‘아이 모드로’가 같은 아이 화면 기록을 사용한다.
-    navigate({ pathname, search, hash }, { replace: true, state: { ...state, kidScreen } })
-    navigate('/parent', { state: { fromKid: true } })
+  function openParentGate() {
+    if (parentOpen) return
+    // KidStage가 inert로 바뀌며 초점이 빠지기 전에 연 버튼을 기억한다
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    navigate({ pathname, search, hash }, { state: { parent: true } })
   }
 
-  function returnToKid() {
-    if (state?.fromKid) navigate(-1)
-    else navigate('/kid', { replace: true })
+  function closeParentGate() {
+    // 뒤로 가기는 조금 늦게 반영된다. 그사이 또 눌러도 앱 밖까지 물러나지 않게 한 번만 듣는다
+    if (closingRef.current) return
+    closingRef.current = true
+    navigate(-1)
   }
+
+  useEffect(() => {
+    closingRef.current = false
+    if (!parentOpen) {
+      const opener = openerRef.current
+      openerRef.current = null
+      if (opener?.isConnected && !opener.closest('[inert],[aria-hidden="true"]')) opener.focus()
+      return
+    }
+    const dialog = popupRef.current
+    if (!dialog) return
+    const first = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).find((el) => !el.closest('[hidden],[inert]'))
+    ;(first ?? dialog).focus()
+  }, [parentOpen])
 
   return (
     <Routes>
+      {import.meta.env.DEV && (
+        <Route
+          path="/stage"
+          element={
+            <main className="flex min-h-dvh flex-col bg-[var(--border-scenery)] text-[var(--kids-ink-espresso)]">
+              <PaperStage scene={sampleScene} />
+            </main>
+          }
+        />
+      )}
       <Route
-        path="/"
+        path="/*"
         element={
-          <main
-            className="flex min-h-dvh flex-col bg-[var(--border-scenery)] text-[var(--kids-ink-espresso)]"
-            style={{ fontFamily: 'var(--font-family-parent)' }}
-          >
-            <header className="flex items-center justify-between gap-4 px-6 py-4">
-              <div>
-                <h1 className="text-3xl font-black">동꾸북</h1>
-                <p className="text-sm font-medium text-[var(--parent-subtext-muted)]">아이의 그림과 목소리로 만드는 동화책</p>
+          <>
+            <KidStage onOpenParentGate={openParentGate} covered={parentOpen} />
+            {parentOpen && (
+              <div ref={popupRef} role="dialog" aria-modal="true" aria-label="부모 모드" tabIndex={-1} className="parent-popup fixed inset-0 z-30 outline-none">
+                <ParentGateLoginFlow onExitToKidMode={closeParentGate} onPreviewStory={closeParentGate} />
               </div>
-              <Link to="/kid" className="parent-btn-green ml-auto shrink-0 rounded-[18px] px-5 py-2.5 text-base font-bold">
-                아이 모드
-              </Link>
-              <Link to="/parent" className="parent-btn-cream shrink-0 rounded-[18px] px-5 py-2.5 text-base font-bold">
-                보호자 확인
-              </Link>
-            </header>
-            <PaperStage scene={sampleScene} />
-          </main>
+            )}
+          </>
         }
       />
-      <Route path="/parent" element={<ParentGateLoginFlow onExitToKidMode={returnToKid} onPreviewStory={() => navigate('/')} />} />
-      <Route path="/kid/*" element={<KidStage onOpenParentGate={openParentGate} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

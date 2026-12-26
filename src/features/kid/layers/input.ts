@@ -91,6 +91,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     // 한 번이라도 밀려나면 시작한 자리로 돌아와도 누른 것이 아니다
     const finger = fingers.get(e.pointerId)
     if (finger && slipped(finger, e)) finger.spent = true
+    // 위에 팝업이 떠 있으면(inert) 뒤의 홈이 손을 따라 돌아보지 않는다
+    if (stage.closest('[inert]')) return
     const box = stage.getBoundingClientRect()
     const scale = box.width / W || 1
     host.look((e.clientX - box.left) / scale, (e.clientY - box.top) / scale)

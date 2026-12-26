@@ -3,10 +3,14 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
+import { kidData } from '../kid/data'
+import { createKidApp } from '../kid/kidApp'
 import * as gate from './gateRules'
 import { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './index'
 import type { ParentLoginClient } from './loginClient'
 import { resolveInitialScreen } from './parentScreen'
+
+vi.mock('../kid/kidApp')
 
 const LOGIN_LABELS = ['카카오로 로그인', 'Google로 로그인', '네이버로 로그인']
 let container: HTMLDivElement
@@ -211,8 +215,10 @@ test('배포판은 주소의 state를 무시하고, 첫 문제는 무작위이�
   for (const r of [0, 0.5, 0.999]) expect(gate.pickRandomProblemIndex(3, () => r)).not.toBe(3)
 })
 
-test('없는 주소는 첫 화면으로 보낸다', () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+test('없는 주소는 아이 화면을 연다', () => {
+  const open = vi.fn()
+  vi.mocked(createKidApp).mockReturnValue({ open, hold: vi.fn(), dispose: vi.fn() })
+  resize(1194, 834)
   act(() =>
     root.render(
       <MemoryRouter initialEntries={['/does-not-exist']}>
@@ -220,6 +226,8 @@ test('없는 주소는 첫 화면으로 보낸다', () => {
       </MemoryRouter>,
     ),
   )
-  expect(container.querySelector('a[href="/parent"]')?.textContent).toBe('보호자 확인')
-  expect(container.querySelector('canvas')).not.toBeNull()
+  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
+  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
+  expect(open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(container.textContent).toContain('조금만 기다려요!')
 })
