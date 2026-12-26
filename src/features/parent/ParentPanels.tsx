@@ -13,35 +13,6 @@ export interface OverviewClient {
   summary(id: string, signal: AbortSignal): Promise<Summary>
 }
 
-const hint = 'mt-2 text-lg font-medium text-[var(--parent-subtext-muted)]'
-
-export function Settings({ child, provider, onBack }: { child: ChildProfile; provider: string; onBack: () => void }) {
-  return <>
-    <header className="relative flex h-[82px] justify-center border-b border-[var(--parent-badge-sand)]">
-      <button onClick={onBack} className="parent-btn-cream absolute left-0 h-[52px] w-[166px] rounded-[18px] text-lg">← 돌아가기</button>
-      <h1 className="text-[30px] leading-[52px] font-black">설정</h1>
-    </header>
-    <div className="mt-8 grid grid-cols-[372px_1fr] items-start gap-6">
-      <section className="rounded-[24px] border border-[var(--paper-stitch)] bg-[var(--parent-badge-amber)] p-4 text-center">
-        <img alt="" className="mx-auto h-[110px]" src="/assets/parent/book-rabbit.png" />
-        <h2 className="mt-2 truncate text-[26px] font-black">{child.nickname} 보호자</h2>
-        <p className={hint}>{provider} 계정으로 로그인 중</p>
-      </section>
-      <div className="space-y-4">
-        {['로그아웃', '동화·목소리 모두 삭제', '회원 탈퇴'].map((label, index) =>
-          <div key={label}>
-            {index === 1 && <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>}
-            <button disabled className="flex h-[84px] w-full items-center gap-4 rounded-[22px] border border-[var(--parent-badge-sand)] bg-white px-6 text-xl disabled:opacity-65">
-              <span aria-hidden className="grid size-11 place-items-center rounded-full bg-[var(--parent-badge-mint)]">{['↪','−','×'][index]}</span>
-              {label}<span className="ml-auto">›</span>
-            </button>
-          </div>)}
-        <div className="mt-4 flex gap-4 text-[var(--parent-subtext-muted)]"><button disabled>이용약관</button>·<button disabled>개인정보처리방침</button></div>
-      </div>
-    </div>
-  </>
-}
-
 export function SafetySummary({ child, client }: { child: ChildProfile; client: OverviewClient }) {
   const [data, setData] = useState<Summary | 'error' | null>(null)
   const [attempt, setAttempt] = useState(0)

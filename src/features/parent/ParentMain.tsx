@@ -5,15 +5,21 @@ import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildPro
 import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
 import { BookShelf, type ReaderProps } from './BookShelf'
-import { Settings, type OverviewClient } from './ParentPanels'
+import type { OverviewClient } from './ParentPanels'
+import { ParentSettings, type ParentSettingsProps } from './ParentSettings'
 import { SafetySettings } from './SafetySettings'
+import type { SettingsClient } from './settings'
 import { VoiceManagement } from './VoiceManagement'
 import type { VoiceClient, VoiceLibrary } from './voice'
 
 const tabs = { 'W-21': '목소리', 'W-23': '안전 설정', 'W-24': '책장' }
 type Tab = keyof typeof tabs
 
-interface Props {
+type SettingsExitProps =
+  | Partial<Record<'settingsClient' | 'onLoggedOut' | 'onAccountDeleted', never>>
+  | ({ settingsClient: SettingsClient } & Record<'onLoggedOut' | 'onAccountDeleted', () => void>)
+
+type Props = SettingsExitProps & Pick<ParentSettingsProps, 'accountEmail' | 'familyCount'> & {
   profiles: readonly ChildProfile[]
   client: ProfileClient
   overview: OverviewClient
@@ -30,7 +36,7 @@ interface Props {
 }
 
 export function ParentMain({ profiles, client, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
-  onProfilesChange, onDeleted, onExitToKidMode }: Props) {
+  onProfilesChange, onDeleted, onExitToKidMode, settingsClient, accountEmail, familyCount, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
   const [library, setLibrary] = useState<VoiceLibrary | null>(initialLibrary ?? null)
@@ -41,8 +47,21 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
   const [recording, setRecording] = useState(false)
   const [tab, setTab] = useState<Tab>(unconfirmed ? 'W-23' : initialTab)
   const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
+  const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
   const active = profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
+
+  function finishSettings(kind: 'logout' | 'withdraw') {
+    library?.voices.forEach(v => v.preview_url?.startsWith('blob:') && URL.revokeObjectURL(v.preview_url))
+    setLibrary(null)
+    setRemovedBooks(new Set())
+    setReading(null)
+    useSession.setState({ profile: null, voiceId: null, safetyMode: null, pendingSafety: new Map() })
+    setEnded(kind)
+    if (kind === 'withdraw') onProfilesChange([])
+    if (kind === 'logout') onLoggedOut?.()
+    else onAccountDeleted?.()
+  }
 
   function enterKidMode(child: ChildProfile | null) {
     if (savingSafety) return
@@ -60,6 +79,8 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
     onExitToKidMode(child, voiceId)
   }
 
+  if (ended) return null
+
   if (page === 'profiles' || !active) {
     return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
@@ -70,13 +91,18 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
     return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
+  if (page === 'settings') {
+    return <PaperShell><ParentSettings child={active} provider={provider} client={settingsClient}
+      accountEmail={accountEmail} familyCount={familyCount} onBack={back}
+      onLoggedOut={() => finishSettings('logout')} onAccountDeleted={() => finishSettings('withdraw')} /></PaperShell>
+  }
+
   const showWarning = exitWarning === active.id && !!unconfirmed
   return <PaperShell>
-    <div data-screen={page === 'settings' ? 'P-28A' : tab}
+    <div data-screen={tab}
       className="relative size-full px-[48px] pt-[28px] pb-[50px] text-[var(--text-primary)]">
       <StageBackdrop dim="var(--parent-dim-login)" />
       <PaperPanel inert={showWarning} className="size-full px-[37px] pt-[17px] font-bold">
-        {page === 'settings' ? <Settings child={active} provider={provider} onBack={back} /> : <>
           <header inert={recording} className="relative flex h-[52px] items-center justify-between">
             <button disabled={savingSafety} className="parent-btn-cream disabled:opacity-50 h-full w-[162px] rounded-[18px] text-lg"
               onClick={() => enterKidMode(active)}>아이 모드로</button>
@@ -117,7 +143,6 @@ export function ParentMain({ profiles, client, overview, BookReader, onBookDelet
                 setRemovedBooks(previous => new Set(previous).add(id))
                 onBookDeleted(active.id, id)
               }} />}
-        </>}
       </PaperPanel>
       <PaperModal open={showWarning} title="안전 단계 저장 여부를 확인하지 못했어요"
         description="지금 나가면 기존 안전 단계로 시작해요. 안전 설정에서 저장 여부를 다시 확인할 수 있어요."
