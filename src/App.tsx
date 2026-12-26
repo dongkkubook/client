@@ -13,6 +13,7 @@ export default function App() {
   const parentOpen = Boolean(state?.parent)
   const popupRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
+  const closingRef = useRef(false)
 
   function openParentGate() {
     if (parentOpen) return
@@ -22,10 +23,14 @@ export default function App() {
   }
 
   function closeParentGate() {
+    // 뒤로 가기는 조금 늦게 반영된다. 그사이 또 눌러도 앱 밖까지 물러나지 않게 한 번만 듣는다
+    if (closingRef.current) return
+    closingRef.current = true
     navigate(-1)
   }
 
   useEffect(() => {
+    closingRef.current = false
     if (!parentOpen) {
       const opener = openerRef.current
       openerRef.current = null

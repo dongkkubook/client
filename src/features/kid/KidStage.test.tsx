@@ -1,6 +1,6 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
@@ -155,6 +155,18 @@ test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보�
   act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(container.querySelector('[data-screen="W-19"]')).toBeNull()
+})
+
+test('‘아이 모드로’를 빠르게 두 번 눌러도 한 단계만 물러난다', () => {
+  const Path = () => <output>{useLocation().pathname}</output>
+  act(() => root.render(<MemoryRouter initialEntries={['/before', '/']} initialIndex={1}><App /><Path /></MemoryRouter>))
+  for (let round = 0; round < 2; round++) {
+    act(() => vi.mocked(createKidApp).mock.lastCall![0].onOpenParentGate())
+    const button = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('아이 모드로'))!
+    act(() => { button.click(); button.click() })
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('output')!.textContent).toBe('/')
+  }
 })
 
 test('/parent도 없는 주소처럼 아이 화면을 연다', () => {
