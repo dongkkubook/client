@@ -62,7 +62,7 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
   const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360)
 
-  act(() => root.render(<StrictMode><MemoryRouter><App /></MemoryRouter></StrictMode>))
+  act(() => root.render(<StrictMode><MemoryRouter initialEntries={['/stage']}><App /></MemoryRouter></StrictMode>))
 
   const canvas = host.querySelector('canvas')
   expect(host.querySelectorAll('canvas')).toHaveLength(1)
@@ -84,13 +84,12 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
   expect(stage.dispose).toHaveBeenCalledTimes(2)
 })
 
-test('WebGL2 초기화 실패 시 기존 앱 내용과 무대 오류 안내가 보인다', () => {
+test('WebGL2 초기화 실패 시 무대 오류 안내가 보인다', () => {
   vi.mocked(createStage).mockImplementationOnce(() => { throw new Error('WebGL2 is unavailable') })
 
-  act(() => root.render(<MemoryRouter><App /></MemoryRouter>))
+  act(() => root.render(<MemoryRouter initialEntries={['/stage']}><App /></MemoryRouter>))
 
-  expect(host.querySelector('h1')?.textContent).toBe('동꾸북')
-  expect(host.textContent).toContain('아이의 그림과 목소리로 만드는 동화책')
+  expect(host.querySelector('main')).not.toBeNull()
   expect(host.querySelector('[role="status"]')?.textContent).toBe('이 브라우저에서 동화 무대를 열 수 없어요.')
 })
 
