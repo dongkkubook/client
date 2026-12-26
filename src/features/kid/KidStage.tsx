@@ -5,6 +5,7 @@ import { startScreen } from './layers/screens/loading'
 import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell, useIsPortrait } from '../../components/paper'
 import PaperStage from '../../components/paper/PaperStage'
+import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
 import { demoBooks } from './data/books'
@@ -36,6 +37,7 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
   const away = useIsPortrait() || hidden
   const resume = useLocation().state?.kidScreen
   const name = useParams()['*']
+  const child = useSession((state) => (state.profile as { id: string } | null)?.id)
   const story = useKid((state) => state.stage)
   const screen = resume === HOME || resume === startScreen ? resume : resolveKidScreen(name, import.meta.env.DEV)
 
@@ -56,10 +58,11 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
     appRef.current = app
     app.open(screen)
     return app.dispose
-  }, [screen])
+    // 아이 화면을 연 채 아이가 바뀌면 새로 열어, 앞 아이가 정한 친구가 남지 않게 한다
+  }, [screen, child])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
-  useEffect(() => appRef.current?.hold(away), [away, screen])
+  useEffect(() => appRef.current?.hold(away), [away, screen, child])
 
   return (
     <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>

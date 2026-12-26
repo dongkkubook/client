@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useSession } from '../../../stores/session'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
@@ -35,6 +36,7 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   useKid.setState({ vars: initialGuideState(flow).vars })
+  useSession.setState(useSession.getInitialState())
 })
 
 test('홈의 액자는 친구 수에 맞는 화면을 열고, 그 그림은 이야기 고르기 다음에 받는다', () => {
@@ -148,4 +150,24 @@ test('개발할 때만 주소로 친구 수를 바꾸고, 정한 친구는 아�
 
   useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: LEFT } }))
   expect(freshKidState().vars).toMatchObject({ [FRIEND_COUNT]: FRIENDS, [FRIEND_PICK]: LEFT })
+})
+
+test('정한 친구는 아이마다 따로 남고, 로그아웃이나 탈퇴로 세션을 비우면 모두 사라진다', () => {
+  const enter = (id: string) => {
+    useSession.setState({ profile: { id } })
+    useKid.setState(freshKidState())
+    return homeFriend(useKid.getState().vars).name
+  }
+  const pick = (slot: number) => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: slot } }))
+
+  expect(enter('a')).toBe('콩이')
+  pick(LEFT)
+  expect(enter('b')).toBe('콩이')
+  pick(RIGHT)
+  expect(enter('a')).toBe('퐁이')
+  expect(enter('b')).toBe('토토')
+
+  useSession.setState(useSession.getInitialState())
+  expect(enter('a')).toBe('콩이')
+  expect(enter('b')).toBe('콩이')
 })

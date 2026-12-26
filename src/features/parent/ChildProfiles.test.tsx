@@ -85,7 +85,8 @@ test('수정과 삭제 취소는 자녀를 선택하지 않고 기존 안전 단
 
 test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이를 해제한다', async () => {
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
-    pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, new Map([['book', {}]])]]) })
+    pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, new Map([['book', {}]])]]),
+    friendPicks: new Map([[child.id, 0], ['b', 2]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockResolvedValueOnce('failed').mockResolvedValueOnce('deleted')
   await click('수정')
@@ -99,7 +100,7 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
   expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map() })
+    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map(), friendPicks: new Map([['b', 2]]) })
 })
 
 async function confirmDelete() {
@@ -112,7 +113,8 @@ test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서
   const other = { ...child, id: 'b', nickname: '별' }
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
     pendingSafety: new Map([['a', child.filterLevel], ['b', other.filterLevel]]),
-    pendingBookDeletes: new Map([['a', new Map([['1', {}]])], ['b', new Map([['2', {}]])]]) })
+    pendingBookDeletes: new Map([['a', new Map([['1', {}]])], ['b', new Map([['2', {}]])]]),
+    friendPicks: new Map([['a', 0], ['b', 2]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockRejectedValueOnce(new ApiError(code))
   client.list.mockResolvedValueOnce([other])
@@ -122,7 +124,8 @@ test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서
   expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([other])
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
   expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingSafety: new Map([['b', other.filterLevel]]), pendingBookDeletes: new Map([['b', new Map([['2', {}]])]]) })
+    pendingSafety: new Map([['b', other.filterLevel]]), pendingBookDeletes: new Map([['b', new Map([['2', {}]])]]),
+    friendPicks: new Map([['b', 2]]) })
   expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
 })
 
