@@ -141,24 +141,24 @@ test.each([20, 100, 300, 500])('책을 %i밀리초마다 바꿔 눌러도 누른
 })
 
 test('고른 화면에서 뒤로를 연달아 눌러도 한 화면만 돌아가고, 화면이 다 바뀐 뒤에는 다시 눌린다', async () => {
-  const [none, hood, stories] = ['714:15973', '714:16246', '685:19350']
+  const [hood, stories] = ['714:16246', '685:19350']
   const app = await play(hood)
   await app.press('뒤로', 500)
-  expect(app.cur()).toBe(none)
-  await app.press('뒤로', 1000)
-  expect(app.cur()).toBe(none)
-  await app.press('뒤로', 350)
   expect(app.cur()).toBe(stories)
+  await app.press('뒤로', 1000)
+  expect(app.cur()).toBe(stories)
+  await app.press('뒤로', 350)
+  expect(app.cur()).toBe(HOME)
   app.end()
 })
 
 test.each([[0, 50], [120, 150]])('그림을 %i밀리초 기다렸다 넘어가도 뒤로를 %i밀리초마다 누르면 한 화면만 돌아간다', async (ms, gap) => {
-  const [none, hood] = ['714:15973', '714:16246']
+  const [hood, stories] = ['714:16246', '685:19350']
   const app = await play(hood)
   app.unload(ms)
   for (let i = 0; i < 3; i++) await app.press('뒤로', gap)
   await vi.advanceTimersByTimeAsync(300)
-  expect(app.cur()).toBe(none)
+  expect(app.cur()).toBe(stories)
   app.end()
 })
 
