@@ -66,6 +66,23 @@ test('마우스로 밀고 손을 뗄 때는 책이 열리지 않고 칸에 맞�
   expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.pigs)
 })
 
+test('더 밀 곳이 없는 쪽으로 밀 때만 브라우저가 뒤로·앞으로 가지 않게 막는다', () => {
+  const { shelf } = mount(12)
+  Object.defineProperties(shelf, { scrollWidth: { value: 2000 }, clientWidth: { value: 1158 } })
+  const touch = (type: string, clientX: number) => {
+    const e = Object.assign(new Event(type, { cancelable: true }), { touches: [{ clientX }] })
+    shelf.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  const blocked = (left: number, ...path: number[]) => { shelf.scrollLeft = left; touch('touchstart', 500); return path.map((x) => touch('touchmove', x)) }
+  expect(blocked(0, 600, 700)).toEqual([true, true])
+  expect(blocked(842, 400, 300)).toEqual([true, true])
+  expect(blocked(400, 600, 400)).toEqual([false, false])
+  // 손을 떼지 않고 방향을 바꾸면, 처음 댄 곳을 지나지 않아도 바로 밀린다
+  expect(blocked(0, 600, 550, 650)).toEqual([true, false, true])
+  expect(blocked(842, 400, 450, 350)).toEqual([true, false, true])
+})
+
 test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', () => {
   const { shelf, slid } = mount(12)
   const at = (type: string, pointerId: number, clientX: number) => Object.assign(new MouseEvent(type, { clientX, bubbles: true }), { pointerType: 'touch', pointerId, isPrimary: pointerId === 1 })
@@ -82,7 +99,7 @@ test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', (
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
 
   // 두 번째 손가락부터는 브라우저가 가져가지 못하게 막고, 한 손가락은 브라우저에 맡긴다
-  const blocked = (fingers: number) => !shelf.dispatchEvent(Object.assign(new Event('touchstart', { cancelable: true }), { touches: Array(fingers) }))
+  const blocked = (fingers: number) => !shelf.dispatchEvent(Object.assign(new Event('touchstart', { cancelable: true }), { touches: Array(fingers).fill({ clientX: 0 }) }))
   expect([blocked(1), blocked(2)]).toEqual([false, true])
 })
 

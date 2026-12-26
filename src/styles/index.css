@@ -1,2 +1,5 @@
 @import "tailwindcss";
 @import "./tokens.css";
+
+/* 화면을 옆으로 밀 때 브라우저가 뒤로·앞으로 가지 않게 한다. 세로 안내와 화면 양옆의 빈 곳까지 막으려고 문서 전체에 둔다 */
+html { overscroll-behavior-x: none; }
