@@ -68,6 +68,15 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
     }
     track.append(button)
   })
+
+  // 더 밀 곳이 없는 쪽으로 밀면 브라우저가 뒤로·앞으로 가 버린다. overscroll-behavior로는 막히지 않아 여기서 막는다
+  let touchX = 0
+  shelf.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX }, { passive: true })
+  shelf.addEventListener('touchmove', (e) => {
+    const way = touchX - e.touches[0].clientX
+    const stuck = way < 0 ? shelf.scrollLeft <= 0 : shelf.scrollLeft >= shelf.scrollWidth - shelf.clientWidth - 1
+    if (way && stuck && e.cancelable) e.preventDefault()
+  }, { passive: false })
   if (!canSwipe) return
 
   // ---- 손가락 안내: 들어오면 한 번, 가만히 있으면 한 번 더 ----
