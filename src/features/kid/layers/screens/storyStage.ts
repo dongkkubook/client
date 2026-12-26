@@ -1,7 +1,8 @@
-// 이야기의 사건과 질문(SCR-47, SCR-46): 배경과 주인공은 stage-engine이 그리고, 그 위의 버튼과 글은 층으로 얹는다.
+// 이야기의 사건, 질문, 말하기(SCR-47, 46, 05): 배경과 주인공은 stage-engine이 그리고, 그 위의 버튼과 글은 층으로 얹는다.
 // 첫 장면을 보는 동안 뒤에서 멈춘 채 준비해 두므로, 넘어갈 때 같은 그림에서 이어서 움직인다.
 import type { StageProps } from '../../../../components/paper/PaperStage'
 import { brokenBridge } from '../../../../stage-engine/scenes/brokenBridge'
+import { MIC } from '../../data/talk'
 import type { ScreenDef } from '../../data/types'
 import type { View } from '../view'
 import { STORY_STARTS } from './storyOpen'
@@ -18,7 +19,8 @@ export const isOver = (id: string) => OVER.test(id)
 const sceneOf = (id: string) => id.replace(OVER, '')
 
 const isStaged = ({ layers }: ScreenDef) => layers[0]?.k === BROKEN
-const isQuestion = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!')
+/** 다리가 이미 무너진 뒤의 화면: 질문과 말하기 */
+const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
 
 type Stage = { hero: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
 
@@ -38,7 +40,7 @@ export function createStoryStage(set: (stage: StageProps | null) => void) {
     const hero = heroOf(def)
     if (stage?.hero === hero) return stage.settled
     drop()
-    const over = isQuestion(def)
+    const over = isAfter(def)
     let settle = () => {}
     const settled = new Promise<void>((done) => { settle = done })
     const finish = (state: 'ready' | 'failed') => {

@@ -15,6 +15,7 @@ import { bookImages, makeBooks } from './screens/books'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
+import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
@@ -78,7 +79,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = drawn(screenId)
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -185,6 +186,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           })
         } else before.morph(def, duration, late)
         if (from === leaveAskOf(next)) before.returnTop()
+        makeMic(before)
         hangCurtain(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
@@ -207,6 +209,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       } else fresh.fill(def)
       if (next === SHELF) mountShelf(fresh, books, openBook)
       makeBooks(fresh)
+      makeMic(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
       const done = () => {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
+import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
 import type { ImageCache } from './images'
 import type { StageProps } from '../../../components/paper/PaperStage'
@@ -300,6 +301,15 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   player.show(QUESTION, EVENT, 0)
   await vi.advanceTimersByTimeAsync(0)
   expect(stage?.scene).toBe(scene)
+  // 말하기에 다녀와도 같은 무대를 이어 쓴다
+  const [turn, listening] = [turnOf(QUESTION), talkingOf(QUESTION)]
+  for (const [next, from] of [[turn, QUESTION], [listening, turn], [QUESTION, listening]]) {
+    player.show(next, from, 0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stage).toMatchObject({ scene, paused: false })
+    expect(shown()).not.toContain(HERO)
+    expect(root.querySelectorAll('.kid-mic')).toHaveLength(next === QUESTION ? 0 : 1)
+  }
   expect(shown()).toEqual(expect.arrayContaining(['pe625755402', 'p49cce6bde4', 'music-off-cut']))
   expect(shown()).not.toContain('p5e44f5b72f')
   player.show(leaveAskOf(QUESTION), QUESTION, 0)
@@ -321,7 +331,7 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   player.dispose()
 })
 
-test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가기 확인에서 말한다', async (chosen) => {
+test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가기 확인, 내 차례에서 말한다', async (chosen) => {
   friend = chosen
   const player = make()
   player.show(START, null, 0)
@@ -331,13 +341,13 @@ test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가�
   await vi.advanceTimersByTimeAsync(TALK_DELAY)
   const talks = () => shown().filter((k) => TALKS.some((talk) => k.startsWith(talk)))
   const said = [talks()]
-  for (const [next, from] of [[restOf(EVENT), EVENT], [leaveAskOf(EVENT), restOf(EVENT)], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT]]) {
+  for (const [next, from] of [[restOf(EVENT), EVENT], [leaveAskOf(EVENT), restOf(EVENT)], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT], [turnOf(QUESTION), QUESTION]]) {
     player.show(next, from, 0)
     await vi.advanceTimersByTimeAsync(0)
     said.push(talks())
   }
   const end = chosen.key ? `-${chosen.key}` : ''
-  expect(said).toEqual(['p9cd6d70569', 'rest-ask', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea'].map((k) => [k + end]))
+  expect(said).toEqual(['p9cd6d70569', 'rest-ask', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea', 'pb2410ada3e'].map((k) => [k + end]))
   player.dispose()
 })
 

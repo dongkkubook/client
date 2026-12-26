@@ -132,15 +132,19 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   // 새로 나타난 누를 곳은 보이기 시작한 때부터 rest 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
   // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
   // 방금 누른 버튼이 그대로 남았거나(뒤로), 방금 누른 자리를 다시 누르면 SAME_SPOT_MS 동안 받지 않는다.
-  // 고르기만 하는 것(책, 친구)은 되돌릴 수 있어 새 장면에서는 잠깐만, 같은 장면에 머물 때(stays)는 아예 막지 않는다
+  // 고르기만 하는 것(책, 친구)은 되돌릴 수 있어 새 장면에서는 잠깐만, 같은 장면에 머물 때(stays)는 아예 막지 않는다.
+  // 같은 장면이어도 누른 자리에 다른 버튼이 새로 나타났으면(말할래! → 큰 마이크, 뒤로 → 홈) 고르는 것이 아니다
   const freshen = (id: string, pushed?: number, rest = FRESH_MS, stays = false) => {
     const { hots } = store.get()
     const picks = (index: number) => {
       const actions = hotsOf(id)[index].on.flatMap((on) => on.a)
       return destinations(actions).every(host.joins) && !actions.some((a) => 'toast' in a || 'open' in a)
     }
-    const restOf = (index: number) => (!picks(index) ? SAME_SPOT_MS : stays ? 0 : SAME_SPOT_PICK_MS)
-    again = { since: now(), rests: new Map(pushed === undefined ? [] : hotSpots(id).map(({ index }) => [index, restOf(index)])) }
+    const restOf = (index: number, layer?: string) => {
+      if (!picks(index) || (stays && layer && host.appears(layer) !== null)) return SAME_SPOT_MS
+      return stays ? 0 : SAME_SPOT_PICK_MS
+    }
+    again = { since: now(), rests: new Map(pushed === undefined ? [] : hotSpots(id).map(({ index, layer }) => [index, restOf(index, layer)])) }
     pressableFrom = new Map(
       hotSpots(id).map(({ index, name, box, layer }) => {
         const same = hots.find((h) => h.name === name && h.box.join() === box.join())
