@@ -1,7 +1,7 @@
-// 이야기의 사건, 질문, 말하기(SCR-47, 46, 05): 배경과 주인공은 stage-engine이 그리고, 그 위의 버튼과 글은 층으로 얹는다.
+// 이야기의 사건, 질문, 말하기(SCR-47, 46, 05): 배경과 주인공은 stages/story가 그리고, 그 위의 버튼과 글은 층으로 얹는다.
 // 첫 장면을 보는 동안 뒤에서 멈춘 채 준비해 두므로, 넘어갈 때 같은 그림에서 이어서 움직인다.
-import type { StageProps } from '../../../../components/paper/PaperStage'
-import { brokenBridge } from '../../../../stage-engine/scenes/brokenBridge'
+import type { StageProps } from '../../../../stages/story/StoryStage'
+import { brokenBridge } from '../../../../stages/story/scenes/brokenBridge'
 import { MIC } from '../../data/talk'
 import type { ScreenDef } from '../../data/types'
 import type { View } from '../view'

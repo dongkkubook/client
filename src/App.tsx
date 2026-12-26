@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import PaperStage from './components/paper/PaperStage'
+import StoryStage from './stages/story/StoryStage'
 import { KidStage } from './features/kid'
 import { ParentGateLoginFlow } from './features/parent'
-import { sampleScene } from './stage-engine/scenes/sample'
+import { sampleScene } from './stages/story/scenes/sample'
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
 
@@ -50,7 +50,7 @@ export default function App() {
           path="/stage"
           element={
             <main className="flex min-h-dvh flex-col bg-[var(--border-scenery)] text-[var(--kids-ink-espresso)]">
-              <PaperStage scene={sampleScene} />
+              <StoryStage scene={sampleScene} />
             </main>
           }
         />

@@ -20,4 +20,4 @@
 
 ## 좌표와 순서
 
-장면 좌표와 그리는 순서는 `src/stage-engine/scenes/sample.ts`에 있습니다.
+장면 좌표와 그리는 순서는 `src/stages/story/scenes/sample.ts`에 있습니다.

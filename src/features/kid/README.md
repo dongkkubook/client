@@ -40,13 +40,13 @@
 
 저장 기능이 없어 지금은 누구에게나 예시 친구 3명이 보임(`data/friendPicks.ts`의 `FRIENDS`). 개발 중에는 주소 뒤에 `?friends=1`처럼 붙여 1~3명을 볼 수 있음.
 
-## 이야기 장면(`stage-engine`)
+## 이야기 장면(`stages/story`)
 
-이야기의 사건(SCR-47)과 질문(SCR-46)은 배경·그림자·주인공만 `stage-engine`이 그리고, 버튼과 글은 지금처럼 층으로 얹음. 앞뒤 장면이 같은 그림에서 끊기지 않게 이어져야 해서 라우터로 옮기지 않고 `KidStage` 안의 층 뒤에 무대를 깖.
+이야기의 사건(SCR-47)과 질문(SCR-46)은 배경·그림자·주인공만 `stages/story`가 그리고, 버튼과 글은 지금처럼 층으로 얹음. 앞뒤 장면이 같은 그림에서 끊기지 않게 이어져야 해서 라우터로 옮기지 않고 `KidStage` 안의 층 뒤에 무대를 깖.
 
 | 하는 일 | 파일 |
 | --- | --- |
-| 장면의 그림과 움직임 | `src/stage-engine/scenes/brokenBridge.ts` |
+| 장면의 그림과 움직임 | `src/stages/story/scenes/brokenBridge.ts` |
 | 무대를 언제 준비하고, 멈추고, 치울지 | `layers/screens/storyStage.ts` |
 | 무대가 그리는 층을 빼고 나머지를 그림 | `layers/player.ts`의 `drawn` |
 

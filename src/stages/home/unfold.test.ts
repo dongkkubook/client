@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { COVER, END, FOLDS, FRONT, GROWS, HUD_AT, foldAt, growAt, io, seg, spring, unfoldAt } from './unfold'
+import { io, seg, spring } from '../math'
+import { COVER, END, FOLDS, FRONT, GROWS, HUD_AT, foldAt, growAt, unfoldAt } from './unfold'
 
 test('펼치기 전에는 책이 덮여 있고 집과 가구가 보이지 않는다', () => {
   const u = unfoldAt(0)

@@ -1,5 +1,5 @@
 // 이야기 첫 장면의 종이 마을. 바닥(하늘·언덕·땅)은 가만히 있고, 소품은 아래쪽을 축으로 뒤에서 앞으로 차례로 일어선다.
-import { seg } from '../../home/unfold'
+import { seg } from '../../../../stages/math'
 import { fold } from './storyMath'
 
 type Piece = { key: string; x: number; y: number; w: number; h: number; hinge: number; shade: boolean; wave: number }

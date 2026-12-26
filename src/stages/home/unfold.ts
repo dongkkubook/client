@@ -1,17 +1,9 @@
 // 입체 홈이 펼쳐지는 순서와 시간. three.js를 모르는 순수한 셈이라 시험으로 지킨다.
 // 순서와 시간은 디자인에서 확정한 값이다. 바꾸면 unfold.test.ts가 알려 준다.
+import { io, mix, seg, spring } from '../math'
 
 /** 펼치기 시작해서 다 펼쳐질 때까지(초) */
 export const END = 5
-
-export const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
-/** t 가 a~b 사이에서 0 → 1 */
-export const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a))
-/** 천천히 시작해 천천히 끝난다 */
-export const io = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
-/** 용수철: 조금 넘어갔다가 돌아온다 */
-export const spring = (t: number, d = 5, w = 9.6) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-d * t) * (Math.cos(w * t) + (d / w) * Math.sin(w * t)) * (1 - t ** 4))
-export const mix = (a: number, b: number, t: number) => (1 - t) * a + t * b
 
 /** 카메라 자리: 내려다보는 각도, 거리, 보는 곳(ty, tz), 화면에서 그곳이 놓이는 높이 */
 export type Shot = { pitch: number; dist: number; ty: number; tz: number; cy: number }

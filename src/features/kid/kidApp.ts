@@ -49,7 +49,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     books: books.length,
     friend,
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
-    load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
+    load: async () => (await import('../../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
     arrive: (hurried) => guide.arrive(HOME, hurried),
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
