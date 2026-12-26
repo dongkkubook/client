@@ -23,11 +23,15 @@ const hotOf = (target: EventTarget | null) => {
   return button ? Number(button.dataset.hot) : null
 }
 
+const layerOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-layer]')?.dataset.layer : undefined)
+
 export type InputHost = {
   /** 누를 곳이 아닌 화면을 눌렀다 */
   clickStage(): void
   /** 무대 좌표로 본 가리키는 자리 */
   look(x: number, y: number): void
+  /** 두 버튼을 함께 눌렀을 때 layer를 other보다 먼저 듣는지 */
+  wins(layer?: string, other?: string): boolean
 }
 
 /** 누르기를 길잡이에 전한다 */
@@ -57,11 +61,13 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     const finger = fingers.get(e.pointerId)
     fingers.delete(e.pointerId)
     if (!finger?.shared || finger.spent || slipped(finger, e) || !(finger.target instanceof Element) || !stage.contains(finger.target)) return
-    if (performance.now() - finger.since > HOLD_MS) return
+    const held = ({ since }: Finger) => performance.now() - since > HOLD_MS
+    if (held(finger)) return
+    const { target, x, y, blocked: rests } = [...fingers.values()].find((other) => !other.spent && !held(other) && host.wins(layerOf(other.target), layerOf(finger.target))) ?? finger
     // 두 손가락으로 한 버튼을 함께 눌러도 한 번만 누른 것으로 본다
-    for (const other of fingers.values()) if (other.target === finger.target) other.spent = true
-    blocked = finger.blocked
-    finger.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: finger.x, clientY: finger.y }))
+    for (const other of fingers.values()) if (other.target === target) other.spent = true
+    blocked = rests
+    target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
     filledAt = performance.now()
   }
   const onUp = (e: PointerEvent) => {

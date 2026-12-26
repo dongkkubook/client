@@ -2,6 +2,7 @@
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { EMPTY_SHELF, type Book } from './data/books'
 import { homeFriend } from './data/friendPicks'
+import { staysFirst } from './data/leaveAsk'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -93,7 +94,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look })
+  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: staysFirst })
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
     clearTimeout(refitTimer)

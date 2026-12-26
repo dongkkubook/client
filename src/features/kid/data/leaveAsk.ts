@@ -18,6 +18,9 @@ const ON_TOP: Layer[] = [
   { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'xleave-ask', x: 219, y: 572, w: 756, h: 241, txt: '더 볼까요, / 그만 볼까요?' },
 ]
 
+/** 두 버튼을 함께 누르면 이야기에 남는다. 나갔다 오면 처음부터 다시 봐야 한다 */
+export const staysFirst = (layer?: string, other?: string) => layer === STAY.id && other === LEAVE.id
+
 const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
 const button = ({ id, n, b }: Layer, to: string): Hot => ({ id, n, box: b, layer: id, on: [{ t: { type: 'ON_CLICK' }, a: go(to) }] })
 
