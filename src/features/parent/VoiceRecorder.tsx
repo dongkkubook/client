@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/request'
 import { useEffectEvent, useEffect, useRef, useState } from 'react'
 import { PaperModal } from '../../components/paper'
 import { createId } from './createId'
@@ -123,9 +124,13 @@ export function VoiceRecorder({ client, onCancel, onSaved }: Props) {
     try {
       const saved = await client.submit(sample, controller.signal)
       if (!controller.signal.aborted) onSaved(saved)
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted) {
-        setError('보내지 못했어요. 녹음한 목소리를 다시 보내 주세요.')
+        if (error instanceof ApiError && error.code === 'UNSUPPORTED_FILE') {
+          setError('이 기기의 녹음 형식은 아직 등록할 수 없어요.')
+        } else if (error instanceof ApiError && error.code === 'CONSENT_REQUIRED') {
+          setError('목소리 등록을 취소한 뒤 동의 여부를 다시 확인해 주세요.')
+        } else setError('보내지 못했어요. 녹음한 목소리를 다시 보내 주세요.')
         setPhase('preview')
       }
     } finally {
