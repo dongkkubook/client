@@ -304,6 +304,8 @@ test('삭제 응답과 재조회가 끊기면 다시 확인만 하고 마지막 
   overview.books.mockResolvedValueOnce([whale]).mockRejectedValueOnce(Error()).mockResolvedValue([])
   overview.deleteBook.mockRejectedValueOnce(Error())
   await click('책장')
+  const shelf = () => node.querySelector('img[src^="/assets/kid/home/shelf"]')?.getAttribute('src')
+  expect(shelf()).toBe('/assets/kid/home/shelf-3.webp')
   await click('삭제')
   const confirm = node.querySelectorAll<HTMLButtonElement>('[role=dialog] button')[1]
   await act(async () => { confirm.click(); confirm.click() })
@@ -312,6 +314,119 @@ test('삭제 응답과 재조회가 끊기면 다시 확인만 하고 마지막 
   expect(overview.deleteBook).toHaveBeenCalledOnce()
   expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
   expect(node.textContent).toContain('아직 완성한 동화가 없어요')
+  expect(shelf()).toBe('/assets/kid/home/shelf-0.webp')
+})
+
+test.each(['다시 확인', '아이 모드로'])('9초 뒤에도 책이 남아 있으면 미확정 상태를 유지하고 늦은 삭제를 반영한다 (%s)', async destination => {
+  vi.useFakeTimers()
+  try {
+    const { overview, removed } = await setup()
+    overview.books.mockResolvedValue([whale, pig])
+    overview.deleteBook.mockImplementationOnce(() => new Promise(() => {}))
+    await click('책장')
+    await click('삭제')
+    await click('동화책 삭제')
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(overview.deleteBook.mock.calls[0][2].aborted).toBe(true)
+    expect(overview.books).toHaveBeenCalledTimes(2)
+    expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
+    expect(node.textContent).not.toContain('동화책을 삭제하지 못했어요')
+    await click('다시 확인')
+    expect(overview.books).toHaveBeenCalledTimes(3)
+    expect(useSession.getState().pendingBookDeletes.get(a.id)?.bookId).toBe(whale.id)
+    const [first, second] = node.querySelectorAll('article')
+    expect(first.querySelector('button')?.disabled).toBe(true)
+    expect(second.querySelector('button')?.disabled).toBe(false)
+    expect(removed).not.toHaveBeenCalled()
+
+    overview.books.mockResolvedValue([pig])
+    await click(destination)
+    expect(removed).toHaveBeenCalledExactlyOnceWith(a.id, whale.id)
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(removed).toHaveBeenCalledOnce()
+    expect(overview.deleteBook).toHaveBeenCalledOnce()
+    expect(useSession.getState().pendingBookDeletes.size).toBe(0)
+    expect(node.textContent).not.toContain('파란 고래')
+    expect(node.textContent).toContain('아기 돼지')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+async function loseDeleteResponse() {
+  const host = await setup()
+  host.overview.books.mockResolvedValueOnce([whale, pig]).mockRejectedValue(Error())
+  host.overview.deleteBook.mockRejectedValueOnce(Error())
+  await click('책장')
+  await click('삭제')
+  await click('동화책 삭제')
+  expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
+  return host
+}
+
+test.each(['책장', '안전 설정', '아이 모드로'])('삭제 미확정 뒤 %s에서 목록만 확인해 한 번만 알린다', async destination => {
+  const { overview, removed } = await loseDeleteResponse()
+  if (destination !== '책장') await click('안전 설정')
+  expect(removed).not.toHaveBeenCalled()
+  overview.books.mockResolvedValue([pig])
+  if (destination === '아이 모드로') await click('아이 모드로')
+  else await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  await click('책장')
+  expect(removed).toHaveBeenCalledOnce()
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(node.textContent).toContain('아기 돼지')
+  expect(node.textContent).not.toContain('파란 고래')
+})
+
+test('책장을 떠날 때 미확정 삭제를 확인하고 다른 아이의 책은 유지한다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  overview.books.mockImplementation(async id => id === 'a' ? [pig] : [whale])
+  await click('아이 전환, 별 5세')
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  await click('달 프로필 열기')
+  expect(node.textContent).toContain('파란 고래')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+})
+
+test('재진입 시 책이 남아 있어도 미확정 기록을 유지하고 재연결 시 목록만 조회한다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  await click('안전 설정')
+  overview.books.mockResolvedValue([whale, pig])
+  await click('책장')
+  expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
+  expect(node.textContent).toContain('파란 고래')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(removed).not.toHaveBeenCalled()
+  expect(useSession.getState().pendingBookDeletes.get(a.id)?.bookId).toBe(whale.id)
+  overview.books.mockResolvedValue([pig])
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(removed).toHaveBeenCalledExactlyOnceWith(a.id, whale.id)
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(useSession.getState().pendingBookDeletes.size).toBe(0)
+})
+
+test('수동 재확인과 아이 모드 복귀가 겹쳐도 먼저 확인한 결과만 알린다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  let finish!: (books: typeof pig[]) => void
+  overview.books.mockImplementationOnce(() => new Promise(resolve => { finish = resolve })).mockResolvedValue([pig])
+  await click('다시 확인')
+  await click('아이 모드로')
+  await act(async () => finish([pig]))
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+})
+
+test('아이 모드 복귀 후 이전 세션에서 늦게 확인된 삭제는 반영하지 않는다', async () => {
+  const { overview, removed, exit } = await loseDeleteResponse()
+  let finish!: (books: typeof pig[]) => void
+  overview.books.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  await click('아이 모드로')
+  expect(exit).toHaveBeenCalledOnce()
+  act(() => useSession.setState(useSession.getInitialState()))
+  await act(async () => finish([pig]))
+  expect(removed).not.toHaveBeenCalled()
 })
 
 test('자녀 전환 후 이전 아이의 책장 응답은 무시한다', async () => {

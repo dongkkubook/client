@@ -2,6 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const send = vi.fn<typeof fetch>()
+const childId = '00000000-0000-4000-8000-000000000001'
+const story = {
+  id: '00000000-0000-4000-8000-000000000002', status: 'completed', title: '파란 고래',
+  completed_at: '2026-12-20T16:30:00Z', updated_at: '2026-12-22T01:00:00Z',
+  cover: { background: { url: 'https://cdn.test/bg', prefab_key: null }, cutout_url: 'https://cdn.test/whale' },
+}
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   vi.stubEnv('VITE_TEST_TOKEN', 'synthetic')
@@ -14,6 +20,61 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetModules()
   send.mockReset()
+})
+
+it('선택한 아이의 완성된 책만 요청하고 원본 순서와 표지, 날짜 종류를 유지한다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const second = { ...story, id: '00000000-0000-4000-8000-000000000003', title: null, completed_at: null,
+    cover: { background: { url: 'https://example.com/placeholder' }, cutout_url: 'http://insecure.test/a' } }
+  send.mockResolvedValueOnce(Response.json({ stories: [story, second] }))
+  const books = await booksClient.books(childId, new AbortController().signal)
+  const [url, init] = send.mock.calls[0]
+  expect(String(url)).toBe(`http://localhost:8000/v1/children/${childId}/stories?status=completed`)
+  expect(init?.method ?? 'GET').toBe('GET')
+  expect(books).toMatchObject([
+    { id: story.id, title: story.title, date: expect.stringMatching(/^완성일 .*21/),
+      cover: 'https://cdn.test/bg', cutout: 'https://cdn.test/whale', voiceId: null },
+    { id: second.id, title: '제목 없는 동화', date: expect.stringMatching(/^수정일 .*22/), cover: null, cutout: null },
+  ])
+  send.mockResolvedValueOnce(Response.json({ stories: [] }))
+  expect(await booksClient.books(childId, new AbortController().signal)).toEqual([])
+})
+
+it.each([{}, { stories: [null] }, { stories: [story, story] }, { stories: [{ ...story, id: '../other' }] },
+  { stories: [{ ...story, status: 'in_progress' }] }, { stories: [{ ...story, completed_at: 'bad' }] },
+])('불완전한 목록은 책 삭제의 근거로 쓰지 않는다 %#', async data => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  send.mockResolvedValueOnce(Response.json(data))
+  await expect(booksClient.books(childId, new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it('선택한 책 하나만 삭제하고 204 성공, 명확한 거절, 미확정 응답을 구분한다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const signal = new AbortController().signal
+  const remove = () => booksClient.deleteBook(childId, story.id, signal)
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ code: 'LOGIN_REQUIRED' }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({}))
+    .mockRejectedValueOnce(new TypeError())
+  await expect(remove()).resolves.toBe('deleted')
+  const [url, init] = send.mock.calls[0]
+  expect(String(url)).toBe(`http://localhost:8000/v1/stories/${story.id}`)
+  expect(init?.method).toBe('DELETE')
+  expect(init?.body).toBeUndefined()
+  await expect(remove()).resolves.toBe('failed')
+  await expect(remove()).rejects.toMatchObject({ status: 500 })
+  await expect(remove()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  await expect(remove()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+})
+
+it('자녀 또는 책 식별자가 잘못되면 요청하지 않는다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const signal = new AbortController().signal
+  await expect(booksClient.books('../', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(booksClient.deleteBook(childId, '../', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(booksClient.deleteBook('', story.id, signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('자녀 목록을 화면 형식으로 바꾸고 빈 목록도 구분한다', async () => {
