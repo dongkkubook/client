@@ -226,6 +226,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       canvas.removeEventListener('webglcontextrestored', draw)
       disposeScene()
       renderer.dispose()
+      // 연결이 쌓이면 브라우저가 가장 오래된 홈의 연결을 끊는다. 화면에 남은 캔버스는 개발 모드(StrictMode)에서 곧바로 다시 쓴다
+      if (!canvas.isConnected) renderer.forceContextLoss()
     },
   }
 }
