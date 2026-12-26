@@ -48,6 +48,23 @@ test('주인공 고르기의 이젤은 고르지 않은 인형과 크기가 비�
   }
 })
 
+test('음악은 그림도 누르는 자리도 어느 화면에서나 같은 곳에 있고, 홈의 부모 모드와 겹치지 않는다', () => {
+  const middle = ([x, y, w, h]: number[]) => [x + w / 2, y + h / 2]
+  const placed = Object.entries(kidData.screens).flatMap(([id, { layers }]) => {
+    const layer = layers.find((L) => L.n === '음악')
+    const hot = kidData.flow.screens[id]?.hots.find((h) => h.n === '음악')
+    return layer && hot ? [{ id, layer: middle([layer.x, layer.y, layer.w, layer.h]), hot: middle(hot.box!) }] : []
+  })
+  expect(placed.map(({ id }) => id)).toContain('685:17038')
+  for (const { id, layer, hot } of placed) {
+    expect(Math.hypot(hot[0] - 1098, hot[1] - 86), id).toBeLessThan(10)
+    expect(Math.hypot(layer[0] - hot[0], layer[1] - hot[1]), id).toBeLessThan(10)
+  }
+  const lock = kidData.flow.screens['685:17038'].hots.find((h) => h.n === '부모 모드')!
+  const { x, y, w, h } = kidData.screens['685:17038'].layers.find((L) => L.n === '부모 모드')!
+  expect([lock.box, [x, y, w, h]]).toEqual([[910, 26, 120, 120], [910, 26, 120, 120]])
+})
+
 test('보호자 확인 자물쇠는 로딩 중에는 없고, 로딩이 끝난 시작 화면부터 있다', () => {
   const locks = (id: string) => kidData.screens[id].layers.filter((L) => L.n === '부모 모드' || L.n === '이름표').map((L) => L.n)
   expect(locks('685:17003')).toEqual([])
