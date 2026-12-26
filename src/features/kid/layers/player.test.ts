@@ -28,6 +28,7 @@ let friend: HomeFriend
 let stage: StageProps | null
 const arrived = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
+const releaseHome = vi.fn()
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
 const arrive = async (keys: string[]) => {
@@ -43,7 +44,7 @@ const make = () => {
     ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
-  const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
+  const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStage((next) => { stage = next })
   return createPlayer(root, { screens, images, home, friend: () => friend, story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
@@ -60,6 +61,7 @@ beforeEach(() => {
   friend = HOME_FRIENDS[1]
   stage = null
   prepareHome.mockClear()
+  releaseHome.mockClear()
 })
 afterEach(() => {
   document.body.replaceChildren()
@@ -425,4 +427,103 @@ test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르�
     expect(asked(friends)).toBe(!left)
     player.dispose()
   }
+})
+
+test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우고, 고르는 화면·나가기 확인·멈춤 커튼에서는 홈을 유지하거나 다시 짓는다', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const order: string[] = []
+  releaseHome.mockImplementation(() => { order.push('releaseHome') })
+  const ready = (keys: string[]) => keys.every((key) => came.has(key))
+  const images = {
+    take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
+    ready,
+    ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
+    keep: vi.fn(), clear: vi.fn(),
+  } as unknown as ImageCache
+  const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
+  const story = createStoryStage((next) => {
+    if (next && !stage) order.push('prepareStory')
+    stage = next
+  })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  const flush = async () => {
+    await vi.advanceTimersByTimeAsync(0)
+    await arrive(waiting.flatMap(({ keys }) => keys))
+  }
+
+  // 고르는 화면에서는 홈을 유지한다
+  const [storyPick, heroPick] = ['685:19325', '726:15233']
+  player.show(storyPick, HOME, 0)
+  player.settled(storyPick, [HOME, heroPick])
+  await flush()
+  expect(releaseHome).not.toHaveBeenCalled()
+  expect(prepareHome).toHaveBeenCalledTimes(1)
+
+  player.show(heroPick, storyPick, 0)
+  player.settled(heroPick, [START])
+  await flush()
+  expect(releaseHome).not.toHaveBeenCalled()
+  expect(prepareHome).toHaveBeenCalledTimes(2)
+
+  // 책이 펼쳐지는 동안에는 홈을 치우지도, 무대를 준비하지도, 홈을 준비하지도 않는다
+  prepareHome.mockClear()
+  player.show(START, heroPick, 0)
+  expect(player.opening()).toBe(true)
+  player.settled(START, [EVENT, leaveAskOf(START)])
+  await flush()
+  expect(releaseHome).not.toHaveBeenCalled()
+  expect(stage).toBeNull()
+  expect(prepareHome).not.toHaveBeenCalled()
+
+  // 책이 다 펼쳐지면 무대 준비보다 먼저 홈을 한 번 치우고, 홈을 다시 짓지 않는다
+  while (player.opening()) await vi.advanceTimersByTimeAsync(100)
+  player.settled(START, [EVENT, leaveAskOf(START)])
+  await flush()
+  expect(releaseHome).toHaveBeenCalledTimes(1)
+  expect(order).toEqual(['releaseHome', 'prepareStory'])
+  expect(prepareHome).not.toHaveBeenCalled()
+
+  // 다음 이야기 장면에서도 홈을 준비하지 않는다
+  stage!.onReady!()
+  player.show(EVENT, START, 0)
+  player.settled(EVENT, [QUESTION, leaveAskOf(EVENT)])
+  await flush()
+  expect(prepareHome).not.toHaveBeenCalled()
+
+  // 나가기 확인에서는 홈을 뒤에서 준비하고, 이야기로 돌아가면 다시 치운다
+  const releasesBeforeLeave = releaseHome.mock.calls.length
+  player.show(leaveAskOf(EVENT), EVENT, 0)
+  player.settled(leaveAskOf(EVENT), [EVENT, HOME])
+  await flush()
+  expect(releaseHome).toHaveBeenCalledTimes(releasesBeforeLeave)
+  expect(prepareHome).toHaveBeenCalledTimes(1)
+
+  player.show(EVENT, leaveAskOf(EVENT), 0)
+  player.settled(EVENT, [QUESTION])
+  await flush()
+  expect(releaseHome).toHaveBeenCalledTimes(releasesBeforeLeave + 1)
+  expect(prepareHome).toHaveBeenCalledTimes(1)
+
+  // 멈춤 커튼에서도 홈을 준비하고, 이야기로 돌아가면 다시 치운다
+  player.show(restOf(EVENT), EVENT, 0)
+  player.settled(restOf(EVENT), [EVENT])
+  await flush()
+  expect(prepareHome).toHaveBeenCalledTimes(2)
+
+  player.show(EVENT, restOf(EVENT), 0)
+  player.settled(EVENT, [QUESTION])
+  await flush()
+  expect(releaseHome).toHaveBeenCalledTimes(releasesBeforeLeave + 2)
+  expect(prepareHome).toHaveBeenCalledTimes(2)
+
+  // 나가기 확인 그림이 오기 전에 이야기로 돌아가면 늦게 도착한 뒤에도 홈을 준비하지 않는다
+  came.delete('xleave-ask')
+  player.show(leaveAskOf(EVENT), EVENT, 0)
+  player.settled(leaveAskOf(EVENT), [EVENT, HOME])
+  await vi.advanceTimersByTimeAsync(0)
+  player.show(EVENT, leaveAskOf(EVENT), 0)
+  await arrive(['xleave-ask'])
+  expect(prepareHome).toHaveBeenCalledTimes(2)
+
+  player.dispose()
 })

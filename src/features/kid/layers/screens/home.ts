@@ -82,6 +82,10 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
   // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
   let flat = false
   let loading: Promise<void> | null = null
+  /** 진행 중인 입체 홈 준비를 취소한다 */
+  let cancelBuild: (() => void) | null = null
+  /** release·dispose마다 올려 늦게 도착한 이전 준비를 가려낸다 */
+  let gen = 0
   /** 지금 무대가 들어가 있는 화면 */
   let shown: View | null = null
   let disposed = false
@@ -107,26 +111,32 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     }
   }
 
-  /** 입체 홈을 만들고 준비한다. 제한 시간을 넘기면 실패하고, 늦게 온 것은 쓰지 않고 치운다 */
-  const build = () =>
+  /** 입체 홈을 만들고 준비한다. 제한 시간을 넘기거나 취소되면 실패하고, 늦게 온 것은 쓰지 않고 치운다 */
+  const build = (mine: number) =>
     new Promise<HomeStage>((ok, fail) => {
       let made: HomeStage | null = null
       let over = false
       const giveUp = (e: unknown) => {
         if (over) return
         over = true
+        if (cancelBuild === cancel) cancelBuild = null
         clearTimeout(timer)
         made?.dispose()
+        made = null
         fail(e)
       }
+      const cancel = () => giveUp(new Error('홈 준비가 취소됨'))
+      cancelBuild = cancel
       const timer = setTimeout(() => giveUp(new Error('홈 준비가 제한 시간을 넘김')), PREPARE_TIMEOUT)
       load()
         .then(async (next) => {
-          if (over) return next.dispose()
+          if (over || disposed || gen !== mine) return next.dispose()
           made = next
           await next.init()
           if (over) return
+          if (disposed || gen !== mine) return giveUp(new Error('홈 준비가 취소됨'))
           over = true
+          if (cancelBuild === cancel) cancelBuild = null
           clearTimeout(timer)
           ok(next)
         })
@@ -134,6 +144,7 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     })
 
   const mountFlat = (view: View) => {
+    view.onDestroy.push(() => { if (shown === view) shown = null })
     view.fill(dressed())
     for (const o of view.items) {
       const target = targetOf(o.L.n)
@@ -243,20 +254,42 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     ids: [...HOME_OPENING, HOME, HOME_INVITE],
     /** 펼쳐지는 동안은 Figma 타이머 대신 three.js 움직임이 끝나기를 기다린다 */
     busy: (id: string) => HOME_OPENING.includes(id),
-    images: () => [ASK, ...(stage ? hudLayers : dressed().layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
+    // 입체 홈을 다시 짓는 동안(stage가 null, flat은 false) 그림 홈 조각을 미리 받지 않는다
+    images: () => [ASK, ...(flat ? dressed().layers : hudLayers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
     ready: () => flat || !!stage?.hasFriend(friend().key),
     /** everyone이면 정한 친구만이 아니라 고를 수 있는 친구의 그림을 모두 받아 둔다 */
-    prepare: (everyone = false) =>
-      (loading ??= build()
-        .then((made) => {
-          if (disposed) return made.dispose()
-          stage = made
-          HOME_LOCKED.forEach(made.lock)
-        })
-        .catch((e) => {
-          flat = true
-          console.warn('입체 홈 대신 그림으로 보여 줌', e)
-        })).then(() => stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key))),
+    prepare(everyone = false) {
+      if (!loading) {
+        const mine = gen
+        loading = build(mine)
+          .then((made) => {
+            if (disposed || gen !== mine) return made.dispose()
+            stage = made
+            HOME_LOCKED.forEach(made.lock)
+          })
+          .catch((e) => {
+            if (disposed || gen !== mine) return
+            flat = true
+            console.warn('입체 홈 대신 그림으로 보여 줌', e)
+          })
+      }
+      const mine = gen
+      return loading.then(() => {
+        if (disposed || gen !== mine) return
+        return stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key))
+      })
+    },
+    /** 동화를 보는 동안 입체 홈 캔버스를 치운다. 홈이 화면에 떠 있을 때는 건드리지 않는다 */
+    release() {
+      if (shown) return
+      gen++
+      cancelBuild?.()
+      cancelBuild = null
+      loading = null
+      flat = false
+      stage?.dispose()
+      stage = null
+    },
     mount(view: View, id: string) {
       shown = view
       const opening = HOME_OPENING.includes(id)
@@ -294,6 +327,10 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     },
     dispose() {
       disposed = true
+      gen++
+      cancelBuild?.()
+      cancelBuild = null
+      loading = null
       stage?.dispose()
       stage = null
     },
