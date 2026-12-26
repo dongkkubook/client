@@ -1,4 +1,4 @@
-import { profileClient } from './profileClient'
+import { profileClient, safetyClient } from './profileClient'
 import { useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
 import { setPendingSafety, useSession } from '../../stores/session'
@@ -6,7 +6,7 @@ import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildPro
 import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
 import { BookShelf, type ReaderProps } from './BookShelf'
-import type { OverviewClient } from './ParentPanels'
+import type { BooksClient, OverviewClient } from './ParentPanels'
 import { ParentSettings } from './ParentSettings'
 import { SafetySettings } from './SafetySettings'
 import type { SettingsClient } from './settings'
@@ -23,7 +23,7 @@ type SettingsExitProps =
 type Props = SettingsExitProps & {
   profiles: readonly ChildProfile[]
   client?: ProfileClient
-  overview: OverviewClient
+  overview: BooksClient | OverviewClient
   BookReader: ComponentType<ReaderProps>
   onBookDeleted: (childId: string, bookId: string) => void
   provider: string
@@ -129,7 +129,8 @@ export function ParentMain({ profiles, client = profileClient, overview, BookRea
           </nav>
           {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
-            tab === 'W-23' ? <SafetySettings key={active.id} child={active} overview={overview} client={client}
+            tab === 'W-23' ? <SafetySettings key={active.id} child={active} client={client}
+              overview={'saveLevel' in overview ? overview : safetyClient}
               unconfirmed={unconfirmed} onBusy={setSavingSafety}
               onConfirmed={filterLevel => {
                 setPendingSafety(active.id, null)

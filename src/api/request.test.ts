@@ -151,3 +151,51 @@ it('잘못된 삭제 경로와 다른 아이의 저장 응답을 거부한다', 
   send.mockResolvedValueOnce(Response.json({ ...fields, id: crypto.randomUUID(), filter_level: 'active_protection' }))
   await expect(profileClient.update(crypto.randomUUID(), fields, signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
 })
+
+it('W-23은 선택한 자녀의 안전 단계만 저장하고 그 자녀의 누계 두 값만 읽는다', async () => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  const id = crypto.randomUUID()
+  const path = 'http://localhost:8000/v1/children/' + id
+  for (const level of ['active_protection', 'balanced_protection', 'respect_imagination'] as const) {
+    send.mockResolvedValueOnce(Response.json({ id, nickname: '별', age: 5, filter_level: level }))
+    await safetyClient.saveLevel(id, level, signal)
+    const [url, options] = send.mock.lastCall!
+    expect(String(url)).toBe(path)
+    expect(options?.method).toBe('PATCH')
+    expect(JSON.parse(String(options?.body))).toEqual({ filter_level: level })
+  }
+  send.mockResolvedValueOnce(Response.json({ softened: 3, blocked: 1, extra: '무시' }))
+  await expect(safetyClient.summary(id, signal)).resolves.toEqual({ softened: 3, blocked: 1 })
+  expect(String(send.mock.lastCall![0])).toBe(path + '/safety-summary')
+  expect(send.mock.lastCall![1]?.method ?? 'GET').toBe('GET')
+  send.mockResolvedValueOnce(Response.json({ softened: 0, blocked: 0 }))
+  await expect(safetyClient.summary(id, signal)).resolves.toEqual({ softened: 0, blocked: 0 })
+})
+
+it.each([null, {}, { softened: 1 }, { softened: -1, blocked: 0 }, { softened: 0, blocked: 0.5 },
+  { softened: '3', blocked: 0 }])('W-23 잘못된 누계 %j를 0건으로 처리하지 않는다', async data => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  send.mockResolvedValueOnce(Response.json(data))
+  await expect(safetyClient.summary(crypto.randomUUID(), new AbortController().signal))
+    .rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it('W-23은 경로와 저장 응답을 검증하고 명확한 거절과 응답 유실을 구별한다', async () => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  const id = crypto.randomUUID()
+  const save = () => safetyClient.saveLevel(id, 'active_protection', signal)
+  await expect(safetyClient.summary('../account', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(safetyClient.saveLevel('bad', 'active_protection', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(send).not.toHaveBeenCalled()
+  const child = { id, nickname: '별', age: 5, filter_level: 'active_protection' }
+  for (const invalid of [{ ...child, id: crypto.randomUUID() }, { ...child, filter_level: 'balanced_protection' }]) {
+    send.mockResolvedValueOnce(Response.json(invalid))
+    await expect(save()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  }
+  send.mockResolvedValueOnce(Response.json({ code: 'INVALID_REQUEST' }, { status: 400 }))
+  await expect(save()).resolves.toBe('failed')
+  send.mockRejectedValueOnce(new TypeError('offline'))
+  await expect(save()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+})

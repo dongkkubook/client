@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PaperModal } from '../../components/paper'
 import type { ChildProfile } from './ChildProfiles'
-import type { OverviewClient } from './ParentPanels'
+import type { BooksClient } from './ParentPanels'
 import { profileRequest } from './profileRequest'
 
 export interface ShelfBook {
@@ -21,7 +21,7 @@ export interface ReaderProps {
 
 interface Props {
   child: ChildProfile
-  client: OverviewClient
+  client: BooksClient
   isRemoved: (id: string) => boolean
   onRead: (book: ShelfBook) => void
   onRemoved: (id: string) => void
