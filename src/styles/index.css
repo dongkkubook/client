@@ -10,3 +10,9 @@ html { overscroll-behavior-x: none; }
 .parent-popup:has([data-orientation="landscape"]):has([data-stage-backdrop="var(--parent-dim-gate)"]) { background: var(--parent-dim-gate); }
 .parent-popup:has([data-orientation="landscape"]):has([data-stage-backdrop="var(--parent-dim-login)"]) { background: var(--parent-dim-login); }
 .parent-popup:has([data-orientation="landscape"]) [data-stage-backdrop] { background: transparent; }
+
+/* 열 때 어두운 막은 서서히 깔리고 카드는 살짝 커지며 나타난다. 막까지 줄이면 가장자리가 비므로 안쪽만 키운다 */
+.parent-popup { animation: parent-popup-in 120ms ease-out; }
+.parent-popup > * { animation: parent-popup-grow 120ms ease-out; }
+@keyframes parent-popup-in { from { opacity: 0; } }
+@keyframes parent-popup-grow { from { scale: 0.97; } }

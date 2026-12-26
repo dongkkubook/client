@@ -225,7 +225,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     if (next.length && next.every(host.joins)) return follow()
     // 화면을 옮기면 새 화면이 뜬 뒤부터는 새 화면의 규칙(freshen)을 따른다
     lockFor(next.length ? TAP_DELAY : 300)
-    setTimeout(follow, calm ? 0 : TAP_DELAY)
+    // 위에 뜨는 팝업(open)은 뒤에서 눌린 느낌이 그대로 보이므로 기다리지 않는다
+    setTimeout(follow, calm || on.a.some((a) => 'open' in a) ? 0 : TAP_DELAY)
   }
 
   return {

@@ -445,3 +445,16 @@ test('Figma 조건식을 셈하고, 모르는 식은 알리고 거짓으로 본�
   expect(evaluate(['POWER', 2, 3], vars, warn)).toBe(false)
   expect(warn).toHaveBeenCalledOnce()
 })
+
+test('자물쇠를 누르면 기다리지 않고 팝업을 열고, 두 번 톡톡 눌러도 한 번만 연다', () => {
+  const guide = make()
+  guide.go(START)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('부모 모드'))
+  vi.advanceTimersByTime(0)
+  expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
+  vi.advanceTimersByTime(100)
+  guide.tap(spot('부모 모드'))
+  vi.advanceTimersByTime(300)
+  expect(host.open).toHaveBeenCalledOnce()
+})
