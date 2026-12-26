@@ -143,14 +143,14 @@ test.each(HEROES)('$book 책에서 가자!를 누르면 내 친구가 있어도 
   }
 })
 
-test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누르면 고르기 전으로 온다', ({ hero, before, after }) => {
+test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누르면 고른 책으로 온다', ({ book, hero, before, after }) => {
   const guide = make()
   guide.go(before)
   expect(state.hots.map((h) => h.name)).not.toContain('가자!')
   tap(guide, hero)
   expect(state.cur).toBe(after)
   tap(guide, '뒤로')
-  expect(state.cur).toBe(before)
+  expect(state.cur).toBe(PICKED[book])
 })
 
 test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바꿔 고를 수 있다. 가자!를 눌러야 그리기로 간다', ({ book, hero, before, after }) => {
@@ -168,7 +168,7 @@ test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바�
   expect(host.toast).toHaveBeenCalledExactlyOnceWith()
   expect(state.vars[STORY]).toBe(HEROES.findIndex((h) => h.book === book) + 1)
   tap(guide, '뒤로')
-  expect(state.cur).toBe(before)
+  expect(state.cur).toBe(PICKED[book])
 })
 
 test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈은 나갈지 묻는다', ({ after, start }) => {

@@ -21,6 +21,10 @@ const PICKED: Record<string, Partial<Layer>> = {
 export function addEaselPicks(screens: Record<string, ScreenDef>, flow: Flow) {
   for (const [before, after] of Object.entries(HERO_SCREENS)) {
     const id = easelPickOf(before)
+    // Figma에서는 고른 것만 취소된다. 고른 뒤에도 뒤로는 고르기 전처럼 책 고르기로 간다
+    const [from, to] = [before, after].map((one) => flow.screens[one].hots.find((hot) => hot.n === '뒤로')!)
+    to.on = from.on
+
     const small = screens[before].layers
     const layers = screens[after].layers.map((L) => {
       if (PICKED[L.n]) return { ...L, ...PICKED[L.n] }

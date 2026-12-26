@@ -81,7 +81,7 @@ export class View {
     const was = o.L
     o.L = L
     if (o.change) return o.change(L)
-    // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르거나 뒤로 가면 제자리로 줄어든다
+    // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르면 제자리로 줄어든다
     if (L.k && L.n.startsWith('고르기 / ') && L.w !== was.w) return picked && !calm && isPicked(was, L) ? this.hop(o, was, L.k) : this.blend(o, was, L.k, duration)
     if (L.k && L.k !== was.k) {
       if (L.n === '안내 띠') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
