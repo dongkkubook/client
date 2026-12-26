@@ -1,5 +1,6 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { Book } from '../data/books'
+import { withFriend, type HomeFriend } from '../data/friendPicks'
 import type { Hot, ScreenDef } from '../data/types'
 import type { GuideHost } from '../flow/guide'
 import { calm } from './calm'
@@ -20,6 +21,8 @@ export type PlayerOptions = {
   images: ImageCache
   /** 층 대신 three.js로 그리는 홈. 이 화면만 스스로 그리고 스스로 움직인다 */
   home: HomeScreen
+  /** 정한 친구 */
+  friend: () => HomeFriend
   /** 내 책장에 꽂힌 책 */
   books: Book[]
   /** 음악을 켰는지 */
@@ -34,11 +37,13 @@ export type PlayerOptions = {
 /** 톡 치고 바로 떼어도 눌린 모습이 이만큼(ms)은 보인다 */
 const PRESS_MIN = 90
 
-export function createPlayer(root: HTMLElement, { screens, images, home, books, music, openBook, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
   const isHome = () => home.ids.includes(id)
+  /** 정한 친구가 말하는 화면 */
+  const defOf = (screenId: string) => withFriend(screens[screenId], friend())
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
@@ -47,7 +52,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
-    const { layers } = screens[screenId]
+    const { layers } = defOf(screenId)
     return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
@@ -119,7 +124,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
   return {
     joins,
     show(next: string, from: string | null, duration: number) {
-      const def = screens[next]
+      const def = defOf(next)
       const before = view
       id = next
       root.style.background = def.bg ?? ''

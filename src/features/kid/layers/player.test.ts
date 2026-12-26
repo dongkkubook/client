@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { HOME_FRIENDS } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import type { ImageCache } from './images'
 import { createPlayer } from './player'
@@ -35,7 +36,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => HOME_FRIENDS[1], books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 

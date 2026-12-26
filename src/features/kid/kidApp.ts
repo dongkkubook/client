@@ -41,10 +41,11 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
   }
 
   const images = createImageCache(LAYER_BASE)
+  const friend = () => homeFriend(useKid.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
     books: books.length,
-    friend: () => homeFriend(useKid.getState().vars),
+    friend,
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
     load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
     arrive: () => guide.arrive(HOME),
@@ -55,6 +56,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     screens,
     images,
     home,
+    friend,
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),

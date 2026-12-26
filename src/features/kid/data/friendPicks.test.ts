@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
-import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, homeFriend, isFriend } from './friendPicks'
+import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, HOME_FRIENDS, homeFriend, isFriend, TALKS, withFriend } from './friendPicks'
 import type { Layer } from './types'
 import { kidData } from './index'
 
@@ -124,6 +124,20 @@ test('위아래 순서는 누구를 골라도 같다: 테두리는 모든 액자
     expect(border).toBeLessThan(Math.min(...at((L) => L.n === '나무 액자')))
     expect(check).toBeGreaterThan(Math.max(...at(isFriend)))
     expect(layers.filter((L) => L.n === '이름표').map((L) => L.txt)).toEqual(['퐁이', '콩이', '토토'])
+  }
+})
+
+test('콩이가 말하는 화면은 모두, 다른 친구를 정했으면 그 친구가 말하는 그림으로 바뀐다', () => {
+  const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
+  const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션')).map((L) => L.k!)
+  const telling = Object.values(screens).filter((def) => talks(def).length)
+  expect(new Set(telling.flatMap(talks))).toEqual(new Set(TALKS))
+  for (const def of telling) {
+    for (const friend of HOME_FRIENDS) {
+      const keys = talks(withFriend(def, friend))
+      expect(keys).toEqual(talks(def).map((k) => (friend.key ? `${k}-${friend.key}` : k)))
+      for (const k of keys) expect(files).toContain(`${k}.webp`)
+    }
   }
 })
 
