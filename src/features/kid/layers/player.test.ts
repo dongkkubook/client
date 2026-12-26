@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
+import { restOf } from '../data/rest'
 import type { ImageCache } from './images'
 import type { StageProps } from '../../../components/paper/PaperStage'
 import { createPlayer } from './player'
@@ -9,6 +10,7 @@ import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
 import { SHELF } from './screens/shelf'
+import { OPENING } from './screens/curtain'
 import { createStoryStage, TALK_DELAY } from './screens/storyStage'
 import type { View } from './view'
 
@@ -48,7 +50,7 @@ const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
 beforeEach(() => {
   vi.useFakeTimers()
-  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, pause() {}, play() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
   came = new Set()
   waiting = []
@@ -209,6 +211,26 @@ test('나가기 확인은 보던 장면 위에 뜨고, 돌아오면 책을 다�
   player.dispose()
 })
 
+test('멈추면 보던 장면 위에 커튼이 닫히고, 이어 보면 커튼이 열린 뒤 사라지고 장면만 남는다', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const scene = '685:19973'
+  const player = make()
+  player.show(scene, null, 0)
+  const before = shown()
+  const hero = root.querySelector('img[alt=story-hood]')
+  player.show(restOf(scene), scene, 300)
+  expect(root.querySelectorAll('.kid-rest.on canvas')).toHaveLength(1)
+  expect(root.querySelector('img[alt=story-hood]')).toBe(hero)
+  expect(shown()).toEqual(expect.arrayContaining(['rest-floor', 'rest-valance', 'rest-ask', 'rest-go']))
+  await vi.advanceTimersByTimeAsync(2000)
+  player.show(scene, restOf(scene), 300)
+  expect(root.querySelector('.kid-rest.on')).toBeNull()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(root.querySelector('.kid-rest')).toBeNull()
+  expect(shown().sort()).toEqual(before.sort())
+  player.dispose()
+})
+
 const [START, EVENT, QUESTION] = ['1054:17014', '1054:17332', '1054:17440']
 const BACK = 'p8c63801ab7'
 const HERO = screens[EVENT].layers.find((L) => L.n.startsWith('주인공 / '))!.k!
@@ -248,6 +270,19 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   player.show(EVENT, leaveAskOf(EVENT), 0)
   expect(stage?.paused).toBe(false)
   expect(talking(EVENT)).toBe(false)
+
+  // 멈춤 커튼 뒤에서도 멈추고, 커튼이 열린 뒤에 이어 간다. 그 사이에 태블릿을 세웠다 돌아와도 같다
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  player.show(restOf(EVENT), EVENT, 0)
+  await vi.advanceTimersByTimeAsync(TALK_DELAY)
+  expect(stage).toMatchObject({ scene, paused: true })
+  player.show(EVENT, restOf(EVENT), 0)
+  player.hold(true)
+  player.hold(false)
+  await vi.advanceTimersByTimeAsync(OPENING - 1)
+  expect(stage?.paused).toBe(true)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(stage?.paused).toBe(false)
 
   // 태블릿을 세워 든 동안에는 무대와 말이 함께 멈추고, 돌아오면 남은 만큼 이어 간다
   await vi.advanceTimersByTimeAsync(TALK_DELAY - 500)
@@ -296,13 +331,13 @@ test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가�
   await vi.advanceTimersByTimeAsync(TALK_DELAY)
   const talks = () => shown().filter((k) => TALKS.some((talk) => k.startsWith(talk)))
   const said = [talks()]
-  for (const [next, from] of [[leaveAskOf(EVENT), EVENT], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT]]) {
+  for (const [next, from] of [[restOf(EVENT), EVENT], [leaveAskOf(EVENT), restOf(EVENT)], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT]]) {
     player.show(next, from, 0)
     await vi.advanceTimersByTimeAsync(0)
     said.push(talks())
   }
   const end = chosen.key ? `-${chosen.key}` : ''
-  expect(said).toEqual(['p9cd6d70569', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea'].map((k) => [k + end]))
+  expect(said).toEqual(['p9cd6d70569', 'rest-ask', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea'].map((k) => [k + end]))
   player.dispose()
 })
 

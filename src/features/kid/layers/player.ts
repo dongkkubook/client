@@ -2,6 +2,7 @@
 import type { Book } from '../data/books'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
+import { restOf } from '../data/rest'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
 import { createTimers } from '../flow/timers'
@@ -11,12 +12,13 @@ import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/books'
+import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
-import { isScenery, TALK_DELAY, uncover, type StoryStage } from './screens/storyStage'
+import { isOver, isScenery, TALK_DELAY, uncover, type StoryStage } from './screens/storyStage'
 import { View, type Item } from './view'
 
 export type PlayerOptions = {
@@ -61,8 +63,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let silent = ''
   /** 화면을 보고 있지 않다 */
   let away = false
-  /** 보고 있고 나가기 확인도 없을 때만 무대를 움직인다 */
-  const playStory = () => { if (screens[id] && story.draws(screens[id])) story.play(!away && !id.endsWith('-leave')) }
+  /** 멈췄던 커튼이 아직 열리는 중이다 */
+  let shut = false
+  /** 보고 있고, 나가기 확인도 커튼도 없을 때만 무대를 움직인다 */
+  const playStory = () => { if (screens[id] && story.draws(screens[id])) story.play(!away && !shut && !isOver(id)) }
 
   /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
   const drawn = (screenId: string): ScreenDef => {
@@ -74,7 +78,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = drawn(screenId)
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -153,6 +157,13 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const starts = staged && !!from && STORY_STARTS.includes(from)
       const same = !!from && sameScene(screens[from], screens[next])
+      // 커튼이 열린 뒤에 이어 간다. 커튼에 가려 못 보는 장면이 없게 한다
+      shut = from === restOf(next)
+      const late = shut ? OPENING : 0
+      if (shut) talk.after(late, () => {
+        shut = false
+        playStory()
+      })
       playStory()
       // 무대는 이 바탕 뒤에 있다. 무대에서 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
       const paint = () => {
@@ -167,13 +178,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           silent = next
         }
         if (silent === next) {
-          before.morph({ ...def, layers: def.layers.filter((L) => !L.n.endsWith('내레이션')) }, duration)
-          talk.after(TALK_DELAY, () => {
+          before.morph({ ...def, layers: def.layers.filter((L) => !L.n.endsWith('내레이션')) }, duration, late)
+          talk.after(TALK_DELAY + late, () => {
             silent = ''
             before.morph(def, 300)
           })
-        } else before.morph(def, duration)
+        } else before.morph(def, duration, late)
         if (from === leaveAskOf(next)) before.returnTop()
+        hangCurtain(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()

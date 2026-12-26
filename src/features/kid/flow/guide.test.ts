@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
+import { restOf } from '../data/rest'
 import type { Expr, Flow } from '../data/types'
 import { EMPTY_SHELF } from '../data/books'
 import { HOME, HOME_INVITE, HOME_OPENING } from '../layers/screens/home'
@@ -250,6 +251,24 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
+})
+
+test.each([...HEROES.map((one) => one.start), '685:19992', '1054:17332', '1054:17918'])('%s: 멈추면 가만히 기다리고, "이어 볼래!"는 멈춘 장면으로, 홈은 나갈지 묻는 화면으로 간다', (start) => {
+  const guide = make()
+  guide.go(start)
+  tap(guide, '멈춤')
+  expect(state.cur).toBe(restOf(start))
+  expect(host.toast).not.toHaveBeenCalled()
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '음악', '이어 볼래!'])
+  vi.advanceTimersByTime(60_000)
+  expect(state.cur).toBe(restOf(start))
+  tap(guide, '이어 볼래!')
+  expect(state.cur).toBe(start)
+  tap(guide, '멈춤')
+  tap(guide, '홈')
+  expect(state.cur).toBe(leaveAskOf(start))
+  tap(guide, '더 볼래!')
+  expect(state.cur).toBe(start)
 })
 
 test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼도 눈에 보이면 눌린다', () => {

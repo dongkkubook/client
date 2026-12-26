@@ -4,6 +4,7 @@ import flowPatch from './flow.patch.json'
 import { addFriendPicks } from './friendPicks'
 import { addLeaveAsks } from './leaveAsk'
 import { mergeFlow, mergeScreens } from './merge'
+import { addRests } from './rest'
 import screensFile from './screens.json'
 import screensPatch from './screens.patch.json'
 import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
@@ -18,6 +19,7 @@ kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots
 addEaselPicks(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
+addRests(kidData.screens, kidData.flow)
 
 export const LAYER_BASE = '/assets/kid/layers/'
 export const HOME_BASE = '/assets/kid/home/'

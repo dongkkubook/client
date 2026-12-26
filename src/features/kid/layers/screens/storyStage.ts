@@ -12,7 +12,10 @@ const PREPARE_TIMEOUT = 9000
 export const TALK_DELAY = 1950
 /** 다리가 무너진 강가 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 const BROKEN = 'p8c63801ab7'
-const sceneOf = (id: string) => id.replace(/-leave$/, '')
+/** 장면 위에 얹은 화면(나가기 확인, 멈춤)의 id 끝 */
+const OVER = /-(leave|rest)$/
+export const isOver = (id: string) => OVER.test(id)
+const sceneOf = (id: string) => id.replace(OVER, '')
 
 const isStaged = ({ layers }: ScreenDef) => layers[0]?.k === BROKEN
 const isQuestion = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!')
@@ -57,7 +60,7 @@ export function createStoryStage(set: (stage: StageProps | null) => void) {
     isStaged,
     prepare,
     drop,
-    /** 움직임을 잇거나(true) 나가기 확인 뒤에서 멈춘다 */
+    /** 움직임을 잇거나(true) 나가기 확인과 커튼 뒤에서 멈춘다 */
     play(on: boolean) {
       if (stage && stage.props.paused === on) set((stage.props = { ...stage.props, paused: !on }))
     },
