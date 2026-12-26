@@ -224,11 +224,22 @@ it('등록 복구 응답의 안전 단계가 새 나이와 맞지 않으면 저�
   await expect(profileClient.update(childId, fields, new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
 })
 
+it.each([400, 401, 403, 404, 422, 429])('프로필 삭제를 거절한 %i 응답은 실패로 구분한다', async status => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  send.mockResolvedValueOnce(Response.json({ code: 'INVALID_REQUEST' }, { status }))
+  expect(await profileClient.remove(childId, new AbortController().signal)).toBe('failed')
+})
+
+it.each(['VITE_API_BASE_URL', 'VITE_TEST_TOKEN'])('%s 누락으로 전송하지 못한 삭제는 실패로 구분한다', async key => {
+  vi.stubEnv(key, '')
+  const { profileClient } = await import('../features/parent/profileClient')
+  expect(await profileClient.remove(childId, new AbortController().signal)).toBe('failed')
+  expect(send).not.toHaveBeenCalled()
+})
+
 it('프로필 삭제 거절과 결과를 알 수 없는 응답을 구분한다', async () => {
   const { profileClient } = await import('../features/parent/profileClient')
   const signal = new AbortController().signal
-  send.mockResolvedValueOnce(Response.json({ code: 'INVALID_REQUEST' }, { status: 422 }))
-  expect(await profileClient.remove(childId, signal)).toBe('failed')
   send.mockResolvedValueOnce(Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }))
   await expect(profileClient.remove(childId, signal)).rejects.toMatchObject({ status: 500 })
   send.mockResolvedValueOnce(Response.json({}))
@@ -238,7 +249,7 @@ it('프로필 삭제 거절과 결과를 알 수 없는 응답을 구분한다',
 it('잘못된 삭제 경로와 다른 아이의 저장 응답을 거부한다', async () => {
   const { profileClient } = await import('../features/parent/profileClient')
   const signal = new AbortController().signal
-  await expect(profileClient.remove('../account', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(await profileClient.remove('../account', signal)).toBe('failed')
   expect(send).not.toHaveBeenCalled()
   const fields = { nickname: '별', age: 5 } as const
   send.mockResolvedValueOnce(Response.json({ ...fields, id: crypto.randomUUID(), filter_level: 'active_protection' }))

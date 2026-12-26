@@ -162,7 +162,7 @@ test('삭제 직후 목록에 남아 있어도 실패로 단정하지 않고 다
   client.remove.mockRejectedValueOnce(new ApiError('INTERNAL_ERROR', 500))
   client.list.mockResolvedValueOnce([child, other]).mockResolvedValueOnce([child, other]).mockResolvedValueOnce([other])
   await confirmDelete()
-  expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
+  expect(node.textContent).toContain('목록에 프로필이 남아 있어요')
   expect(onDeleted).not.toHaveBeenCalled()
   await click('다시 확인')
   expect(onDeleted).not.toHaveBeenCalled()
@@ -235,6 +235,53 @@ test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입�
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('첫 삭제 요청이 진행되는 동안 확인창과 배경을 미확정 상태로 바꾸지 않는다', async () => {
+  const { client } = setup()
+  let finish!: (value: 'failed') => void
+  client.remove.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  await confirmDelete()
+  const dialog = node.querySelector('[role=dialog]')!
+  expect(dialog.getAttribute('aria-label')).toBe('토끼 프로필을 삭제할까요?')
+  expect(dialog.textContent).toContain('삭제 중…')
+  expect(node.textContent).not.toMatch(/다시 확인|다시 삭제|확인 중/)
+  await act(async () => { finish('failed') })
+  expect(dialog.textContent).toContain('삭제하지 못했어요')
+})
+
+test('등록 복구로 목록을 다시 읽을 때도 사라진 아이의 미확정 삭제만 마무리한다', async () => {
+  const { client, saved, onDeleted, onProfilesChange } = await loseResponse(false)
+  act(() => useSession.setState({ profile: child, safetyMode: child.filterLevel, voiceId: 'voice',
+    pendingProfileDeletes: new Set(['a', 'b']), pendingSafety: new Map([['a', child.filterLevel]]),
+    pendingBookDeletes: new Map([['a', { bookId: 'book' }]]) }))
+  const other = { ...child, id: 'b' }
+  client.list.mockResolvedValueOnce([other, saved])
+  await click('다시 시도')
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
+  expect(onProfilesChange).toHaveBeenLastCalledWith([other, saved])
+  expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice',
+    pendingProfileDeletes: new Set(['b']), pendingSafety: new Map(), pendingBookDeletes: new Map() })
+})
+
+test('미확정 프로필 확인 중에는 검증 오류 대신 조회 중인 버튼에 진행 상태를 표시한다', async () => {
+  const { client } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('NETWORK_ERROR'))
+  client.list.mockRejectedValueOnce(new Error())
+  await click('수정')
+  fill('')
+  await click('프로필 삭제')
+  await click('프로필 삭제')
+  await click('취소')
+  let finish!: (profiles: ChildProfile[]) => void
+  client.list.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  await click('다시 확인')
+  expect(node.querySelector('[type=submit]')?.textContent).toBe('저장하기')
+  expect(node.textContent).toContain('확인 중…')
+  expect(node.textContent).not.toMatch(/입력해 주세요|나이에 맞춰/)
+  await act(async () => { finish([child]) })
+  expect(node.textContent).toContain('목록에 프로필이 남아 있어요')
+  expect(client.remove).toHaveBeenCalledTimes(1)
 })
 
 async function loseResponse(first = true, age: ChildProfile['age'] = 5) {

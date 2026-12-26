@@ -19,6 +19,7 @@ export interface ProfileClient {
   list(signal: AbortSignal): Promise<readonly ChildProfile[]>
   create(input: Fields & { id: string }, signal: AbortSignal): Promise<ChildProfile>
   update(id: string, input: Fields & { applyAgeDefault?: true }, signal: AbortSignal): Promise<ChildProfile>
+  /** 전송 전 오류와 명확한 거절은 failed로 반환하고, 처리 결과가 불확실하면 예외를 던진다. */
   remove(id: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
 }
 
@@ -35,6 +36,7 @@ interface Props {
   onDeleted: (id: string) => void
 }
 
+type Operation = 'save' | 'delete' | 'retry' | 'verify'
 type Editor = { child?: ChildProfile; first?: boolean; deleting?: boolean }
 
 export function ChildProfiles({ profiles, listState, initialScreen, client = profileClient, onProfilesChange, onSelectChild,
@@ -46,7 +48,9 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
   })
   const activeId = useSession(s => (s.profile as ChildProfile | null)?.id)
   const pendingDeletes = useSession(s => s.pendingProfileDeletes)
-  const [pending, setPending] = useState(false)
+  const [operation, setOperation] = useState<Operation | null>(null)
+  const [listed, setListed] = useState(false)
+  const pending = operation !== null
   const [failed, setFailed] = useState(false)
   const request = useRef<AbortController | null>(null)
   const createId = useRef<string | null>(null)
@@ -76,12 +80,12 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
     return saved
   }
 
-  async function runRequest(action: (signal: AbortSignal) => Promise<void>) {
+  async function runRequest(kind: Operation, action: (signal: AbortSignal) => Promise<void>) {
     if (request.current) return
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
-    setPending(true)
+    setOperation(kind)
     setFailed(false)
     try {
       await action(signal)
@@ -89,25 +93,27 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
       if (!signal.aborted) setFailed(true)
     } finally {
       request.current = null
-      if (!signal.aborted) setPending(false)
+      if (!signal.aborted) setOperation(null)
     }
   }
 
   function finishDeletion(id: string) {
     setPendingProfileDelete(id, false)
-    if (id === activeId) useSession.setState({ profile: null, safetyMode: null })
+    if (id === (useSession.getState().profile as ChildProfile | null)?.id) useSession.setState({ profile: null, safetyMode: null })
     setPendingSafety(id, null)
     setPendingBookDelete(id, null)
     onDeleted(id)
   }
 
   // 조회가 삭제보다 먼저 끝날 수 있으므로 목록에서 사라진 아이만 정리한다.
-  async function verifyDeletes(signal: AbortSignal) {
+  async function refreshProfiles(signal: AbortSignal, leaving = false) {
     const latest = await profileRequest(signal, s => client.list(s)).catch(() => null)
-    if (!latest || signal.aborted) return null
+    if (signal.aborted) return null
+    setListed(!!latest)
+    if (!latest) return null
     const remaining = new Set(latest.map(p => p.id))
     const deleted = [...useSession.getState().pendingProfileDeletes].filter(id => !remaining.has(id))
-    if (deleted.length) {
+    if (leaving || deleted.length) {
       deleted.forEach(finishDeletion)
       onProfilesChange(latest)
       if (editor?.child && deleted.includes(editor.child.id)) changeEditor(null)
@@ -116,7 +122,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
   }
 
   function verifyOnly() {
-    return runRequest(async signal => { await verifyDeletes(signal) })
+    return runRequest('verify', async signal => { await refreshProfiles(signal) })
   }
 
   const reconnect = useEffectEvent(() => {
@@ -132,9 +138,9 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
 
   // W-20E에서 보호자가 직접 확정했을 때만 DELETE를 보낸다.
   function removeProfile({ id }: ChildProfile) {
-    return runRequest(async signal => {
-      const retry = pendingDeletes.has(id)
-      const current = retry ? await verifyDeletes(signal) : profiles
+    const retry = useSession.getState().pendingProfileDeletes.has(id)
+    return runRequest(retry ? 'retry' : 'delete', async signal => {
+      const current = retry ? await refreshProfiles(signal) : profiles
       if (signal.aborted || !current?.some(p => p.id === id)) return
       if (!retry) setPendingProfileDelete(id, true)
       const result = await profileRequest(signal, s => client.remove(id, s)).catch(() => 'unknown' as const)
@@ -148,7 +154,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
         setFailed(true)
       } else {
         // 재요청이 거절돼도 이전 요청의 처리 결과는 확실하지 않다.
-        await verifyDeletes(signal)
+        await refreshProfiles(signal)
       }
     })
   }
@@ -160,13 +166,12 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
     // 등록 결과를 모르는 아이가 있다. 화면을 나가도 ID를 남겨 다음 등록 때 이어서 확인한다.
     const uncertain = !child && createId.current !== null
     if (leave && !uncertain) return leave()
-    return runRequest(async signal => {
+    return runRequest('save', async signal => {
       // 등록 결과가 불확실하면 재시도와 화면 이탈 모두 목록 확인이 먼저다.
-      const current = uncertain ? await profileRequest(signal, s => client.list(s)).catch(() => null) : profiles
+      const current = uncertain ? await refreshProfiles(signal, !!leave) : profiles
       if (signal.aborted) return
       if (!current) return leave ? leave() : setFailed(true)
       if (leave) {
-        onProfilesChange(current)
         createId.current = null
         leave()
         return
@@ -198,13 +203,14 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
 
   return <PaperShell>
     {editor ? <ProfileEditor {...editor} pending={pending} failed={failed}
-      deleteUnknown={!!editor.child && pendingDeletes.has(editor.child.id)}
+      deleteUnknown={operation !== 'delete' && !!editor.child && pendingDeletes.has(editor.child.id)}
+      verifying={operation === 'verify'} listed={listed}
       onVerify={verifyOnly}
       onBack={() => submit(undefined, editor.first && onExitToKidMode ? onExitToKidMode : () => changeEditor(null))}
       onSkip={() => submit(undefined, onSkipLater)}
       onDeletePrompt={deleting => changeEditor({ ...editor, deleting })} onSubmit={submit} />
       : <ProfileList profiles={profiles} onSelect={select} onEdit={child => changeEditor({ child, deleting: !!child && pendingDeletes.has(child.id) })}
-          pendingDeletes={pendingDeletes} pending={pending} onVerify={verifyOnly}
+          pendingDeletes={pendingDeletes} pending={pending} listed={listed} onVerify={verifyOnly}
           onExit={onExitToKidMode} onCancel={activeId && pendingDeletes.has(activeId) ? undefined : onCancelSelection} />}
   </PaperShell>
 }

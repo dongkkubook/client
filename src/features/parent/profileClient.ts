@@ -63,13 +63,15 @@ export const profileClient: ProfileClient = {
   },
 
   async remove(id, signal) {
-    const path = childPath(id)
     try {
-      const result = await apiRequest(path, { method: 'DELETE', signal })
+      const result = await apiRequest(childPath(id), { method: 'DELETE', signal })
       if (result !== undefined) throw new ApiError('INVALID_RESPONSE')
       return 'deleted'
     } catch (error) {
-      if (error instanceof ApiError && [400, 401, 403, 404, 422, 429].includes(error.status)) return 'failed'
+      if (error instanceof ApiError) {
+        if ([400, 401, 403, 404, 422, 429].includes(error.status)) return 'failed'
+        if (error.status === 0 && ['INVALID_REQUEST', 'INVALID_API_URL', 'LOGIN_REQUIRED'].includes(error.code)) return 'failed'
+      }
       throw error
     }
   },
