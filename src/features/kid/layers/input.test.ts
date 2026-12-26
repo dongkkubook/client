@@ -102,6 +102,11 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     touch(document.body, 'pointerdown', 1)
     touch(button, 'pointerdown', 2)
     touch(button, 'pointerup', 2, 60)
+    // 멀리 밀었다가 시작한 자리로 돌아와 떼어도 민 것이다
+    touch(button, 'pointerdown', 2, 40)
+    touch(button, 'pointermove', 2, 120)
+    touch(button, 'pointermove', 2, 45)
+    touch(button, 'pointerup', 2, 45)
     touch(button, 'pointerdown', 2)
     touch(button, 'pointercancel', 2)
     touch(button, 'pointerup', 2)
