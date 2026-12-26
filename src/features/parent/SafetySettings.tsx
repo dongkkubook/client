@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { setPendingSafety } from '../../stores/session'
 import { profileRequest } from './profileRequest'
 import type { ChildProfile, ProfileClient } from './ChildProfiles'
-import { SafetySummary, type OverviewClient } from './ParentPanels'
+import { SafetySummary, type SafetyClient } from './ParentPanels'
 
 type Level = ChildProfile['filterLevel']
 type Feedback = { kind: 'saving' | 'failed' | 'unknown' | 'saved'; level: Level }
 
 interface Props {
   child: ChildProfile
-  overview: OverviewClient
+  overview: SafetyClient
   client: ProfileClient
   unconfirmed?: Level
   onBusy: (busy: boolean) => void
@@ -41,6 +41,25 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     return () => clearTimeout(timer)
   }, [feedback])
 
+  async function saveOrVerify(level: Level, signal: AbortSignal, verifyOnly: boolean) {
+    if (!verifyOnly) {
+      setPendingSafety(child.id, level)
+      try {
+        const result = await profileRequest(signal, s => overview.saveLevel(child.id, level, s))
+        return result === 'failed' ? child.filterLevel : level
+      } catch {
+        if (signal.aborted) return
+      }
+    }
+
+    const profiles = await profileRequest(signal, s => client.list(s)).catch(() => null)
+    const stored = profiles?.find(p => p.id === child.id)?.filterLevel
+    // 응답이 끊긴 직후의 조회는 늦게 끝나는 저장보다 먼저 도착할 수 있다 (#53).
+    // 값이 다르면 한 번 더 확인할 때까지 재전송을 막는다.
+    if (!verifyOnly && stored !== level) return
+    return stored
+  }
+
   async function save(level: Level) {
     if (request.current || (level === child.filterLevel && feedback?.kind !== 'unknown')) return
     const controller = new AbortController()
@@ -49,20 +68,7 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     onBusy(true)
     setFeedback({ kind: 'saving', level })
 
-    // 응답만 유실됐을 수 있으므로 저장 여부를 확인하기 전에는 재전송하지 않는다.
-    let verify = feedback?.kind === 'unknown'
-    if (!verify) {
-      setPendingSafety(child.id, level)
-      try {
-        await profileRequest(signal, s => overview.saveLevel(child.id, level, s))
-      } catch {
-        verify = true
-      }
-    }
-    if (signal.aborted) return
-    const confirmed = verify
-      ? (await profileRequest(signal, s => client.list(s)).catch(() => null))?.find(p => p.id === child.id)?.filterLevel
-      : level
+    const confirmed = await saveOrVerify(level, signal, feedback?.kind === 'unknown')
     if (signal.aborted) return
     request.current = null
     onBusy(false)
