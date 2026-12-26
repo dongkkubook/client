@@ -20,7 +20,7 @@ export function kindOf(L: Layer): Kind {
   if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'
   if (/내레이션( 말풍선)?$/.test(L.n)) return 'bubble'
   if (L.n === '안내 친구' || L.n.startsWith('주인공 / ')) return 'char'
-  if (L.n === '손가락 안내') return 'hint'
+  if (/^(손가락|문지르기|터치|누르기) 안내/.test(L.n)) return 'hint'
   return 'fade'
 }
 

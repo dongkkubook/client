@@ -15,6 +15,8 @@ export const SAME_SPOT_PICK_MS = 200
 export const SAME_SPOT = 60
 /** 화면을 눌러 움직임을 서둘러 끝냈을 때 쉬는 시간(ms). 어디를 연달아 누르고 있을지 몰라 모두 쉰다 */
 export const MASH_MS = 1000
+/** 친구를 만지며 노는 동안에는 저절로 넘어가지 않는다. 마지막으로 만진 뒤 적어도 이만큼(ms) 기다린다 */
+export const PLAY_MS = 3000
 
 /** 화면에 놓는 누를 곳. index는 그 화면의 hots 안 순서, layer는 눌림 느낌을 줄 층 id */
 export type HotSpot = { index: number; name: string; box: number[]; layer?: string }
@@ -238,6 +240,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     if (picks && promised && promised === waitId) return
     finger = point
     host.pressed(hot)
+    // 누르면 화면은 그대로이고 친구가 움직이는 곳
+    if (!on.a.length) timers.atLeast(PLAY_MS)
     // 켜고 끄는 버튼과 아직 없는 화면으로 가는 버튼은 화면을 옮기지 않으므로 기다리지 않고, 다음 누르기도 막지 않는다
     if (on.a.every((a) => 'toggle' in a) || (next.length && !next.some(has))) {
       exec(on.a)

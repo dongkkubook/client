@@ -131,6 +131,52 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
 }
 
+/**
+ * 손가락을 댄 자리와 문지른 자리를 무대 좌표로 알린다. 위쪽 버튼에서 시작한 손길은 뺀다.
+ * rub은 다음에 알릴 때까지 손가락이 움직일 길이(px)를 돌려준다. 0이면 그 손길은 더 듣지 않는다. rubs는 지금 문지르는 화면인지
+ */
+export function bindRub(stage: HTMLElement, rub: (x: number, y: number, start: boolean) => number, skips: (layer?: string) => boolean, rubs: () => boolean) {
+  const strokes = new Map<number, { at: Point; step: number }>()
+  const onDown = (e: PointerEvent) => {
+    if (e.button || skips(layerOf(e.target))) return
+    const point = onStage(stage, e)
+    strokes.set(e.pointerId, { at: point, step: rub(...point, true) })
+  }
+  const onMove = (e: PointerEvent) => {
+    const stroke = strokes.get(e.pointerId)
+    const [x, y] = onStage(stage, e)
+    // 휙 문지르면 소식이 듬성듬성 온다. 지나간 자리를 빠뜨리지 않는다
+    while (stroke?.step) {
+      const [dx, dy] = [x - stroke.at[0], y - stroke.at[1]]
+      const far = Math.hypot(dx, dy)
+      if (far < stroke.step) {
+        // 좁은 곳을 왔다 갔다 해도 움직인 만큼 쌓인다
+        stroke.step -= far
+        stroke.at = [x, y]
+        return
+      }
+      const part = stroke.step / far
+      stroke.at = [stroke.at[0] + dx * part, stroke.at[1] + dy * part]
+      stroke.step = rub(...stroke.at, false)
+    }
+  }
+  const onEnd = (e: PointerEvent) => { strokes.delete(e.pointerId) }
+  // 막지 않으면 휙 문지른 직후 1초쯤은 콕 눌러도 크롬이 click을 보내지 않는다. 버튼 위에서 시작한 손길도 같다
+  const onSwipe = (e: TouchEvent) => { if (e.cancelable && rubs()) e.preventDefault() }
+  stage.addEventListener('touchmove', onSwipe, { passive: false })
+  stage.addEventListener('pointerdown', onDown)
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onEnd)
+  window.addEventListener('pointercancel', onEnd)
+  return () => {
+    stage.removeEventListener('touchmove', onSwipe)
+    stage.removeEventListener('pointerdown', onDown)
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onEnd)
+    window.removeEventListener('pointercancel', onEnd)
+  }
+}
+
 /** 손길이 닿은 층 id를 받는 쪽. null은 아무 데도 닿지 않았다는 뜻 */
 export type FeelHost = {
   hover(layer: string | null): void

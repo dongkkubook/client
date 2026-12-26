@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { staysFirst } from '../data/leaveAsk'
-import { bindFeel, bindInput, readingOrder } from './input'
+import { bindFeel, bindInput, bindRub, readingOrder } from './input'
 
 let stage: HTMLDivElement
 let button: HTMLButtonElement
@@ -199,4 +199,31 @@ test('누를 곳을 위에서 아래, 같은 줄은 왼쪽에서 오른쪽으로
     spot('홈', [36, 26, 120, 120]),
   ]
   expect(readingOrder(spots).map((o) => o.name)).toEqual(['홈', '멈춤', '왼쪽 카드', '오른쪽 카드'])
+})
+
+test('문지른 자리를 빠뜨리지 않고 알리고, 위쪽 버튼에서 시작한 손길과 그만 듣기로 한 손길은 알리지 않는다', () => {
+  const rub = vi.fn(() => 120)
+  let rubs = true
+  const stop = bindRub(stage, rub, (layer) => layer === 'a', () => rubs)
+  const rest = stage.querySelector('.rest')!
+  send(rest, 'pointermove', 'touch', 300)
+  send(button, 'pointerdown', 'touch', 0)
+  send(button, 'pointermove', 'touch', 300)
+  expect(rub).not.toHaveBeenCalled()
+  send(rest, 'pointerdown', 'touch', 0)
+  send(rest, 'pointermove', 'touch', 300)
+  expect(rub.mock.calls).toEqual([[0, 0, true], [120, 0, false], [240, 0, false]])
+  // 좁은 곳을 왔다 갔다 해도 움직인 길이만큼 알린다
+  for (const x of [270, 300, 270]) send(rest, 'pointermove', 'touch', x)
+  expect(rub).toHaveBeenLastCalledWith(300, 0, false)
+  rub.mockReturnValue(0)
+  send(rest, 'pointermove', 'touch', 900)
+  send(rest, 'pointermove', 'touch', 0)
+  expect(rub).toHaveBeenCalledTimes(5)
+  // 버튼 위에서 밀기 시작해도, 그다음 누르기를 크롬이 버리지 않게 막는다
+  const swipe = () => !button.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }))
+  expect(swipe()).toBe(true)
+  rubs = false
+  expect(swipe()).toBe(false)
+  stop()
 })

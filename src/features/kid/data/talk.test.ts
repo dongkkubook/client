@@ -11,9 +11,7 @@ test.each(Object.entries(QUESTIONS))('%s의 말하기 두 장에는 그 동화�
   const [turn, talking] = [turnOf(question), talkingOf(question)]
   expect(links(question)['말할래!']).toEqual([turn])
   expect(links(turn)).toEqual({ 뒤로: [question], '큰 마이크': [talking], 음악: ['music'] })
-  // SCR-05C는 아직 넣지 않아 알림이 뜬다
-  expect(links(talking)).toEqual({ 뒤로: [question], '다 했어요!': ['685:18402'], 음악: ['music'] })
-  expect(screens['685:18402']).toBeUndefined()
+  expect(links(talking)).toEqual({ 뒤로: [question], '다 했어요!': [`${question}-cloud`], 음악: ['music'] })
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
   for (const id of [turn, talking]) {
     expect(heroes(id)).toEqual(heroes(question))

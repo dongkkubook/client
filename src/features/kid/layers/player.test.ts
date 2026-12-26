@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { cloudOf } from '../data/clouds'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
@@ -27,6 +28,7 @@ let friend: HomeFriend
 /** 층 뒤에 깔린 무대 */
 let stage: StageProps | null
 const arrived = vi.fn()
+const go = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
 const releaseHome = vi.fn()
 
@@ -46,7 +48,7 @@ const make = () => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -445,7 +447,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))
@@ -524,6 +526,77 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
   player.show(EVENT, leaveAskOf(EVENT), 0)
   await arrive(['xleave-ask'])
   expect(prepareHome).toHaveBeenCalledTimes(2)
+  player.dispose()
+})
 
+test('구름으로 갈 때는 지금 장면을 그림으로 가려 두고 무대를 바꾸고, 구름을 다 걷으면 다음으로 간다', async () => {
+  const [cloud, last] = [cloudOf(QUESTION, 'cloud'), cloudOf(QUESTION, 'last')]
+  const player = make()
+  await arrive([...keysOf(QUESTION).filter((k) => k !== BACK), 'music-off-cut'])
+  void player.prepare(QUESTION)
+  await vi.advanceTimersByTimeAsync(0)
+  stage!.onEnd!()
+  player.show(QUESTION, null, 0)
+  const broken = stage!.scene
+  void player.prepare(cloud)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(stage!.scene).toBe(broken)
+  await arrive([BACK, ...keysOf(cloud), 'music-off'])
+  // 앞 무대가 그리던 배경과 주인공이 층으로 그 자리를 지킨다
+  expect(shown()).toEqual(expect.arrayContaining([BACK, 'pe10dd6cd51']))
+  expect(stage!.scene).not.toBe(broken)
+  expect(player.ready(cloud)).toBe(false)
+  stage!.onReady!()
+  expect(player.ready(cloud)).toBe(true)
+  player.show(cloud, QUESTION, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  for (const key of [BACK, 'p8f862a23ec']) expect(shown()).not.toContain(key)
+  expect(stage!.paused).toBe(false)
+
+  // 나가기 확인이 떠 있는 동안에는 걷히지 않는다
+  player.show(leaveAskOf(cloud), cloud, 0)
+  const animate = vi.mocked(Element.prototype.animate)
+  animate.mockClear()
+  player.rub(800, 400, true)
+  expect(stage!.paused).toBe(true)
+  expect(animate).not.toHaveBeenCalled()
+  player.show(cloud, leaveAskOf(cloud), 0)
+  go.mockClear()
+  // 가운데만 문질러도 가까운 구름이 하나씩 걷혀 끝까지 간다.
+  let rubbed = 0
+  while (rubbed < 5000 && !go.mock.calls.length) rubbed += player.rub(600, 440, false)
+  expect(rubbed).toBeGreaterThan(1000)
+  expect(go.mock.calls).toEqual([[last]])
+  // 다음 그림을 기다리다 홈에 다녀왔으면, 구름이 없는 곳을 만져도 넘어간다
+  player.rub(600, 1, true)
+  expect(go.mock.calls).toEqual([[last], [last]])
+  // 마지막 구름은 다 내려온 뒤에 걷힌다. 내려오는 동안 문지르던 손을 떼지 않아도 된다
+  player.show(last, cloud, 0)
+  expect(player.rub(600, 400, true)).toBeGreaterThan(0)
+  expect(player.rub(600, 400, false)).toBeGreaterThan(0)
+  expect(go).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(800)
+  player.rub(600, 400, false)
+  expect(go).toHaveBeenLastCalledWith(cloudOf(QUESTION, 'open'))
+  player.dispose()
+})
+
+test('무대를 열지 못해도 구름은 그림으로 걷히고 주인공은 만지면 움직인다', async () => {
+  const [cloud, play] = [cloudOf(QUESTION, 'cloud'), cloudOf(QUESTION, 'play')]
+  const player = make()
+  void player.prepare(cloud)
+  await arrive([...keysOf(cloud), ...keysOf(play), 'music-off', 'music-off-cut'])
+  stage!.onError!()
+  player.show(cloud, null, 0)
+  expect(shown()).toEqual(expect.arrayContaining(['p8f862a23ec', 'story-pig']))
+  const animate = vi.mocked(Element.prototype.animate)
+  animate.mockClear()
+  player.rub(800, 400, true)
+  const fading = animate.mock.contexts.map((el) => (el as Element).querySelector('img')?.alt)
+  expect(fading).toContain(screens[cloud].layers.find((L) => L.n === '구름 7')!.k)
+  player.show(play, cloud, 0)
+  animate.mockClear()
+  player.pressed(kidData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
+  expect(animate).toHaveBeenCalled()
   player.dispose()
 })

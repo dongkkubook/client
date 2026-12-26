@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { cloudOf } from '../data/clouds'
 import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
+import { BOOK_COVER } from '../data/storyBook'
 import type { Expr, Flow } from '../data/types'
 import { EMPTY_SHELF } from '../data/myBooks'
 import { HOME, HOME_INVITE, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
-import { createGuide, FRESH_MS, initialGuideState, MASH_MS, SAME_SPOT, SAME_SPOT_MS, SAME_SPOT_PICK_MS, type GuideCustom, type GuideHost, type GuideState } from './guide'
+import { createGuide, FRESH_MS, initialGuideState, MASH_MS, PLAY_MS, SAME_SPOT, SAME_SPOT_MS, SAME_SPOT_PICK_MS, type GuideCustom, type GuideHost, type GuideState } from './guide'
 
 const LOADED = '685:16968'
 const START = '685:17234'
@@ -255,11 +257,16 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   vi.advanceTimersByTime(20000)
   tap(guide, '큰 마이크')
   expect(state.cur).toBe(talkingOf(question))
-  tap(guide, '다 했어요!')
-  expect(host.toast).toHaveBeenCalledTimes(2)
-  expect(state.cur).toBe(talkingOf(question))
   tap(guide, '뒤로')
   expect(state.cur).toBe(question)
+  // 말을 마치면 그 동화의 구름으로 간다
+  tap(guide, '말할래!')
+  vi.advanceTimersByTime(1000)
+  tap(guide, '큰 마이크')
+  vi.advanceTimersByTime(1000)
+  tap(guide, '다 했어요!')
+  expect(state.cur).toBe(cloudOf(question, 'cloud'))
+  expect(host.toast).toHaveBeenCalledTimes(1)
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
@@ -554,4 +561,32 @@ test('자물쇠를 누르면 기다리지 않고 팝업을 열고, 두 번 톡�
   guide.tap(spot('부모 모드'))
   vi.advanceTimersByTime(300)
   expect(host.open).toHaveBeenCalledOnce()
+})
+
+test('장면을 꾸밀 때 바로 만져도 읽어 주기(8초)를 다 듣고, 만지는 동안에는 넘어가지 않다가 손을 멈추면 넘어간다', () => {
+  const play = '685:20009-play'
+  const guide = make()
+  guide.go(play)
+  tap(guide, '주인공')
+  vi.advanceTimersByTime(6900)
+  expect(state.cur).toBe(play)
+  for (const who of ['주인공', '아이 그림', '주인공']) {
+    guide.tap(spot(who))
+    vi.advanceTimersByTime(PLAY_MS - 1)
+    expect(state.cur).toBe(play)
+  }
+  expect(host.show).toHaveBeenCalledTimes(1)
+  expect(host.pressed).toHaveBeenCalledTimes(4)
+  vi.advanceTimersByTime(1)
+  expect(state.cur).toBe(BOOK_COVER)
+  expect(host.toast).not.toHaveBeenCalled()
+})
+
+test('장면을 꾸미다가 홈을 누르면 나갈지 묻고, 책으로 넘어가지 않는다', () => {
+  const play = '685:20009-play'
+  const guide = make()
+  guide.go(play)
+  tap(guide, '홈')
+  vi.advanceTimersByTime(20000)
+  expect(state.cur).toBe(leaveAskOf(play))
 })
