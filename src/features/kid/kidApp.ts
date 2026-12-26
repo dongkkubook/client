@@ -3,6 +3,7 @@ import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { EMPTY_SHELF, type Book } from './data/books'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
+import { heroOf, isReading } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -60,6 +61,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     images,
     home,
     friend,
+    hero: () => heroOf(useKid.getState().vars),
     story,
     books,
     music: () => useKid.getState().music,
@@ -85,8 +87,8 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
       ...home.ids.map((id) => [id, { group: 'home', busy: home.busy }]),
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
-    // 로딩은 세워 든 동안에도 준비를 마친다. 이야기만 멈춘다
-    holds: (id) => !!screens[id] && story.keeps(screens[id]),
+    // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
+    holds: (id) => isReading(id) || (!!screens[id] && story.keeps(screens[id])),
     calm,
   })
 

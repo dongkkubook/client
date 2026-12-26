@@ -205,6 +205,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const mine = ++waitId
     // 그림이 다 올 때까지 지금 화면에 머문다. 빈 화면이 깜빡이지 않게 한다
     if (!host.ready(id)) {
+      // 눌러서 가는 중이면, 그림을 기다리는 사이에 화면이 저절로 넘어가 버리지 않게 한다
+      if (pushed !== undefined) timers.clear()
       if (pushed !== undefined && !host.joins(id)) promised = mine
       host.prepare(id).then(() => {
         if (promised === mine) promised = 0

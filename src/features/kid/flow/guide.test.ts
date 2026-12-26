@@ -499,6 +499,22 @@ test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면�
   expect(state.cur).toBe(HOME_OPENING[0])
 })
 
+test('저절로 넘어가는 화면에서 누른 홈은, 홈의 그림을 기다리는 사이에 취소되지 않는다', async () => {
+  const guide = make()
+  guide.go('685:18741')
+  vi.advanceTimersByTime(1000)
+  let done = () => {}
+  host.ready.mockImplementation((id) => id !== HOME)
+  host.prepare.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+  tap(guide, '홈')
+  vi.advanceTimersByTime(9000)
+  expect(state.cur).toBe('685:18741')
+  host.ready.mockReturnValue(true)
+  done()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(HOME)
+})
+
 test('움직임 줄이기에서는 기다리는 시간을 줄이고, 치운 뒤에는 화면을 옮기지 않는다', () => {
   const calm = make({ calm: true })
   calm.go(kidData.flow.start)

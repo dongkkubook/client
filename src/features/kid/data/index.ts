@@ -7,6 +7,7 @@ import { mergeFlow, mergeScreens } from './merge'
 import { addRests } from './rest'
 import screensFile from './screens.json'
 import screensPatch from './screens.patch.json'
+import { addStoryBook } from './storyBook'
 import { addTalks } from './talk'
 import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
 
@@ -22,6 +23,7 @@ addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)
 addRests(kidData.screens, kidData.flow)
+addStoryBook(kidData.screens, kidData.flow)
 
 export const LAYER_BASE = '/assets/kid/layers/'
 export const HOME_BASE = '/assets/kid/home/'

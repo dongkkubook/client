@@ -46,7 +46,7 @@ const make = () => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStage((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -445,7 +445,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))

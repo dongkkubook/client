@@ -3,6 +3,7 @@ import type { StageProps } from '../../stages/story/StoryStage'
 import { setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
 import { demoFriends, FRIEND_COUNT, FRIEND_PICK } from './data/friendPicks'
+import { demoTale, TALE } from './data/storyBook'
 import { initialGuideState, type GuideState } from './flow/guide'
 
 /** 아이 화면만 쓰는 상태. 여러 모드가 함께 쓰는 값은 stores/session.ts에 있다 */
@@ -25,7 +26,7 @@ export const freshKidState = () => {
   const fresh = first()
   const pick = useSession.getState().friendPicks.get(childId()) ?? fresh.vars[FRIEND_PICK]
   const friends = { [FRIEND_COUNT]: demoFriends(window.location.search, import.meta.env.DEV), [FRIEND_PICK]: pick }
-  return { ...fresh, vars: { ...fresh.vars, ...friends } }
+  return { ...fresh, vars: { ...fresh.vars, ...friends, [TALE]: demoTale(window.location.search, import.meta.env.DEV) } }
 }
 
 // 엔진은 getState·setState로 읽고 쓰고, React는 필요한 값만 골라 읽는다

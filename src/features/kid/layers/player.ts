@@ -3,6 +3,7 @@ import type { Book } from '../data/books'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { restOf } from '../data/rest'
+import { withTale } from '../data/storyBook'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
 import { createTimers } from '../flow/timers'
@@ -17,6 +18,7 @@ import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
+import { bindBook, bindBookDrag, spreadImages } from './screens/storyBook'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { isOver, isScenery, TALK_DELAY, uncover, type StoryStage } from './screens/storyStage'
@@ -29,6 +31,8 @@ export type PlayerOptions = {
   home: HomeScreen
   /** 정한 친구 */
   friend: () => HomeFriend
+  /** 고른 동화의 주인공 */
+  hero: () => string
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
   story: StoryStage
   /** 내 책장에 꽂힌 책 */
@@ -47,13 +51,13 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, story, books, music, openBook, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, story, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
   const isHome = () => home.ids.includes(id)
-  /** 정한 친구가 말하는 화면 */
-  const defOf = (screenId: string) => withFriend(screens[screenId], friend())
+  /** 정한 친구가 말하고, 완성 책에는 고른 동화가 담긴 화면 */
+  const defOf = (screenId: string) => withTale(withFriend(screens[screenId], friend()), hero())
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
@@ -79,7 +83,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = drawn(screenId)
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -143,6 +147,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     hovered = o
     o?.g.classList.add('kid-hover')
   }
+  const unbindDrag = bindBookDrag(root.parentElement ?? root, (name) => view?.named(name))
   const feel = bindFeel(root.parentElement ?? root, { hover, press: (layer) => (layer ? pushDown(layer) : letGo()), resting })
 
   const joins = (next: string) => !!view && !home.ids.includes(next) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
@@ -188,6 +193,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         if (from === leaveAskOf(next)) before.returnTop()
         makeMic(before)
         hangCurtain(before)
+        bindBook(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
@@ -210,6 +216,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (next === SHELF) mountShelf(fresh, books, openBook)
       makeBooks(fresh)
       makeMic(fresh)
+      bindBook(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
       const done = () => {
@@ -290,6 +297,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       talk.clear()
       story.drop()
       feel.dispose()
+      unbindDrag()
       view?.destroy()
       root.replaceChildren()
       images.clear()
