@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { PaperSpeechBubble, type PaperFriend } from './PaperSpeechBubble'
 import './rotateGuide.css'
 import { useIsPortrait } from './useIsPortrait'
@@ -92,7 +92,8 @@ export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableS
   const canvasW = isPortrait ? 834 : 1194, canvasH = isPortrait ? 1194 : 834
   const viewportRef = useRef<HTMLElement>(null), contentRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
-  useEffect(() => {
+  // 화면에 보이기 전에 배율을 맞춰, 원래 크기로 떴다가 튀지 않게 한다
+  useLayoutEffect(() => {
     const updateScale = () => {
       const box = viewportRef.current, pad = box ? getComputedStyle(box) : null
       const w = (box?.clientWidth || window.innerWidth) - (parseFloat(pad?.paddingLeft ?? '0') + parseFloat(pad?.paddingRight ?? '0'))
