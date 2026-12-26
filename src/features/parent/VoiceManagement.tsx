@@ -8,7 +8,6 @@ import type { Voice, VoiceClient, VoiceLibrary } from './voice'
 interface Props {
   client: VoiceClient
   library: VoiceLibrary | null
-  acceptVoice?: (voice: Voice, confirmedWrite?: boolean) => boolean
   onChange: (next: VoiceLibrary | null) => void
   recording: boolean
   setRecording: (value: boolean) => void
@@ -19,7 +18,7 @@ const cream = 'parent-btn-cream rounded-2xl px-5 h-14 text-xl'
 const danger = 'text-[var(--parent-danger-ink)]'
 const muted = 'text-lg text-[var(--parent-subtext-muted)]'
 
-export function VoiceManagement({ client, library, acceptVoice, onChange, recording, setRecording }: Props) {
+export function VoiceManagement({ client, library, onChange, recording, setRecording }: Props) {
   const [checking, setChecking] = useState(true)
   const [checked, setChecked] = useState(false)
   const [dialog, setDialog] = useState<Voice | 'revoke' | null>(null)
@@ -36,8 +35,7 @@ export function VoiceManagement({ client, library, acceptVoice, onChange, record
   const revoke = dialog === 'revoke'
 
   function apply(next: VoiceLibrary) {
-    const voicesInScope = acceptVoice ? next.voices.filter(voice => acceptVoice(voice)) : next.voices
-    const available = next.consented ? voicesInScope : []
+    const available = next.consented ? next.voices : []
     const ready = (id: unknown) => available.some(v => v.id === id && v.status === 'ready')
     if (!ready(useSession.getState().voiceId)) useSession.setState({ voiceId: null })
     if (playback.playing && !ready(playback.playing)) playback.stop()
@@ -90,7 +88,6 @@ export function VoiceManagement({ client, library, acceptVoice, onChange, record
   }, [notice])
 
   function upsert(voice: Voice) {
-    if (acceptVoice?.(voice, true) === false) return
     const updated = voices.some(v => v.id === voice.id)
       ? voices.map(v => v.id === voice.id ? voice : v) : [voice, ...voices]
     apply({ consented: true, voices: updated })

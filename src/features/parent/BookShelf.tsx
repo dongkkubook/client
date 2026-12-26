@@ -25,7 +25,6 @@ export interface ReaderProps {
 interface Props {
   child: ChildProfile
   client: BooksClient
-  acceptBook?: (book: ShelfBook) => boolean
   isRemoved: (id: string) => boolean
   onRead: (book: ShelfBook) => void
   onRemoved: (id: string) => void
@@ -33,7 +32,7 @@ interface Props {
 
 type Notice = { kind: 'deleted' } | { kind: 'failed' | 'unknown'; book: ShelfBook }
 
-export function BookShelf({ child, client, acceptBook, isRemoved, onRead, onRemoved }: Props) {
+export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props) {
   const [books, setBooks] = useState<readonly ShelfBook[] | 'error' | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [target, setTarget] = useState<ShelfBook | null>(null)
@@ -42,7 +41,6 @@ export function BookShelf({ child, client, acceptBook, isRemoved, onRead, onRemo
   const request = useRef<AbortController | null>(null)
 
   const loaded = useEffectEvent((result: readonly ShelfBook[]) => {
-    if (acceptBook) result = result.filter(acceptBook)
     setBooks(result)
     const pending = useSession.getState().pendingBookDeletes.get(child.id)
     if (!pending) return

@@ -1,6 +1,6 @@
 import { profileClient, safetyClient } from './profileClient'
 import { useClearContents, type createContentSession } from './useClearContents'
-import { useEffect, useEffectEvent, useLayoutEffect, useState, type ComponentType } from 'react'
+import { useEffect, useEffectEvent, useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
 import { setPendingBookDelete, setPendingSafety, useSession } from '../../stores/session'
 import { booksClient } from './booksClient'
@@ -48,7 +48,14 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
-  const clear = useClearContents(settingsClient, contentSession, profiles, () => {
+  const clear = useClearContents(settingsClient, contentSession, async signal => {
+    const [voices, ...books] = await Promise.all([
+      voiceClient.read(signal), ...profiles.map(child => overview.books(child.id, signal)),
+    ])
+    signal.throwIfAborted()
+    setLibrary(voices)
+    return voices.voices.length > 0 || books.some(list => list.length > 0)
+  }, () => {
     setReading(null)
     setLibrary(null)
     const urls = new Set(library?.voices.map(v => v.preview_url))
@@ -56,17 +63,14 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
       if (url?.startsWith('blob:') && settingsClient?.ownsPreview?.(url)) URL.revokeObjectURL(url)
     }
   })
-  const [library, setLibrary] = useState<VoiceLibrary | null>(() => clear.generation ? null : initialLibrary ?? null)
-  useLayoutEffect(() => {
-    library?.voices.forEach(voice => clear.accept(voice))
-  }, [library, clear])
+  const [library, setLibrary] = useState<VoiceLibrary | null>(() => clear.cleared ? null : initialLibrary ?? null)
   const [savingSafety, setSavingSafety] = useState(false)
   const [exitWarning, setExitWarning] = useState<string | null>(null)
   const activeId = useSession(s => (s.profile as ChildProfile | null)?.id)
   const unconfirmed = useSession(s => activeId ? s.pendingSafety.get(activeId) : undefined)
   const [recording, setRecording] = useState(false)
   const [tab, setTab] = useState<Tab>(unconfirmed ? 'W-23' : initialTab)
-  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>(clear.locked ? 'settings' : 'main')
+  const [page, setPage] = useState<'main' | 'settings' | 'profiles'>(clear.pending ? 'settings' : 'main')
   const [withdrawUnknown, setWithdrawUnknown] = useState(false)
   const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
   const deletingActive = useSession(s => !!activeId && s.pendingProfileDeletes.has(activeId))
@@ -122,7 +126,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   }
 
   function enterKidMode(child: ChildProfile | null) {
-    if (savingSafety || clear.locked) return
+    if (savingSafety || clear.pending) return
     if (child && unconfirmed && exitWarning !== child.id) {
       setExitWarning(child.id)
       return
@@ -140,17 +144,17 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
 
   if (ended) return null
 
-  if ((page === 'profiles' && !clear.locked) || !active) {
+  if ((page === 'profiles' && !clear.pending) || !active) {
     return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
       onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
   }
 
-  if (!clear.locked && reading && active.id === reading.childId) {
+  if (!clear.pending && reading && active.id === reading.childId) {
     return <BookReader {...reading} onClose={() => setReading(null)} />
   }
 
-  if (page === 'settings' || clear.locked) {
+  if (page === 'settings' || clear.pending) {
     return <PaperShell><ParentSettings clear={clear} currentChild={currentChild} scope={JSON.stringify(profiles.map(p => p.id).sort())}
       child={active} provider={provider} client={settingsClient}
       withdrawUnknown={withdrawUnknown} onWithdrawUnknownChange={setWithdrawUnknown} onBack={back}
@@ -185,7 +189,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
             {(Object.keys(tabs) as Tab[]).map(id => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
               className="rounded-[18px] text-xl text-[var(--parent-subtext-muted)] aria-pressed:bg-[var(--paper-green)] aria-pressed:text-white">{tabs[id]}</button>)}
           </nav>
-          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library} acceptVoice={(voice, confirmedWrite) => clear.accept(voice, undefined, confirmedWrite)}
+          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
             tab === 'W-23' ? <SafetySettings key={active.id} child={active} client={client}
               overview={'saveLevel' in overview ? overview : safetyClient}
@@ -197,7 +201,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
                 onProfilesChange(profiles.map(p => p.id === active.id ? updated : p))
                 useSession.setState({ profile: updated, safetyMode: filterLevel })
               }} /> :
-            <BookShelf key={active.id} child={active} client={overview} acceptBook={book => clear.accept(book, active.id)}
+            <BookShelf key={active.id} child={active} client={overview}
               onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
               isRemoved={id => removedBooks.has(active.id + '/' + id)}
               onRemoved={id => bookDeleted(active.id, id)} />}
