@@ -3,6 +3,7 @@ import type { Book } from '../data/books'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
+import { createTimers } from '../flow/timers'
 import { calm } from './calm'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
@@ -55,8 +56,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let hurry: (() => void) | null = null
   let hurried = false
   /** 다리가 무너진 뒤에 글을 띄우는 타이머와, 아직 글을 띄우지 않은 화면 */
-  let talk: ReturnType<typeof setTimeout> | undefined
+  const talk = createTimers()
   let silent = ''
+  /** 화면을 보고 있지 않다 */
+  let away = false
+  /** 보고 있고 나가기 확인도 없을 때만 무대를 움직인다 */
+  const playStory = () => { if (screens[id] && story.draws(screens[id])) story.play(!away && !id.endsWith('-leave')) }
 
   /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
   const drawn = (screenId: string): ScreenDef => {
@@ -142,12 +147,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const def = drawn(next)
       const before = view
       id = next
-      clearTimeout(talk)
+      talk.clear()
       const staged = story.draws(screens[next])
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const starts = staged && !!from && STORY_STARTS.includes(from)
       const same = !!from && sameScene(screens[from], screens[next])
-      if (staged) story.play(!next.endsWith('-leave'))
+      playStory()
       // 무대는 이 바탕 뒤에 있다. 무대에서 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
       const paint = () => {
         root.style.background = staged ? '' : (def.bg ?? '')
@@ -162,10 +167,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         }
         if (silent === next) {
           before.morph({ ...def, layers: def.layers.filter((L) => !L.n.endsWith('내레이션')) }, duration)
-          talk = setTimeout(() => {
+          talk.after(TALK_DELAY, () => {
             silent = ''
             before.morph(def, 300)
-          }, TALK_DELAY)
+          })
         } else before.morph(def, duration)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
@@ -203,6 +208,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     hurry() {
       hurried = true
       hurry?.()
+    },
+    /** 화면을 보고 있지 않은 동안(true) 이야기를 멈춘다 */
+    hold(on: boolean) {
+      away = on
+      talk.hold(on)
+      playStory()
     },
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
@@ -255,12 +266,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     dispose() {
       disposed = true
-      clearTimeout(talk)
+      talk.clear()
       story.drop()
       feel.dispose()
       view?.destroy()
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { opening(): boolean; hurry(): void; setMusic(on: boolean): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; dispose(): void }
 }

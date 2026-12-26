@@ -220,6 +220,10 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   player.show(START, null, 0)
   player.settled(START, [EVENT, leaveAskOf(START)])
   expect(stage?.paused).toBe(true)
+  // 첫 장면에서 돌아와도 뒤에서 준비하던 무대는 아직 움직이지 않는다
+  player.hold(true)
+  player.hold(false)
+  expect(stage?.paused).toBe(true)
   const { scene, onReady } = stage!
   await arrive([...keysOf(EVENT), ...keysOf(QUESTION), 'music-off', 'music-off-cut'])
   expect(player.ready(EVENT)).toBe(false)
@@ -244,7 +248,18 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   player.show(EVENT, leaveAskOf(EVENT), 0)
   expect(stage?.paused).toBe(false)
   expect(talking(EVENT)).toBe(false)
+
+  // 태블릿을 세워 든 동안에는 무대와 말이 함께 멈추고, 돌아오면 남은 만큼 이어 간다
+  await vi.advanceTimersByTimeAsync(TALK_DELAY - 500)
+  player.hold(true)
+  expect(stage).toMatchObject({ scene, paused: true })
   await vi.advanceTimersByTimeAsync(TALK_DELAY)
+  expect(talking(EVENT)).toBe(false)
+  player.hold(false)
+  expect(stage?.paused).toBe(false)
+  await vi.advanceTimersByTimeAsync(499)
+  expect(talking(EVENT)).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
   expect(talking(EVENT)).toBe(true)
 
   player.show(QUESTION, EVENT, 0)
@@ -253,6 +268,10 @@ test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에�
   expect(shown()).toEqual(expect.arrayContaining(['pe625755402', 'p49cce6bde4', 'music-off-cut']))
   expect(shown()).not.toContain('p5e44f5b72f')
   player.show(leaveAskOf(QUESTION), QUESTION, 0)
+  // 나가기 확인이 떠 있으면 돌아와도 멈춰 있다
+  player.hold(true)
+  player.hold(false)
+  expect(stage?.paused).toBe(true)
   await vi.advanceTimersByTimeAsync(0)
   expect(shown()).not.toContain('pe625755402')
   expect(root.querySelectorAll('.kid-dim')).toHaveLength(1)

@@ -53,12 +53,13 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  const story = createStoryStage((stage) => useKid.setState({ stage }))
   const player = createPlayer(views, {
     screens,
     images,
     home,
     friend,
-    story: createStoryStage((stage) => useKid.setState({ stage })),
+    story,
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
@@ -83,6 +84,8 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
       ...home.ids.map((id) => [id, { group: 'home', busy: home.busy }]),
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
+    // 로딩은 세워 든 동안에도 준비를 마친다. 이야기만 멈춘다
+    holds: (id) => !!screens[id] && story.keeps(screens[id]),
     calm,
   })
 
@@ -101,6 +104,11 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
 
   return {
     open: (id: string) => guide.go(id),
+    /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
+    hold(on: boolean) {
+      guide.hold(on)
+      player.hold(on)
+    },
     dispose() {
       unbindInput()
       window.removeEventListener('resize', refit)

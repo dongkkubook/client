@@ -25,14 +25,14 @@ const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom> } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -66,6 +66,36 @@ test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이
   guide.arrive(HOME)
   expect(state.cur).toBe(HOME)
   expect(state.hots).toHaveLength(7)
+})
+
+test('보고 있지 않은 동안 이야기는 저절로 넘어가지 않고, 돌아오면 남은 만큼 기다린다. 로딩은 그대로 간다', () => {
+  const [first, event, question] = ['685:19973', '685:19992', '685:20009']
+  const guide = make({ holds: (id) => [first, event, question].includes(id) })
+  guide.go(first)
+  vi.advanceTimersByTime(5000)
+  guide.hold(true)
+  vi.advanceTimersByTime(60_000)
+  expect(state.cur).toBe(first)
+  guide.hold(false)
+  vi.advanceTimersByTime(999)
+  expect(state.cur).toBe(first)
+  vi.advanceTimersByTime(1)
+  expect(state.cur).toBe(event)
+
+  // 멈춘 채 새 화면에 닿아도 기다리고, 이미 넘어간 화면의 타이머는 되살아나지 않는다
+  guide.hold(true)
+  guide.go(event)
+  vi.advanceTimersByTime(60_000)
+  expect(state.cur).toBe(event)
+  guide.hold(false)
+  vi.advanceTimersByTime(6000)
+  expect(state.cur).toBe(question)
+
+  guide.hold(true)
+  guide.go(kidData.flow.start)
+  vi.advanceTimersByTime(2700)
+  expect(state.cur).toBe(LOADED)
+  guide.dispose()
 })
 
 test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
