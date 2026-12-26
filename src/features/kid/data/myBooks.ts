@@ -1,4 +1,5 @@
-// 내 책: 책장에 꽂힌 책과 홈 "내 책"의 모습. 저장 기능이 생기면 BOOKS 자리에 저장된 책을 넣는다.
+// 내 책: 책장에 꽂힌 책과 홈 "내 책"의 모습. 아이를 고르지 않으면 예시 책을 쓰고, 고르면 서버의 완성 동화를 쓴다.
+import type { ShelfBook } from '../../parent'
 
 export const COVERS = {
   whale: '공룡과 파란 고래',
@@ -11,6 +12,7 @@ export const COVERS = {
   dino: '공룡과 토끼',
 }
 export type Book = keyof typeof COVERS
+export type ShelfEntry = Book | ShelfBook
 
 /** 데모에서 누구에게나 보이는 책 12권. 표지가 8가지라 뒤의 4권은 다시 쓴다 */
 export const BOOKS: Book[] = ['whale', 'hare', 'pigs', 'flower', 'red', 'family', 'dragon', 'dino', 'hare', 'red', 'pigs', 'flower']

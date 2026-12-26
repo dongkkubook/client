@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { ShelfBook } from '../../parent'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
+import type { ShelfEntry } from '../data/myBooks'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
 import type { ImageCache } from './images'
@@ -25,6 +27,7 @@ let waiting: { keys: string[]; done: () => void }[]
 let homeReady: boolean
 let music: boolean
 let friend: HomeFriend
+let shelf: ShelfEntry[]
 /** 층 뒤에 깔린 무대 */
 let stage: StageProps | null
 const arrived = vi.fn()
@@ -48,7 +51,7 @@ const make = () => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -61,7 +64,9 @@ beforeEach(() => {
   homeReady = false
   music = true
   friend = HOME_FRIENDS[1]
+  shelf = []
   stage = null
+  go.mockClear()
   prepareHome.mockClear()
   releaseHome.mockClear()
 })
@@ -447,7 +452,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))
@@ -598,5 +603,30 @@ test('무대를 열지 못해도 구름은 그림으로 걷히고 주인공은 �
   animate.mockClear()
   player.pressed(kidData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
   expect(animate).toHaveBeenCalled()
+  player.dispose()
+})
+
+test('책장 화면이 떠 있을 때 ID나 제목이 바뀔 때만 다시 그리고, 비면 홈으로 돌아간다', () => {
+  const saved = (id: string, title: string, cover: string): ShelfBook => ({ id, title, date: '', cover, voiceId: null })
+  shelf = [saved('1', '첫 책', 'https://covers.example/1?sig=a'), saved('2', '둘째 책', 'https://covers.example/2?sig=a')]
+  const player = make()
+  player.show(SHELF, null, 0)
+  const firstButton = root.querySelector('.kid-book')!
+
+  // 서명 주소만 바뀌면 다시 그리지 않는다
+  shelf = [saved('1', '첫 책', 'https://covers.example/1?sig=b'), saved('2', '둘째 책', 'https://covers.example/2?sig=b')]
+  player.syncShelf()
+  expect(root.querySelector('.kid-book')).toBe(firstButton)
+
+  // 제목이나 목록이 바뀌면 다시 그린다
+  shelf = [saved('1', '고친 제목', 'https://covers.example/1?sig=b')]
+  player.syncShelf()
+  expect(root.querySelectorAll('.kid-book')).toHaveLength(1)
+  expect(root.querySelector('.kid-book')!.textContent).toBe('고친 제목')
+
+  // 목록이 비면 홈으로 돌아간다
+  shelf = []
+  player.syncShelf()
+  expect(go).toHaveBeenCalledExactlyOnceWith(HOME)
   player.dispose()
 })

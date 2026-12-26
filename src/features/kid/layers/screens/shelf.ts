@@ -1,5 +1,6 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
-import { COVERS, type Book } from '../../data/myBooks'
+import { HOME_BASE } from '../../data'
+import { COVERS, type Book, type ShelfEntry } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { calm } from '../calm'
 import type { View } from '../view'
@@ -27,7 +28,8 @@ const HINT_MS = 2500
 const DRAG_START = 10
 const SNAP_BACK = 600
 
-export const shelfImages = (books: Book[]) => [...books.map((book) => `shelf-cover-${book}`), ...HINT]
+const isDemoBook = (book: ShelfEntry): book is Book => typeof book === 'string'
+export const shelfImages = (books: readonly ShelfEntry[]) => [...books.filter(isDemoBook).map((book) => `shelf-cover-${book}`), ...HINT]
 
 /** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
 let swiped = false
@@ -39,7 +41,7 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
   return el
 }
 
-export function mountShelf(view: View, books: Book[], open: (title: string) => void) {
+export function mountShelf(view: View, books: readonly ShelfEntry[], open: (title: string) => void) {
   const pressableFrom = performance.now() + FRESH_MS
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
   const track = box('div', 'kid-item', [0, 0, shelfWidth(books.length), CLIP.h])
@@ -55,16 +57,33 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
     const x = LEFT + (i >> 1) * PITCH
     const button = box('button', 'kid-book kid-hot', [x, ROWS[i % 2], BOOK.w, BOOK.h])
     button.type = 'button'
-    button.setAttribute('aria-label', COVERS[book])
-    const cover = view.pic(`shelf-cover-${book}`)
+    const title = isDemoBook(book) ? COVERS[book] : book.title
+    button.setAttribute('aria-label', title)
+    const cover = isDemoBook(book) ? view.pic(`shelf-cover-${book}`) : document.createElement('img')
+    if (!isDemoBook(book)) {
+      cover.alt = ''
+      cover.referrerPolicy = 'no-referrer'
+      const fallback = `${HOME_BASE}cover.webp`
+      cover.src = book.cover || book.cutout || fallback
+      cover.onerror = () => {
+        cover.onerror = null
+        cover.src = fallback
+      }
+    }
     cover.draggable = false
     button.append(cover)
+    if (!isDemoBook(book)) {
+      button.classList.add('kid-saved-book')
+      const label = document.createElement('span')
+      label.textContent = title
+      button.append(label)
+    }
     button.onclick = () => {
       if (dragged || performance.now() < pressableFrom) return
       // 잘려 보이는 책은 열지 않고 다 보이게 민다
       if (x < shelf.scrollLeft - 1) slide(x - LEFT)
       else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
-      else open(COVERS[book])
+      else open(title)
     }
     track.append(button)
   })
@@ -79,7 +98,7 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
     const stuck = way < 0 ? shelf.scrollLeft <= 0 : shelf.scrollLeft >= shelf.scrollWidth - shelf.clientWidth - 1
     if (way && stuck && e.cancelable) e.preventDefault()
   }, { passive: false })
-  if (!canSwipe) return
+  if (!canSwipe) return () => shelf.remove()
 
   // ---- 손가락 안내: 들어오면 한 번, 가만히 있으면 한 번 더 ----
   const hint = box('div', 'kid-item kid-shelf-hint', [1020, 407, 129, 121])
@@ -139,11 +158,14 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)
-  view.onDestroy.push(() => {
+  const clear = () => {
+    shelf.remove()
     hide()
     clearTimeout(snapTimer)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onUp)
-  })
+  }
+  view.onDestroy.push(clear)
+  return clear
 }

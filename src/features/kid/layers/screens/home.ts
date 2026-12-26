@@ -41,8 +41,6 @@ export const isHomeLocked = (name: string) => HOME_LOCKED.some((target) => targe
 
 export type HomeScreenOptions = {
   def: ScreenDef
-  /** 완성한 책 수 */
-  books: number
   /** 정한 친구 */
   friend: () => HomeFriend
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
@@ -68,15 +66,26 @@ function flip(front: HTMLElement, back: HTMLElement) {
   else front.animate([tilt(0), tilt(-90, 1.06)], { duration: 200, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished.then(turn, () => {})
 }
 
-export function createHomeScreen({ def: figma, books, friend, load, arrive, scale, base }: HomeScreenOptions) {
-  // 그림으로 된 홈의 책장도 책 수에 맞춘다
-  const look = shelfLook(books)
-  const def = { ...figma, layers: figma.layers.map((L) => (targetOf(L.n) === '내 책' ? { ...L, k: look ? `shelf-flat-${look}` : 'pe02894f5cd' } : L)) }
-  /** 그림으로 된 홈의 액자와 바닥에 정한 친구를 넣는다 */
+export function createHomeScreen({ def: figma, friend, load, arrive, scale, base }: HomeScreenOptions) {
+  /** 완성한 책 수 */
+  let books = 0
+  const shelfKey = (count: number) => {
+    const look = shelfLook(count)
+    return look ? `shelf-flat-${look}` : 'pe02894f5cd'
+  }
+  /** 그림으로 된 홈의 책장·액자·바닥에 지금 책 수와 정한 친구를 넣는다 */
   const dressed = () => {
-    const { key, flat } = friend()
-    if (!key) return def
-    return { ...def, layers: def.layers.map((L) => (L.n === '안내 친구' ? { ...L, ...flat } : L.n === '액자 속 안내 친구' ? { ...L, k: `home-frame-${key}` } : L)) }
+    const { key, flat: friendFlat } = friend()
+    const shelf = shelfKey(books)
+    return {
+      ...figma,
+      layers: figma.layers.map((L) => {
+        if (targetOf(L.n) === '내 책') return { ...L, k: shelf }
+        if (key && L.n === '안내 친구') return { ...L, ...friendFlat }
+        if (key && L.n === '액자 속 안내 친구') return { ...L, k: `home-frame-${key}` }
+        return L
+      }),
+    }
   }
   let stage: HomeStage | null = null
   // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
@@ -95,16 +104,16 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
   /** 안내하는 동안에만 있고, 막 시작했을 때는 아직 없다. 부르면 바로 끝난다 */
   let endInvite: ((byTouch: boolean) => void) | null = null
 
-  const hudLayers = def.layers.filter((L) => /위쪽 줄/.test(L.p ?? ''))
+  const hudLayers = figma.layers.filter((L) => /위쪽 줄/.test(L.p ?? ''))
 
   /** 손길이 닿은 층이 물건이면 그 물건. 잠근 물건은 반응하지 않는다 */
   const touchable = (layer: string | null): HomeTarget | null => {
-    const name = def.layers.find((L) => L.id === layer)?.n ?? ''
+    const name = figma.layers.find((L) => L.id === layer)?.n ?? ''
     return isHomeLocked(name) ? null : (targetOf(name) ?? null)
   }
   const touch = () => {
     if (!stage || !shown) return
-    for (const L of def.layers) {
+    for (const L of figma.layers) {
       const target = touchable(L.id)
       if (target) stage.touch(target, target === held ? 'down' : target === hovered ? 'hover' : 'rest', feelOf(L))
     }
@@ -148,6 +157,25 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     stage = null
   }
 
+  const paintFlatShelf = (view: View) => {
+    const shelf = view.items.find((o) => targetOf(o.L.n) === '내 책')
+    if (!shelf) return
+    const key = shelfKey(books)
+    if (shelf.L.k !== key) {
+      const pic = view.pic(key)
+      shelf.i.replaceWith(pic)
+      shelf.i = pic
+      shelf.L = { ...shelf.L, k: key }
+    }
+    const existing = shelf.g.querySelector<HTMLElement>('.kid-badge')
+    if (books > 0) {
+      const badge = existing ?? Object.assign(document.createElement('div'), { className: 'kid-badge' })
+      badge.textContent = String(books)
+      Object.assign(badge.style, { backgroundImage: `url(${base}badge.webp)`, fontSize: `${48 * badgeFont(books)}px` })
+      if (!existing) shelf.g.append(badge)
+    } else existing?.remove()
+  }
+
   const mountFlat = (view: View) => {
     view.onDestroy.push(() => { if (shown === view) shown = null })
     view.fill(dressed())
@@ -161,11 +189,7 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
       Object.assign(lock.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: '64px', height: '64px' })
       view.root.append(lock)
     }
-    if (books) {
-      const badge = Object.assign(document.createElement('div'), { className: 'kid-badge', textContent: String(books) })
-      Object.assign(badge.style, { backgroundImage: `url(${base}badge.webp)`, fontSize: `${48 * badgeFont(books)}px` })
-      view.items.find((o) => targetOf(o.L.n) === '내 책')?.g.append(badge)
-    }
+    paintFlatShelf(view)
     // 액자 속 친구가 액자와 한 덩어리로 들리고 눌리게 액자 안에 넣는다
     const frame = view.items.find((o) => targetOf(o.L.n) === '내 친구')
     const inside = view.named('액자 속 안내 친구')
@@ -260,7 +284,7 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
     /** 펼쳐지는 동안은 Figma 타이머 대신 three.js 움직임이 끝나기를 기다린다 */
     busy: (id: string) => HOME_OPENING.includes(id),
     // 입체 홈을 다시 짓는 동안(stage가 null, flat은 false) 그림 홈 조각을 미리 받지 않는다
-    images: () => [ASK, ...(flat ? dressed().layers : hudLayers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
+    images: () => [ASK, ...(flat ? dressed().layers : hudLayers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(figma.layers)],
     ready: () => flat || !!stage?.hasFriend(friend().key),
     /** everyone이면 정한 친구만이 아니라 고를 수 있는 친구의 그림을 모두 받아 둔다 */
     prepare(everyone = false) {
@@ -270,6 +294,7 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
           if (gen !== mine) return made.dispose()
           stage = made
           HOME_LOCKED.forEach(made.lock)
+          made.setBooks(books)
         })
         .catch((e) => {
           if (gen !== mine) return
@@ -277,6 +302,12 @@ export function createHomeScreen({ def: figma, books, friend, load, arrive, scal
           console.warn('입체 홈 대신 그림으로 보여 줌', e)
         })
       return loading.then(() => stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key)))
+    },
+    /** 완성한 책 수를 바꾼다. 입체 홈은 그대로 두고 책장과 숫자만 고치며, 그림 홈도 자리에서 갈아 끼운다 */
+    setBooks(count: number) {
+      books = count
+      if (stage) stage.setBooks(count)
+      else if (shown) paintFlatShelf(shown)
     },
     release,
     mount(view: View, id: string) {

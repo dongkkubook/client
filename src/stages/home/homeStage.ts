@@ -255,14 +255,16 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     return new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.5 })
   })()
 
+  let writeBadge = () => {}
   /** 숫자 없는 동그라미에 책 수를 쓴다. 글꼴 파일이 커서 기다리지 않고, 늦게 오면 그때 다시 쓴다 */
   const numbered = (badge: ImageBitmap) => {
     const { width, height } = badge
     const { g } = canvas2d(width, height)
     const t = drawnTexture(g)
-    const font = `800 ${width * badgeFont(books)}px ${BADGE_FAMILY}`
+    const fontOf = () => `800 ${width * badgeFont(books)}px ${BADGE_FAMILY}`
     const write = () => {
       if (!renderer) return
+      const font = fontOf()
       g.clearRect(0, 0, width, height)
       g.drawImage(badge, 0, 0)
       Object.assign(g, { font, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
@@ -272,8 +274,9 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       t.needsUpdate = true
       wake = 2
     }
+    writeBadge = write
     write()
-    document.fonts?.load(font, '0').then(write, () => {})
+    document.fonts?.load(fontOf(), '0').then(write, () => {})
     return t
   }
 
@@ -281,29 +284,54 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   /** 내려받는 중인 조각 그림을 dispose 때 취소한다 */
   const abort = new AbortController()
   /** WebGL 컨텍스트가 돌아오면 다시 올려야 하므로 dispose 때까지 열어 둔다 */
-  const bitmaps: ImageBitmap[] = []
-  const load = async (n: string) => {
-    const res = await fetch(`${base}${n === 'shelf' ? `shelf-${shelfLook(books)}` : n}.webp`, { signal: abort.signal })
-    if (!res.ok) throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+  const bitmaps = new Set<ImageBitmap>()
+  /** 지금 서 있는 책장 그림(shelf-N)의 N */
+  let look = shelfLook(books)
+  const loadBitmap = async (file: string, flipY: boolean) => {
+    const res = await fetch(`${base}${file}.webp`, { signal: abort.signal })
+    if (!res.ok) throw new Error(`홈 조각을 불러오지 못함: ${file}`)
     const blob = await res.blob()
-    if (abort.signal.aborted || !renderer) throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+    if (abort.signal.aborted || !renderer) throw new Error(`홈 조각을 불러오지 못함: ${file}`)
     // badge는 2D 캔버스에 다시 그리므로 뒤집지 않고, 나머지는 texSubImage2D의 메인 스레드 디코딩을 피하려고 미리 뒤집어 푼다
-    const options: ImageBitmapOptions =
-      n === 'badge'
-        ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
-        : { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
+    const options: ImageBitmapOptions = { ...(flipY && { imageOrientation: 'flipY' }), premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
     const bitmap = await createImageBitmap(blob, options)
     if (abort.signal.aborted || !renderer) {
       bitmap.close()
-      throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+      throw new Error(`홈 조각을 불러오지 못함: ${file}`)
     }
-    bitmaps.push(bitmap)
+    bitmaps.add(bitmap)
+    return bitmap
+  }
+
+  const load = async (n: string) => {
+    const bitmap = await loadBitmap(n === 'shelf' ? `shelf-${look}` : n, n !== 'badge')
     const t = n === 'badge' ? numbered(bitmap) : new Texture(bitmap)
     if (n !== 'badge') t.flipY = false
     t.colorSpace = NoColorSpace
-    t.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    t.anisotropy = renderer!.capabilities.getMaxAnisotropy()
     t.needsUpdate = true
     T[n] = t
+  }
+
+  /** 책장 그림을 책 수에 맞춘다. 재질들이 함께 쓰는 텍스처의 그림만 갈아 끼우고, 받지 못하면 앞의 그림을 둔다 */
+  const fitShelf = async () => {
+    const next = shelfLook(books)
+    if (next === look) return
+    const bitmap = await loadBitmap(`shelf-${next}`, true).catch(() => null)
+    if (!bitmap) return
+    // 받는 사이에 책 수가 또 바뀌었거나 같은 그림이 먼저 왔으면 쓰지 않는다
+    const late = next !== shelfLook(books) || next === look
+    const old = late ? bitmap : (T.shelf.image as ImageBitmap)
+    if (!late) {
+      look = next
+      // 크기가 다를 수 있어 GPU에 올린 것을 비우고 새로 올린다
+      T.shelf.dispose()
+      T.shelf.image = bitmap
+      T.shelf.needsUpdate = true
+      wake = 2
+    }
+    bitmaps.delete(old)
+    old.close()
   }
 
   // ---- 조각 세우기 ----
@@ -741,6 +769,15 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       P.friend = friends[`friend${suffix}`] ??= standFriend(`friend${suffix}`)
       P.frame.f.material.uniforms.uMap.value = T[`frame${suffix}`]
     },
+    /** 완성한 책 수에 맞춰 책장 그림과 숫자를 바꾼다. init 뒤에 부른다 */
+    setBooks(count: number) {
+      if (!renderer) return
+      books = count
+      writeBadge()
+      P.badge.q.visible = books > 0
+      wake = 2
+      void fitShelf()
+    },
     /** 무대 좌표로 본 가리키는 자리 */
     look(x: number, y: number) {
       ptr.x = Math.max(-1, Math.min(1, (x / W) * 2 - 1))
@@ -822,7 +859,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       abort.abort()
       for (const t of Object.values(T)) t.dispose()
       for (const b of bitmaps) b.close()
-      bitmaps.length = 0
+      bitmaps.clear()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer = null

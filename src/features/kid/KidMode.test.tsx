@@ -6,18 +6,22 @@ import App from '../../App'
 import { kidData } from './data'
 import { useSession } from '../../stores/session'
 import { FRIEND_PICK, homeFriend } from './data/friendPicks'
+import { BOOKS } from './data/myBooks'
 import { createKidEngine } from './kidEngine'
 import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
 import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
+import { SHELF } from './layers/screens/shelf'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
+import type { ShelfBook } from '../parent'
+import { booksClient } from '../parent/books/booksClient'
 
 vi.mock('./kidEngine')
 
 let container: HTMLDivElement
 let root: Root
-let apps: { open: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
+let apps: { open: ReturnType<typeof vi.fn>; hold: ReturnType<typeof vi.fn>; setBooks: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[]
 const visit = (path: string) =>
   act(() =>
     root.render(
@@ -35,10 +39,11 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 834)
   apps = []
   vi.mocked(createKidEngine).mockImplementation(() => {
-    const app = { open: vi.fn(), hold: vi.fn(), dispose: vi.fn() }
+    const app = { open: vi.fn(), hold: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })
+  useSession.setState(useSession.getInitialState())
   useKid.setState({ ...freshKidState(), music: true })
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
@@ -46,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  useSession.setState(useSession.getInitialState())
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -284,4 +290,78 @@ test('이야기 무대는 화면 층 뒤에 깔고, WebGL을 못 쓰면 그림�
   expect(onError).toHaveBeenCalled()
   expect(behind).toBe(true)
   expect(stage.querySelector('canvas')).toBeNull()
+})
+
+const book = (id: string, title = id): ShelfBook => ({ id, title, date: '', cover: `https://covers.example/${id}.webp`, voiceId: null })
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail })
+  return { promise, resolve, reject }
+}
+
+test('아이가 없으면 예시 책을 쓰고, 아이가 있으면 서버 목록을 맞추며 팝업이 닫혀도 엔진과 상태를 유지한다', async () => {
+  const fetchBooks = vi.spyOn(booksClient, 'books')
+  const removeBook = vi.spyOn(booksClient, 'deleteBook')
+  act(() => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith(BOOKS)
+  expect(fetchBooks).not.toHaveBeenCalled()
+
+  const first = deferred<ShelfBook[]>()
+  fetchBooks.mockReturnValueOnce(first.promise)
+  act(() => useSession.setState({ profile: { id: 'c1' } }))
+  expect(apps).toHaveLength(2)
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([])
+  await act(async () => { first.resolve([book('b1'), book('b2')]) })
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1'), book('b2')])
+
+  act(() => useKid.setState(({ vars }) => ({ cur: HOME, music: false, vars: { ...vars, [FRIEND_PICK]: 2 } })))
+  const callsBeforePopup = fetchBooks.mock.calls.length
+  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => { window.dispatchEvent(new Event('online')) })
+  expect(fetchBooks).toHaveBeenCalledTimes(callsBeforePopup)
+
+  fetchBooks.mockResolvedValueOnce([book('b1')])
+  await act(async () => {
+    ;[...container.querySelectorAll('button')].find((b) => b.textContent?.includes('아이 모드로'))!.click()
+  })
+  expect(apps).toHaveLength(2)
+  expect(apps[1].dispose).not.toHaveBeenCalled()
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1')])
+  expect(useKid.getState()).toMatchObject({ cur: HOME, music: false })
+  expect(useKid.getState().vars[FRIEND_PICK]).toBe(2)
+
+  // 실패해도 마지막 목록을 유지한다
+  fetchBooks.mockRejectedValueOnce(new Error('network'))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1')])
+
+  // 다른 화면에서 홈으로 돌아오면 다시 불러온다
+  fetchBooks.mockResolvedValue([book('b1'), book('b3')])
+  act(() => useKid.setState({ cur: SHELF }))
+  await act(async () => { useKid.setState({ cur: HOME }) })
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1'), book('b3')])
+  expect(removeBook).not.toHaveBeenCalled()
+})
+
+test('앞 아이의 늦은 응답은 바뀐 아이의 목록을 덮어쓰지 않는다', async () => {
+  const first = deferred<ShelfBook[]>()
+  const late = deferred<ShelfBook[]>()
+  const next = deferred<ShelfBook[]>()
+  vi.spyOn(booksClient, 'books')
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(late.promise)
+    .mockReturnValueOnce(next.promise)
+  useSession.setState({ profile: { id: 'c1' } })
+  act(() => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+  await act(async () => { first.resolve([book('b1')]) })
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith([book('b1')])
+
+  act(() => { window.dispatchEvent(new Event('online')) })
+  act(() => useSession.setState({ profile: { id: 'c2' } }))
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([])
+  await act(async () => { late.resolve([book('b1'), book('b2')]) })
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([])
+  await act(async () => { next.resolve([book('b9')]) })
+  expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b9')])
 })
