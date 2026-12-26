@@ -1,0 +1,56 @@
+import { ApiError, apiRequest } from '../../api/request'
+import type { paths } from '../../api/schema'
+import type { ShelfBook } from './BookShelf'
+import type { BooksClient } from './ParentPanels'
+import { childPath, uuid } from './profileClient'
+
+type ListStories = paths['/v1/children/{child_id}/stories']['get']
+type StoryList = ListStories['responses'][200]['content']['application/json']
+const query = new URLSearchParams({ status: 'completed' } satisfies ListStories['parameters']['query'])
+const day = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' })
+
+export const booksClient: BooksClient = {
+  async books(childId, signal) {
+    const data = await apiRequest(`${childPath(childId)}/stories?${query}`, { signal }) as StoryList
+    // 목록에 없는 책은 삭제 완료로 판단하므로 잘못된 항목을 조용히 건너뛰지 않는다.
+    if (!Array.isArray(data?.stories)) throw new ApiError('INVALID_RESPONSE')
+    const books = data.stories.map(toBook)
+    if (new Set(books.map(book => book.id)).size !== books.length) throw new ApiError('INVALID_RESPONSE')
+    return books
+  },
+
+  async deleteBook(childId, bookId, signal) {
+    if (!uuid.test(childId) || !uuid.test(bookId)) throw new ApiError('INVALID_REQUEST')
+    try {
+      const result = await apiRequest(`/v1/stories/${bookId}`, { method: 'DELETE', signal })
+      if (result !== undefined) throw new ApiError('INVALID_RESPONSE')
+      return 'deleted'
+    } catch (error) {
+      if (error instanceof ApiError && [400, 401, 403, 404, 422, 429].includes(error.status)) return 'failed'
+      throw error
+    }
+  },
+}
+
+function toBook(story: StoryList['stories'][number]): ShelfBook {
+  if (story?.status !== 'completed' || typeof story.id !== 'string' || !uuid.test(story.id) ||
+      (story.title !== null && typeof story.title !== 'string')) throw new ApiError('INVALID_RESPONSE')
+  const date = story.completed_at ?? story.updated_at
+  if (typeof date !== 'string' || !Number.isFinite(Date.parse(date))) throw new ApiError('INVALID_RESPONSE')
+  return {
+    id: story.id,
+    title: story.title?.trim() || '제목 없는 동화',
+    date: (story.completed_at ? '완성일 ' : '수정일 ') + day.format(new Date(date)),
+    cover: coverUrl(story.cover?.background?.url),
+    cutout: coverUrl(story.cover?.cutout_url),
+    voiceId: null, // 목록에는 화자 정보가 없으므로 다시 보기에서 책 ID로 조회한다.
+  }
+}
+
+function coverUrl(value: string | null) {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null
+  const url = new URL(value)
+  // 서버가 서명 주소 대신 내려주는 임시 example.com 주소로 요청하지 않는다.
+  if (url.protocol !== 'https:' || url.username || url.password || url.hostname === 'example.com') return null
+  return url.href
+}

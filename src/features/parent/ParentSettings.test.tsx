@@ -131,10 +131,12 @@ for (const [kind, label, done] of [['logout', '로그아웃', 'onLoggedOut'], ['
       ok.click()
     })
     expect([client[kind].mock.calls.length, Boolean(dialog().querySelector('[role=alert]')?.textContent?.includes('못했어요')), revoke.mock.calls.length, useSession.getState().profile]).toEqual([1, true, 0, child])
+    act(() => useSession.setState({ pendingBookDeletes: new Map([[child.id, { bookId: 'book' }]]) }))
     await click(label)
     expect([revoke.mock.calls[0]?.[0], cb[done].mock.calls.length, node.innerHTML]).toEqual(['blob:voice-1', 1, ''])
     if (kind === 'withdraw') expect(cb.onProfilesChange).toHaveBeenCalledWith([])
     expect([useSession.getState().profile, useSession.getState().voiceId, useSession.getState().safetyMode, useSession.getState().pendingSafety.size]).toEqual([null, null, null, 0])
+    expect(useSession.getState().pendingBookDeletes.size).toBe(0)
   })
   test(label + ' 요청 중 Esc 차단·언마운트 abort·지연 성공 무시', async () => {
     const { cb, client } = await setup()

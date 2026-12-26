@@ -149,14 +149,14 @@ test('세 단계를 저장하고 탭과 아이 모드에 마지막 확정값을 
   expect(useSession.getState().safetyMode).toBe('respect_imagination')
 })
 
-test('저장 실패하면 직전 단계를 복원하고 같은 단계로 재시도한다', async () => {
+test('저장 거절이 확실하면 재조회 없이 직전 단계를 복원하고 같은 단계로 재시도한다', async () => {
   const { overview, client } = await setup()
-  overview.saveLevel.mockRejectedValueOnce(Error())
-  client.list.mockResolvedValue([a, b])
+  overview.saveLevel.mockResolvedValueOnce('failed')
   await click('안전 설정')
   await act(async () => radio('균형 보호').click())
   expect(radio('적극 보호').checked).toBe(true)
   expect(node.textContent).toContain('안전 단계를 바꾸지 못했어요')
+  expect(client.list).not.toHaveBeenCalled()
   await click('안전 단계 저장 다시 시도')
   expect(radio('균형 보호').checked).toBe(true)
   expect(overview.saveLevel).toHaveBeenCalledTimes(2)
@@ -172,6 +172,27 @@ test('응답 유실 후 재조회까지 실패하면 확인만 재시도하고 �
   await click('저장 여부 다시 확인')
   expect(overview.saveLevel).toHaveBeenCalledOnce()
   expect(radio('균형 보호').checked).toBe(true)
+})
+
+test('응답 유실 직후 이전 값이 조회돼도 뒤늦게 저장된 단계가 같은 아이와 세션에 반영된다', async () => {
+  const { overview, client, exit } = await setup()
+  overview.saveLevel.mockRejectedValueOnce(new TypeError('offline'))
+  const updated = { ...a, filterLevel: 'respect_imagination' }
+  client.list.mockResolvedValueOnce([b, a]).mockResolvedValueOnce([b, updated])
+  await click('안전 설정')
+  await act(async () => radio('상상 존중').click())
+  expect(node.textContent).toContain('저장 여부를 확인하지 못했어요')
+  expect(useSession.getState().safetyMode).toBe(a.filterLevel)
+  expect(useSession.getState().pendingSafety.get(a.id)).toBe('respect_imagination')
+  await act(async () => radio('균형 보호').click())
+  await click('저장 여부 다시 확인')
+  expect(overview.saveLevel).toHaveBeenCalledOnce()
+  expect(client.list).toHaveBeenCalledTimes(2)
+  expect(radio('상상 존중').checked).toBe(true)
+  expect(useSession.getState().pendingSafety.has(a.id)).toBe(false)
+  expect(useSession.getState().safetyMode).toBe('respect_imagination')
+  await click('아이 모드로')
+  expect(exit).toHaveBeenCalledExactlyOnceWith(updated, 'v1')
 })
 
 test('요약 실패 중에도 단계 변경이 가능하고 요약만 다시 조회해 0건을 표시한다', async () => {
@@ -217,7 +238,7 @@ test('저장 중 탭을 나갔다가 돌아오면 다시 보내기 전에 저장
   expect(overview.saveLevel).toHaveBeenCalledOnce()
 })
 
-test('응답 없는 저장은 제한 시간 뒤 조회하고 미반영이면 선택을 복원한다', async () => {
+test('시간 초과 직후 이전 값이 보이면 다시 확인한 뒤에만 재시도를 허용한다', async () => {
   vi.useFakeTimers()
   try {
     const { overview, client } = await setup()
@@ -228,6 +249,13 @@ test('응답 없는 저장은 제한 시간 뒤 조회하고 미반영이면 선
     await act(async () => vi.advanceTimersByTimeAsync(9000))
     expect(overview.saveLevel.mock.calls[0][2].aborted).toBe(true)
     expect(client.list).toHaveBeenCalledOnce()
+    expect(radio('적극 보호').checked).toBe(true)
+    expect(radio('상상 존중').matches(':disabled')).toBe(true)
+    expect(node.textContent).toContain('저장 여부를 확인하지 못했어요')
+    await click('저장 여부 다시 확인')
+    expect(overview.saveLevel).toHaveBeenCalledOnce()
+    expect(client.list).toHaveBeenCalledTimes(2)
+    expect(node.textContent).toContain('안전 단계를 바꾸지 못했어요')
     expect(radio('적극 보호').checked).toBe(true)
     expect(radio('상상 존중').matches(':disabled')).toBe(false)
   } finally {
@@ -284,6 +312,77 @@ test('삭제 응답과 재조회가 끊기면 다시 확인만 하고 마지막 
   expect(overview.deleteBook).toHaveBeenCalledOnce()
   expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
   expect(node.textContent).toContain('아직 완성한 동화가 없어요')
+})
+
+async function loseDeleteResponse() {
+  const host = await setup()
+  host.overview.books.mockResolvedValueOnce([whale, pig]).mockRejectedValue(Error())
+  host.overview.deleteBook.mockRejectedValueOnce(Error())
+  await click('책장')
+  await click('삭제')
+  await click('동화책 삭제')
+  expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
+  return host
+}
+
+test.each(['책장', '안전 설정', '아이 모드로'])('삭제 미확정 뒤 %s에서 목록만 확인해 한 번만 알린다', async destination => {
+  const { overview, removed } = await loseDeleteResponse()
+  if (destination !== '책장') await click('안전 설정')
+  expect(removed).not.toHaveBeenCalled()
+  overview.books.mockResolvedValue([pig])
+  if (destination === '아이 모드로') await click('아이 모드로')
+  else await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  await click('책장')
+  expect(removed).toHaveBeenCalledOnce()
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(node.textContent).toContain('아기 돼지')
+  expect(node.textContent).not.toContain('파란 고래')
+})
+
+test('책장을 떠날 때 미확정 삭제를 확인하고 다른 아이의 책은 유지한다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  overview.books.mockImplementation(async id => id === 'a' ? [pig] : [whale])
+  await click('아이 전환, 별 5세')
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  await click('달 프로필 열기')
+  expect(node.textContent).toContain('파란 고래')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+})
+
+test('재진입 시 미확정 책이 남아 있으면 삭제를 재전송하지 않고 실패를 알린다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  await click('안전 설정')
+  overview.books.mockResolvedValue([whale, pig])
+  await click('책장')
+  expect(node.textContent).toContain('동화책을 삭제하지 못했어요')
+  expect(node.textContent).toContain('파란 고래')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+  expect(removed).not.toHaveBeenCalled()
+  expect(useSession.getState().pendingBookDeletes.size).toBe(0)
+})
+
+test('수동 재확인과 아이 모드 복귀가 겹쳐도 먼저 확인한 결과만 알린다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  let finish!: (books: typeof pig[]) => void
+  overview.books.mockImplementationOnce(() => new Promise(resolve => { finish = resolve })).mockResolvedValue([pig])
+  await click('다시 확인')
+  await click('아이 모드로')
+  await act(async () => finish([pig]))
+  expect(removed).toHaveBeenCalledExactlyOnceWith('a', 'whale')
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
+})
+
+test('아이 모드 복귀 후 이전 세션에서 늦게 확인된 삭제는 반영하지 않는다', async () => {
+  const { overview, removed, exit } = await loseDeleteResponse()
+  let finish!: (books: typeof pig[]) => void
+  overview.books.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  await click('아이 모드로')
+  expect(exit).toHaveBeenCalledOnce()
+  act(() => useSession.setState(useSession.getInitialState()))
+  await act(async () => finish([pig]))
+  expect(removed).not.toHaveBeenCalled()
 })
 
 test('자녀 전환 후 이전 아이의 책장 응답은 무시한다', async () => {

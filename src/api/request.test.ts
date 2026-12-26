@@ -2,6 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const send = vi.fn<typeof fetch>()
+const childId = '00000000-0000-4000-8000-000000000001'
+const story = {
+  id: '00000000-0000-4000-8000-000000000002', status: 'completed', title: '파란 고래',
+  completed_at: '2026-12-20T16:30:00Z', updated_at: '2026-12-22T01:00:00Z',
+  cover: { background: { url: 'https://cdn.test/bg', prefab_key: null }, cutout_url: 'https://cdn.test/whale' },
+}
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   vi.stubEnv('VITE_TEST_TOKEN', 'synthetic')
@@ -14,6 +20,61 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetModules()
   send.mockReset()
+})
+
+it('선택한 아이의 완성된 책만 요청하고 원본 순서와 표지, 날짜 종류를 유지한다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const second = { ...story, id: '00000000-0000-4000-8000-000000000003', title: null, completed_at: null,
+    cover: { background: { url: 'https://example.com/placeholder' }, cutout_url: 'http://insecure.test/a' } }
+  send.mockResolvedValueOnce(Response.json({ stories: [story, second] }))
+  const books = await booksClient.books(childId, new AbortController().signal)
+  const [url, init] = send.mock.calls[0]
+  expect(String(url)).toBe(`http://localhost:8000/v1/children/${childId}/stories?status=completed`)
+  expect(init?.method ?? 'GET').toBe('GET')
+  expect(books).toMatchObject([
+    { id: story.id, title: story.title, date: expect.stringMatching(/^완성일 .*21/),
+      cover: 'https://cdn.test/bg', cutout: 'https://cdn.test/whale', voiceId: null },
+    { id: second.id, title: '제목 없는 동화', date: expect.stringMatching(/^수정일 .*22/), cover: null, cutout: null },
+  ])
+  send.mockResolvedValueOnce(Response.json({ stories: [] }))
+  expect(await booksClient.books(childId, new AbortController().signal)).toEqual([])
+})
+
+it.each([{}, { stories: [null] }, { stories: [story, story] }, { stories: [{ ...story, id: '../other' }] },
+  { stories: [{ ...story, status: 'in_progress' }] }, { stories: [{ ...story, completed_at: 'bad' }] },
+])('불완전한 목록은 책 삭제의 근거로 쓰지 않는다 %#', async data => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  send.mockResolvedValueOnce(Response.json(data))
+  await expect(booksClient.books(childId, new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it('선택한 책 하나만 삭제하고 204 성공, 명확한 거절, 미확정 응답을 구분한다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const signal = new AbortController().signal
+  const remove = () => booksClient.deleteBook(childId, story.id, signal)
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ code: 'LOGIN_REQUIRED' }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({}))
+    .mockRejectedValueOnce(new TypeError())
+  await expect(remove()).resolves.toBe('deleted')
+  const [url, init] = send.mock.calls[0]
+  expect(String(url)).toBe(`http://localhost:8000/v1/stories/${story.id}`)
+  expect(init?.method).toBe('DELETE')
+  expect(init?.body).toBeUndefined()
+  await expect(remove()).resolves.toBe('failed')
+  await expect(remove()).rejects.toMatchObject({ status: 500 })
+  await expect(remove()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  await expect(remove()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+})
+
+it('자녀 또는 책 식별자가 잘못되면 요청하지 않는다', async () => {
+  const { booksClient } = await import('../features/parent/booksClient')
+  const signal = new AbortController().signal
+  await expect(booksClient.books('../', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(booksClient.deleteBook(childId, '../', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(booksClient.deleteBook('', story.id, signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('자녀 목록을 화면 형식으로 바꾸고 빈 목록도 구분한다', async () => {
@@ -150,4 +211,52 @@ it('잘못된 삭제 경로와 다른 아이의 저장 응답을 거부한다', 
   const fields = { nickname: '별', age: 5 } as const
   send.mockResolvedValueOnce(Response.json({ ...fields, id: crypto.randomUUID(), filter_level: 'active_protection' }))
   await expect(profileClient.update(crypto.randomUUID(), fields, signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it('W-23은 선택한 자녀의 안전 단계만 저장하고 그 자녀의 누계 두 값만 읽는다', async () => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  const id = crypto.randomUUID()
+  const path = 'http://localhost:8000/v1/children/' + id
+  for (const level of ['active_protection', 'balanced_protection', 'respect_imagination'] as const) {
+    send.mockResolvedValueOnce(Response.json({ id, nickname: '별', age: 5, filter_level: level }))
+    await safetyClient.saveLevel(id, level, signal)
+    const [url, options] = send.mock.lastCall!
+    expect(String(url)).toBe(path)
+    expect(options?.method).toBe('PATCH')
+    expect(JSON.parse(String(options?.body))).toEqual({ filter_level: level })
+  }
+  send.mockResolvedValueOnce(Response.json({ softened: 3, blocked: 1, extra: '무시' }))
+  await expect(safetyClient.summary(id, signal)).resolves.toEqual({ softened: 3, blocked: 1 })
+  expect(String(send.mock.lastCall![0])).toBe(path + '/safety-summary')
+  expect(send.mock.lastCall![1]?.method ?? 'GET').toBe('GET')
+  send.mockResolvedValueOnce(Response.json({ softened: 0, blocked: 0 }))
+  await expect(safetyClient.summary(id, signal)).resolves.toEqual({ softened: 0, blocked: 0 })
+})
+
+it.each([null, {}, { softened: 1 }, { softened: -1, blocked: 0 }, { softened: 0, blocked: 0.5 },
+  { softened: '3', blocked: 0 }])('W-23 잘못된 누계 %j를 0건으로 처리하지 않는다', async data => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  send.mockResolvedValueOnce(Response.json(data))
+  await expect(safetyClient.summary(crypto.randomUUID(), new AbortController().signal))
+    .rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it('W-23은 경로와 저장 응답을 검증하고 명확한 거절과 응답 유실을 구별한다', async () => {
+  const { safetyClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  const id = crypto.randomUUID()
+  const save = () => safetyClient.saveLevel(id, 'active_protection', signal)
+  await expect(safetyClient.summary('../account', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(safetyClient.saveLevel('bad', 'active_protection', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(send).not.toHaveBeenCalled()
+  const child = { id, nickname: '별', age: 5, filter_level: 'active_protection' }
+  for (const invalid of [{ ...child, id: crypto.randomUUID() }, { ...child, filter_level: 'balanced_protection' }]) {
+    send.mockResolvedValueOnce(Response.json(invalid))
+    await expect(save()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  }
+  send.mockResolvedValueOnce(Response.json({ code: 'INVALID_REQUEST' }, { status: 400 }))
+  await expect(save()).resolves.toBe('failed')
+  send.mockRejectedValueOnce(new TypeError('offline'))
+  await expect(save()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
 })

@@ -1,15 +1,17 @@
 import { ApiError, apiRequest } from '../../api/request'
 import type { paths } from '../../api/schema'
 import type { ChildProfile, ProfileClient } from './ChildProfiles'
+import type { SafetyClient } from './ParentPanels'
 
 type ChildList = paths['/v1/children']['get']['responses'][200]['content']['application/json']
 
 type CreateBody = paths['/v1/children']['post']['requestBody']['content']['application/json']
 type UpdateBody = paths['/v1/children/{child_id}']['patch']['requestBody']['content']['application/json']
+type Summary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
 
-const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 
-function childPath(id: string): `/v1/children/${string}` {
+export function childPath(id: string): `/v1/children/${string}` {
   if (!uuid.test(id)) throw new ApiError('INVALID_REQUEST')
   return `/v1/children/${id}`
 }
@@ -32,6 +34,10 @@ function savedProfile(data: unknown, id: string) {
   return profile
 }
 
+async function patchChild(id: string, body: UpdateBody, signal: AbortSignal) {
+  return savedProfile(await apiRequest(childPath(id), { method: 'PATCH', body, signal }), id)
+}
+
 export const profileClient: ProfileClient = {
   async list(signal) {
     const data = await apiRequest('/v1/children', { signal }) as ChildList
@@ -47,11 +53,31 @@ export const profileClient: ProfileClient = {
 
   async update(id, { nickname, age }, signal) {
     // 안전 단계 변경은 W-23에서만 처리한다.
-    const body: UpdateBody = { nickname, age }
-    return savedProfile(await apiRequest(childPath(id), { method: 'PATCH', body, signal }), id)
+    return patchChild(id, { nickname, age }, signal)
   },
 
   async remove(id, signal) {
     await apiRequest(childPath(id), { method: 'DELETE', signal })
+  },
+}
+
+export const safetyClient: SafetyClient = {
+  async saveLevel(id, level, signal) {
+    try {
+      const saved = await patchChild(id, { filter_level: level }, signal)
+      if (saved.filterLevel !== level) throw new ApiError('INVALID_RESPONSE')
+    } catch (error) {
+      if (error instanceof ApiError && [400, 401, 403, 404, 422, 429].includes(error.status)) return 'failed'
+      throw error
+    }
+  },
+
+  async summary(id, signal) {
+    const data = await apiRequest(`${childPath(id)}/safety-summary`, { signal }) as Summary
+    if (!Number.isSafeInteger(data?.softened) || data.softened < 0 ||
+        !Number.isSafeInteger(data?.blocked) || data.blocked < 0) {
+      throw new ApiError('INVALID_RESPONSE')
+    }
+    return { softened: data.softened, blocked: data.blocked }
   },
 }
