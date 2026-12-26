@@ -211,3 +211,21 @@ test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 �
   player.show(pigs, hood, 300)
   expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
 })
+
+test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르고, 그 사이에 떠났으면 부르지 않는다', async () => {
+  const [stories, friends] = ['685:19325', '819:21784']
+  const asked = (id: string) => waiting.some(({ keys }) => keysOf(id).every((key) => keys.includes(key)))
+  for (const left of [false, true]) {
+    came = new Set()
+    waiting = []
+    const player = make()
+    player.show(HOME, null, 0)
+    player.settled(HOME, [stories, friends])
+    await arrive([])
+    expect([asked(stories), asked(friends)]).toEqual([true, false])
+    if (left) player.show(stories, HOME, 0)
+    await arrive(waiting.flatMap(({ keys }) => keys))
+    expect(asked(friends)).toBe(!left)
+    player.dispose()
+  }
+})

@@ -1,6 +1,7 @@
 import { addEaselPicks } from './easelPick'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
+import { addFriendPicks } from './friendPicks'
 import { addLeaveAsks } from './leaveAsk'
 import { mergeFlow, mergeScreens } from './merge'
 import screensFile from './screens.json'
@@ -16,6 +17,7 @@ export const kidData = {
 kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots.filter((hot) => /이젤|탁자/.test(hot.n))
 addEaselPicks(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
+addFriendPicks(kidData.screens, kidData.flow)
 
 export const LAYER_BASE = '/assets/kid/layers/'
 export const HOME_BASE = '/assets/kid/home/'

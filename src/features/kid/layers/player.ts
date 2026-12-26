@@ -8,6 +8,7 @@ import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/books'
+import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
@@ -188,6 +189,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
         letGo()
       }
       if (isHome()) home.press(hot.n)
+      const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
+      if (friend) respond(friend)
     },
     ready: (one) => (!usesHome(one) || home.ready()) && waitsFor(one).every(images.ready),
     async prepare(one) {

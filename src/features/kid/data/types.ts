@@ -19,7 +19,7 @@ export type Layer = {
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }
 export type ScreensFile = { W: number; H: number; screens: Record<string, ScreenDef> }
 export type ScreensPatch = {
-  move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k'>>>>
+  move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k' | 'b'>>>>
   hide?: Record<string, string[]>
 }
 
@@ -38,8 +38,8 @@ export type Action =
   /** 화면을 옮기지 않는 Figma 액션과 읽을 수 없는 액션. 아무 일도 하지 않는다 */
   | { type: string; dest?: string }
 export type Reaction = { t: { type: string; delay?: number }; a: Action[] }
-/** 연결이 걸린 곳. self면 화면 자체, layer는 눌림 느낌을 줄 층 id */
-export type Hot = { id: string; n: string; on: Reaction[]; self?: boolean; box?: number[]; layer?: string; own?: boolean }
+/** 연결이 걸린 곳. self면 화면 자체, layer는 눌림 느낌을 줄 층 id, quick은 잘못 눌러도 되돌릴 수 있어 화면이 다 나타나면 바로 눌리는 곳 */
+export type Hot = { id: string; n: string; on: Reaction[]; self?: boolean; box?: number[]; layer?: string; own?: boolean; quick?: boolean }
 export type FlowFile = {
   vars: Record<string, { name: string; type: string; def: VarValue; remote?: boolean }>
   screens: Record<string, { hots: Hot[] }>

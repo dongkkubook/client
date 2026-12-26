@@ -1,4 +1,5 @@
 // 화면 한 장: 층을 절대 위치로 놓고 기본 움직임을 건다. 배경이 같은 화면으로 갈 때는 이름이 같은 층을 이어서 쓴다.
+import { isFriend } from '../data/friendPicks'
 import type { Layer, ScreenDef } from '../data/types'
 import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
@@ -9,6 +10,9 @@ import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } 
 export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void }
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
+
+/** 내 친구의 그림은 통통 튀며 커지고 작아진다 */
+const growEasing = (L: Layer) => (isFriend(L) ? SPRING : OUT)
 
 export class View {
   readonly root = document.createElement('div')
@@ -85,7 +89,7 @@ export class View {
       return this.blend(o, was, L.k, duration)
     }
     if (was.x === L.x && was.y === L.y && was.w === L.w && was.h === L.h) return
-    if (duration && !calm) o.g.animate([rect(was), rect(L)], { duration, easing: OUT })
+    if (duration && !calm) o.g.animate([rect(was), rect(L)], { duration, easing: growEasing(L) })
     Object.assign(o.g.style, rect(L))
   }
 
@@ -141,7 +145,7 @@ export class View {
     if (!duration || calm) return gone()
     const before = { transformOrigin: '0 0', transform: `translate(${was.x - L.x}px, ${was.y - L.y}px) scale(${was.w / L.w}, ${was.h / L.h})` }
     const after = { transformOrigin: '0 0', transform: 'none' }
-    for (const el of [old, o.i]) el.animate([before, after], { duration, easing: OUT })
+    for (const el of [old, o.i]) el.animate([before, after], { duration, easing: growEasing(L) })
     o.i.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], duration)
     old.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration, fill: 'forwards' }).finished.then(gone, gone)
   }
@@ -171,6 +175,7 @@ export class View {
       else if (kind === 'bubble') o.m.rise(o, (o.wait = base + 260))
       else if (kind === 'answer') o.m.pop(o, (o.wait = base + 480))
       else if (kind === 'hint') o.m.pop(o, (o.wait = base + 650))
+      else if (kind === 'mark' && !first) o.m.pop(o, (o.wait = base))
       else if (kind === 'fade' && !first) o.m.fade(o, (o.wait = base))
       this.idle(o, kind)
     }

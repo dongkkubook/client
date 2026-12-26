@@ -71,7 +71,7 @@ test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이
 test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
   const guide = make()
   guide.go(HOME)
-  for (const word of ['이젤', '액자']) {
+  for (const word of ['이젤']) {
     host.toast.mockClear()
     tap(guide, word)
     expect(host.toast, word).toHaveBeenCalledExactlyOnceWith()
@@ -84,7 +84,7 @@ test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈
 test('홈의 탁자를 누르면 이야기 고르기로 가고, 책을 고르면 가자! 버튼이 나오며, 뒤로를 누르면 홈으로 온다', () => {
   const guide = make()
   guide.go(HOME)
-  expect(host.settled).toHaveBeenLastCalledWith(HOME, [STORIES, SHELVES.empty, SHELVES.full])
+  expect(host.settled).toHaveBeenLastCalledWith(HOME, expect.arrayContaining([STORIES, SHELVES.empty, SHELVES.full]))
   tap(guide, '탁자')
   expect(state.cur).toBe(STORIES)
   expect(state.hots.map((h) => h.name)).not.toContain('가자! 버튼')
