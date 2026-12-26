@@ -39,7 +39,8 @@ export type Action =
   | { toggle: 'music' }
   /** 화면을 옮기지 않는 Figma 액션과 읽을 수 없는 액션. 아무 일도 하지 않는다 */
   | { type: string; dest?: string }
-export type Reaction = { t: { type: string; delay?: number }; a: Action[] }
+/** keep은 Figma에 없고 코드에서만 쓴다. 움직임을 줄인 기기에서도 기다리는 시간을 줄이지 않는다 (아이가 노는 화면) */
+export type Reaction = { t: { type: string; delay?: number; keep?: boolean }; a: Action[] }
 /** 연결이 걸린 곳. self면 화면 자체, layer는 눌림 느낌을 줄 층 id */
 export type Hot = { id: string; n: string; on: Reaction[]; self?: boolean; box?: number[]; layer?: string; own?: boolean }
 export type FlowFile = {
