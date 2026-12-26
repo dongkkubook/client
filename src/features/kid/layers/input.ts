@@ -11,8 +11,8 @@ const HOLD_MS = 700
 /** 대신 눌러 준 뒤 이만큼(ms) 안에 브라우저가 보낸 click은 같은 누르기로 본다 */
 const REPEAT_MS = 50
 
-/** 화면에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 닿았다는 뜻, spent는 밀려났거나 함께 누른 손가락을 이미 눌러 줘서 더는 눌러 주지 않는다는 뜻 */
-type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean }
+/** 화면에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 닿았다는 뜻, spent는 밀려났거나 함께 누른 손가락을 이미 눌러 줘서 더는 눌러 주지 않는다는 뜻. as는 함께 누른 버튼에 져서, 대신 누른 것으로 볼 손가락 */
+type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean; as?: Finger }
 const slipped = (finger: Finger, e: PointerEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
 
 /** 손가락이나 마우스가 닿은 자리. 키보드로 누른 click은 자리가 없다 */
@@ -53,21 +53,27 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     if (e.pointerType !== 'touch') return
     // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
     if (e.isPrimary) fingers.clear()
-    fingers.set(e.pointerId, { target: e.target, x: e.clientX, y: e.clientY, since: performance.now(), blocked: false, shared: false, spent: false })
-    if (fingers.size > 1) for (const finger of fingers.values()) finger.shared = true
+    const finger: Finger = { target: e.target, x: e.clientX, y: e.clientY, since: performance.now(), blocked: false, shared: false, spent: false }
+    // 이긴 손가락을 먼저 떼거나, 이긴 버튼이 아직 쉬고 있었어도 진 버튼은 눌리지 않게 닿을 때 정한다
+    for (const other of fingers.values()) {
+      if (other.spent || finger.since - other.since > HOLD_MS) continue
+      if (host.wins(layerOf(other.target), layerOf(finger.target))) finger.as = other
+      if (host.wins(layerOf(finger.target), layerOf(other.target))) other.as = finger
+    }
+    fingers.set(e.pointerId, finger)
+    if (fingers.size > 1) for (const each of fingers.values()) each.shared = true
   }
   // 손가락이 둘 이상 닿아 있으면 브라우저가 click을 보내지 않는다. 짧게 누른 손가락은 여기서 대신 눌러 준다
   const fill = (e: PointerEvent) => {
     const finger = fingers.get(e.pointerId)
     fingers.delete(e.pointerId)
-    if (!finger?.shared || finger.spent || slipped(finger, e) || !(finger.target instanceof Element) || !stage.contains(finger.target)) return
-    const held = ({ since }: Finger) => performance.now() - since > HOLD_MS
-    if (held(finger)) return
-    const { target, x, y, blocked: rests } = [...fingers.values()].find((other) => !other.spent && !held(other) && host.wins(layerOf(other.target), layerOf(finger.target))) ?? finger
+    if (!finger?.shared || finger.spent || slipped(finger, e) || performance.now() - finger.since > HOLD_MS) return
+    const { target, x, y } = finger.as ?? finger
+    if (!(target instanceof Element) || !stage.contains(target)) return
+    blocked = finger.blocked
     // 두 손가락으로 한 버튼을 함께 눌러도 한 번만 누른 것으로 본다
-    for (const other of fingers.values()) if (other.target === target) other.spent = true
-    blocked = rests
-    target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
+    if (!blocked) for (const other of fingers.values()) if ((other.as ?? other).target === target) other.spent = true
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
     filledAt = performance.now()
   }
   const onUp = (e: PointerEvent) => {
