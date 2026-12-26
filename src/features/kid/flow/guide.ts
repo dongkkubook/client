@@ -115,7 +115,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
   // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
-  // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다. quick은 화면이 다 바뀔 때까지만 쉰다.
+  // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
   // 방금 누른 것이 그 자리에 그대로 있으면(뒤로) 화면이 다 바뀔 때까지 쉰다. 연달아 눌러 두 화면을 한꺼번에 돌아가지 않게 한다
   const freshen = (id: string, duration = 0, pushed?: number) => {
     const { hots } = store.get()
@@ -124,7 +124,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
         const same = hots.find((h) => h.name === name && h.box.join() === box.join())
         if (same) return [index, same.index === pushed ? now() + duration + REST_MARGIN : (pressableFrom.get(same.index) ?? 0)]
         const wait = layer ? host.appears(layer) : 0
-        return [index, wait === null ? 0 : now() + wait + (hotsOf(id)[index].quick ? duration : FRESH_MS)]
+        return [index, wait === null ? 0 : now() + wait + FRESH_MS]
       }),
     )
   }

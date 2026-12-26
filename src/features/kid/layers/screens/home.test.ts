@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
-import { HOME_FRIENDS } from '../../data/friendPicks'
 import { FRESH_MS } from '../../flow/guide'
 import type { HomeStage } from '../../home/homeStage'
 import { View } from '../view'
 import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
+import { HOME_FRIENDS } from '../../data/friendPicks'
 
 const def = kidData.screens[HOME]
 const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!

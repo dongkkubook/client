@@ -102,7 +102,7 @@ export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
           const slot = slotOf(L)
           // 고른 친구를 누르면 화면은 그대로이고 친구가 움직인다 (layers/screens/friends.ts)
           const a = slot === now ? [] : [go(friendScreen(count, saved, slot), 0.42)]
-          return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${nameAt(slot)}`, box: [SLOTS[slot] + 8, 207, 342, 416], layer: L.id, quick: true, on: [{ t: { type: 'ON_CLICK' }, a }] }
+          return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${nameAt(slot)}`, box: [SLOTS[slot] + 8, 207, 342, 416], layer: L.id, on: [{ t: { type: 'ON_CLICK' }, a }] }
         })
         const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: [{ t: { type: 'ON_CLICK' }, a: [{ set: FRIEND_PICK, v: now }, go(HOME, 0.3)] }] }
         flow.screens[id] = { hots: [...hots, ...faces, ...(trial ? [ok] : [])] }

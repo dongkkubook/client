@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
+import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
 import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, homeFriend, isFriend } from './friendPicks'
@@ -13,19 +13,18 @@ const friends = (id: string) => screens[id].layers.filter(isFriend)
 const middleX = (L: Layer) => L.x + L.w / 2
 
 let state: GuideState
-let guide: ReturnType<typeof createGuide>
 let toast: ReturnType<typeof vi.fn<GuideHost['toast']>>
 let settled: ReturnType<typeof vi.fn<GuideHost['settled']>>
-function home(count: number, appears: GuideHost['appears'] = () => null) {
+function home(count: number) {
   state = initialGuideState(flow)
   state.vars[FRIEND_COUNT] = count
   toast = vi.fn()
   settled = vi.fn()
-  const host = { show: () => 0, joins: (id: string) => id !== HOME && state.cur !== HOME, appears, arrive() {}, settled, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} }
-  guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const host = { show: () => 0, joins: (id: string) => id !== HOME && state.cur !== HOME, appears: () => null, arrive() {}, settled, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} }
+  const guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(HOME)
   return (word: string) => {
-    vi.advanceTimersByTime(FRESH_MS)
+    vi.advanceTimersByTime(1000)
     guide.tap(state.hots.find((hot) => hot.name.includes(word))!.index)
     vi.advanceTimersByTime(300)
   }
@@ -65,26 +64,6 @@ test('다른 친구를 고르면 "좋아!"가 나오고, 눌러야 정해진다.
   expect(state.cur).toBe(friendScreen(3, RIGHT))
   expect(names()).toContain('고른 친구 / 토토')
   expect(names()).not.toContain('좋아!')
-})
-
-test('친구는 화면이 다 나타나면 바로 눌리고, 새로 나온 "좋아!"는 1초 동안 쉰다', () => {
-  const tap = home(3, () => 0)
-  const press = (word: string, after: number) => {
-    vi.advanceTimersByTime(after)
-    guide.tap(state.hots.find((hot) => hot.name.includes(word))!.index)
-  }
-  tap('액자')
-  const opened = state.cur
-  press('퐁이', 100)
-  expect(state.cur).toBe(opened)
-  press('퐁이', 60)
-  expect(screens[state.cur!].code).toBe('SCR-66J')
-  press('좋아!', 800)
-  vi.advanceTimersByTime(150)
-  expect(state.cur).not.toBe(HOME)
-  press('좋아!', 50)
-  vi.advanceTimersByTime(150)
-  expect(state.cur).toBe(HOME)
 })
 
 test('뒤로 나가면 바꾼 것을 버리고, 들어올 때의 친구를 다시 누르면 "좋아!"가 사라진다', () => {

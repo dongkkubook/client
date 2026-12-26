@@ -66,6 +66,8 @@ const R = Math.PI / 180
 const MAX_PIXEL_RATIO = 1.5
 /** 그리는 간격: 초당 60장 (ADR-01, stage-engine/stage.ts와 같은 방식) */
 const FRAME_MS = 1000 / 60
+/** 정한 친구의 그림을 기다리는 시간(ms) */
+const FRIEND_TIMEOUT = 3000
 
 // 누르면 통 하고 눌리는 물건 묶음
 const TARGETS = {
@@ -351,7 +353,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   }
   const friendImages = (key?: string) => (key ? [`friend-${key}`, `frame-${key}`] : [])
   const asked: Record<string, Promise<void>> = {}
-  /** 다 받았거나 받지 못한 친구 그림 */
+  /** 다 받았거나, 받지 못했거나, FRIEND_TIMEOUT 안에 오지 않은 친구 그림. 홈은 더 기다리지 않는다 */
   const tried = new Set<string>()
   const left = new Group()
   const right = new Group()
@@ -721,9 +723,9 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       view(0, 0)
       render()
     },
-    /** 친구의 그림을 받아 둔다. 받지 못한 친구 자리에는 콩이가 선다 */
+    /** 친구의 그림을 받아 둔다. 제때 받지 못한 친구 자리에는 콩이가 서고, 늦게라도 오면 다음에 홈에 올 때 바뀐다 */
     async loadFriends(keys: (string | undefined)[]) {
-      await Promise.all(keys.flatMap(friendImages).map((n) => (asked[n] ??= load(n).catch(() => {}).then(() => { tried.add(n) }))))
+      await Promise.all(keys.flatMap(friendImages).map((n) => (asked[n] ??= Promise.race([load(n).catch(() => {}), new Promise<void>((ok) => { setTimeout(ok, FRIEND_TIMEOUT) })]).then(() => { tried.add(n) }))))
     },
     hasFriend: (key?: string) => friendImages(key).every((n) => tried.has(n)),
     /** 바닥과 액자의 친구를 바꾼다. init 뒤, start 앞에 부른다 */
