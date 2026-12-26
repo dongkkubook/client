@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperModal } from '../../components/paper'
 import { setPendingBookDelete, useSession } from '../../stores/session'
+import { shelfLook } from '../kid/data/books'
 import type { ChildProfile } from './ChildProfiles'
 import type { BooksClient } from './ParentPanels'
 import { profileRequest } from './profileRequest'
@@ -43,13 +44,14 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
     setBooks(result)
     const pending = useSession.getState().pendingBookDeletes.get(child.id)
     if (!pending) return
-    setPendingBookDelete(child.id, null)
     const book = result.find(b => b.id === pending.bookId)
-    if (book) setNotice({ kind: 'failed', book })
-    else {
-      setNotice({ kind: 'deleted' })
-      onRemoved(pending.bookId)
+    if (book) {
+      setNotice({ kind: 'unknown', book })
+      return
     }
+    setPendingBookDelete(child.id, null)
+    setNotice({ kind: 'deleted' })
+    onRemoved(pending.bookId)
   })
   useEffect(() => {
     const controller = new AbortController()
@@ -85,10 +87,10 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
         if (signal.aborted) return
       }
     }
-    // 요청만 성공했을 수 있으므로 완성된 책 전체 목록으로 확인한다.
+    // 목록 조회가 삭제보다 먼저 끝날 수 있어 책이 남아 있어도 실패로 단정하지 않는다.
     const current = await profileRequest(signal, s => client.books(child.id, s)).catch(() => null)
-    if (!current) return 'unknown'
-    return current.some(book => book.id === id) ? 'failed' : 'deleted'
+    if (!current || current.some(book => book.id === id)) return 'unknown'
+    return 'deleted'
   }
 
   async function remove(book: ShelfBook, verifyOnly = false) {
@@ -128,7 +130,7 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
   const visible = books.filter(book => !isRemoved(book.id))
   return <section className="mt-5">
     <div inert={!!target}>
-      <img alt="" src="/assets/kid/home/shelf.webp" className="float-right mr-24 h-24" />
+      <img alt="" src={`/assets/kid/home/shelf-${shelfLook(visible.length)}.webp`} className="float-right mr-24 h-24" />
       <h2 className="flex gap-2 text-[34px] leading-[48px] font-black"><span className="max-w-[680px] truncate">{child.nickname}</span> 책장</h2>
       <p className="mt-2 text-lg text-[var(--parent-subtext-muted)]">완성한 동화 {visible.length}권을 모았어요.</p>
       <div className="mt-6 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto">
