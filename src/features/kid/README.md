@@ -1,4 +1,4 @@
-# 아이 모드 (`/kid`)
+# 아이 모드 (`/`)
 
 ## 화면을 넘길 때 누가 맡나
 
@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | JSON 흐름 | 아이 모드 **안**에서 화면 넘기기, 알림, 음악 버튼. 바깥 화면은 `open`으로 이름만 부르고 주소는 모름 | `data/flow.json`, `data/flow.patch.json`, `flow/guide.ts` |
 | `KidStage` | `open`을 받아 props 함수로 밖에 알림. 라우터를 직접 쓰지 않음 | `kidApp.ts`, `KidStage.tsx` |
-| 라우터 | 주소를 정하고 화면을 바꿈. `/kid`를 떠나면 `KidStage`가 사라지며 three.js 홈과 타이머를 치움 | `src/App.tsx` |
+| 라우터 | 주소를 정하고 화면을 바꿈. `/`를 떠나면 `KidStage`가 사라지며 three.js 홈과 타이머를 치움 | `src/App.tsx` |
 
-기준은 하나임. **Figma 층 그림으로 재생하는 화면과 홈, 이야기 장면은 JSON 흐름, React로 만든 화면은 라우터가 엶.** `/kid`를 떠날 때 3D 캔버스를 모두 치움.
+기준은 하나임. **Figma 층 그림으로 재생하는 화면과 홈, 이야기 장면은 JSON 흐름, React로 만든 화면은 라우터가 엶.** `/`를 떠날 때 3D 캔버스를 모두 치움.
 
 시작 화면과 홈의 자물쇠는 `parentGate`를 통해 매번 보호자 확인을 연다. 취소하면 진입한 아이 화면으로 돌아간다.
 
@@ -27,13 +27,13 @@
 4. `src/App.tsx`에서 주소를 이음
 
    ```tsx
-   <Route path="/kid/*" element={<KidStage onOpenParentGate={…} onOpenDrawing={() => navigate('/draw')} />} />
-   <Route path="/draw" element={<DrawingPage onDone={() => navigate('/kid')} />} />
+   <Route path="/*" element={<KidStage onOpenParentGate={…} onOpenDrawing={() => navigate('/draw')} />} />
+   <Route path="/draw" element={<DrawingPage onDone={() => navigate('/')} />} />
    ```
 
 **그 PR에서 함께 정할 것**
 
-- 돌아올 때 여는 화면: 지금 `/kid`는 늘 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기는 길이 필요함
+- 돌아올 때 여는 화면: 지금 `/`는 늘 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기는 길이 필요함
 - 넘겨줄 값: 고른 이야기나 그린 그림은 주소에 넣지 않고 `src/stores/`에 둠
 
 ## 내 친구의 친구 수
