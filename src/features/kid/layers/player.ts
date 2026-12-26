@@ -1,5 +1,5 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
-import type { Book } from '../data/myBooks'
+import type { ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
@@ -17,11 +17,11 @@ import { bookImages, makeBooks } from './screens/storyPick'
 import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { isChosenFriend, respond } from './screens/friends'
-import type { HomeScreen } from './screens/home'
+import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { bindBook, bindBookDrag, spreadImages } from './screens/storyBook'
-import { mountShelf, SHELF, shelfImages } from './screens/shelf'
+import { BARE_SHELF, mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { isOver, isScenery, TALK_DELAY, uncover, type StoryStageControl } from './screens/storyStageControl'
 import { View, type Item } from './view'
@@ -38,7 +38,7 @@ export type PlayerOptions = {
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
   story: StoryStageControl
   /** 내 책장에 꽂힌 책 */
-  books: Book[]
+  books: () => readonly ShelfEntry[]
   /** 음악을 켰는지 */
   music: () => boolean
   resting: Guide['resting']
@@ -61,10 +61,16 @@ const RUB_NEAR = 14
 /** 구름이 없는 곳만 이만큼(px) 문지르면 가장 가까운 구름을 걷는다. 가운데만 문지르는 아이도 막히지 않는다 */
 const RUB_EMPTY = 110
 
+/** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
+const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
+
 export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
+  /** 떠 있는 책장에 꽂힌 책과, 그 책장을 치우는 함수 */
+  let shelved = ''
+  let clearShelf = () => {}
   const isHome = () => home.ids.includes(id)
   /** 정한 친구가 말하고, 완성 책에는 고른 동화가 담긴 화면 */
   const defOf = (screenId: string) => withTale(withFriend(screens[screenId], friend()), hero())
@@ -106,11 +112,16 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     at.root.prepend(fill)
   }
 
+  const putBooks = (at: View) => {
+    shelved = shelfKey(books())
+    clearShelf = mountShelf(at, books(), openBook)
+  }
+
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = drawn(screenId)
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books()) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -192,7 +203,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const staged = story.draws(screens[next])
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const starts = staged && !!from && STORY_STARTS.includes(from)
-      const same = !!from && sameScene(screens[from], screens[next])
+      // 내 책장은 빈 책장과 배경이 같아도 새로 띄운다. 이어 쓰면 배경의 층 번호가 책을 덮는다
+      const same = !!from && next !== SHELF && sameScene(screens[from], screens[next])
       // 커튼이 열린 뒤에 이어 간다. 커튼에 가려 못 보는 장면이 없게 한다
       shut = from === restOf(next)
       const late = shut ? OPENING : 0
@@ -244,7 +256,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           arrive(next, hurried)
         })
       } else fresh.fill(def)
-      if (next === SHELF) mountShelf(fresh, books, openBook)
+      if (next === SHELF) putBooks(fresh)
       makeBooks(fresh)
       makeMic(fresh)
       bindBook(fresh)
@@ -275,6 +287,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
+    },
+    /** 책장 화면이 떠 있을 때 책 목록이 달라졌으면 다시 그리고, 비었으면 홈으로 돌아간다. 빈 책장에 책이 도착하면 내 책장으로 간다 */
+    syncShelf() {
+      if (id === BARE_SHELF && books().length) return go(SHELF)
+      if (id !== SHELF || !view || shelved === shelfKey(books())) return
+      if (!books().length) return go(HOME)
+      clearShelf()
+      putBooks(view)
     },
     appears: (layer) => {
       const o = view?.find(layer)
@@ -380,5 +400,5 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; syncShelf(): void; dispose(): void }
 }

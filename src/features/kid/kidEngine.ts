@@ -1,6 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { EMPTY_SHELF, type Book } from './data/myBooks'
+import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { heroOf, isReading } from './data/storyBook'
@@ -26,15 +26,14 @@ export type KidEngineOptions = {
   stage: HTMLElement
   /** 화면을 그려 넣는 곳 (무대 안) */
   views: HTMLElement
-  /** 완성한 책 */
-  books: Book[]
   onOpenParentGate: () => void
 }
 
-export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEngineOptions) {
+export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOptions) {
   const { screens, flow } = kidData
+  let books: readonly ShelfEntry[] = []
   const fresh = freshKidState()
-  useKid.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: !books.length } })
+  useKid.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: true } })
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined
   const toast = (text = TOAST_MISSING) => {
@@ -47,7 +46,6 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
   const friend = () => homeFriend(useKid.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
-    books: books.length,
     friend,
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
     load: async () => (await import('../../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
@@ -63,7 +61,7 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
     friend,
     hero: () => heroOf(useKid.getState().vars),
     story,
-    books,
+    books: () => books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
     resting: (index, at) => guide.resting(index, at),
@@ -113,6 +111,13 @@ export function createKidEngine({ stage, views, books, onOpenParentGate }: KidEn
     hold(on: boolean) {
       guide.hold(on)
       player.hold(on)
+    },
+    /** 완성한 책 목록을 바꾼다. 엔진과 홈 캔버스는 그대로 두고 책장 모습과 숫자만 고친다 */
+    setBooks(next: readonly ShelfEntry[]) {
+      books = next
+      useKid.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
+      home.setBooks(next.length)
+      player.syncShelf()
     },
     dispose() {
       unbindInput()

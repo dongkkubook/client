@@ -10,19 +10,24 @@ const def = kidData.screens[HOME]
 const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 
-/** init이 실패하면 WebGL을 못 쓰는 기기다 */
-const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[1]) => {
-  let done = false
+const makeStage = (init: () => Promise<void> = async () => {}, initiallyDone = true) => {
+  let done = initiallyDone
   let got: (string | undefined)[] = []
-  const stage = {
+  return {
     canvas: document.createElement('canvas'), END: 5, init, onHud: null,
-    lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
+    lock: vi.fn(), setScale: vi.fn(), setBooks: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
     open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
     startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
     loadFriends: vi.fn(async (keys: (string | undefined)[]) => { got = got.concat(keys) }), hasFriend: (key?: string) => got.includes(key), setFriend: vi.fn(),
   }
+}
+
+/** init이 실패하면 WebGL을 못 쓰는 기기다 */
+const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[1]) => {
+  const stage = makeStage(init, false)
   const arrive = vi.fn()
-  const home = createHomeScreen({ def, books, friend: () => friend, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
+  const home = createHomeScreen({ def, friend: () => friend, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
+  home.setBooks(books)
   const prepared = home.prepare()
   await vi.advanceTimersByTimeAsync(wait)
   await prepared
@@ -191,22 +196,10 @@ test('그림으로 된 홈의 책장도 책 수에 맞추고, 책이 없으면 �
 })
 
 test('release는 홈이 떠 있을 때는 건드리지 않고, 떠난 뒤 치우면 다음 prepare에서 새 무대를 짓는다', async () => {
-  const makeStage = (init: () => Promise<void> = async () => {}) => {
-    let got: (string | undefined)[] = []
-    return {
-      canvas: document.createElement('canvas'), END: 5, init, onHud: null,
-      lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
-      open: vi.fn(), finish: vi.fn(), done: () => true,
-      startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
-      loadFriends: vi.fn(async (keys: (string | undefined)[]) => { got = got.concat(keys) }), hasFriend: (key?: string) => got.includes(key), setFriend: vi.fn(),
-    }
-  }
-
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const queue: (() => Promise<HomeStage>)[] = []
   const home = createHomeScreen({
     def,
-    books: 12,
     friend: () => HOME_FRIENDS[1],
     load: () => queue.shift()!(),
     arrive: vi.fn(),
@@ -295,4 +288,40 @@ test('release는 홈이 떠 있을 때는 건드리지 않고, 떠난 뒤 치우
   expect(v3.root.contains(recovered.canvas)).toBe(true)
   v3.destroy()
   home.dispose()
+})
+
+test('setBooks는 입체 홈 준비 중·준비 후·다시 짓기·그림 홈 모두에 반영된다', async () => {
+  let finishInit = () => {}
+  const [first, second] = [makeStage(() => new Promise<void>((ok) => { finishInit = ok })), makeStage()]
+  const queue = [first, second]
+  const home = createHomeScreen({ def, friend: () => HOME_FRIENDS[1], load: async () => queue.shift()! as unknown as HomeStage, arrive: vi.fn(), scale: () => 1, base: '/home/' })
+
+  const preparing = home.prepare()
+  await vi.advanceTimersByTimeAsync(0)
+  home.setBooks(4)
+  finishInit()
+  await preparing
+  expect(first.setBooks).toHaveBeenCalledWith(4)
+
+  home.setBooks(10)
+  expect(first.setBooks).toHaveBeenLastCalledWith(10)
+
+  home.release()
+  home.setBooks(2)
+  await home.prepare()
+  expect(second.setBooks).toHaveBeenCalledWith(2)
+  home.dispose()
+
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const flat = await open(HOME, () => Promise.reject(new Error('WebGL 없음')), 0, 4)
+  const shelf = () => flat.view.items.find((o) => o.L.n.includes('(책장)'))!
+  flat.home.setBooks(12)
+  expect(shelf().i).toMatchObject({ alt: 'shelf-flat-12' })
+  expect(shelf().g.querySelector('.kid-badge')?.textContent).toBe('12')
+  flat.home.setBooks(0)
+  expect(shelf().i).toMatchObject({ alt: 'pe02894f5cd' })
+  expect(shelf().g.querySelector('.kid-badge')).toBeNull()
+  flat.home.setBooks(2)
+  expect(shelf().i).toMatchObject({ alt: 'shelf-flat-3' })
+  expect(shelf().g.querySelector('.kid-badge')?.textContent).toBe('2')
 })

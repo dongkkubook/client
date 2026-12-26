@@ -5,12 +5,13 @@ import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
-import { demoBooks } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { createKidEngine } from './kidEngine'
 import { HotSpots, Toast, Waiting } from './KidOverlay'
 import { resolveKidScreen } from './kidScreen'
 import { useKid } from './kidStore'
+import { HOME } from './layers/screens/home'
+import { useKidBooks } from './useKidBooks'
 
 const watchHidden = (onChange: () => void) => {
   document.addEventListener('visibilitychange', onChange)
@@ -39,6 +40,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
   const story = useKid((state) => state.stage)
   const screen = resolveKidScreen(name, import.meta.env.DEV)
+  const books = useKidBooks(child, covered, useKid((state) => state.cur === HOME))
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate
@@ -51,7 +53,6 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     const app = createKidEngine({
       stage,
       views,
-      books: demoBooks(window.location.search, import.meta.env.DEV),
       onOpenParentGate: () => openGateRef.current(),
     })
     appRef.current = app
@@ -62,6 +63,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
   useEffect(() => appRef.current?.hold(away), [away, screen, child])
+  useEffect(() => appRef.current?.setBooks(books), [books, screen, child])
 
   return (
     <div aria-hidden={covered || undefined} inert={covered}>

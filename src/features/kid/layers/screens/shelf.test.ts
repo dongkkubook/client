@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { ShelfBook } from '../../../parent'
 import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { View } from '../view'
-import { mountShelf, shelfWidth } from './shelf'
+import { mountShelf, shelfImages, shelfWidth } from './shelf'
 
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 const opened = vi.fn()
@@ -119,4 +120,29 @@ test('손가락 안내는 두 번까지만 나오고, 한 번 밀어 보면 다�
   const again = mount(12)
   vi.advanceTimersByTime(20_000)
   expect(again.hint()).toBeNull()
+})
+
+test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 깨지면 기본 표지를 쓴다', () => {
+  const saved: ShelfBook[] = [
+    { id: 'book-a', title: '<img src=x onerror=alert(1)>', date: '', cover: 'https://covers.example/a.webp', voiceId: null },
+    { id: 'book-b', title: '<img src=x onerror=alert(1)>', date: '', cover: null, cutout: null, voiceId: null },
+  ]
+  expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger'])
+  const selected = vi.fn()
+  const view = new View(document.body, pic)
+  mountShelf(view, saved, selected)
+  const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(saved.map((b) => b.title))
+  expect(buttons[0].textContent).toBe(saved[0].title)
+  expect(buttons[0].querySelectorAll('img')).toHaveLength(1)
+  const firstImg = buttons[0].querySelector('img')!
+  expect(firstImg.src).toBe(saved[0].cover)
+  expect(firstImg.referrerPolicy).toBe('no-referrer')
+  expect(buttons[1].querySelector('img')!.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
+  firstImg.onerror?.(new Event('error'))
+  expect(firstImg.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
+  buttons[1].click()
+  expect(selected).toHaveBeenCalledExactlyOnceWith(saved[1].title)
+  view.destroy()
 })
