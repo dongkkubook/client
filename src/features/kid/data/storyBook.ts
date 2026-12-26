@@ -19,12 +19,12 @@ export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */
 export const isReading = (id: string) => PAGES.some((page) => readingOf(page) === id)
 
-/** Figma 변수 "고른 동화"(1 아기돼지, 2 빨간 모자, 3 토끼와 거북이) */
+/** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이) */
 export const TALE = 'VariableID:726:16679'
 /** 동화마다 주인공이 다른 그림: 표지, 뒤의 장면 카드, 펼친 책 세 장, 책장에 꽂는 책 둘, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
 export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'pd2fe5c42f9', 'p8e7280480d', 'p16174c3fe4', 'pfdbd8f2059']
 /** 고른 동화의 주인공. 동화를 고르지 않고 주소로 열면 빨간 모자다 */
-export const heroOf = (vars: Vars) => ({ 1: 'pig', 3: 'turtle' })[Number(vars[TALE])] ?? 'hood'
+export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle' })[Number(vars[TALE])] ?? 'hood'
 /** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다 */
 export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
 /** 개발할 때만 주소에 ?tale=<1~3>을 붙여 다른 동화의 책을 본다 */

@@ -65,8 +65,16 @@ test('어느 화면에서든 홈으로 나가고 음악을 끌 수 있다. "또 
   expect(flow.screens[IN_SHELF].hots.find((h) => h.n.startsWith('맞춰'))?.on).toEqual([])
 })
 
+test('동화를 고르고 출발하면 그 동화의 주인공이 책에 나온다. 고르지 않았으면 빨간 모자다', () => {
+  const PICKED = { hood: '685:19350', pig: '685:17269', turtle: '685:19375' }
+  for (const [hero, id] of Object.entries(PICKED)) {
+    const set = flow.screens[id].hots.find(({ n }) => n === '가자! 버튼')!.on.flatMap((on) => on.a).find((a) => 'set' in a && a.set === TALE)
+    expect(heroOf({ [TALE]: (set as { v: number }).v }), hero).toBe(hero)
+  }
+  expect(heroOf({ [TALE]: 0 })).toBe('hood')
+})
+
 test('책에는 고른 동화의 주인공이 나오고, 공룡 책 그림은 남지 않는다', () => {
-  expect([0, 1, 2, 3].map((v) => heroOf({ [TALE]: v }))).toEqual(['hood', 'pig', 'hood', 'turtle'])
   const all = [BOOK_COVER, ...[FIRST, SECOND, MINE].flatMap((page) => [readingOf(page), page]), BOOK_SLOT, IN_SHELF]
   for (const hero of ['hood', 'pig', 'turtle']) {
     const keys = all.flatMap((id) => withTale(screens[id], hero).layers.map((L) => L.k!))
