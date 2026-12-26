@@ -3,12 +3,14 @@ import { PaperPanel } from '../../components/paper'
 import { usePortraitFocusRestore } from '../../components/paper/PaperModal'
 import type { ChildProfile } from './ChildProfiles'
 import { ParentGate } from './ParentGate'
+import { ParentLegalDocument } from './ParentLegalDocument'
 import { ParentSettingsModal } from './ParentSettingsModal'
 import { StageBackdrop } from './ParentSurface'
 import { defaultSettingsClient, type SettingsClient } from './settings'
 
 const OBSCURED = '[inert],[aria-hidden="true"]'
 const ROW = 'flex h-[84px] w-full items-center gap-4 rounded-[22px] border border-[var(--parent-badge-sand)] bg-white px-6 text-xl disabled:cursor-not-allowed disabled:opacity-65'
+const LEGAL_LINK = 'cursor-pointer rounded-lg px-2 py-2 text-[18px] font-bold text-[var(--parent-subtext-muted)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper-green)]'
 const ICONS = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   clear: 'M5 12h14',
@@ -29,12 +31,12 @@ function WithdrawGate({ onPass, onCancel }: { onPass: () => void, onCancel: () =
   }, [])
   return <div ref={gateRef} tabIndex={-1} className="relative size-full outline-none"><ParentGate exitLabel="← 돌아가기" onPass={onPass} onExitToKidMode={onCancel} /></div>
 }
-type OverlayKind = 'W-18' | 'P-28O' | 'P-28P'
+type OverlayKind = 'W-18' | 'P-28O' | 'P-28P' | 'P-28K' | 'P-28L'
 export type ParentSettingsProps = {
   child: ChildProfile, provider: string, client?: SettingsClient, withdrawUnknown?: boolean
   onWithdrawUnknownChange?: (unknown: boolean) => void, onBack: () => void, onLoggedOut?: () => void, onAccountDeleted?: () => void
 }
-/** P-28A 1차 MVP 설정 화면. 로그아웃(P-28O)과 보호자 재확인(W-18) 후 탈퇴(P-28P)를 연결한다. */
+/** P-28A 1차 MVP 설정 화면. 로그아웃(P-28O)·보호자 재확인 후 탈퇴(P-28P)·약관(P-28K)·개인정보처리방침(P-28L)을 연결한다. */
 export function ParentSettings({ child, provider, client = defaultSettingsClient, withdrawUnknown, onWithdrawUnknownChange, onBack, onLoggedOut, onAccountDeleted }: ParentSettingsProps) {
   const [overlay, setOverlay] = useState<OverlayKind | null>(null)
   const [localWithdrawUnknown, setLocalWithdrawUnknown] = useState(false)
@@ -43,6 +45,7 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
   const isWithdrawUnknown = withdrawUnknown ?? localWithdrawUnknown
   const guardianName = `${child.nickname} 보호자`
   const isGate = overlay === 'W-18'
+  const isLegal = overlay === 'P-28K' || overlay === 'P-28L'
   useEffect(() => {
     const wasOpen = prevOverlayRef.current !== null
     prevOverlayRef.current = overlay
@@ -60,7 +63,7 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
     onWithdrawUnknownChange?.(next)
   }
   return <div data-screen={overlay ? undefined : 'P-28A'} className="relative size-full text-[var(--text-primary)]">
-    {!isGate && <StageBackdrop dim={overlay ? 'transparent' : 'var(--parent-dim-login)'} />}
+    {!(isGate || isLegal) && <StageBackdrop dim={overlay ? 'transparent' : 'var(--parent-dim-login)'} />}
     <div inert={Boolean(overlay)} className={`absolute inset-0 px-[48px] pt-[28px] pb-[50px] ${overlay ? 'invisible pointer-events-none' : ''}`}>
       <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
         <header className="relative flex h-[82px] justify-center border-b border-[var(--parent-badge-sand)]">
@@ -80,13 +83,18 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
               <button type="button" disabled className={ROW}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
             </div>
             <button type="button" onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
-            <div className="mt-4 flex gap-4 text-[var(--parent-subtext-muted)]"><button type="button" disabled>이용약관</button>·<button type="button" disabled>개인정보처리방침</button></div>
+            <div className="mt-2 flex items-center gap-2 text-[var(--parent-subtext-muted)]">
+              <button type="button" onClick={open('P-28K')} className={LEGAL_LINK}>이용약관</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={open('P-28L')} className={LEGAL_LINK}>개인정보처리방침</button>
+            </div>
           </div>
         </div>
       </PaperPanel>
     </div>
     {isGate && <WithdrawGate onPass={() => setOverlay('P-28P')} onCancel={() => setOverlay(null)} />}
-    {overlay && overlay !== 'W-18' && <ParentSettingsModal kind={overlay} guardianName={guardianName} provider={provider} client={client}
+    {isLegal && <ParentLegalDocument kind={overlay} onBack={() => setOverlay(null)} onSwitchKind={next => setOverlay(next)} />}
+    {(overlay === 'P-28O' || overlay === 'P-28P') && <ParentSettingsModal kind={overlay} guardianName={guardianName} provider={provider} client={client}
       withdrawUnknown={isWithdrawUnknown} onWithdrawUnknownChange={updateWithdrawUnknown}
       onClose={() => setOverlay(null)} onSuccess={overlay === 'P-28O' ? onLoggedOut : onAccountDeleted} />}
   </div>
