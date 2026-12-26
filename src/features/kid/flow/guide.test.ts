@@ -6,7 +6,7 @@ import type { Expr, Flow } from '../data/types'
 import { EMPTY_SHELF } from '../data/books'
 import { HOME, HOME_INVITE, HOME_OPENING } from '../layers/screens/home'
 import { evaluate } from './expr'
-import { createGuide, FRESH_MS, initialGuideState, type GuideCustom, type GuideHost, type GuideState } from './guide'
+import { createGuide, FRESH_MS, initialGuideState, MASH_MS, SAME_SPOT, SAME_SPOT_MS, SAME_SPOT_PICK_MS, type GuideCustom, type GuideHost, type GuideState } from './guide'
 
 const LOADED = '685:16968'
 const START = '685:17234'
@@ -37,7 +37,7 @@ function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<s
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
 const tap = (guide: ReturnType<typeof make>, word: string) => {
-  vi.advanceTimersByTime(FRESH_MS)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
   guide.tap(spot(word))
   vi.advanceTimersByTime(300)
 }
@@ -120,7 +120,7 @@ test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. �
     vi.advanceTimersByTime(300)
     expect(state.cur).toBe(HOME_INVITE)
     expect(state.hots).toHaveLength(2)
-    vi.advanceTimersByTime(FRESH_MS)
+    vi.advanceTimersByTime(SAME_SPOT_MS)
     guide.tap(spot('탁자'))
     guide.arrive(HOME)
     vi.advanceTimersByTime(300)
@@ -195,21 +195,20 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   expect(state.cur).toBe(HOME)
 })
 
-test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼은 1초 동안 쉰다', () => {
+test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼도 눈에 보이면 눌린다', () => {
   const guide = make()
   // 책 그림은 네 화면에 모두 있다
   host.appears.mockImplementation((id) => (kidData.screens[state.cur!].layers.find((L) => L.id === id)?.n.startsWith('책 / ') ? null : 0))
   guide.go(STORIES)
-  tap(guide, '빨간 모자')
+  host.joins.mockReturnValue(true)
+  guide.tap(spot('빨간 모자'))
   expect(['뒤로', '음악', '아기돼지', '토끼', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, false, false, true])
   guide.tap(spot('아기돼지'))
-  vi.advanceTimersByTime(300)
   expect(state.cur).toBe(PICKED['아기돼지 삼형제'])
   expect(['토끼', '빨간 모자', '가자!'].map((word) => guide.resting(spot(word)))).toEqual([false, false, true])
-  // 0.8초 간격으로 다시 눌러도 받는다
-  vi.advanceTimersByTime(500)
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(guide.resting(spot('가자!'))).toBe(false)
   guide.tap(spot('빨간 모자'))
-  vi.advanceTimersByTime(300)
   expect(state.cur).toBe(PICKED['빨간 모자'])
 })
 
@@ -237,7 +236,7 @@ test('연결 자료에 open을 적으면 바깥 화면을 이름으로 연다', 
   expect(state.cur).toBe(HOME)
 })
 
-test('새로 나타난 버튼은 보이기 시작한 때부터 1초 동안 눌리지 않고, 막힌 누름은 뒤늦게 이루어지지 않는다', () => {
+test('새로 나타난 버튼은 보이기 시작한 때부터 잠깐 눌리지 않고, 막힌 누름은 뒤늦게 이루어지지 않는다', () => {
   const guide = make()
   guide.go(LOADED)
   host.appears.mockImplementation((layer) => (layer === '685:17266' ? 170 : 0))
@@ -252,6 +251,58 @@ test('새로 나타난 버튼은 보이기 시작한 때부터 1초 동안 눌�
   guide.tap(spot('시작'))
   vi.advanceTimersByTime(150)
   expect(state.cur).toBe(HOME_OPENING[0])
+})
+
+test('다른 장면으로 가면 새 버튼은 곧 눌리지만, 방금 누른 자리를 다시 누른 것은 받지 않는다', () => {
+  const guide = make()
+  host.joins.mockImplementation(((id: string) => id !== HOME && state.cur !== HOME) as () => boolean)
+  guide.go(HOME)
+  vi.advanceTimersByTime(FRESH_MS)
+  guide.tap(spot('탁자'), [600, 500])
+  vi.advanceTimersByTime(150 + FRESH_MS)
+  expect(state.cur).toBe(STORIES)
+  expect(guide.resting(spot('뒤로'), [600, 500])).toBe(true)
+  const book = spot('빨간 모자')
+  expect([guide.resting(book, [600 + SAME_SPOT - 1, 500]), guide.resting(book, [600 + SAME_SPOT, 500]), guide.resting(book)]).toEqual([true, false, false])
+  guide.tap(book, [610, 505])
+  expect(state.cur).toBe(STORIES)
+  guide.tap(book, [700, 500])
+  expect(state.cur).toBe(PICKED['빨간 모자'])
+  // 책은 고르기만 하는 것이라 같은 자리도 곧 눌리고, 뒤로는 더 쉰다
+  guide.go(HOME)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('탁자'), [600, 500])
+  vi.advanceTimersByTime(150 + SAME_SPOT_PICK_MS)
+  expect([guide.resting(spot('빨간 모자'), [600, 500]), guide.resting(spot('뒤로'), [600, 500])]).toEqual([false, true])
+  guide.tap(spot('빨간 모자'), [700, 500])
+  // 같은 장면에서 책을 고르는 것은 같은 자리를 빠르게 다시 눌러도 받는다
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(guide.resting(spot('아기돼지'), [700, 500])).toBe(false)
+})
+
+test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {
+  const guide = make()
+  host.joins.mockImplementation(((id: string) => id !== HOME && state.cur !== HOME) as () => boolean)
+  guide.go(STORIES)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('뒤로'), [850, 530])
+  vi.advanceTimersByTime(150 + SAME_SPOT_PICK_MS)
+  expect(state.cur).toBe(HOME)
+  expect(['소파', '부모 모드'].map((word) => guide.resting(spot(word), [850, 530]))).toEqual([true, true])
+  vi.advanceTimersByTime(SAME_SPOT_MS - SAME_SPOT_PICK_MS)
+  expect(['소파', '부모 모드'].map((word) => guide.resting(spot(word), [850, 530]))).toEqual([false, false])
+})
+
+test('움직임이 저절로 끝나면 바로 눌리고, 눌러서 서둘러 끝냈으면 모두 1초 쉰다', () => {
+  for (const [hurried, rest] of [[false, FRESH_MS], [true, MASH_MS]] as const) {
+    const guide = make()
+    guide.go(HOME_OPENING[0])
+    guide.arrive(HOME, hurried)
+    vi.advanceTimersByTime(rest - 1)
+    expect(state.hots.every((h) => guide.resting(h.index))).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(state.hots.some((h) => guide.resting(h.index))).toBe(false)
+  }
 })
 
 test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 않는다', () => {

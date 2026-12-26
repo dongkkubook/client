@@ -1,7 +1,7 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { Book } from '../data/books'
 import type { Hot, ScreenDef } from '../data/types'
-import type { GuideHost } from '../flow/guide'
+import type { Guide, GuideHost } from '../flow/guide'
 import { calm } from './calm'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
@@ -23,15 +23,17 @@ export type PlayerOptions = {
   books: Book[]
   /** 음악을 켰는지 */
   music: () => boolean
-  resting: (index: number) => boolean
+  resting: Guide['resting']
   /** 책장의 책을 눌렀다 */
   openBook: (title: string) => void
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
-  arrive: (id: string) => void
+  arrive: (id: string, hurried: boolean) => void
 }
 
 /** 톡 치고 바로 떼어도 눌린 모습이 이만큼(ms)은 보인다 */
 const PRESS_MIN = 90
+/** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
+const SHOW_LOCK = 100
 
 export function createPlayer(root: HTMLElement, { screens, images, home, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
@@ -42,6 +44,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
   let hurry: (() => void) | null = null
+  let hurried = false
 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
@@ -135,10 +138,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
       if (isHome()) home.mount(fresh, next)
       else if (next === loadingScreen) showLoading(fresh, def)
       else if (STORY_STARTS.includes(next)) {
+        hurried = false
         hurry = openStory(fresh, def, from ? screens[from] : undefined, () => {
           hurry = null
           if (!music()) dressMusic(fresh, false, false)
-          arrive(next)
+          arrive(next, hurried)
         })
       } else fresh.fill(def)
       if (next === SHELF) mountShelf(fresh, books, openBook)
@@ -148,11 +152,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
       const done = () => before?.destroy()
       if (before && fade) fresh.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
       else done()
-      return fade + 150
+      return Math.min(fade, SHOW_LOCK)
     },
     /** 책이 열리는 중인지. 그동안에는 누를 곳이 없다 */
     opening: () => !!hurry,
-    hurry: () => hurry?.(),
+    hurry() {
+      hurried = true
+      hurry?.()
+    },
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
     },

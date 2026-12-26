@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
-import { FRESH_MS } from '../../flow/guide'
+import { MASH_MS } from '../../flow/guide'
 import type { HomeStage } from '../../home/homeStage'
 import { View } from '../view'
 import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
@@ -73,7 +73,7 @@ test('책이 다 펼쳐지면 홈에 닿았다고 알린다. 펼쳐지는 동안
   expect(arrive).not.toHaveBeenCalled()
   home.click()
   vi.advanceTimersByTime(60)
-  expect(arrive).toHaveBeenCalledOnce()
+  expect(arrive).toHaveBeenCalledExactlyOnceWith(true)
   vi.advanceTimersByTime(10_000)
   expect(arrive).toHaveBeenCalledOnce()
 })
@@ -81,7 +81,7 @@ test('책이 다 펼쳐지면 홈에 닿았다고 알린다. 펼쳐지는 동안
 test('화면이 가려져 그리기가 멈춰도 9초 뒤에는 홈에 닿고, 떠난 뒤에는 알리지 않는다', async () => {
   const waiting = await open(HOME_OPENING[0])
   vi.advanceTimersByTime(9060)
-  expect(waiting.arrive).toHaveBeenCalledOnce()
+  expect(waiting.arrive).toHaveBeenCalledExactlyOnceWith(false)
 
   const left = await open(HOME_OPENING[0])
   left.view.destroy()
@@ -135,7 +135,7 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
     expect([...view.root.querySelectorAll('.kid-invite-dim, canvas')].map((el) => el.className)).toEqual(['', 'kid-invite-dim', ''])
     expect(view.root.querySelector('img[alt="band-make"]')).not.toBeNull()
     home.click()
-    await vi.advanceTimersByTimeAsync(FRESH_MS)
+    await vi.advanceTimersByTimeAsync(MASH_MS)
     expect(stage.stopInvite).not.toHaveBeenCalled()
     if (touch) {
       home.click()
@@ -144,7 +144,8 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
     }
     await vi.advanceTimersByTimeAsync(3900)
     expect(stage.stopInvite).toHaveBeenCalledOnce()
-    expect(arrive).toHaveBeenCalledOnce()
+    // 눌러서 끝냈으면 연달아 누르던 손가락에 홈의 물건이 눌리지 않게 알린다
+    expect(arrive).toHaveBeenCalledExactlyOnceWith(touch)
     expect(view.root.querySelector('.kid-invite-dim, img[alt="band-make"]')).toBeNull()
     expect(view.root.querySelectorAll('canvas')).toHaveLength(1)
   }

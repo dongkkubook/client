@@ -1,9 +1,12 @@
 // 무대에서 일어나는 누르기와 손길을 엔진에 전한다. 누를 수 있는 곳은 data-hot에 순서, data-layer에 층 id가 적힌 버튼이다.
-import type { Guide } from '../flow/guide'
+import type { Guide, Point } from '../flow/guide'
 import { W } from './motion'
 
 /** 누른 채 이만큼(px) 움직이면 놓은 것으로 본다 */
 const SLIP_DISTANCE = 28
+
+/** 손가락이나 마우스가 닿은 자리. 키보드로 누른 click은 자리가 없다 */
+const pointOf = (e: MouseEvent): Point | undefined => (e.type === 'click' && !e.detail ? undefined : [e.clientX, e.clientY])
 
 const hotOf = (target: EventTarget | null) => {
   const button = target instanceof Element ? target.closest<HTMLElement>('[data-hot]') : null
@@ -24,7 +27,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
 
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
-    blocked = hot !== null && guide.resting(hot)
+    blocked = hot !== null && guide.resting(hot, pointOf(e))
   }
   const onUp = () => { setTimeout(() => { blocked = false }, 0) }
   // 브라우저는 손으로 누른 버튼에도 아무 키나 눌리면 초점 테두리를 켠다. Tab으로 다닐 때만 보이고, 다시 손으로 누르면 끈다
@@ -39,7 +42,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     if (blocked) return
     const hot = hotOf(e.target)
     if (hot === null) host.clickStage()
-    else guide.tap(hot)
+    else guide.tap(hot, pointOf(e))
   }
 
   stage.addEventListener('pointerdown', onDown)
@@ -64,7 +67,7 @@ export type FeelHost = {
   hover(layer: string | null): void
   press(layer: string | null): void
   /** 아직 눌리지 않는 버튼은 눌린 모습도 보이지 않는다 */
-  resting(index: number): boolean
+  resting(index: number, at?: Point): boolean
 }
 
 /** 누르는 동안과 마우스를 올린 동안의 느낌만 전한다. 손가락에는 호버가 없다 */
@@ -90,7 +93,7 @@ export function bindFeel(stage: HTMLElement, host: FeelHost) {
       host.hover(null)
     }
     const hot = hotOf(e.target)
-    if (e.button || hot === null || host.resting(hot)) return
+    if (e.button || hot === null || host.resting(hot, pointOf(e))) return
     const layer = layerAt(e.clientX, e.clientY, e.target)
     if (!layer) return
     down = { x: e.clientX, y: e.clientY, layer, pointer: e.pointerId }
