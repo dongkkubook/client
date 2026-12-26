@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useParams } from 'react-router-dom'
 import { PaperShell, useIsPortrait } from '../../components/paper'
-import PaperStage from '../../components/paper/PaperStage'
+import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
@@ -67,7 +67,7 @@ export function KidStage({ onOpenParentGate, covered = false }: KidStageProps) {
     <div aria-hidden={covered || undefined} inert={covered}>
       <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
         <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
-          {story && <div className="absolute inset-0 flex"><PaperStage {...story} /></div>}
+          {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
           <div ref={viewsRef} className="absolute inset-0" />
           <HotSpots />
           <Waiting />

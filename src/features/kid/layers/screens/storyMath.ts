@@ -1,5 +1,5 @@
 // 책이 열리는 장면의 시간표와, 시각마다 책·무대·주인공이 있을 자리를 셈한다. DOM을 모른다.
-import { io as ease, mix, seg, spring } from '../../home/unfold'
+import { io as ease, mix, seg, spring } from '../../../../stages/math'
 
 /** 시간표(ms) */
 export const OPEN = {

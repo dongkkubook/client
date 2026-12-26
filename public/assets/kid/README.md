@@ -9,11 +9,11 @@
 | 폴더 | 내용 | 개수 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 내 책장 화면의 층 그림 | 195 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
-| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 41 | `src/features/kid/home/pieces.json`과 `homeStage.ts` |
+| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 41 | `src/stages/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
 - `story-*`는 책이 열리는 장면과 이야기 첫 장면의 조각입니다. 마을의 소품을 하나씩 일으키려고 한 장이던 그림을 나누어 뽑았고, `src/features/kid/layers/screens/village.ts`와 `storyOpen.ts`가 이름으로 가리킵니다.
-- 이야기의 사건에서 다리가 무너지는 그림 여섯 장은 위의 마을 조각과 Figma의 사건 배경(`p8c63801ab7`)을 자르고 이은 것입니다. `story-crossing`은 마을에서 다리를 빼고 빈 곳을 메운 것, `story-bridge-1`~`4`는 떼어 낸 다리를 네 조각으로 나눈 것, `story-broken`은 사건 배경에서 무너진 강만 오린 것입니다. `src/stage-engine/scenes/brokenBridge.ts`가 씁니다.
+- 이야기의 사건에서 다리가 무너지는 그림 여섯 장은 위의 마을 조각과 Figma의 사건 배경(`p8c63801ab7`)을 자르고 이은 것입니다. `story-crossing`은 마을에서 다리를 빼고 빈 곳을 메운 것, `story-bridge-1`~`4`는 떼어 낸 다리를 네 조각으로 나눈 것, `story-broken`은 사건 배경에서 무너진 강만 오린 것입니다. `src/stages/story/scenes/brokenBridge.ts`가 씁니다.
 - 로딩 막대 두 장(`xbar0`, `xbar100n`)은 Figma에서 내보낸 그림을 고친 것입니다. 글자를 "조금만 기다려요!"로 바꿔 막대 아래로 옮겼고, 별은 지우고 `xstar`를 따로 움직입니다. 글자는 `xbar0`에만 있습니다.
 - 주인공 고르기의 이젤(`xeasel`)은 Figma에서 내보낸 그림에서 종이 위의 동그라미 화살표만 지운 것입니다. 나머지 그림은 다시 그리거나 보정하지 않았습니다.
 - `home/shelf-<0·3·6·9·12>`는 책 수에 따라 바꿔 쓰는 책장입니다. 그림자와 옆면은 three.js가 그리므로 정면 그림에는 넣지 않습니다. `layers/shelf-flat-*`는 그림으로 된 홈의 책장이라 그림자까지 그려져 있습니다. 숫자는 코드가 쓰므로 `home/badge`는 빈 동그라미입니다.
@@ -25,4 +25,4 @@
 
 ## 좌표와 순서
 
-화면별 층의 자리와 순서는 `src/features/kid/data/screens.json`, 홈 조각의 자리는 `src/features/kid/home/pieces.json`에 있습니다.
+화면별 층의 자리와 순서는 `src/features/kid/data/screens.json`, 홈 조각의 자리는 `src/stages/home/pieces.json`에 있습니다.

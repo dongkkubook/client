@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { StageProps } from '../../components/paper/PaperStage'
+import type { StageProps } from '../../stages/story/StoryStage'
 import { setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
 import { demoFriends, FRIEND_COUNT, FRIEND_PICK } from './data/friendPicks'
@@ -12,7 +12,7 @@ export type KidState = GuideState & {
   /** 알림 글과, 지금 보이는지 */
   toast: string
   toastOn: boolean
-  /** 화면 층 뒤에 까는 stage-engine 무대. layers/screens/storyStage.ts가 정한다 */
+  /** 화면 층 뒤에 까는 이야기 무대(stages/story). layers/screens/storyStage.ts가 정한다 */
   stage: StageProps | null
 }
 

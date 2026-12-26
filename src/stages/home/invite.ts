@@ -1,6 +1,6 @@
 // 빈 책장에서 첫 책을 누르고 홈에 왔을 때의 안내: 이젤과 탁자가 번갈아 흔들리고 안내 친구가 그쪽으로 돌아선다.
 // three.js를 모르는 순수한 셈이라 시험으로 지킨다. 시간은 모두 ms.
-import { mix, seg } from './unfold'
+import { mix, seg } from '../math'
 
 /** 아무것도 누르지 않으면 이때 저절로 밝아진다 */
 export const INVITE_MS = 4200

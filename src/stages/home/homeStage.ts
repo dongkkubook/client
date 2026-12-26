@@ -22,12 +22,13 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
-import { badgeFont, shelfLook } from '../data/books'
+import { badgeFont, shelfLook } from '../../features/kid/data/books'
 import { drawnTexture, readDrawing } from './drawnTexture'
 import { inviteAt, type InviteLook } from './invite'
+import { mix } from '../math'
 import piecesJson from './pieces.json'
 import { createTouch, type TouchFeel, type TouchState } from './touch'
-import { END, mix, unfoldAt, type Shot, FRONT } from './unfold'
+import { END, unfoldAt, type Shot, FRONT } from './unfold'
 
 /** 조각의 자리(왼쪽 위 x·y, 크기)와 테두리 길(c), 길이 도는 방향(s) */
 type PieceMeta = { x: number; y: number; w: number; h: number; c?: number[][][]; s?: number }
@@ -64,7 +65,7 @@ const BRIGHT = 1
 const R = Math.PI / 180
 /** 그리는 배율의 상한 (ADR-01) */
 const MAX_PIXEL_RATIO = 1.5
-/** 그리는 간격: 초당 60장 (ADR-01, stage-engine/stage.ts와 같은 방식) */
+/** 그리는 간격: 초당 60장 (ADR-01, stages/story/stage.ts와 같은 방식) */
 const FRAME_MS = 1000 / 60
 /** 정한 친구의 그림을 기다리는 시간(ms) */
 const FRIEND_TIMEOUT = 3000

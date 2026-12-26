@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { createStage, type StageScene } from '../../stage-engine/stage'
+import { createStage, type StageScene } from './stage'
 
 type Stage = ReturnType<typeof createStage>
 
@@ -14,7 +14,7 @@ export type StageProps = {
   onError?: () => void
 }
 
-export default function PaperStage({ scene, paused = false, onReady, onEnd, onError }: StageProps) {
+export default function StoryStage({ scene, paused = false, onReady, onEnd, onError }: StageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const [unavailable, setUnavailable] = useState(false)
