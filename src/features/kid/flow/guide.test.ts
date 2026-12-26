@@ -443,6 +443,48 @@ test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서
   expect(state.cur).toBe(leaveAskOf('685:20009'))
 })
 
+test('누른 것을 따라가기 직전에 다른 것을 눌러도 앞에 누른 것이 이루어진다', () => {
+  const guide = make()
+  host.joins.mockImplementation(((id: string) => id !== HOME && state.cur !== HOME) as () => boolean)
+  guide.go(STORIES)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('뒤로'))
+  // 150ms가 지났지만 따라가는 타이머는 아직 돌지 않았다. 태블릿이 바쁘면 그 사이에 누르기가 먼저 온다
+  const late = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 152)
+  guide.tap(spot('빨간 모자'))
+  late.mockRestore()
+  expect(state.cur).toBe(STORIES)
+  vi.advanceTimersByTime(150)
+  expect(state.cur).toBe(HOME)
+})
+
+test('누른 화면의 그림을 기다리는 동안 다른 것을 골라도 앞에 누른 것이 이루어지고, 화면을 옮기는 버튼은 눌린다', async () => {
+  const guide = make()
+  const scene = [STORIES, ...Object.values(PICKED)]
+  host.joins.mockImplementation(((id: string) => scene.includes(id) && scene.includes(state.cur!)) as () => boolean)
+  const open: (() => void)[] = []
+  host.prepare.mockImplementation(() => new Promise((resolve) => { open.push(resolve) }))
+  guide.go(PICKED['빨간 모자'])
+  host.ready.mockImplementation(((id: string) => scene.includes(id)) as () => boolean)
+  tap(guide, '가자!')
+  guide.tap(spot('토끼와 거북이'))
+  expect(state.cur).toBe(PICKED['빨간 모자'])
+  host.ready.mockReturnValue(true)
+  open[0]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(HEROES[0].before)
+
+  // 기다리다가 뒤로를 누르면 뒤로 간다. 뒤늦게 온 그림은 화면을 바꾸지 않는다
+  guide.go(PICKED['빨간 모자'])
+  host.ready.mockReturnValueOnce(false)
+  tap(guide, '가자!')
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(HOME)
+  open[1]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(HOME)
+})
+
 test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {
   const guide = make()
   guide.go(START)

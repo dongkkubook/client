@@ -79,6 +79,8 @@ export type Point = [x: number, y: number]
 
 export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
+  /** 누른 것을 따라가기까지 기다리는 중이다(TAP_DELAY) */
+  let following = false
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
   /** 마지막으로 누른 자리와, 그 자리를 다시 눌러도 받지 않는 곳들. box는 같은 장면에 머물 때 방금 누른 버튼의 자리 */
@@ -90,6 +92,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   let disposed = false
   /** 그림을 기다리는 이동의 차례. 더 늦게 시작한 이동이 이긴다 */
   let waitId = 0
+  /** 눌러서 다른 장면으로 옮기려고 그림을 기다리는 이동의 차례. 없으면 0 */
+  let promised = 0
 
   const now = () => performance.now()
   const cur = () => store.get().cur
@@ -201,7 +205,11 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const mine = ++waitId
     // 그림이 다 올 때까지 지금 화면에 머문다. 빈 화면이 깜빡이지 않게 한다
     if (!host.ready(id)) {
-      host.prepare(id).then(() => { if (!disposed && mine === waitId && still(from)) go(id, tr, pushed) })
+      if (pushed !== undefined && !host.joins(id)) promised = mine
+      host.prepare(id).then(() => {
+        if (promised === mine) promised = 0
+        if (!disposed && mine === waitId && still(from)) go(id, tr, pushed)
+      })
       return
     }
     timers.clear()
@@ -216,26 +224,33 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
 
   /** 누를 곳을 눌렀다. index는 HotSpot.index */
   const tap = (index: number, point?: Point) => {
-    if (now() < lockUntil || resting(index, point)) return
+    if (following || now() < lockUntil || resting(index, point)) return
     const at = cur()
     const hot = hotsOf(at)[index]
     const on = trigger(hot, 'ON_CLICK')
     if (!on) return
+    const next = destinations(on.a)
+    /** 같은 장면 안에서 고르기만 하는 것(책, 인형) */
+    const picks = next.length > 0 && next.every(host.joins)
+    // 앞에 누른 것이 새 화면의 그림을 기다리는 동안, 고르기가 그 이동을 가로채지 않게 한다
+    if (picks && promised && promised === waitId) return
     finger = point
     host.pressed(hot)
-    const next = destinations(on.a)
     // 켜고 끄는 버튼과 아직 없는 화면으로 가는 버튼은 화면을 옮기지 않으므로 기다리지 않고, 다음 누르기도 막지 않는다
     if (on.a.every((a) => 'toggle' in a) || (next.length && !next.some(has))) {
       exec(on.a)
       return
     }
     const follow = () => {
+      following = false
       if (!disposed && still(at)) exec(on.a, index)
     }
-    // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
-    if (next.length && next.every(host.joins)) return follow()
+    // 고르는 것은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
+    if (picks) return follow()
     // 화면을 옮기면 새 화면이 뜬 뒤부터는 새 화면의 규칙(freshen)을 따른다
-    lockFor(next.length ? TAP_DELAY : 300)
+    // 따라가기 직전에 들어온 누르기가 앞에 누른 것을 가로채지 않게, 시간이 아니라 따라갔는지로 막는다
+    following = true
+    if (!next.length) lockFor(300)
     // 위에 뜨는 팝업(open)은 뒤에서 눌린 느낌이 그대로 보이므로 기다리지 않는다
     setTimeout(follow, calm || on.a.some((a) => 'open' in a) ? 0 : TAP_DELAY)
   }
