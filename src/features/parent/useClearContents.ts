@@ -62,9 +62,8 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
       if (phase !== 'retry') invalidate()
       const next = session.getState().generation
       const data = await profileRequest(signal, s => onContentsCleared.call(client, s, next))
-      function fresh(ids: ReadonlySet<string> | undefined, childId?: string) {
-        return ids instanceof Set && [...ids].every(id => !seen.has(JSON.stringify([childId, id])))
-      }
+      const fresh = (ids: ReadonlySet<string> | undefined, childId?: string) =>
+        ids instanceof Set && [...ids].every(id => !seen.has(JSON.stringify([childId, id])))
       if (signal.aborted || data?.generation !== next || !fresh(data.voices) ||
         profiles.some(child => !fresh(data.books.get(child.id), child.id))) return update('retry')
       data.voices.forEach(id => seen.set(JSON.stringify([undefined, id]), next))
@@ -78,12 +77,12 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
     }
   }
 
-  function accept({ id }: { id: string }, childId?: string) {
+  function accept({ id }: { id: string }, childId?: string, confirmedWrite = false) {
     if (generation !== session.getState().generation || owner?.signal.aborted) return false
     if (phase === 'refreshing' || phase === 'retry') return false
     if (childId && snapshot.books?.get(childId)?.has(id) === false) return false
     const key = JSON.stringify([childId, id])
-    if (!seen.has(key)) seen.set(key, generation)
+    if (!seen.has(key) && (childId !== undefined || generation === 0 || confirmedWrite)) seen.set(key, generation)
     return seen.get(key) === generation
   }
 

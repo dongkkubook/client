@@ -185,7 +185,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
             {(Object.keys(tabs) as Tab[]).map(id => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
               className="rounded-[18px] text-xl text-[var(--parent-subtext-muted)] aria-pressed:bg-[var(--paper-green)] aria-pressed:text-white">{tabs[id]}</button>)}
           </nav>
-          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library} acceptVoice={voice => clear.accept(voice)}
+          {tab === 'W-21' ? <VoiceManagement client={voiceClient} library={library} acceptVoice={(voice, confirmedWrite) => clear.accept(voice, undefined, confirmedWrite)}
             onChange={setLibrary} recording={recording} setRecording={setRecording} /> :
             tab === 'W-23' ? <SafetySettings key={active.id} child={active} client={client}
               overview={'saveLevel' in overview ? overview : safetyClient}

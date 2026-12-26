@@ -313,8 +313,9 @@ test('W-25 빈 스냅샷 완료 후 이전 ID는 차단하고 신규 목소리·
   expect(useSession.getState().pendingBookDeletes.size).toBe(0)
   snapshot.books.get('a')!.add('new')
   const oldVoice = JSON.parse(JSON.stringify((await voice.read()).voices[0]))
+  const staleVoices = [oldVoice, { ...oldVoice, id: 'v-unseen', label: '이모' }]
   const created = { id: 'v2', label: '아빠', status: 'ready' as const, preview_url: null }
-  voice.read.mockResolvedValue({ consented: true, voices: [oldVoice] })
+  voice.read.mockResolvedValue({ consented: true, voices: staleVoices })
   voice.begin.mockResolvedValue({ finish: vi.fn().mockResolvedValue(new Blob(['a'])) })
   voice.submit.mockResolvedValue(created)
   overview.books.mockImplementation(async (id: string) => id === 'c' ? [{ ...book, id: 'c1', title: '새 아이 책' }] : [JSON.parse(JSON.stringify(book)), { ...book, id: 'new', title: '새 책' }])
@@ -326,17 +327,17 @@ test('W-25 빈 스냅샷 완료 후 이전 ID는 차단하고 신규 목소리·
   await act(async () => useSession.setState({ profile: third }))
   expect(node.textContent).toContain('새 아이 책')
   await click('목소리')
-  expect(node.textContent).not.toContain('엄마')
+  expect(node.textContent).not.toMatch(/엄마|이모/)
   for (const label of ['＋ 새 목소리 등록', '아빠', '녹음 시작', '마치기', '등록하기']) await click(label, node)
   expect([node.textContent?.includes('목소리 등록을 마쳤어요.'), node.textContent?.includes('아빠 목소리'), node.textContent?.includes('등록한 목소리가 없어요.')]).toEqual([true, true, false])
-  voice.read.mockResolvedValue({ consented: true, voices: [oldVoice, created] })
+  voice.read.mockResolvedValue({ consented: true, voices: [...staleVoices, created] })
   await click('책장')
   await click('목소리')
-  expect([node.textContent?.includes('엄마'), node.textContent?.includes('아빠 목소리')]).toEqual([false, true])
+  expect([/엄마|이모/.test(node.textContent ?? ''), node.textContent?.includes('아빠 목소리')]).toEqual([false, true])
   await click('설정')
   await act(() => vi.advanceTimersByTimeAsync(5100))
   await click('돌아가기')
-  expect([node.textContent?.includes('엄마'), node.textContent?.includes('아빠 목소리'), clearContents.mock.calls.length]).toEqual([false, true, 1])
+  expect([/엄마|이모/.test(node.textContent ?? ''), node.textContent?.includes('아빠 목소리'), clearContents.mock.calls.length]).toEqual([false, true, 1])
 })
 
 test('W-25 같은 세션 재진입과 아이 변경으로 미확정 잠금을 풀 수 없다', async () => {

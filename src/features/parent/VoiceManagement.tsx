@@ -8,7 +8,7 @@ import type { Voice, VoiceClient, VoiceLibrary } from './voice'
 interface Props {
   client: VoiceClient
   library: VoiceLibrary | null
-  acceptVoice?: (voice: Voice) => boolean
+  acceptVoice?: (voice: Voice, confirmedWrite?: boolean) => boolean
   onChange: (next: VoiceLibrary | null) => void
   recording: boolean
   setRecording: (value: boolean) => void
@@ -36,7 +36,7 @@ export function VoiceManagement({ client, library, acceptVoice, onChange, record
   const revoke = dialog === 'revoke'
 
   function apply(next: VoiceLibrary) {
-    const voicesInScope = acceptVoice ? next.voices.filter(acceptVoice) : next.voices
+    const voicesInScope = acceptVoice ? next.voices.filter(voice => acceptVoice(voice)) : next.voices
     const available = next.consented ? voicesInScope : []
     const ready = (id: unknown) => available.some(v => v.id === id && v.status === 'ready')
     if (!ready(useSession.getState().voiceId)) useSession.setState({ voiceId: null })
@@ -90,6 +90,7 @@ export function VoiceManagement({ client, library, acceptVoice, onChange, record
   }, [notice])
 
   function upsert(voice: Voice) {
+    if (acceptVoice?.(voice, true) === false) return
     const updated = voices.some(v => v.id === voice.id)
       ? voices.map(v => v.id === voice.id ? voice : v) : [voice, ...voices]
     apply({ consented: true, voices: updated })
