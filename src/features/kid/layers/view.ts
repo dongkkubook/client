@@ -6,8 +6,8 @@ import { kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
 import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './screens/heroPick'
 
-/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾼다 */
-export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void }
+/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
+export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void; leave?: () => void }
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
 
@@ -53,8 +53,8 @@ export class View {
     this.enter(this.items, 0, true)
   }
 
-  /** 이어 그리기: 이름이 같은 층은 자리와 그림만 바꾸고, 새 층은 나타나고, 없어진 층은 사라진다 */
-  morph(def: ScreenDef, duration: number) {
+  /** 이어 그리기: 이름이 같은 층은 자리와 그림만 바꾸고, 새 층은 나타나고, 없어진 층은 사라진다. 새 층은 late(ms)만큼 더 기다린다 */
+  morph(def: ScreenDef, duration: number, late = 0) {
     const old = this.items
     const pairs = matchLayers(old.map((o) => o.L), def.layers)
     const fresh: Item[] = []
@@ -74,7 +74,7 @@ export class View {
     // 이미 놓인 층은 옮기지 않고 새 층만 제 순서에 끼운다
     this.items.forEach((o, z) => { o.g.style.zIndex = String(z) })
     this.root.append(...fresh.map((o) => o.g))
-    this.enter(fresh, Math.round(duration * 0.3), false, picked)
+    this.enter(fresh, Math.round(duration * 0.3) + late, false, picked)
   }
 
   /** 잠깐 가려졌던 위쪽 버튼은 다시 내려오지 않고 있던 자리에서 바로 나타난다 */
@@ -164,16 +164,18 @@ export class View {
     o.m.stop()
     const gone = () => o.g.remove()
     if (!duration || calm) return gone()
+    if (o.leave) return o.leave()
     o.g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(140, duration * 0.7), fill: 'forwards' }).finished.then(gone, gone)
   }
 
-  private enter(list: Item[], base: number, first: boolean, picked = false) {
+  private enter(list: Item[], start: number, first: boolean, picked = false) {
     // 위쪽 막대는 하나씩 차례로 내려오되, 여러 층으로 나뉜 것은 한 덩어리로 내려온다
     const tops: string[] = []
     let choices = 0
     let stars = 0
     for (const o of list) {
       const kind = kindOf(o.L)
+      const base = start + (o.L.after ?? 0)
       if (kind === 'top') {
         const name = topGroup(o.L) ?? o.L.id
         if (!tops.includes(name)) tops.push(name)

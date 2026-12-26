@@ -106,6 +106,11 @@ export class Motion {
     this.loops.push(el.animate([at(spots[0], 0, true), ...frames], { duration: total, iterations: Infinity, delay }))
   }
 
+  /** 되풀이를 그 모습 그대로 멈췄다가, 멈춘 데서 다시 잇는다 */
+  hold(on: boolean) {
+    this.loops.forEach((a) => (on ? a.pause() : a.play()))
+  }
+
   /** 되풀이만 멈춘다. 나타난 모습은 남는다 */
   quiet() {
     this.loops.forEach((a) => a.cancel())

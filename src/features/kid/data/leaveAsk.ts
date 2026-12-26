@@ -21,12 +21,15 @@ const ON_TOP: Layer[] = [
 /** 두 버튼을 함께 누르면 이야기에 남는다. 나갔다 오면 처음부터 다시 봐야 한다 */
 export const staysFirst = (layer?: string, other?: string) => layer === STAY.id && other === LEAVE.id
 
-const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
-const button = ({ id, n, b }: Layer, to: string): Hot => ({ id, n, box: b, layer: id, on: [{ t: { type: 'ON_CLICK' }, a: go(to) }] })
+export const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
+export const button = ({ id, n, b }: Layer, to: string): Hot => ({ id, n, box: b, layer: id, on: [{ t: { type: 'ON_CLICK' }, a: go(to) }] })
+
+/** 그 화면으로 가는 연결 */
+export const linkTo = (hots: Hot[], id: string) => hots.flatMap((hot) => hot.on).find((on) => on.a.some((a) => 'go' in a && a.go === id))
 
 export function addLeaveAsks(screens: Record<string, ScreenDef>, flow: Flow) {
   for (const [scene, { hots }] of Object.entries(flow.screens)) {
-    const home = hots.flatMap((hot) => hot.on).find((on) => on.a.some((a) => 'go' in a && a.go === FIGMA_ASK))
+    const home = linkTo(hots, FIGMA_ASK)
     if (!home || !screens[scene]) continue
     const id = leaveAskOf(scene)
     home.a = go(id)
