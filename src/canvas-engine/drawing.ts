@@ -129,7 +129,7 @@ export class Drawing {
     return line
   }
 
-  /** 긋던 선을 없던 일로 한다 (pointercancel) */
+  /** 긋던 선을 없던 일로 한다 (pointercancel, 긋는 중의 되돌리기) */
   cancel(): boolean {
     if (!this.live) return false
     this.live = null
@@ -141,8 +141,12 @@ export class Drawing {
 
   // ---- 명령 ----
 
-  /** 마지막 명령 하나를 되돌린다. 새 종이를 되돌리면 지운 그림이 통째로 돌아온다 */
+  /**
+   * 마지막 명령 하나를 되돌린다. 새 종이를 되돌리면 지운 그림이 통째로 돌아온다.
+   * 긋는 중이면 긋던 선만 없앤다: 손바닥이 도화지에 닿은 채 눌러도 버튼이 듣게
+   */
   undo(): boolean {
+    if (this.live) return this.cancel()
     if (!this.canUndo) return false
     this.commands.pop()
     this.settle()
