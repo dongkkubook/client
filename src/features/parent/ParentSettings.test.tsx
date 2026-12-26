@@ -72,14 +72,13 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-test('P-28A 1차 구성, 비대상 제거, 약관 비활성 및 책장 복귀', async () => {
+test('P-28A 1차 구성, 비대상 제거, 약관 활성 및 책장 복귀', async () => {
   const { client } = await setup()
   expect(node.querySelector('[data-screen="P-28A"]')).toBeTruthy()
   expect(node.textContent).toMatch(/도윤이 보호자.*카카오 계정으로 로그인 중.*삭제하면 되돌릴 수 없어요/)
   expect(node.textContent).not.toMatch(/보호자 계정 관리|가족 관리|앱 정보|소리 및 음성|언어 설정|알림 설정|문의하기|대표 보호자|v1\.0\.0|do\*\*\*@example\.com|2명|시연 중|이용권/)
   for (const label of ['이용약관', '개인정보처리방침']) {
-    expect(btn(label, node).disabled).toBe(true)
-    await click(label, node)
+    expect(btn(label, node).disabled).toBe(false)
   }
   expect([node.querySelector('[role="dialog"]'), client.logout.mock.calls.length, client.withdraw.mock.calls.length]).toEqual([null, 0, 0])
   await click('← 돌아가기', node)

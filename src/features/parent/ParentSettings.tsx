@@ -4,6 +4,7 @@ import { PaperModal, PaperPanel } from '../../components/paper'
 import { usePortraitFocusRestore } from '../../components/paper/PaperModal'
 import type { ChildProfile } from './ChildProfiles'
 import { ParentGate } from './ParentGate'
+import { ParentLegalDocument } from './ParentLegalDocument'
 import { ParentSettingsModal } from './ParentSettingsModal'
 import { StageBackdrop } from './ParentSurface'
 import { defaultSettingsClient, type SettingsClient } from './settings'
@@ -11,6 +12,7 @@ import { defaultSettingsClient, type SettingsClient } from './settings'
 const OBSCURED = '[inert],[aria-hidden="true"]'
 const RETRY = 'parent-btn-cream ml-4 rounded-xl px-5 py-3'
 const ROW = 'flex h-[84px] w-full items-center gap-4 rounded-[22px] border border-[var(--parent-badge-sand)] bg-white px-6 text-xl disabled:cursor-not-allowed disabled:opacity-65'
+const LEGAL_LINK = 'cursor-pointer rounded-lg px-2 py-2 text-[18px] font-bold text-[var(--parent-subtext-muted)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper-green)]'
 const ICONS = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   clear: 'M5 12h14',
@@ -31,7 +33,7 @@ function WithdrawGate({ onPass, onCancel }: { onPass: () => void, onCancel: () =
   }, [])
   return <div ref={gateRef} tabIndex={-1} className="relative size-full outline-none"><ParentGate exitLabel="← 돌아가기" onPass={onPass} onExitToKidMode={onCancel} /></div>
 }
-type OverlayKind = 'W-25' | 'W-18' | 'P-28O' | 'P-28P'
+type OverlayKind = 'W-25' | 'W-18' | 'P-28O' | 'P-28P' | 'P-28K' | 'P-28L'
 export type ParentSettingsProps = {
   currentChild?: () => string | undefined
   clear?: ReturnType<typeof useClearContents>, scope?: string
@@ -61,6 +63,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
   const isWithdrawUnknown = withdrawUnknown ?? localWithdrawUnknown
   const guardianName = `${child.nickname} 보호자`
   const isGate = overlay === 'W-18'
+  const isLegal = overlay === 'P-28K' || overlay === 'P-28L'
   useEffect(() => {
     const wasOpen = prevOverlayRef.current !== null
     prevOverlayRef.current = overlay
@@ -79,7 +82,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
     onWithdrawUnknownChange?.(next)
   }
   return <div data-screen={overlay ? undefined : 'P-28A'} className="relative size-full text-[var(--text-primary)]">
-    {!isGate && <StageBackdrop dim={overlay ? 'transparent' : 'var(--parent-dim-login)'} />}
+    {!(isGate || isLegal) && <StageBackdrop dim={overlay ? 'transparent' : 'var(--parent-dim-login)'} />}
     <div inert={Boolean(overlay)} className={`absolute inset-0 px-[48px] pt-[28px] pb-[50px] ${overlay ? 'invisible pointer-events-none' : ''}`}>
       <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
         <header className="relative flex h-[82px] justify-center border-b border-[var(--parent-badge-sand)]">
@@ -99,7 +102,11 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
               <button type="button" disabled={locked || isWithdrawUnknown} onClick={open('W-25')} className={`${ROW} cursor-pointer`}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
             </div>
             <button type="button" disabled={locked} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
-            <div className="mt-4 flex gap-4 text-[var(--parent-subtext-muted)]"><button type="button" disabled>이용약관</button>·<button type="button" disabled>개인정보처리방침</button></div>
+            <div className="mt-2 flex items-center gap-2 text-[var(--parent-subtext-muted)]">
+              <button type="button" onClick={open('P-28K')} className={LEGAL_LINK}>이용약관</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" onClick={open('P-28L')} className={LEGAL_LINK}>개인정보처리방침</button>
+            </div>
           </div>
         </div>
         <div role="status" className="mt-4 text-center text-lg">
@@ -115,6 +122,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
       </PaperPanel>
     </div>
     {isGate && <WithdrawGate onPass={() => setOverlay('P-28P')} onCancel={() => setOverlay(null)} />}
+    {isLegal && <ParentLegalDocument kind={overlay} onBack={() => setOverlay(null)} onSwitchKind={next => setOverlay(next)} />}
     {overlay === 'W-25' && <PaperModal open danger screen="W-25" pending={pending}
       title="동화와 목소리를 모두 삭제할까요?" confirmLabel="영구 삭제"
       description="삭제하면 되돌릴 수 없어요." onCancel={() => setOverlay(null)}
