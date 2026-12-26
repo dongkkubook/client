@@ -267,7 +267,7 @@ test('W-25 취소와 Esc는 삭제를 보내지 않고 트리거에 초점을 �
 
 test('W-25 타임아웃 이후 돌아가기, 부분 조회 실패, 새 확인을 순서대로 처리한다', async () => {
   vi.useFakeTimers()
-  const clearContents = vi.fn().mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce(undefined)
+  const clearContents = vi.fn().mockReturnValueOnce(new Promise(() => {}))
   const { client, overview, render } = await setup(false, { clearContents })
   await click(clearLabel)
   const confirm = btn('영구 삭제')
@@ -296,8 +296,24 @@ test('W-25 타임아웃 이후 돌아가기, 부분 조회 실패, 새 확인을
   expect(dialog().textContent).toContain('그사이 만든 동화와 목소리도 함께 지워져요')
   await click('취소')
   expect(clearContents).toHaveBeenCalledTimes(1)
+  clearContents.mockRejectedValueOnce(new ApiError('LOGIN_REQUIRED', 401))
   await submitClear()
   expect(clearContents).toHaveBeenCalledTimes(2)
+  expect(node.querySelector('[role=alert]')?.textContent).toContain('이전 삭제 결과는 아직 알 수 없어요')
+  await act(() => root.render(null))
+  await render(undefined, { ...client })
+  await click('설정')
+  await click('다시 시도')
+  expect(dialog().textContent).toContain('그사이 만든 동화와 목소리도 함께 지워져요')
+  await click('취소')
+  await click('다시 시도')
+  expect(clearContents).toHaveBeenCalledTimes(2)
+  expect(dialog().textContent).toContain('그사이 만든 동화와 목소리도 함께 지워져요')
+  clearContents.mockResolvedValueOnce(undefined)
+  await click('영구 삭제')
+  expect(clearContents).toHaveBeenCalledTimes(3)
+  await click(clearLabel)
+  expect(dialog().textContent).not.toContain('그사이 만든 동화와 목소리도 함께 지워져요')
 })
 
 test('W-25 미확정 이후 빈 목록을 확인해도 성공으로 처리하지 않는다', async () => {
@@ -323,6 +339,12 @@ test.each([
   expect(node.textContent).toContain('삭제하지 못했어요')
   expect([btn(clearLabel).disabled, btn('돌아가기').disabled]).toEqual([false, false])
   expect(voice.read).not.toHaveBeenCalled()
+  expect(node.querySelector('[role=alert] [aria-hidden=true]')?.textContent).toBe('!')
+  await click('다시 시도')
+  expect(dialog().getAttribute('data-screen')).toBe('W-25')
+  expect(clearContents).toHaveBeenCalledOnce()
+  await click('취소')
+  expect(btn('다시 시도').disabled).toBe(false)
 })
 
 test('W-25 성공 뒤 실패한 목록만 다시 읽고 새 동화·목소리를 표시한다', async () => {

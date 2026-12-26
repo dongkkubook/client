@@ -64,6 +64,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
   const guardianName = `${child.nickname} 보호자`
   const isGate = overlay === 'W-18'
   const isLegal = overlay === 'P-28K' || overlay === 'P-28L'
+  const clearOverlay = clear.reconfirm ? 'W-25-again' : 'W-25'
   useEffect(() => {
     const wasOpen = prevOverlayRef.current !== null
     prevOverlayRef.current = overlay
@@ -100,7 +101,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
             <button type="button" disabled={pending} onClick={open('P-28O')} className={`${ROW} cursor-pointer`}><MenuIcon kind="logout" />로그아웃{chevron}</button>
             <div>
               <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>
-              <button type="button" disabled={!clear.canDelete || isWithdrawUnknown} onClick={open(clear.ready ? 'W-25-again' : 'W-25')} className={`${ROW} cursor-pointer`}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
+              <button type="button" disabled={!clear.canDelete || isWithdrawUnknown} onClick={open(clearOverlay)} className={`${ROW} cursor-pointer`}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
               {!clear.connected && <p className="mt-2">삭제 서비스가 아직 연결되지 않았어요.</p>}
             </div>
             <button type="button" disabled={pending} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
@@ -111,9 +112,15 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
             </div>
           </div>
         </div>
-        <div role="status" className="mt-4 text-center text-lg">
+        <div role={phase === 'failed' ? 'alert' : 'status'} className="mt-4 text-center text-lg">
           {phase === 'done' && '앱에서 모든 아이의 콘텐츠와 등록 목소리를 삭제했어요.'}
-          {phase === 'failed' && '삭제하지 못했어요. 다시 확인하고 시도해 주세요.'}
+          {phase === 'failed' && <>
+            <span className="font-bold text-[var(--parent-danger-ink)]">
+              <span aria-hidden="true" className="mr-2 inline-grid size-6 place-items-center rounded-full bg-[var(--parent-danger-ink)] text-white">!</span>
+              {clear.reconfirm ? '새 삭제 요청이 거절됐어요. 이전 삭제 결과는 아직 알 수 없어요.' : '삭제하지 못했어요.'}
+            </span>
+            <button type="button" className={RETRY} disabled={!clear.canDelete || isWithdrawUnknown} onClick={open(clearOverlay)}>다시 시도</button>
+          </>}
           {phase === 'unknown' && '삭제 결과를 확인하지 못했어요. 먼저 목록을 확인해 주세요.'}
           {phase === 'empty' && '지금 목록에는 남은 항목이 없어요. 이전 삭제 결과는 아직 알 수 없어요.'}
           {phase === 'ready' && '목록에 남은 항목이 있어요. 이전 삭제 결과는 아직 알 수 없어요.'}

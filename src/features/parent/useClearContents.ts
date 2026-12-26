@@ -7,10 +7,10 @@ import { profileRequest } from './profileRequest'
 import type { SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'checking' | 'unknown' | 'retry' | 'ready' | 'empty' | 'done' | 'failed'
-type State = { phase: Phase; confirmed: boolean; cleared: boolean }
+type State = { phase: Phase; confirmed: boolean; cleared: boolean; reconfirm: boolean }
 /** 같은 인증 세션에서 화면을 다시 열어도 삭제 상태는 유지한다. */
 export function createContentSession(accountId: string, signal: AbortSignal) {
-  const store = createStore<State>(() => ({ phase: 'idle', confirmed: false, cleared: false }))
+  const store = createStore<State>(() => ({ phase: 'idle', confirmed: false, cleared: false, reconfirm: false }))
   return Object.freeze({ accountId, signal, store, key: createId() })
 }
 
@@ -19,7 +19,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
   const [local] = useState(() => createContentSession('', new AbortController().signal))
   const session = (owner ?? local).store
   const snapshot = useStore(session)
-  const { phase, confirmed, cleared } = snapshot
+  const { phase, confirmed, cleared, reconfirm } = snapshot
   const lifetime = useRef<AbortController | null>(null)
   useLayoutEffect(() => {
     const controller = new AbortController()
@@ -28,15 +28,14 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
   }, [session])
 
   const pending = phase === 'sending' || phase === 'checking'
-  const ready = phase === 'ready'
   const connected = !!(client?.clearContents && owner?.accountId.trim() && !owner.signal.aborted && refresh && invalidate)
-  const canDelete = connected && (phase === 'idle' || phase === 'failed' || phase === 'done' || ready)
+  const canDelete = connected && (phase === 'idle' || phase === 'failed' || phase === 'done' || phase === 'ready')
   const canRefresh = phase === 'unknown' || phase === 'empty' || phase === 'retry'
   const update = (phase: Phase) => session.setState({ phase })
 
   async function run(action: 'delete' | 'refresh', reconfirmed = false) {
     if (session.getState() !== snapshot || !owner || !lifetime.current || !refresh) return
-    if (action === 'delete' ? !canDelete || ready !== reconfirmed : !canRefresh) return
+    if (action === 'delete' ? !canDelete || reconfirm !== reconfirmed : !canRefresh) return
     const signal = AbortSignal.any([lifetime.current.signal, owner.signal])
     if (signal.aborted) return
     if (action === 'delete') {
@@ -54,7 +53,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
           (error.code === 'LOGIN_REQUIRED' || error.code === 'INVALID_API_URL')
         return update(!signal.aborted && (rejected || unsent) ? 'failed' : 'unknown')
       }
-      session.setState({ confirmed: true, cleared: true })
+      session.setState({ confirmed: true, cleared: true, reconfirm: false })
       useSession.setState({ voiceId: null })
     }
     update('checking')
@@ -62,12 +61,14 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
       if (action === 'delete') invalidate?.()
       const remaining = await profileRequest(signal, refresh)
       if (signal.aborted) return update('retry')
-      update(session.getState().confirmed ? 'done' : remaining ? 'ready' : 'empty')
+      if (session.getState().confirmed) update('done')
+      else if (remaining) session.setState({ phase: 'ready', reconfirm: true })
+      else update('empty')
     } catch {
       update('retry')
     }
   }
 
-  return { phase, confirmed, cleared, pending, connected, canDelete, canRefresh, ready, run,
-    dismiss: () => { if (phase === 'done' || phase === 'failed') update('idle') } }
+  return { phase, confirmed, cleared, pending, connected, canDelete, canRefresh, reconfirm, run,
+    dismiss: () => { if (phase === 'done') update('idle') } }
 }
