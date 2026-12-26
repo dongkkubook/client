@@ -35,6 +35,30 @@ test('세로 강제 모드에서 SCR-18A 오버레이를 띄우고 본문은 마
   expect(container.textContent).toContain('태블릿을 옆으로'); expect(container.textContent).toContain('돌려 봐요!'); expect(container.textContent).toContain('본문'); expectBlocked(true)
   for (const img of Array.from(container.querySelectorAll('img'))) expect(img.getAttribute('src')).toMatch(/^\/assets\/paper\//)
 })
+test('친구를 넘기면 회전 안내에서 그 친구가 말하고, 없으면 토끼 친구가 말한다. 소리 안내는 늘 토끼 친구다', () => {
+  const friend = { name: '콩이', image: '/assets/kid/home/friend.webp' }
+  const show = (o: 'landscape' | 'portrait', f?: typeof friend) => act(() => { root.render(<PaperShell forceOrientation={o} showSoundGuide friend={f}><p>본문</p></PaperShell>) })
+  const stands = () => container.querySelector(`img[src="${friend.image}"]`) !== null
+  show('portrait', friend); expect(container.textContent).toContain('콩이'); expect(container.textContent).not.toContain('토끼 친구'); expect(stands()).toBe(true)
+  show('portrait'); expect(container.textContent).toContain('토끼 친구'); expect(stands()).toBe(false)
+  show('landscape', friend); expect(container.textContent).toContain('토끼 친구'); expect(stands()).toBe(false)
+})
+test('회전 안내의 그림은 마지막 한 장까지 온 뒤에 함께 보인다', () => {
+  act(() => { root.render(<PaperShell forceOrientation="portrait"><p>본문</p></PaperShell>) })
+  const guide = container.querySelector('.rotate-guide')!, pictures = Array.from(guide.querySelectorAll('img, image'))
+  const load = (list: Element[]) => act(() => { for (const p of list) p.dispatchEvent(new Event('load')) })
+  load(pictures.slice(1)); expect(guide.classList.contains('is-ready')).toBe(false)
+  load(pictures.slice(0, 1)); expect(guide.classList.contains('is-ready')).toBe(true)
+})
+test('회전 안내의 그림 한 장을 불러오지 못하면 그 그림만 숨기고 나머지는 보인다', () => {
+  for (const failed of [0, 1]) {
+    act(() => { root.render(<PaperShell key={failed} forceOrientation="portrait"><p>본문</p></PaperShell>) })
+    const guide = container.querySelector('.rotate-guide')!, pictures = Array.from(guide.querySelectorAll<HTMLElement | SVGElement>('img, image'))
+    act(() => { pictures.forEach((p, i) => p.dispatchEvent(new Event(i === failed ? 'error' : 'load'))) })
+    expect(guide.classList.contains('is-ready')).toBe(true)
+    expect(pictures.map((p) => p.style.visibility === 'hidden')).toEqual(pictures.map((_, i) => i === failed))
+  }
+})
 test('소리 안내 모드에서 SCR-18B를 표시하고 소리 켜기 클릭 시 콜백을 1회 호출한다', () => {
   const onEnableSound = vi.fn()
   act(() => { root.render(<PaperShell forceOrientation="landscape" showSoundGuide onEnableSound={onEnableSound}><p>본문</p></PaperShell>) })
