@@ -4,6 +4,7 @@ import { HOME } from './layers/screens/home'
 import { startScreen } from './layers/screens/loading'
 import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell } from '../../components/paper'
+import PaperStage from '../../components/paper/PaperStage'
 import './kid.css'
 import { HOME_BASE } from './data'
 import { demoBooks } from './data/books'
@@ -26,6 +27,7 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
   const { name: friend, key } = useKid((s) => homeFriend(s.vars))
   const resume = useLocation().state?.kidScreen
   const name = useParams()['*']
+  const story = useKid((state) => state.stage)
   const screen = resume === HOME || resume === startScreen ? resume : resolveKidScreen(name, import.meta.env.DEV)
 
   useEffect(() => {
@@ -49,6 +51,7 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
   return (
     <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
       <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
+        {story && <div className="absolute inset-0 flex"><PaperStage {...story} /></div>}
         <div ref={viewsRef} className="absolute inset-0" />
         <HotSpots />
         <Waiting />

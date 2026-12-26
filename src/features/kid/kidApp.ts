@@ -11,6 +11,7 @@ import { W } from './layers/motion'
 import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
+import { createStoryStage } from './layers/screens/storyStage'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 /** 알림이 떠 있는 시간(ms) */
@@ -57,6 +58,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     images,
     home,
     friend,
+    story: createStoryStage((stage) => useKid.setState({ stage })),
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),

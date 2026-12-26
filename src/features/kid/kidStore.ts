@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { StageProps } from '../../components/paper/PaperStage'
 import { kidData } from './data'
 import { demoFriends, FRIEND_COUNT, FRIEND_PICK } from './data/friendPicks'
 import { initialGuideState, type GuideState } from './flow/guide'
@@ -10,9 +11,11 @@ export type KidState = GuideState & {
   /** 알림 글과, 지금 보이는지 */
   toast: string
   toastOn: boolean
+  /** 화면 층 뒤에 까는 stage-engine 무대. layers/screens/storyStage.ts가 정한다 */
+  stage: StageProps | null
 }
 
-const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false })
+const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null })
 
 /** 아이 모드에 들어올 때마다 새로 시작하는 값. 음악과 정한 친구는 나갔다 와도 그대로 둔다 */
 export const freshKidState = () => {

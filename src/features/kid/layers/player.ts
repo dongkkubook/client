@@ -14,6 +14,7 @@ import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
+import { isScenery, TALK_DELAY, uncover, type StoryStage } from './screens/storyStage'
 import { View, type Item } from './view'
 
 export type PlayerOptions = {
@@ -23,6 +24,8 @@ export type PlayerOptions = {
   home: HomeScreen
   /** 정한 친구 */
   friend: () => HomeFriend
+  /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
+  story: StoryStage
   /** 내 책장에 꽂힌 책 */
   books: Book[]
   /** 음악을 켰는지 */
@@ -39,7 +42,7 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, books, music, openBook, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, story, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -51,11 +54,20 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
   let hurry: (() => void) | null = null
   let hurried = false
+  /** 다리가 무너진 뒤에 글을 띄우는 타이머와, 아직 글을 띄우지 않은 화면 */
+  let talk: ReturnType<typeof setTimeout> | undefined
+  let silent = ''
+
+  /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
+  const drawn = (screenId: string): ScreenDef => {
+    const def = defOf(screenId)
+    return story.draws(def) ? { ...def, layers: def.layers.filter((L) => !isScenery(L.p)) } : def
+  }
 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
-    const { layers } = defOf(screenId)
+    const { layers } = drawn(screenId)
     return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
@@ -127,18 +139,41 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   return {
     joins,
     show(next: string, from: string | null, duration: number) {
-      const def = defOf(next)
+      const def = drawn(next)
       const before = view
       id = next
-      root.style.background = def.bg ?? ''
-      if (before && from && !isHome() && sameScene(screens[from], def)) {
-        before.morph(def, duration)
-        // 숨었다가 다시 나온 음악 버튼도 꺼진 모습으로 보인다
-        if (!music() && !before.named('음악')?.kept) dressMusic(before, false, false)
+      clearTimeout(talk)
+      const staged = story.draws(screens[next])
+      /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
+      const starts = staged && !!from && STORY_STARTS.includes(from)
+      const same = !!from && sameScene(screens[from], screens[next])
+      if (staged) story.play(!next.endsWith('-leave'))
+      // 무대는 이 바탕 뒤에 있다. 무대에서 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
+      const paint = () => {
+        root.style.background = staged ? '' : (def.bg ?? '')
+        if (!story.keeps(screens[next])) story.drop()
+      }
+      if (staged || !from || !story.draws(screens[from])) paint()
+      if (before && from && !isHome() && (same || starts)) {
+        const sound = before.named('음악')?.L.k
+        if (starts) {
+          uncover(before, duration)
+          silent = next
+        }
+        if (silent === next) {
+          before.morph({ ...def, layers: def.layers.filter((L) => !L.n.endsWith('내레이션')) }, duration)
+          talk = setTimeout(() => {
+            silent = ''
+            before.morph(def, 300)
+          }, TALK_DELAY)
+        } else before.morph(def, duration)
+        // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
+        if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
         // 이어 그리는 화면은 바뀌는 중에도 누를 수 있다. 책을 빠르게 바꿔 눌러도 놓치지 않는다
         return 0
       }
+      silent = ''
       // 다른 장면: 새 화면이 겹쳐 나타난 뒤에 앞 화면을 치운다
       const fresh = (view = new View(root, images.take))
       if (isHome()) home.mount(fresh, next)
@@ -155,7 +190,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       makeBooks(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
-      const done = () => before?.destroy()
+      const done = () => {
+        before?.destroy()
+        if (view === fresh) paint()
+      }
       if (before && fade) fresh.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
       else done()
       return Math.min(fade, SHOW_LOCK)
@@ -178,6 +216,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     settled(now, around) {
       const near = [now, ...around]
+      const soon = near.find((one) => screens[one] && story.isStaged(screens[one]))
+      // 책이 펼쳐지는 동안에는 준비하지 않는다. 다 펼쳐지면 다시 불린다
+      if (soon && !hurry) void story.prepare(screens[soon])
       images.keep(near.flatMap(needs))
       // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
       void (async () => {
@@ -204,15 +245,18 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
       if (friend) respond(friend)
     },
-    ready: (one) => (!usesHome(one) || home.ready()) && waitsFor(one).every(images.ready),
+    ready: (one) => (!usesHome(one) || home.ready()) && story.settled(screens[one]) && waitsFor(one).every(images.ready),
     async prepare(one) {
       // 로딩 중에는 화면에 보일 그림이 먼저다
       if (one === loadedScreen) await images.ensure(needs(one))
       if (usesHome(one)) await home.prepare()
+      if (story.isStaged(screens[one])) await story.prepare(screens[one])
       await Promise.all(waitsFor(one).map(images.ensure))
     },
     dispose() {
       disposed = true
+      clearTimeout(talk)
+      story.drop()
       feel.dispose()
       view?.destroy()
       root.replaceChildren()

@@ -171,7 +171,14 @@ test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바�
   expect(state.cur).toBe(PICKED[book])
 })
 
-test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈은 나갈지 묻는다', ({ after, start }) => {
+/** 첫 장면 → 사건, 질문 */
+const NEXT: Record<string, [string, string]> = {
+  '685:19973': ['685:19992', '685:20009'],
+  '1054:17014': ['1054:17332', '1054:17440'],
+  '1054:17600': ['1054:17918', '1054:18026'],
+}
+
+test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 첫 장면, 사건, 질문이 차례로 이어지고 홈은 어디서나 나갈지 묻는다', ({ after, start }) => {
   let opening = true
   const guide = make({ custom: { [start]: { group: 'story', busy: () => opening } } })
   guide.go(after)
@@ -181,15 +188,35 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   opening = false
   guide.arrive(start)
   expect(state.hots.map((h) => h.name)).toEqual(['홈', '멈춤', '음악'])
-  // 다음 장면을 넣기 전이라 저절로 넘어가지 않는다
+  const asks = (scene: string) => {
+    tap(guide, '홈')
+    expect(state.cur).toBe(leaveAskOf(scene))
+    expect(state.hots.map((h) => h.name)).toEqual(['더 볼래!', '그만 볼래!'])
+    // 묻는 동안에는 이야기가 저절로 넘어가지 않는다
+    vi.advanceTimersByTime(20000)
+    tap(guide, '더 볼래!')
+    expect(state.cur).toBe(scene)
+  }
+  asks(start)
+  const [event, question] = NEXT[start]
+  vi.advanceTimersByTime(6400)
+  expect(state.cur).toBe(event)
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '멈춤', '음악'])
+  asks(event)
+  vi.advanceTimersByTime(6400)
+  expect(state.cur).toBe(question)
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '그릴래!', '말할래!', '음악'])
+  asks(question)
   vi.advanceTimersByTime(20000)
-  expect(state.cur).toBe(start)
+  expect(state.cur).toBe(question)
   expect(host.toast).not.toHaveBeenCalled()
-  tap(guide, '홈')
-  expect(state.cur).toBe(leaveAskOf(start))
-  expect(state.hots.map((h) => h.name)).toEqual(['더 볼래!', '그만 볼래!'])
-  tap(guide, '더 볼래!')
-  expect(state.cur).toBe(start)
+  // 그리기와 말하기는 아직 넣지 않아 알림만 띄운다
+  for (const answer of ['그릴래!', '말할래!']) {
+    tap(guide, answer)
+    expect(host.toast).toHaveBeenLastCalledWith()
+    expect(state.cur).toBe(question)
+  }
+  expect(host.toast).toHaveBeenCalledTimes(2)
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)

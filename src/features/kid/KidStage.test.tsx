@@ -125,3 +125,20 @@ test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
   expect(button.style.left).toBe('910px')
   expect(container.querySelector('[role="status"]')?.textContent).toBe('이 화면은 아직 넣지 않았어요')
 })
+
+test('이야기 무대는 화면 층 뒤에 깔고, WebGL을 못 쓰면 그림으로 보여 주도록 알린다', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  visit('/kid')
+  const { stage, views } = vi.mocked(createKidApp).mock.lastCall![0]
+  expect(stage.querySelector('canvas')).toBeNull()
+  const onError = vi.fn(() => useKid.setState({ stage: null }))
+  let behind = false
+  onError.mockImplementationOnce(() => {
+    behind = stage.querySelector('canvas')!.compareDocumentPosition(views) === Node.DOCUMENT_POSITION_FOLLOWING
+    useKid.setState({ stage: null })
+  })
+  act(() => useKid.setState({ stage: { scene: { width: 1194, height: 834, layers: [] }, onError } }))
+  expect(onError).toHaveBeenCalled()
+  expect(behind).toBe(true)
+  expect(stage.querySelector('canvas')).toBeNull()
+})
