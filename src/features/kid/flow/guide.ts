@@ -173,10 +173,10 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const [left, top, width, height] = again.box ?? [0, 0, 0, 0]
     return Math.hypot(x - finger[0], y - finger[1]) < SAME_SPOT || (x >= left && x < left + width && y >= top && y < top + height)
   }
-  /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지 */
-  const resting = (index: number, at?: Point) =>
-    now() < (pressableFrom.get(index) ?? 0) ||
-    (!!at && now() < again.since + (again.rests.get(index) ?? 0) && sameSpot(at))
+  /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지. when은 손가락이 닿은 때 */
+  const resting = (index: number, at?: Point, when = now()) =>
+    when < (pressableFrom.get(index) ?? 0) ||
+    (!!at && when < again.since + (again.rests.get(index) ?? 0) && sameSpot(at))
 
   // 기다리는 시간(AFTER_DELAY)은 Figma처럼 화면이 다 바뀐 뒤(wait)부터 센다
   const settle = (id: string, wait = 0) => {
