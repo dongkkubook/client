@@ -107,7 +107,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
   }
   const feel = bindFeel(root.parentElement ?? root, { hover, press: (layer) => (layer ? pushDown(layer) : letGo()), resting })
 
+  const joins = (next: string) => !!view && !home.ids.includes(next) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
+
   return {
+    joins,
     show(next: string, from: string | null, duration: number) {
       const def = screens[next]
       const before = view
@@ -118,7 +121,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
         // 숨었다가 다시 나온 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && !before.named('음악')?.kept) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
-        return duration + 150
+        // 이어 그리는 화면은 바뀌는 중에도 누를 수 있다. 책을 빠르게 바꿔 눌러도 놓치지 않는다
+        return 0
       }
       // 다른 장면: 새 화면이 겹쳐 나타난 뒤에 앞 화면을 치운다
       const fresh = (view = new View(root, images.take))

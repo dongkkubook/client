@@ -3,6 +3,7 @@ import { kidData } from '../data'
 import { leaveAskOf } from '../data/leaveAsk'
 import type { ImageCache } from './images'
 import { createPlayer } from './player'
+import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
 import type { View } from './view'
@@ -82,6 +83,63 @@ test('막대는 홈과 시작 화면의 그림까지 준비돼야 다 찬다', a
   homeReady = false
   expect(player.ready(loadedScreen)).toBe(false)
   player.dispose()
+})
+
+/** 길잡이와 이어 붙인다. press는 이름으로 누르고 ms만큼 기다린다 */
+const play = async (first: string) => {
+  let state = initialGuideState(kidData.flow)
+  homeReady = true
+  await arrive(Object.keys(screens).flatMap(keysOf))
+  let loading = false
+  let loadTime = 0
+  const prepare = async () => { await new Promise((done) => setTimeout(done, loadTime)); loading = false }
+  const host = { ...make(), ready: () => !loading, prepare, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }
+  const guide = createGuide({ ...kidData, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  guide.go(first)
+  await vi.advanceTimersByTimeAsync(3000)
+  return {
+    cur: () => state.cur,
+    async press(word: string, ms: number) {
+      const hot = state.hots.find((h) => h.name.includes(word))
+      if (hot) guide.tap(hot.index)
+      await vi.advanceTimersByTimeAsync(ms)
+    },
+    /** 다음 화면의 그림이 아직 없고, 부르면 ms 뒤에 온다 */
+    unload(ms: number) { loading = true; loadTime = ms },
+    end() { guide.dispose(); host.dispose() },
+  }
+}
+
+test.each([20, 100, 300, 500])('책을 %i밀리초마다 바꿔 눌러도 누른 책이 매번 골라진다', async (ms) => {
+  const [hood, pigs, race] = [['빨간 모자', '685:19350'], ['아기돼지', '685:17269'], ['토끼와 거북이', '685:19375']]
+  const app = await play('685:19325')
+  for (const [book, id] of [hood, pigs, race, hood, pigs, hood, pigs, race, pigs]) {
+    await app.press(book, ms)
+    expect(app.cur(), book).toBe(id)
+  }
+  app.end()
+})
+
+test('고른 화면에서 뒤로를 연달아 눌러도 한 화면만 돌아가고, 화면이 다 바뀐 뒤에는 다시 눌린다', async () => {
+  const [none, hood, stories] = ['714:15973', '714:16246', '685:19350']
+  const app = await play(hood)
+  await app.press('뒤로', 500)
+  expect(app.cur()).toBe(none)
+  await app.press('뒤로', 1000)
+  expect(app.cur()).toBe(none)
+  await app.press('뒤로', 350)
+  expect(app.cur()).toBe(stories)
+  app.end()
+})
+
+test.each([[0, 50], [120, 150]])('그림을 %i밀리초 기다렸다 넘어가도 뒤로를 %i밀리초마다 누르면 한 화면만 돌아간다', async (ms, gap) => {
+  const [none, hood] = ['714:15973', '714:16246']
+  const app = await play(hood)
+  app.unload(ms)
+  for (let i = 0; i < 3; i++) await app.press('뒤로', gap)
+  await vi.advanceTimersByTimeAsync(300)
+  expect(app.cur()).toBe(none)
+  app.end()
 })
 
 test.each([[HOME, 'music-off-home'], ['685:19325', 'music-off']])('음악을 끄고 켜면 그 층의 그림만 바뀌고, 끈 채로 들어온 화면은 꺼진 모습으로 열린다 (%s)', async (id, off) => {

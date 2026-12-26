@@ -25,7 +25,7 @@ let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom> } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
-    show: vi.fn(() => o.lock ?? 0), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
+    show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME].map((id) => [id, { group: 'home', busy: (at: string) => at !== HOME }]))
