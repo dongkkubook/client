@@ -47,7 +47,6 @@ function createLayer({ pivotPx: [px, py], position: [x, y], height }: StageLayer
   texture.minFilter = LinearFilter
   texture.colorSpace = SRGBColorSpace
   texture.needsUpdate = true
-  texture.onUpdate = () => bitmap.close()
 
   // 리깅 계약의 x=(u-px)/H, y=(py-v)/H로 기준점을 로컬 원점에 둔다
   const geometry = new PlaneGeometry(textureWidth / textureHeight, 1)
@@ -59,13 +58,13 @@ function createLayer({ pivotPx: [px, py], position: [x, y], height }: StageLayer
   return mesh
 }
 
+// shortcut: 연결이 끊겼다 돌아오면 다시 올리려고 원본을 장면이 바뀔 때까지 들고 있다(샘플 약 20MiB). 서버 그림을 받을 때 압축 파일만 보관하는 방식으로 바꾼다
 function disposeMeshes(meshes: LayerMesh[]) {
   for (const { geometry, material } of meshes) {
     const bitmap = material.map?.image as ImageBitmap | undefined
     geometry.dispose()
     material.dispose()
     material.map?.dispose()
-    // 화면 밖으로 잘려 업로드되지 않은 비트맵도 닫는다
     bitmap?.close()
   }
 }
@@ -111,6 +110,15 @@ export function createStage(canvas: HTMLCanvasElement) {
     renderer.render(current.scene, camera)
   }
 
+  // three.js가 같은 신호를 먼저 받아 다시 준비한 뒤에 그리도록 렌더러를 만든 다음 등록한다
+  canvas.addEventListener('webglcontextrestored', draw)
+
+  /** 연결이 끊긴 동안 그린 것은 보이지 않으므로, 돌아와 위의 draw가 다시 그린 뒤에 부른다 */
+  const whenShown = (done: () => void) => {
+    if (context.isContextLost()) canvas.addEventListener('webglcontextrestored', done, { once: true })
+    else done()
+  }
+
   function disposeScene() {
     loadId++
     stopAction()
@@ -137,6 +145,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       if (current) disposeMeshes(current.meshes)
       current = { ...next, scene, meshes }
       draw()
+      await new Promise<void>(whenShown)
+      if (id !== loadId) throw new DOMException('Scene load was superseded', 'AbortError')
     },
     playAction() {
       stopAction()
@@ -167,8 +177,11 @@ export function createStage(canvas: HTMLCanvasElement) {
           if (!done) return
           renderer.setAnimationLoop(null)
           loop = undefined
-          abortAction = undefined
-          resolve()
+          whenShown(() => {
+            // 기다리는 동안 중단됐으면 이미 거부됐고, abortAction은 새 동작의 것일 수 있다
+            if (abortAction === reject) abortAction = undefined
+            resolve()
+          })
         }
         if (!paused) renderer.setAnimationLoop(loop)
       })
@@ -195,6 +208,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     dispose() {
       if (disposed) return
       disposed = true
+      canvas.removeEventListener('webglcontextrestored', draw)
       disposeScene()
       renderer.dispose()
     },

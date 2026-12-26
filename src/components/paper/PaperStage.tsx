@@ -1,13 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createStage, type StageScene } from '../../stage-engine/stage'
 
 type Stage = ReturnType<typeof createStage>
 
-export default function PaperStage({ scene, paused = false }: { scene: StageScene; paused?: boolean }) {
+type PaperStageProps = {
+  scene: StageScene
+  paused?: boolean
+  /** 장면의 첫 모습을 그린 직후, 장면마다 한 번 */
+  onReady?: () => void
+  /** 마지막 자세를 그린 직후. 움직임이 없는 장면은 onReady 바로 다음 */
+  onEnd?: () => void
+  /** 그림을 불러오지 못했거나 기기에서 무대를 열 수 없을 때 */
+  onError?: () => void
+}
+
+export default function PaperStage({ scene, paused = false, onReady, onEnd, onError }: PaperStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [failed, setFailed] = useState(false)
+  // 부모가 알림 함수를 새로 만들어 넘겨도 장면을 다시 불러오지 않는다
+  const ready = useEffectEvent(() => onReady?.())
+  const end = useEffectEvent(() => onEnd?.())
+  const error = useEffectEvent(() => onError?.())
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -19,6 +34,7 @@ export default function PaperStage({ scene, paused = false }: { scene: StageScen
       stage = createStage(canvas)
     } catch {
       setUnavailable(true)
+      error()
       return
     }
     setUnavailable(false)
@@ -54,9 +70,17 @@ export default function PaperStage({ scene, paused = false }: { scene: StageScen
     let stale = false
     setFailed(false)
     stage.loadScene(scene).then(
-      // 장면 교체·해제로 재생이 중단되는 것은 정상 흐름이다
-      () => { if (!stale) stage.playAction().catch(() => {}) },
-      () => { if (!stale) setFailed(true) },
+      () => {
+        if (stale) return
+        ready()
+        // 장면 교체·해제로 재생이 중단되는 것은 정상 흐름이다
+        stage.playAction().then(() => { if (!stale) end() }, () => {})
+      },
+      () => {
+        if (stale) return
+        setFailed(true)
+        error()
+      },
     )
     return () => {
       stale = true

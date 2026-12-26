@@ -58,7 +58,8 @@ const sizes: Record<string, Size> = {
   '/assets/samples/whale.png': [805, 440],
   '/assets/samples/waves.png': [1044, 290],
 }
-const canvas = { getContext: () => ({}), width: 300, height: 150 } as unknown as HTMLCanvasElement
+let canvas: HTMLCanvasElement
+let lost: boolean
 let bitmaps: Bitmap[]
 
 function bitmap(url: string) {
@@ -116,6 +117,8 @@ function expectCover(size: Size, fill: 'width' | 'height') {
 }
 
 beforeEach(() => {
+  lost = false
+  canvas = Object.assign(new EventTarget(), { getContext: () => ({ isContextLost: () => lost }), width: 300, height: 150 }) as unknown as HTMLCanvasElement
   bitmaps = []
   mocks.load.mockImplementation(async (url) => bitmap(url))
 })
@@ -161,9 +164,9 @@ test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 �
       minFilter: LinearFilter,
       colorSpace: SRGBColorSpace,
     })
-    expect(bitmaps[i].close).not.toHaveBeenCalled()
+    // 연결이 끊겼다 돌아오면 다시 올려야 하므로 올린 뒤에도 원본을 닫지 않는다
     texture.onUpdate?.(texture)
-    expect(bitmaps[i].close).toHaveBeenCalledOnce()
+    expect(bitmaps[i].close).not.toHaveBeenCalled()
   })
 })
 
@@ -261,6 +264,25 @@ test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dis
   expect(mocks.dispose).toHaveBeenCalledOnce()
 })
 
+test('그래픽 연결이 돌아오면 현재 장면을 다시 그리고 해제한 뒤에는 반응하지 않는다', async () => {
+  const stage = createStage(canvas)
+  const restore = () => canvas.dispatchEvent(new Event('webglcontextrestored'))
+  restore()
+  expect(mocks.render).not.toHaveBeenCalled()
+
+  await stage.loadScene(sampleScene)
+  const { scene } = lastRender()
+  restore()
+  expect(mocks.render).toHaveBeenCalledTimes(2)
+  expect(lastRender().scene).toBe(scene)
+
+  const remove = vi.spyOn(canvas, 'removeEventListener')
+  stage.dispose()
+  expect(remove).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function))
+  restore()
+  expect(mocks.render).toHaveBeenCalledTimes(2)
+})
+
 function actionScene(duration = 2) {
   const poseAt = vi.fn((s: number): Record<string, LayerPose> => ({
     whale: { position: [100 + s * 10, 200 + s * 20], rotation: s * 30 },
@@ -313,6 +335,70 @@ test('동작은 첫 프레임 0초부터 이름이 같은 레이어에 자세를
   expectPose(2)
   expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
   expect(mocks.render).toHaveBeenCalledTimes(poseAt.mock.calls.length + 1)
+})
+
+function restoreContext() {
+  lost = false
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+}
+
+test('연결이 끊긴 동안 준비된 장면은 돌아와 그린 뒤에 한 번만 준비를 알린다', async () => {
+  const stage = createStage(canvas)
+  const rendersAtReady: number[] = []
+  lost = true
+  const loading = stage.loadScene(sampleScene).then(() => { rendersAtReady.push(mocks.render.mock.calls.length) })
+  await vi.waitFor(() => expect(mocks.render).toHaveBeenCalledOnce())
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(rendersAtReady).toEqual([])
+
+  restoreContext()
+  await loading
+  lost = true
+  restoreContext()
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(rendersAtReady).toEqual([2])
+})
+
+test('연결이 끊긴 채 동작 시간이 다 지나면 돌아와 끝 자세를 그린 뒤에 끝난다', async () => {
+  const stage = createStage(canvas)
+  await stage.loadScene(actionScene(0.1).scene)
+  const ended = vi.fn()
+  const playing = stage.playAction().then(ended)
+  tick(0)
+  lost = true
+  tick(100)
+  expect(mocks.setAnimationLoop).toHaveBeenLastCalledWith(null)
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(ended).not.toHaveBeenCalled()
+
+  const drawn = mocks.render.mock.calls.length
+  restoreContext()
+  await playing
+  expect(mocks.render).toHaveBeenCalledTimes(drawn + 1)
+  expectPose(0.1)
+})
+
+test.each(['loadScene', 'disposeScene', 'dispose'] as const)('연결이 끊겨 기다리는 준비와 끝은 %s를 부르면 AbortError로 버린다', async (method) => {
+  const interrupt = (stage: ReturnType<typeof createStage>) => {
+    if (method === 'loadScene') stage.loadScene(sampleScene).catch(() => {})
+    else stage[method]()
+  }
+  const waitingReady = createStage(canvas)
+  lost = true
+  const loading = waitingReady.loadScene(sampleScene)
+  await vi.waitFor(() => expect(mocks.render).toHaveBeenCalledOnce())
+  interrupt(waitingReady)
+  restoreContext()
+  await expect(loading).rejects.toMatchObject({ name: 'AbortError' })
+
+  const waitingEnd = createStage(canvas)
+  await waitingEnd.loadScene(actionScene(0.1).scene)
+  const playing = waitingEnd.playAction()
+  tick(0)
+  lost = true
+  tick(100)
+  interrupt(waitingEnd)
+  await expect(playing).rejects.toMatchObject({ name: 'AbortError' })
 })
 
 test('긴 공백 뒤에는 멈춘 곳부터 잇고 재생 중 크기를 바꿔도 현재 자세를 그린다', async () => {

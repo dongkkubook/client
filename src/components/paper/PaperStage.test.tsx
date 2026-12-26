@@ -138,6 +138,83 @@ test('장면이 준비되면 동작을 한 번 재생하고 중단돼도 안내�
   expect(host.querySelector('[role="status"]')).toBeNull()
 })
 
+test('준비됨과 재생 끝을 차례로 한 번씩 알리고, 알림 함수가 바뀌면 최신 함수로 보낸다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  let finish = () => {}
+  stage.playAction.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve }))
+  vi.mocked(createStage).mockReturnValue(stage)
+  const onReady = vi.fn()
+  const oldEnd = vi.fn()
+  const onEnd = vi.fn()
+  const onError = vi.fn()
+
+  await act(async () => root.render(<PaperStage scene={sampleScene} onReady={onReady} onEnd={oldEnd} onError={onError} />))
+  expect(onReady).toHaveBeenCalledOnce()
+  expect(oldEnd).not.toHaveBeenCalled()
+
+  await act(async () => root.render(<PaperStage scene={sampleScene} onReady={onReady} onEnd={onEnd} onError={onError} />))
+  expect(stage.loadScene).toHaveBeenCalledOnce()
+  await act(async () => finish())
+  expect(onEnd).toHaveBeenCalledOnce()
+  expect(oldEnd).not.toHaveBeenCalled()
+  expect(onReady).toHaveBeenCalledOnce()
+  expect(onError).not.toHaveBeenCalled()
+})
+
+test('그림을 못 불러오거나 무대를 열 수 없으면 실패만 알린다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  stage.loadScene.mockRejectedValueOnce(new Error('load failed'))
+  vi.mocked(createStage).mockReturnValueOnce(stage)
+  const onReady = vi.fn()
+  const onEnd = vi.fn()
+  const onError = vi.fn()
+  const view = <PaperStage scene={sampleScene} onReady={onReady} onEnd={onEnd} onError={onError} />
+
+  await act(async () => root.render(view))
+  expect(onError).toHaveBeenCalledOnce()
+
+  act(() => root.render(null))
+  vi.mocked(createStage).mockImplementationOnce(() => { throw new Error('WebGL2 is unavailable') })
+  await act(async () => root.render(view))
+  expect(onError).toHaveBeenCalledTimes(2)
+  expect(onReady).not.toHaveBeenCalled()
+  expect(onEnd).not.toHaveBeenCalled()
+})
+
+test('장면을 바꾸거나 언마운트하면 이전 장면의 알림은 오지 않는다', async () => {
+  stubResizeObserver()
+  const stage = makeStage()
+  type Pending = { resolve: () => void; reject: (reason: unknown) => void }
+  const loads: Pending[] = []
+  const plays: Pending[] = []
+  const pending = (list: Pending[]) => () => new Promise<void>((resolve, reject) => { list.push({ resolve, reject }) })
+  stage.loadScene.mockImplementation(pending(loads))
+  stage.playAction.mockImplementation(pending(plays))
+  vi.mocked(createStage).mockReturnValue(stage)
+  const onReady = vi.fn()
+  const onEnd = vi.fn()
+  const onError = vi.fn()
+  const show = (scene: StageScene) => root.render(<PaperStage scene={scene} onReady={onReady} onEnd={onEnd} onError={onError} />)
+
+  act(() => show(sampleScene))
+  await act(async () => loads[0].resolve())
+  expect(onReady).toHaveBeenCalledOnce()
+
+  // 새 그림을 받는 동안에는 이전 장면이 계속 재생되다가 끝날 수 있다
+  act(() => show({ ...sampleScene }))
+  await act(async () => plays[0].resolve())
+  act(() => show({ ...sampleScene }))
+  await act(async () => loads[1].resolve())
+  act(() => root.render(null))
+  await act(async () => loads[2].reject(new Error('late')))
+
+  expect(onReady).toHaveBeenCalledOnce()
+  expect(onEnd).not.toHaveBeenCalled()
+  expect(onError).not.toHaveBeenCalled()
+})
+
 test('언마운트하거나 장면을 바꾼 뒤 늦게 준비되면 재생하지 않는다', async () => {
   stubResizeObserver()
   const stage = makeStage()
