@@ -3,7 +3,7 @@ import { useSession } from '../../../stores/session'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
-import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, HOME_FRIENDS, homeFriend, isFriend, lineUp, TALKS, withFriend } from './friendPicks'
+import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, isFriend, lineUp, TALKS, withFriend } from './friendPicks'
 import type { Layer } from './types'
 import { kidData } from './index'
 
@@ -18,7 +18,7 @@ let toast: ReturnType<typeof vi.fn<GuideHost['toast']>>
 let settled: ReturnType<typeof vi.fn<GuideHost['settled']>>
 function home(count: number) {
   state = initialGuideState(flow)
-  state.vars[FRIEND_COUNT] = count
+  Object.assign(state.vars, friendVars(count))
   toast = vi.fn()
   settled = vi.fn()
   const host = { show: () => 0, joins: (id: string) => id !== HOME && state.cur !== HOME, appears: () => null, arrive() {}, settled, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} }
@@ -35,7 +35,7 @@ const names = () => state.hots.map((hot) => hot.name)
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
-  useKid.setState({ vars: initialGuideState(flow).vars })
+  useKid.setState({ vars: initialGuideState(flow).vars, demoList: undefined })
   useSession.setState(useSession.getInitialState())
 })
 
@@ -82,7 +82,7 @@ test('다른 친구를 고르면 "좋아!"가 나오고, 눌러야 정해진다.
   expect(names()).toEqual(expect.arrayContaining(['고른 친구 / 퐁이', '친구 / 콩이', '친구 / 토토', '좋아!']))
   tap('토토')
   tap('좋아!')
-  expect(state).toMatchObject({ cur: HOME, vars: { [FRIEND_PICK]: RIGHT } })
+  expect(state).toMatchObject({ cur: HOME, vars: { [FRIEND_PICK]: 'toto' } })
   expect(homeFriend(state.vars).name).toBe('토토')
   tap('액자')
   expect(state.cur).toBe(friendScreen(3, RIGHT))
@@ -168,8 +168,8 @@ test('개발할 때만 주소로 친구 수를 바꾸고, 정한 친구는 아�
   expect(demoFriends('?friends=1', false)).toBe(FRIENDS)
   for (const wrong of ['', '?friends=0', '?friends=4', '?friends=a']) expect(demoFriends(wrong, true), wrong).toBe(FRIENDS)
 
-  useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: MIDDLE } }))
-  expect(freshKidState().vars).toMatchObject({ [FRIEND_COUNT]: FRIENDS, [FRIEND_PICK]: MIDDLE })
+  useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 'pung' } }))
+  expect(freshKidState().vars).toMatchObject({ [FRIEND_COUNT]: FRIENDS, [FRIEND_PICK]: 'pung' })
 })
 
 test('정한 친구는 아이마다 따로 남고, 로그아웃이나 탈퇴로 세션을 비우면 모두 사라진다', () => {
@@ -178,16 +178,48 @@ test('정한 친구는 아이마다 따로 남고, 로그아웃이나 탈퇴로 
     useKid.setState(freshKidState())
     return homeFriend(useKid.getState().vars).name
   }
-  const pick = (slot: number) => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: slot } }))
+  const pick = (id: string) => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: id } }))
 
   expect(enter('a')).toBe('콩이')
-  pick(MIDDLE)
+  pick('pung')
   expect(enter('b')).toBe('콩이')
-  pick(RIGHT)
+  pick('toto')
   expect(enter('a')).toBe('퐁이')
   expect(enter('b')).toBe('토토')
 
   useSession.setState(useSession.getInitialState())
   expect(enter('a')).toBe('콩이')
   expect(enter('b')).toBe('콩이')
+})
+
+test('자리가 바뀌어도 정한 친구가 골라져 있고, 액자에서 빠지면 맨 왼쪽 친구가 나온다', () => {
+  let tap = home(4)
+  tap('액자')
+  expect(names()).toEqual(expect.arrayContaining(['고른 친구 / 토토', '친구 / 퐁이', '친구 / 콩이']))
+  tap('콩이')
+  tap('좋아!')
+  expect(state.vars[FRIEND_PICK]).toBe('kong')
+
+  for (const [list, slot, name] of [[3, RIGHT, '토토'], [4, LEFT, '토토'], [2, LEFT, '콩이']] as const) {
+    tap = home(list)
+    state.vars[FRIEND_PICK] = 'toto'
+    expect(homeFriend(state.vars).name).toBe(name)
+    tap('액자')
+    expect(state.cur).toBe(friendScreen(list, slot))
+    expect(names()).toContain(`고른 친구 / ${name}`)
+  }
+})
+
+test('자리가 바뀐 화면도 이름표와 그림이 함께 가고, 고른 친구만 크다', () => {
+  const width = (id: string, slot: number) => friends(id).find((L) => Math.abs(middleX(L) - (241 + 356 * slot)) < 30)!.w
+  for (const now of [LEFT, MIDDLE, RIGHT]) {
+    const id = friendScreen(4, LEFT, now)
+    const tags = screens[id].layers.filter((L) => L.n === '이름표').sort((a, b) => a.x - b.x)
+    expect(tags.map((L) => L.txt)).toEqual(['토토', '퐁이', '콩이'])
+    for (const slot of [LEFT, MIDDLE, RIGHT]) {
+      const small = width(friendScreen(4, LEFT, slot === LEFT ? RIGHT : LEFT), slot)
+      if (slot === now) expect(width(id, slot)).toBeGreaterThan(small)
+      else expect(width(id, slot)).toBeCloseTo(small)
+    }
+  }
 })
