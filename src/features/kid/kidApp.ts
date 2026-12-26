@@ -110,6 +110,10 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
       guide.hold(on)
       player.hold(on)
     },
+    /** 팝업이 덮여 있는 동안(true) 홈 그리기를 멈추고, 닫히면 이어 간다 */
+    cover(on: boolean) {
+      home.pause(on)
+    },
     dispose() {
       unbindInput()
       window.removeEventListener('resize', refit)

@@ -25,7 +25,7 @@ const rotate = (w: number, h: number) => {
     window.dispatchEvent(new Event('resize'))
   })
 }
-const backdropCount = () => node.querySelectorAll('img[src="/assets/parent/stage-background.webp"]').length
+const backdropCount = () => node.querySelectorAll('[data-stage-backdrop]').length
 
 async function setupMain() {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

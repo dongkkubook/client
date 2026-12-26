@@ -3,3 +3,10 @@
 
 /* 화면을 옆으로 밀 때 브라우저가 뒤로·앞으로 가지 않게 한다. 세로 안내와 화면 양옆의 빈 곳까지 막으려고 문서 전체에 둔다 */
 html { overscroll-behavior-x: none; }
+
+/* 부모 모드 팝업: 아이 화면이 비치도록 쉘 배경은 비우고, 여백까지 같은 어둡기로 덮는다. 세로 안내(SCR-18A)는 불투명하게 둔다 */
+.parent-popup:has([data-orientation="landscape"]) .paper-stage-viewport,
+.parent-popup [data-testid="paper-shell"][data-orientation="landscape"] { background: transparent; }
+.parent-popup:has([data-orientation="landscape"]):has([data-stage-backdrop="var(--parent-dim-gate)"]) { background: var(--parent-dim-gate); }
+.parent-popup:has([data-orientation="landscape"]):has([data-stage-backdrop="var(--parent-dim-login)"]) { background: var(--parent-dim-login); }
+.parent-popup:has([data-orientation="landscape"]) [data-stage-backdrop] { background: transparent; }

@@ -1,9 +1,8 @@
-// 부모 확인과 로그인 화면이 함께 쓰는 배경과 종이 판.
+import type { CSSProperties } from 'react'
+
+// 부모 확인과 로그인 화면이 함께 쓰는 어두운 막과 종이 판.
 export const StageBackdrop = ({ dim }: { dim: string }) => (
-  <div aria-hidden className="pointer-events-none absolute inset-0">
-    <img alt="" className="absolute size-full max-w-none object-cover" src="/assets/parent/stage-background.webp" />
-    <div className="absolute inset-0" style={{ backgroundColor: dim }} />
-  </div>
+  <div aria-hidden data-stage-backdrop={dim} className="pointer-events-none absolute inset-0 bg-[var(--stage-backdrop)]" style={{ '--stage-backdrop': dim } as CSSProperties} />
 )
 export const PaperSurface = ({ w, h, rx, sw, dash, bg, grain }: { w: number; h: number; rx: number; sw: number; dash: string; bg: string; grain: string }) => (
   <>
