@@ -113,6 +113,12 @@ export function createStage(canvas: HTMLCanvasElement) {
   // three.js가 같은 신호를 먼저 받아 다시 준비한 뒤에 그리도록 렌더러를 만든 다음 등록한다
   canvas.addEventListener('webglcontextrestored', draw)
 
+  /** 연결이 끊긴 동안 그린 것은 보이지 않으므로, 돌아와 위의 draw가 다시 그린 뒤에 부른다 */
+  const whenShown = (done: () => void) => {
+    if (context.isContextLost()) canvas.addEventListener('webglcontextrestored', done, { once: true })
+    else done()
+  }
+
   function disposeScene() {
     loadId++
     stopAction()
@@ -139,6 +145,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       if (current) disposeMeshes(current.meshes)
       current = { ...next, scene, meshes }
       draw()
+      await new Promise<void>(whenShown)
+      if (id !== loadId) throw new DOMException('Scene load was superseded', 'AbortError')
     },
     playAction() {
       stopAction()
@@ -169,8 +177,11 @@ export function createStage(canvas: HTMLCanvasElement) {
           if (!done) return
           renderer.setAnimationLoop(null)
           loop = undefined
-          abortAction = undefined
-          resolve()
+          whenShown(() => {
+            // 기다리는 동안 중단됐으면 이미 거부됐고, abortAction은 새 동작의 것일 수 있다
+            if (abortAction === reject) abortAction = undefined
+            resolve()
+          })
         }
         if (!paused) renderer.setAnimationLoop(loop)
       })
