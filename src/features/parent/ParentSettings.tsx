@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react'
+import { PaperPanel } from '../../components/paper'
+import { usePortraitFocusRestore } from '../../components/paper/PaperModal'
+import type { ChildProfile } from './ChildProfiles'
+import { ParentGate } from './ParentGate'
+import { ParentSettingsModal } from './ParentSettingsModal'
+import { StageBackdrop } from './ParentSurface'
+import { defaultSettingsClient, type SettingsClient } from './settings'
+
+const OBSCURED = '[inert],[aria-hidden="true"]'
+const ROW = 'flex h-[84px] w-full items-center gap-4 rounded-[22px] border border-[var(--parent-badge-sand)] bg-white px-6 text-xl disabled:cursor-not-allowed disabled:opacity-65'
+const ICONS = {
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  clear: 'M5 12h14',
+  withdraw: 'M18 6 6 18M6 6l12 12',
+} as const
+const MenuIcon = ({ kind, danger }: { kind: keyof typeof ICONS, danger?: boolean }) => (
+  <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-full ${danger ? 'bg-[var(--parent-danger-bg)] text-[var(--parent-danger-ink)]' : 'bg-[var(--parent-badge-mint)] text-[var(--parent-mint-ink)]'}`}>
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[kind]} /></svg>
+  </span>
+)
+const chevron = <svg aria-hidden viewBox="0 0 24 24" className="ml-auto size-6 text-[var(--parent-subtext-muted)]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+function WithdrawGate({ onPass, onCancel }: { onPass: () => void, onCancel: () => void }) {
+  const gateRef = useRef<HTMLDivElement>(null)
+  usePortraitFocusRestore(gateRef, true)
+  useEffect(() => {
+    const el = gateRef.current
+    if (el && !el.closest(OBSCURED)) (el.querySelector<HTMLElement>('button:not(:disabled)') ?? el).focus()
+  }, [])
+  return <div ref={gateRef} tabIndex={-1} className="relative size-full outline-none"><ParentGate exitLabel="← 돌아가기" onPass={onPass} onExitToKidMode={onCancel} /></div>
+}
+type OverlayKind = 'W-18' | 'P-28O' | 'P-28P'
+export type ParentSettingsProps = {
+  child: ChildProfile, provider: string, client?: SettingsClient, withdrawUnknown?: boolean
+  onWithdrawUnknownChange?: (unknown: boolean) => void, onBack: () => void, onLoggedOut?: () => void, onAccountDeleted?: () => void
+}
+/** P-28A 1차 MVP 설정 화면. 로그아웃(P-28O)과 보호자 재확인(W-18) 후 탈퇴(P-28P)를 연결한다. */
+export function ParentSettings({ child, provider, client = defaultSettingsClient, withdrawUnknown, onWithdrawUnknownChange, onBack, onLoggedOut, onAccountDeleted }: ParentSettingsProps) {
+  const [overlay, setOverlay] = useState<OverlayKind | null>(null)
+  const [localWithdrawUnknown, setLocalWithdrawUnknown] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const prevOverlayRef = useRef<OverlayKind | null>(null)
+  const isWithdrawUnknown = withdrawUnknown ?? localWithdrawUnknown
+  const guardianName = `${child.nickname} 보호자`
+  const isGate = overlay === 'W-18'
+  useEffect(() => {
+    const wasOpen = prevOverlayRef.current !== null
+    prevOverlayRef.current = overlay
+    if (!wasOpen || overlay !== null) return
+    const trigger = triggerRef.current
+    triggerRef.current = null
+    if (trigger?.isConnected && !trigger.closest(OBSCURED)) trigger.focus()
+  }, [overlay])
+  const open = (kind: OverlayKind) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    triggerRef.current = e.currentTarget
+    setOverlay(kind)
+  }
+  const updateWithdrawUnknown = (next: boolean) => {
+    setLocalWithdrawUnknown(next)
+    onWithdrawUnknownChange?.(next)
+  }
+  return <div data-screen={overlay ? undefined : 'P-28A'} className="relative size-full text-[var(--text-primary)]">
+    {!isGate && <StageBackdrop dim={overlay ? 'transparent' : 'var(--parent-dim-login)'} />}
+    <div inert={Boolean(overlay)} className={`absolute inset-0 px-[48px] pt-[28px] pb-[50px] ${overlay ? 'invisible pointer-events-none' : ''}`}>
+      <PaperPanel className="size-full px-[37px] pt-[17px] font-bold">
+        <header className="relative flex h-[82px] justify-center border-b border-[var(--parent-badge-sand)]">
+          <button type="button" onClick={onBack} className="parent-btn-cream absolute left-0 h-[52px] w-[166px] cursor-pointer rounded-[18px] text-lg">← 돌아가기</button>
+          <h1 className="text-[30px] leading-[52px] font-black">설정</h1>
+        </header>
+        <div className="mt-8 grid grid-cols-[372px_1fr] items-start gap-6">
+          <section className="rounded-[24px] border border-[var(--paper-stitch)] bg-[var(--parent-badge-amber)] p-4 text-center">
+            <img alt="" className="mx-auto h-[110px]" src="/assets/parent/book-rabbit.png" />
+            <h2 className="mt-2 truncate text-[26px] font-black">{guardianName}</h2>
+            <p className="mt-2 text-lg font-medium text-[var(--parent-subtext-muted)]">{provider} 계정으로 로그인 중</p>
+          </section>
+          <div className="space-y-4">
+            <button type="button" onClick={open('P-28O')} className={`${ROW} cursor-pointer`}><MenuIcon kind="logout" />로그아웃{chevron}</button>
+            <div>
+              <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>
+              <button type="button" disabled className={ROW}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
+            </div>
+            <button type="button" onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
+            <div className="mt-4 flex gap-4 text-[var(--parent-subtext-muted)]"><button type="button" disabled>이용약관</button>·<button type="button" disabled>개인정보처리방침</button></div>
+          </div>
+        </div>
+      </PaperPanel>
+    </div>
+    {isGate && <WithdrawGate onPass={() => setOverlay('P-28P')} onCancel={() => setOverlay(null)} />}
+    {overlay && overlay !== 'W-18' && <ParentSettingsModal kind={overlay} guardianName={guardianName} provider={provider} client={client}
+      withdrawUnknown={isWithdrawUnknown} onWithdrawUnknownChange={updateWithdrawUnknown}
+      onClose={() => setOverlay(null)} onSuccess={overlay === 'P-28O' ? onLoggedOut : onAccountDeleted} />}
+  </div>
+}
