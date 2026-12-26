@@ -9,9 +9,9 @@ type CreateBody = paths['/v1/children']['post']['requestBody']['content']['appli
 type UpdateBody = paths['/v1/children/{child_id}']['patch']['requestBody']['content']['application/json']
 type Summary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
 
-export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 
-export function childPath(id: string): `/v1/children/${string}` {
+function childPath(id: string): `/v1/children/${string}` {
   if (!uuid.test(id)) throw new ApiError('INVALID_REQUEST')
   return `/v1/children/${id}`
 }

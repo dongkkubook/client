@@ -3,7 +3,7 @@ import { profileRequest } from './profileRequest'
 import { createId as createProfileId } from './createId'
 import { useEffect, useRef, useState } from 'react'
 import { PaperShell } from '../../components/paper'
-import { setPendingBookDelete, setPendingSafety, useSession, type SafetyLevel } from '../../stores/session'
+import { setPendingSafety, useSession, type SafetyLevel } from '../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
 
 /** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
@@ -103,7 +103,6 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
         if (signal.aborted) return
         if (child.id === activeId) useSession.setState({ profile: null, safetyMode: null })
         setPendingSafety(child.id, null)
-        setPendingBookDelete(child.id, null)
         onDeleted(child.id)
         onProfilesChange(profiles.filter(p => p.id !== child.id))
       } else if (fields) {

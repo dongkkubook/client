@@ -83,8 +83,7 @@ test('수정과 삭제 취소는 자녀를 선택하지 않고 기존 안전 단
 })
 
 test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이를 해제한다', async () => {
-  useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
-    pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, { bookId: 'book' }]]) })
+  useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel, pendingSafety: new Map([[child.id, child.filterLevel]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(undefined)
   await click('수정')
@@ -95,7 +94,7 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   await click('다시 시도')
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
-  expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice', pendingSafety: new Map(), pendingBookDeletes: new Map() })
+  expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice', pendingSafety: new Map() })
 })
 
 async function loseResponse(first = true) {

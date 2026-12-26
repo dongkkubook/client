@@ -1,9 +1,7 @@
 import { profileClient, safetyClient } from './profileClient'
-import { useEffect, useEffectEvent, useState, type ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
-import { setPendingBookDelete, setPendingSafety, useSession } from '../../stores/session'
-import { booksClient } from './booksClient'
-import { profileRequest } from './profileRequest'
+import { setPendingSafety, useSession } from '../../stores/session'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
 import { ChildAvatar } from './ProfileViews'
 import { StageBackdrop } from './ParentSurface'
@@ -25,7 +23,7 @@ type SettingsExitProps =
 type Props = SettingsExitProps & {
   profiles: readonly ChildProfile[]
   client?: ProfileClient
-  overview?: BooksClient | OverviewClient
+  overview: BooksClient | OverviewClient
   BookReader: ComponentType<ReaderProps>
   onBookDeleted: (childId: string, bookId: string) => void
   provider: string
@@ -38,7 +36,7 @@ type Props = SettingsExitProps & {
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
-export function ParentMain({ profiles, client = profileClient, overview = booksClient, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+export function ParentMain({ profiles, client = profileClient, overview, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
@@ -55,46 +53,13 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
   const active = profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
 
-  function bookDeleted(childId: string, bookId: string) {
-    setRemovedBooks(previous => new Set(previous).add(childId + '/' + bookId))
-    onBookDeleted(childId, bookId)
-  }
-
-  // 책장 탭을 떠나도 미확정 삭제는 목록 조회로만 확인한다.
-  async function verifyDeletion(childId: string, signal: AbortSignal) {
-    const pending = useSession.getState().pendingBookDeletes.get(childId)
-    if (!pending) return
-    const books = await profileRequest(signal, s => overview.books(childId, s)).catch(() => null)
-    if (!books || signal.aborted || useSession.getState().pendingBookDeletes.get(childId) !== pending) return
-    if (books.some(book => book.id === pending.bookId)) return
-    setPendingBookDelete(childId, null)
-    bookDeleted(childId, pending.bookId)
-  }
-
-  const visibleShelf = page === 'main' && tab === 'W-24' && !reading ? active?.id : undefined
-  const reconnect = useEffectEvent((signal: AbortSignal) => {
-    for (const id of useSession.getState().pendingBookDeletes.keys()) {
-      if (id !== visibleShelf) void verifyDeletion(id, signal)
-    }
-  })
-  useEffect(() => {
-    const controller = new AbortController()
-    const online = () => reconnect(controller.signal)
-    online()
-    window.addEventListener('online', online)
-    return () => {
-      controller.abort()
-      window.removeEventListener('online', online)
-    }
-  }, [visibleShelf])
-
   function finishSettings(kind: 'logout' | 'withdraw') {
     library?.voices.forEach(v => v.preview_url?.startsWith('blob:') && URL.revokeObjectURL(v.preview_url))
     setLibrary(null)
     setRemovedBooks(new Set())
     setReading(null)
     setWithdrawUnknown(false)
-    useSession.setState(useSession.getInitialState())
+    useSession.setState({ profile: null, voiceId: null, safetyMode: null, pendingSafety: new Map() })
     setEnded(kind)
     if (kind === 'withdraw') onProfilesChange([])
     ;(kind === 'logout' ? onLoggedOut : onAccountDeleted)?.()
@@ -113,7 +78,6 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
       voiceId = null
     }
     useSession.setState({ profile: child, safetyMode: child?.filterLevel ?? null, voiceId })
-    if (child) void verifyDeletion(child.id, new AbortController().signal)
     onExitToKidMode(child, voiceId)
   }
 
@@ -177,8 +141,11 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
               }} /> :
             <BookShelf key={active.id} child={active} client={overview}
               onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
-              isRemoved={id => removedBooks.has(active.id + '/' + id)}
-              onRemoved={id => bookDeleted(active.id, id)} />}
+              isRemoved={id => removedBooks.has(id)}
+              onRemoved={id => {
+                setRemovedBooks(previous => new Set(previous).add(id))
+                onBookDeleted(active.id, id)
+              }} />}
       </PaperPanel>
       <PaperModal open={showWarning} title="안전 단계 저장 여부를 확인하지 못했어요"
         description="지금 나가면 기존 안전 단계로 시작해요. 안전 설정에서 저장 여부를 다시 확인할 수 있어요."

@@ -1,6 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PaperModal } from '../../components/paper'
-import { setPendingBookDelete, useSession } from '../../stores/session'
 import type { ChildProfile } from './ChildProfiles'
 import type { BooksClient } from './ParentPanels'
 import { profileRequest } from './profileRequest'
@@ -10,7 +9,6 @@ export interface ShelfBook {
   title: string
   date: string
   cover: string | null
-  cutout?: string | null
   voiceId: string | null
 }
 
@@ -39,38 +37,17 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
   const [pending, setPending] = useState(false)
   const request = useRef<AbortController | null>(null)
 
-  const loaded = useEffectEvent((result: readonly ShelfBook[]) => {
-    setBooks(result)
-    const pending = useSession.getState().pendingBookDeletes.get(child.id)
-    if (!pending) return
-    setPendingBookDelete(child.id, null)
-    const book = result.find(b => b.id === pending.bookId)
-    if (book) setNotice({ kind: 'failed', book })
-    else {
-      setNotice({ kind: 'deleted' })
-      onRemoved(pending.bookId)
-    }
-  })
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     profileRequest(signal, s => client.books(child.id, s)).then(
-      result => { if (!signal.aborted) loaded(result) },
+      result => { if (!signal.aborted) setBooks(result) },
       () => { if (!signal.aborted) setBooks('error') },
     )
     return () => controller.abort()
   }, [child.id, client, attempt])
 
   useEffect(() => () => request.current?.abort(), [])
-  const reconnect = useEffectEvent(() => {
-    if (notice?.kind === 'unknown') void remove(notice.book, true)
-    else if (books === 'error') setAttempt(n => n + 1)
-  })
-  useEffect(() => {
-    const online = () => reconnect()
-    window.addEventListener('online', online)
-    return () => window.removeEventListener('online', online)
-  }, [])
   useEffect(() => {
     if (notice?.kind !== 'deleted') return
     const timer = setTimeout(() => setNotice(null), 3000)
@@ -97,18 +74,11 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
     const { signal } = controller
     request.current = controller
     setPending(true)
-    if (!verifyOnly) setPendingBookDelete(child.id, book.id)
-    const deletion = useSession.getState().pendingBookDeletes.get(child.id)
     const result = await deleteOrVerify(book.id, signal, verifyOnly)
     if (signal.aborted || !result) return
     request.current = null
     setPending(false)
     setTarget(null)
-    if (!deletion || deletion !== useSession.getState().pendingBookDeletes.get(child.id)) {
-      setNotice(null)
-      return
-    }
-    if (result !== 'unknown') setPendingBookDelete(child.id, null)
     if (result === 'deleted') {
       setBooks(previous => previous && previous !== 'error' ? previous.filter(b => b.id !== book.id) : previous)
       setNotice({ kind: 'deleted' })
@@ -134,15 +104,11 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
       <div className="mt-6 grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto">
         {!visible.length && <p className="mt-24 text-center text-xl">아직 완성한 동화가 없어요.</p>}
         {visible.map(book => <article key={book.id} className="flex items-center gap-6 rounded-[24px] border border-[var(--paper-stitch)] bg-[var(--paper-cream)] px-4 py-3">
-          <div className="relative h-[76px] w-[104px] overflow-hidden rounded-xl">
-            <img alt="" referrerPolicy="no-referrer" className="size-full object-cover" src={book.cover || '/assets/kid/home/cover.webp'}
-              onError={event => {
-                const image = event.currentTarget
-                if (!image.src.endsWith('/assets/kid/home/cover.webp')) image.src = '/assets/kid/home/cover.webp'
-              }} />
-            {book.cutout && <img alt="" referrerPolicy="no-referrer" className="absolute inset-2 mx-auto h-[60px] object-contain"
-              src={book.cutout} onError={event => { event.currentTarget.hidden = true }} />}
-          </div>
+          <img alt="" className="h-[76px] w-[104px] rounded-xl object-cover" src={book.cover || '/assets/kid/home/cover.webp'}
+            onError={event => {
+              const image = event.currentTarget
+              if (!image.src.endsWith('/assets/kid/home/cover.webp')) image.src = '/assets/kid/home/cover.webp'
+            }} />
           <div className="min-w-0 flex-1"><h3 className="truncate text-2xl">{book.title}</h3>
             <p className="mt-2 text-lg text-[var(--parent-subtext-muted)]">{book.date}</p></div>
           <button disabled={pending || (notice?.kind === 'unknown' && notice.book.id === book.id)}
