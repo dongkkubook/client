@@ -5,6 +5,7 @@ import { startScreen } from './layers/screens/loading'
 import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell } from '../../components/paper'
 import './kid.css'
+import { demoBooks } from './data/books'
 import { createKidApp } from './kidApp'
 import { HotSpots, Toast, Waiting } from './KidChrome'
 import { resolveKidScreen } from './kidScreen'
@@ -34,7 +35,12 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
     const stage = stageRef.current
     const views = viewsRef.current
     if (!stage || !views) return
-    const app = createKidApp({ stage, views, onOpenParentGate: () => openGateRef.current(useKid.getState().cur) })
+    const app = createKidApp({
+      stage,
+      views,
+      books: demoBooks(window.location.search, import.meta.env.DEV),
+      onOpenParentGate: () => openGateRef.current(useKid.getState().cur),
+    })
     app.open(screen)
     return app.dispose
   }, [screen])

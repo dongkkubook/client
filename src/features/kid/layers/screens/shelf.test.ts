@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/books'
+import { FRESH_MS } from '../../flow/guide'
+import { View } from '../view'
+import { mountShelf, shelfWidth } from './shelf'
+
+const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
+const opened = vi.fn()
+const mount = (count: number) => {
+  const view = new View(document.body, pic)
+  mountShelf(view, BOOKS.slice(0, count), opened)
+  const shelf = view.root.querySelector<HTMLElement>('.kid-shelf')!
+  const slid = vi.fn()
+  shelf.scrollTo = slid as never
+  return { view, shelf, slid, books: [...shelf.querySelectorAll('button')], hint: () => view.root.querySelector('.kid-shelf-hint') }
+}
+
+beforeEach(() => { vi.useFakeTimers(); opened.mockClear() })
+afterEach(() => { document.body.replaceChildren(); vi.useRealTimers() })
+
+test('책장 모습은 다섯 가지이고 숫자는 실제 권수에 맞춰 작아진다', () => {
+  expect([0, 1, 3, 4, 6, 7, 9, 10, 12, 40].map(shelfLook)).toEqual([0, 3, 3, 6, 6, 9, 9, 12, 12, 12])
+  expect([9, 12, 100].map(badgeFont)).toEqual([0.52, 0.45, 0.34])
+})
+
+test('권수는 개발할 때만 주소로 바꿀 수 있다', () => {
+  expect(demoBooks('?books=2', true)).toEqual(['whale', 'hare'])
+  expect(demoBooks('?books=0', true)).toEqual([])
+  expect(demoBooks('?books=2', false)).toBe(BOOKS)
+})
+
+test('6권까지는 한 화면에 다 보여 밀리지 않고 손가락 안내도 없다', () => {
+  expect([1, 6].map(shelfWidth)).toEqual([1158, 1158])
+  expect(shelfWidth(7)).toBeGreaterThan(1158)
+  const { hint } = mount(6)
+  vi.advanceTimersByTime(20_000)
+  expect(hint()).toBeNull()
+})
+
+test('다 보이는 책은 열고, 잘려 보이는 책은 다 보이게 민다. 막 들어왔을 때는 눌리지 않는다', () => {
+  const { books, slid } = mount(12)
+  books[0].click()
+  expect(opened).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(FRESH_MS)
+  books[0].click()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.whale)
+  books[6].click()
+  expect(opened).toHaveBeenCalledOnce()
+  expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+})
+
+test('마우스로 밀고 손을 뗄 때는 책이 열리지 않고 칸에 맞춰 서며, 그 뒤에 키보드로 누르면 열린다', () => {
+  const { shelf, books, slid } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
+  const at = (type: string, clientX: number) => new MouseEvent(type, { clientX, bubbles: true })
+  shelf.dispatchEvent(Object.assign(at('pointerdown', 600), { pointerType: 'mouse' }))
+  window.dispatchEvent(at('pointermove', 400))
+  expect(shelf.scrollLeft).toBe(200)
+  window.dispatchEvent(at('pointerup', 400))
+  books[2].click()
+  expect(opened).not.toHaveBeenCalled()
+  expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+  // 키보드의 Enter는 pointerdown 없이 click만 온다
+  vi.advanceTimersByTime(0)
+  books[2].click()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.pigs)
+})
+
+test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', () => {
+  const { shelf, slid } = mount(12)
+  const at = (type: string, pointerId: number, clientX: number) => Object.assign(new MouseEvent(type, { clientX, bubbles: true }), { pointerType: 'touch', pointerId, isPrimary: pointerId === 1 })
+  shelf.dispatchEvent(at('pointerdown', 1, 100))
+  window.dispatchEvent(at('pointermove', 1, 50))
+  expect(shelf.scrollLeft).toBe(0)
+  shelf.dispatchEvent(at('pointerdown', 2, 600))
+  window.dispatchEvent(at('pointermove', 1, 90))
+  window.dispatchEvent(at('pointermove', 2, 400))
+  expect(shelf.scrollLeft).toBe(200)
+  window.dispatchEvent(at('pointerup', 1, 90))
+  expect(slid).not.toHaveBeenCalled()
+  window.dispatchEvent(at('pointerup', 2, 400))
+  expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+
+  // 두 번째 손가락부터는 브라우저가 가져가지 못하게 막고, 한 손가락은 브라우저에 맡긴다
+  const blocked = (fingers: number) => !shelf.dispatchEvent(Object.assign(new Event('touchstart', { cancelable: true }), { touches: Array(fingers) }))
+  expect([blocked(1), blocked(2)]).toEqual([false, true])
+})
+
+test('손가락 안내는 두 번까지만 나오고, 한 번 밀어 보면 다시 나오지 않는다', () => {
+  const { shelf, hint, view } = mount(12)
+  vi.advanceTimersByTime(900)
+  expect(hint()).not.toBeNull()
+  vi.advanceTimersByTime(2500)
+  expect(hint()).toBeNull()
+  vi.advanceTimersByTime(8000)
+  expect(hint()).not.toBeNull()
+  vi.advanceTimersByTime(20_000)
+  expect(hint()).toBeNull()
+
+  shelf.dispatchEvent(new Event('scroll'))
+  view.destroy()
+  const again = mount(12)
+  vi.advanceTimersByTime(20_000)
+  expect(again.hint()).toBeNull()
+})

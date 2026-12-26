@@ -1,4 +1,5 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
+import type { Book } from '../data/books'
 import type { Hot, ScreenDef } from '../data/types'
 import type { GuideHost } from '../flow/guide'
 import { calm } from './calm'
@@ -9,6 +10,7 @@ import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/books'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
+import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { View, type Item } from './view'
 
@@ -17,9 +19,13 @@ export type PlayerOptions = {
   images: ImageCache
   /** 층 대신 three.js로 그리는 홈. 이 화면만 스스로 그리고 스스로 움직인다 */
   home: HomeScreen
+  /** 내 책장에 꽂힌 책 */
+  books: Book[]
   /** 음악을 켰는지 */
   music: () => boolean
   resting: (index: number) => boolean
+  /** 책장의 책을 눌렀다 */
+  openBook: (title: string) => void
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
   arrive: (id: string) => void
 }
@@ -27,7 +33,7 @@ export type PlayerOptions = {
 /** 톡 치고 바로 떼어도 눌린 모습이 이만큼(ms)은 보인다 */
 const PRESS_MIN = 90
 
-export function createPlayer(root: HTMLElement, { screens, images, home, music, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -41,7 +47,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     const { layers } = screens[screenId]
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -135,6 +141,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
           arrive(next)
         })
       } else fresh.fill(def)
+      if (next === SHELF) mountShelf(fresh, books, openBook)
       makeBooks(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
@@ -159,7 +166,13 @@ export function createPlayer(root: HTMLElement, { screens, images, home, music, 
     settled(now, around) {
       const near = [now, ...around]
       images.keep(near.flatMap(needs))
-      for (const one of near) images.ensure(needs(one))
+      // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
+      void (async () => {
+        for (const one of near) {
+          if (disposed || id !== now) return
+          await images.ensure(needs(one))
+        }
+      })()
       setTimeout(() => {
         if (disposed) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다

@@ -43,3 +43,9 @@
 로딩 막대는 나머지 그림보다 먼저 나와 준비를 기다림. 마을 그림, 홈, 시작 화면의 그림이 모두 준비돼야 끝까지 차고 시작 버튼이 나옴(`layers/player.ts`의 `waitsFor`, `layers/screens/loading.ts`).
 
 WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`layers/screens/home.ts`의 `PREPARE_TIMEOUT`) 안에 준비되지 않으면 three.js 대신 Figma 그림으로 된 홈을 보여 줌.
+
+## 내 책의 책 수
+
+책장에 꽂힌 책과 홈의 숫자는 모두 `data/books.ts`의 목록에서 나옴. 저장 기능이 없어 지금은 누구에게나 예시 책 12권이 보임. 저장된 책이 생기면 `KidStage.tsx`에서 `createKidApp`에 넘기는 `books`만 바꾸면 됨.
+
+개발 중에는 주소 뒤에 `?books=0`처럼 붙여 다른 권수를 볼 수 있음. 0권이면 홈의 책장이 빈 책장(SCR-17)으로 감.

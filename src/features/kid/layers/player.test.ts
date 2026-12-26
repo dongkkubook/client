@@ -6,6 +6,7 @@ import { createPlayer } from './player'
 import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
+import { SHELF } from './screens/shelf'
 import type { View } from './view'
 
 const { screens } = kidData
@@ -34,7 +35,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -69,6 +70,24 @@ test('막대 그림만 오면 로딩을 바로 띄우고, 마을은 다 온 뒤�
   expect(shown()).toHaveLength(keysOf(loadingScreen).length + 2)
   expect(prepareHome).toHaveBeenCalled()
   player.dispose()
+})
+
+test('이어진 화면의 그림은 앞의 것이 다 온 뒤에 다음 것을 부르고, 그 사이에 화면이 바뀌면 남은 것은 부르지 않는다', async () => {
+  const stories = '685:19325'
+  const asked = (id: string) => waiting.some(({ keys }) => keysOf(id).every((key) => keys.includes(key)))
+  for (const left of [false, true]) {
+    came = new Set()
+    waiting = []
+    const player = make()
+    player.show(HOME, null, 0)
+    player.settled(HOME, [stories, SHELF])
+    await vi.advanceTimersByTimeAsync(0)
+    expect([asked(stories), asked(SHELF)]).toEqual([true, false])
+    if (left) player.show(stories, HOME, 0)
+    await arrive(waiting.flatMap(({ keys }) => keys))
+    expect(asked(SHELF)).toBe(!left)
+    player.dispose()
+  }
 })
 
 test('막대는 홈과 시작 화면의 그림까지 준비돼야 다 찬다', async () => {
