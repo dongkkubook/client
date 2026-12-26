@@ -115,7 +115,7 @@ export function createSurface(host: HTMLElement, drawing: Drawing, options: Surf
     const line = drawing.live
     const erasing = line?.type === 'erase'
     if (erasing) flush()
-    drawing.commit(erasing && !!basePen && !waiting && isBare(base, [...drawing.visible(), line]))
+    drawing.commit(erasing && !!basePen && !waiting && isBare(base, [...drawing.commands, line]))
   }
 
   /** 긋던 손가락을 놓는다: 그은 데까지 남기고 끝낸다 */
