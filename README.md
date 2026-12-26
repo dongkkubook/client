@@ -26,6 +26,34 @@ npm run dev
 - 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
 - Capacitor 8.7.2는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
 
+## 폴더 안내
+
+`src/` 아래 주요 폴더와 역할입니다.
+
+| 폴더 | 하는 일 | 그리는 방법 |
+| --- | --- | --- |
+| `src/stages/home` | 책이 펼쳐지는 입체 홈 무대를 담당합니다. | Three.js |
+| `src/stages/story` | 동화 사건·질문·말하기 장면의 배경과 주인공 무대를 담당합니다. | Three.js |
+| `src/canvas-engine` | 붓·지우개·칠하기 그리기 엔진입니다. 아직 연결된 화면이 없습니다. | HTML5 2D 캔버스 |
+| `src/features/kid` | 아이 모드 화면과 흐름을 실행합니다. | HTML 층 (무대는 뒤에 둠) |
+| `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
+| `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |
+| `src/api` | OpenAPI 타입, API 요청 래퍼, 개발용 테스트 토큰을 둡니다. | - |
+| `src/stores` | 공용 Zustand 세션 상태를 관리합니다. | - |
+| `src/styles` | Tailwind 진입점, 팝업 스타일, Figma 디자인 토큰을 둡니다. | - |
+
+무대·화면 컴포넌트의 차이는 다음과 같습니다.
+
+- `StoryStage` (`src/stages/story/StoryStage.tsx`): `stage.ts`의 동화 장면 무대를 감싸는 React 컴포넌트입니다.
+- `homeStage` (`src/stages/home/homeStage.ts`): React 없이 동작하는 입체 홈 무대이며, 동화를 보는 동안에는 캔버스를 치웁니다.
+- `KidStage` (`src/features/kid/KidStage.tsx`): `kidApp.ts`와 HTML 층을 감싸고, `StoryStage`와 홈 무대를 뒤에 두는 React 컴포넌트입니다.
+
+아래 빈 폴더(`.gitkeep`)는 기능 추가 시 사용할 자리입니다.
+
+- `src/features/minigames`: 로딩 대기 미니 게임(별가루 터뜨리기, 구름 걷어 내기)을 둡니다.
+- `src/features/relay`: 로컬 릴레이 동화 화면과 기능을 둡니다.
+- `src/native`: Capacitor 네이티브 브릿지(OAuth, 음성 녹음 등)를 둡니다.
+
 ## 서버 테스트 토큰
 
 `.env.local`에 `VITE_API_BASE_URL`을 설정합니다. 로컬 서버는 `http://localhost:8000`, 배포 서버는 팀에서 확인한 HTTPS 주소만 사용합니다. `/v1`이나 Swagger 경로는 붙이지 않습니다. 변경 후 개발 서버를 재시작합니다. 공유 계정에서 삭제를 시험하지 않습니다.
