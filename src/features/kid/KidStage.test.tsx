@@ -4,6 +4,8 @@ import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
+import { useSession } from '../../stores/session'
+import { FRIEND_PICK, homeFriend } from './data/friendPicks'
 import { createKidApp } from './kidApp'
 import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
@@ -197,6 +199,31 @@ test('태블릿을 세워 들거나 앱을 나가면 이야기를 멈추고, 돌
   expect(hold).toHaveBeenLastCalledWith(true)
   leave(false)
   expect(hold).toHaveBeenLastCalledWith(false)
+})
+
+test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아이가 정한 친구가 남지 않는다', () => {
+  const make = vi.mocked(createKidApp).getMockImplementation()!
+  vi.mocked(createKidApp).mockImplementation((options) => {
+    useKid.setState(freshKidState())
+    return make(options)
+  })
+  const friend = () => homeFriend(useKid.getState().vars).name
+  const change = (id: string) => act(() => useSession.setState({ profile: { id } }))
+  change('a')
+  visit('/')
+  act(() => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 2 } })))
+  expect(friend()).toBe('토토')
+  // 같은 아이의 정보만 고치면 다시 열지 않는다
+  const opened = apps.length
+  change('a')
+  expect(apps).toHaveLength(opened)
+  change('b')
+  expect(friend()).toBe('콩이')
+  change('a')
+  expect(friend()).toBe('토토')
+  expect(apps.filter((app) => !app.dispose.mock.calls.length)).toHaveLength(1)
+  act(() => useSession.setState(useSession.getInitialState()))
+  expect(friend()).toBe('콩이')
 })
 
 test('/stage는 개발 중에만 무대 샘플을 열고, 배포판에서는 아이 화면을 연다', () => {

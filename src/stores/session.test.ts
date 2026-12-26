@@ -11,6 +11,7 @@ test('공용 세션은 프로필, 낭독 목소리, 안전 수준이 모두 비�
     pendingProfileDeletes: new Set(),
     pendingSafety: new Map(),
     pendingBookDeletes: new Map(),
+    friendPicks: new Map(),
   })
 })
 

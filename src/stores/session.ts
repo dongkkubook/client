@@ -6,6 +6,8 @@ type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
   pendingProfileDeletes: ReadonlySet<string>
   pendingSafety: ReadonlyMap<string, SafetyLevel>
   pendingBookDeletes: ReadonlyMap<string, ReadonlyMap<string, object>>
+  /** 아이 ID별로 정한 친구의 액자 자리. 고른 아이가 없으면 ID 대신 빈 글자를 쓴다 */
+  friendPicks: ReadonlyMap<string, number>
 }
 
 // 프로필 API가 확정되면 생성된 타입으로 연결한다.
@@ -16,6 +18,7 @@ export const useSession = create<Session>(() => ({
   pendingProfileDeletes: new Set(),
   pendingSafety: new Map(),
   pendingBookDeletes: new Map(),
+  friendPicks: new Map(),
 }))
 
 export function setPendingBookDelete(childId: string, bookId: string | null) {
@@ -53,6 +56,15 @@ export function clearPendingBookDelete(childId: string, bookId: string, expected
     return { pendingBookDeletes }
   })
   return cleared
+}
+
+export function setFriendPick(childId: string, slot: number | null) {
+  useSession.setState(state => {
+    const friendPicks = new Map(state.friendPicks)
+    if (slot === null) friendPicks.delete(childId)
+    else friendPicks.set(childId, slot)
+    return { friendPicks }
+  })
 }
 
 export function setPendingSafety(childId: string, level: SafetyLevel | null) {

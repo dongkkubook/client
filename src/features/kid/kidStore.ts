@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { StageProps } from '../../components/paper/PaperStage'
+import { setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
 import { demoFriends, FRIEND_COUNT, FRIEND_PICK } from './data/friendPicks'
 import { initialGuideState, type GuideState } from './flow/guide'
@@ -17,15 +18,23 @@ export type KidState = GuideState & {
 
 const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null })
 
-/** 아이 모드에 들어올 때마다 새로 시작하는 값. 음악과 정한 친구는 나갔다 와도 그대로 둔다 */
+const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''
+
+/** 아이 모드에 들어올 때마다 새로 시작하는 값. 음악은 그대로 두고, 친구는 지금 아이가 정한 친구를 꺼낸다 */
 export const freshKidState = () => {
   const fresh = first()
-  const friends = { [FRIEND_COUNT]: demoFriends(window.location.search, import.meta.env.DEV), [FRIEND_PICK]: useKid.getState().vars[FRIEND_PICK] }
+  const pick = useSession.getState().friendPicks.get(childId()) ?? fresh.vars[FRIEND_PICK]
+  const friends = { [FRIEND_COUNT]: demoFriends(window.location.search, import.meta.env.DEV), [FRIEND_PICK]: pick }
   return { ...fresh, vars: { ...fresh.vars, ...friends } }
 }
 
 // 엔진은 getState·setState로 읽고 쓰고, React는 필요한 값만 골라 읽는다
 export const useKid = create<KidState>(() => ({ ...first(), music: true }))
+
+// 친구를 정하면 지금 아이의 것으로 기억한다. 로그아웃과 탈퇴 때 세션과 함께 비워진다
+useKid.subscribe(({ vars }, before) => {
+  if (vars[FRIEND_PICK] !== before.vars[FRIEND_PICK]) setFriendPick(childId(), Number(vars[FRIEND_PICK]))
+})
 
 // 개발 중에 자료나 상태 파일을 고치면 새 상태가 만들어져, 돌고 있던 엔진과 React가 서로 다른 상태를 본다. 그때는 화면을 새로 연다
 import.meta.hot?.accept(() => window.location.reload())
