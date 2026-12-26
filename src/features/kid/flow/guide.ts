@@ -182,7 +182,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       for (const { t, a } of hotsOf(id).flatMap((hot) => hot.on)) {
         if (t.type !== 'AFTER_DELAY') continue
         const ms = (t.delay ?? 0) * 1000 + wait
-        timers.after(calm && !t.keep ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
+        timers.after(calm ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
       }
     }
     const next = hotsOf(id).flatMap((hot) => hot.on).flatMap((on) => destinations(on.a))

@@ -85,7 +85,7 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       const buttons = flow.screens[FIGMA[step]].hots.filter((hot) => hot.n === '홈' || hot.n === '멈춤')
       // Figma에는 음악을 켜고 끄는 연결이 없다
       const music = touch('음악', [1038, 26, 120, 120], [{ toggle: 'music' }])
-      const wait: Hot = { id, n: '(화면)', self: true, on: [{ t: { type: 'AFTER_DELAY', delay: WAIT[step], keep: true }, a: go(next) }] }
+      const wait: Hot = { id, n: '(화면)', self: true, on: [{ t: { type: 'AFTER_DELAY', delay: WAIT[step] }, a: go(next) }] }
       flow.screens[id] = structuredClone({ hots: [wait, ...spots, ...buttons, music] })
     })
   }

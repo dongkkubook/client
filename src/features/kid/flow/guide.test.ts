@@ -548,8 +548,7 @@ test('자물쇠를 누르면 기다리지 않고 팝업을 열고, 두 번 톡�
 
 test('장면을 꾸밀 때 바로 만져도 읽어 주기(8초)를 다 듣고, 만지는 동안에는 넘어가지 않다가 손을 멈추면 넘어간다', () => {
   const play = '685:20009-play'
-  // 움직임을 줄인 기기에서도 노는 시간은 그대로다
-  const guide = make({ calm: true })
+  const guide = make()
   guide.go(play)
   tap(guide, '주인공')
   vi.advanceTimersByTime(6900)
