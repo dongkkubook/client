@@ -69,8 +69,6 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   let lockUntil = 0
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
-  /** 지금 따라가는 연결의 누를 곳(HotSpot.index). 저절로 옮길 때는 -1 */
-  let pushed = -1
   let timers: ReturnType<typeof setTimeout>[] = []
   let disposed = false
   /** 그림을 기다리는 이동의 차례. 더 늦게 시작한 이동이 이긴다 */
@@ -84,16 +82,16 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   const after = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)) }
   const clearTimers = () => { timers.forEach(clearTimeout); timers = [] }
 
-  // 액션을 차례로 한다. 화면을 옮기거나 알림을 띄우면 거기서 멈춘다
-  const exec = (actions: Action[]): boolean => {
+  // 액션을 차례로 한다. 화면을 옮기거나 알림을 띄우면 거기서 멈춘다. pushed는 누른 곳(HotSpot.index)이고, 저절로 옮길 때는 없다
+  const exec = (actions: Action[], pushed?: number): boolean => {
     for (const a of actions) {
       if ('set' in a) store.set({ vars: { ...store.get().vars, [a.set]: evaluate(a.v, store.get().vars) } })
       else if ('if' in a) {
         const { vars } = store.get()
         const branch = a.if.find(({ c }) => c === null || evaluate(c, vars))
-        if (branch && exec(branch.a)) return true
+        if (branch && exec(branch.a, pushed)) return true
       } else if ('go' in a) {
-        go(a.go, a.tr)
+        go(a.go, a.tr, pushed)
         return true
       } else if ('toast' in a) {
         host.toast(a.toast)
@@ -114,7 +112,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
   // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
   // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
   // 방금 누른 것이 그 자리에 그대로 있으면(뒤로) 화면이 다 바뀔 때까지 쉰다. 연달아 눌러 두 화면을 한꺼번에 돌아가지 않게 한다
-  const freshen = (id: string, duration = 0) => {
+  const freshen = (id: string, duration = 0, pushed?: number) => {
     const { hots } = store.get()
     pressableFrom = new Map(
       hotSpots(id).map(({ index, name, box, layer }) => {
@@ -153,14 +151,14 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     settle(id)
   }
 
-  const go = (id: string, tr?: Transition) => {
+  const go = (id: string, tr?: Transition, pushed?: number) => {
     if (disposed) return
     if (!has(id)) return host.toast()
     const from = cur()
     const mine = ++waitId
     // 그림이 다 올 때까지 지금 화면에 머문다. 빈 화면이 깜빡이지 않게 한다
     if (!host.ready(id)) {
-      host.prepare(id).then(() => { if (!disposed && mine === waitId && cur() === from) go(id, tr) })
+      host.prepare(id).then(() => { if (!disposed && mine === waitId && cur() === from) go(id, tr, pushed) })
       return
     }
     clearTimers()
@@ -168,7 +166,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     const duration = !tr || tr.type === 'INSTANT' ? 0 : Math.round((tr.d ?? 0.3) * 1000)
     lockFor(host.show(id, from, duration))
     // 앞 화면이 없으면 누르던 손가락도 없다
-    if (from) freshen(id, duration)
+    if (from) freshen(id, duration, pushed)
     settle(id, duration)
   }
 
@@ -186,10 +184,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       return
     }
     const follow = () => {
-      if (disposed || cur() !== at) return
-      pushed = index
-      exec(on.a)
-      pushed = -1
+      if (!disposed && cur() === at) exec(on.a, index)
     }
     // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
     const next = destinations(on.a)

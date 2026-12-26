@@ -88,7 +88,10 @@ const play = async (first: string) => {
   let state = initialGuideState(kidData.flow)
   homeReady = true
   await arrive(Object.keys(screens).flatMap(keysOf))
-  const host = { ...make(), ready: () => true, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }
+  let loading = false
+  let loadTime = 0
+  const prepare = async () => { await new Promise((done) => setTimeout(done, loadTime)); loading = false }
+  const host = { ...make(), ready: () => !loading, prepare, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }
   const guide = createGuide({ ...kidData, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(first)
   await vi.advanceTimersByTimeAsync(3000)
@@ -99,6 +102,8 @@ const play = async (first: string) => {
       if (hot) guide.tap(hot.index)
       await vi.advanceTimersByTimeAsync(ms)
     },
+    /** 다음 화면의 그림이 아직 없고, 부르면 ms 뒤에 온다 */
+    unload(ms: number) { loading = true; loadTime = ms },
     end() { guide.dispose(); host.dispose() },
   }
 }
@@ -122,6 +127,16 @@ test('고른 화면에서 뒤로를 연달아 눌러도 한 화면만 돌아가�
   expect(app.cur()).toBe(none)
   await app.press('뒤로', 350)
   expect(app.cur()).toBe(stories)
+  app.end()
+})
+
+test.each([[0, 50], [120, 150]])('그림을 %i밀리초 기다렸다 넘어가도 뒤로를 %i밀리초마다 누르면 한 화면만 돌아간다', async (ms, gap) => {
+  const [none, hood] = ['714:15973', '714:16246']
+  const app = await play(hood)
+  app.unload(ms)
+  for (let i = 0; i < 3; i++) await app.press('뒤로', gap)
+  await vi.advanceTimersByTimeAsync(300)
+  expect(app.cur()).toBe(none)
   app.end()
 })
 
