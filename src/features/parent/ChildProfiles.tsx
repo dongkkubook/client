@@ -1,3 +1,4 @@
+import { profileClient } from './profileClient'
 import { profileRequest } from './profileRequest'
 import { createId as createProfileId } from './createId'
 import { useEffect, useRef, useState } from 'react'
@@ -23,7 +24,7 @@ export interface ProfileClient {
 
 interface Props {
   profiles: readonly ChildProfile[]
-  client: ProfileClient
+  client?: ProfileClient
   listState?: { status: 'loading' } | { status: 'error'; retry: () => void }
   initialScreen?: 'W-20' | 'W-20A' | 'W-20E'
   onProfilesChange: (profiles: readonly ChildProfile[]) => void
@@ -36,7 +37,7 @@ interface Props {
 
 type Editor = { child?: ChildProfile; first?: boolean; deleting?: boolean }
 
-export function ChildProfiles({ profiles, listState, initialScreen, client, onProfilesChange, onSelectChild,
+export function ChildProfiles({ profiles, listState, initialScreen, client = profileClient, onProfilesChange, onSelectChild,
   onExitToKidMode, onSkipLater, onCancelSelection, onDeleted }: Props) {
   const [editor, setEditor] = useState<Editor | null>(() => {
     if (initialScreen === 'W-20E' && profiles.length) return { child: profiles[0], deleting: true }

@@ -1,0 +1,153 @@
+// @vitest-environment node
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const send = vi.fn<typeof fetch>()
+beforeEach(() => {
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  vi.stubEnv('VITE_TEST_TOKEN', 'synthetic')
+  vi.stubGlobal('fetch', send)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.resetModules()
+  send.mockReset()
+})
+
+it('자녀 목록을 화면 형식으로 바꾸고 빈 목록도 구분한다', async () => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const child = { id: '00000000-0000-4000-8000-000000000001', nickname: '별', age: 5 }
+  send.mockResolvedValueOnce(Response.json({ children: [{ ...child, filter_level: 'active_protection' }] }))
+  const signal = new AbortController().signal
+  expect(await profileClient.list(signal)).toEqual([{ ...child, filterLevel: 'active_protection' }])
+  const [url, init] = send.mock.calls[0]
+  expect(String(url)).toBe('http://localhost:8000/v1/children')
+  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic')
+  expect(init?.redirect).toBe('error')
+  send.mockResolvedValueOnce(Response.json({ children: [] }))
+  expect(await profileClient.list(signal)).toEqual([])
+})
+
+it.each([{}, { children: [null] }, { children: [{ age: 8 }] }])('잘못된 응답은 등록 화면으로 보내지 않는다 %j', async data => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  send.mockResolvedValueOnce(Response.json(data))
+  await expect(profileClient.list(new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it.each(['', 'http://example.com', 'https://example.com/docs'])('잘못된 서버 설정이면 전송하지 않는다 %s', async base => {
+  vi.stubEnv('VITE_API_BASE_URL', base)
+  const { apiRequest } = await import('./request')
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'INVALID_API_URL' })
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('일반 배포 모드에서는 테스트 토큰을 보내지 않는다', async () => {
+  vi.stubEnv('MODE', 'production')
+  const { apiRequest } = await import('./request')
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'LOGIN_REQUIRED' })
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('JSON과 폼 전송을 구분하고 204 본문을 읽지 않는다', async () => {
+  const { apiRequest } = await import('./request')
+  send.mockImplementation(async () => new Response(null, { status: 204 }))
+  await expect(apiRequest('/v1/example', { method: 'PATCH', body: { age: 6 } })).resolves.toBeUndefined()
+  expect(send.mock.calls[0][1]?.body).toBe('{"age":6}')
+  const body = new FormData()
+  await apiRequest('/v1/example', { method: 'POST', body })
+  expect(send.mock.calls[1][1]?.body).toBe(body)
+  expect(new Headers(send.mock.calls[1][1]?.headers).has('Content-Type')).toBe(false)
+})
+
+it('서버의 개발자용 문구를 전달하지 않고 게이트웨이 오류를 구분한다', async () => {
+  const { apiRequest } = await import('./request')
+  send.mockResolvedValueOnce(Response.json({ code: 'LOGIN_REQUIRED', message: 'private' }, { status: 401 }))
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ status: 401, message: 'LOGIN_REQUIRED' })
+  send.mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ status: 502, code: 'NETWORK_ERROR' })
+})
+
+it('화면 이탈과 9초 시간 초과를 구분한다', async () => {
+  const { apiRequest } = await import('./request')
+  vi.useFakeTimers()
+  send.mockImplementation((_, init) => new Promise((_, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  }))
+  const controller = new AbortController()
+  const request = apiRequest('/v1/children', { signal: controller.signal })
+  controller.abort()
+  await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+  const timeout = expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'TIMEOUT' })
+  await vi.advanceTimersByTimeAsync(9000)
+  await timeout
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it.each(['FUTURE_CODE', 'NETWORK_ERROR', 'TIMEOUT', null, 123])('명세에 없는 서버 코드 %j는 내부 오류로 처리한다', async code => {
+  const { apiRequest } = await import('./request')
+  send.mockResolvedValueOnce(Response.json({ code }, { status: 409 }))
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'INTERNAL_ERROR', status: 409 })
+})
+
+it('연결 끊김과 JSON이 아닌 응답은 네트워크 장애로 구분한다', async () => {
+  const { apiRequest } = await import('./request')
+  send.mockRejectedValueOnce(new TypeError('offline'))
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'NETWORK_ERROR', status: 0 })
+  send.mockResolvedValueOnce(new Response('<html></html>', { status: 504 }))
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'NETWORK_ERROR', status: 504 })
+})
+
+it('동의한 문구가 이전 판이면 미동의로 처리하고 현재 판만 전송한다', async () => {
+  const { onboardingClient } = await import('../features/parent/onboardingClient')
+  const signal = new AbortController().signal
+  send.mockResolvedValueOnce(Response.json({ agreed: true, version: 'old', latest_version: '2026-12' }))
+  expect(await onboardingClient.readConsent(signal)).toBe(false)
+  expect(send).toHaveBeenCalledTimes(1)
+  send.mockResolvedValueOnce(Response.json({ agreed: true }))
+  await onboardingClient.grantConsent(signal)
+  const [url, init] = send.mock.calls[1]
+  expect(String(url)).toBe('http://localhost:8000/v1/consents/child-ai')
+  expect(init).toMatchObject({ method: 'PUT', body: JSON.stringify({ version: '2026-12' }) })
+})
+
+it.each([
+  { agreed: true, latest_version: 'next', version: 'next' },
+  { agreed: true, latest_version: '2026-12', version: null },
+  { agreed: 'true', latest_version: '2026-12', version: '2026-12' },
+])('확인할 수 없는 동의 응답으로 진행하지 않는다 %j', async consent => {
+  const { onboardingClient } = await import('../features/parent/onboardingClient')
+  send.mockResolvedValueOnce(Response.json(consent))
+  await expect(onboardingClient.readConsent(new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('등록 ID를 유지하고 수정 시 애칭과 나이만 전송한다', async () => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  const input = { id: crypto.randomUUID(), nickname: '별', age: 5 } as const
+  const response = { ...input, filter_level: 'active_protection' }
+  send.mockResolvedValueOnce(Response.json(response, { status: 201 }))
+  const child = await profileClient.create(input, signal)
+  expect(send.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify(input) })
+  expect(child.filterLevel).toBe('active_protection')
+  send.mockResolvedValueOnce(Response.json({ ...response, age: 7 }))
+  const updated = await profileClient.update(input.id, { ...child, age: 7 }, signal)
+  expect(updated.age).toBe(7)
+  expect(send.mock.calls[1][1]).toMatchObject({ method: 'PATCH', body: JSON.stringify({ nickname: '별', age: 7 }) })
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await profileClient.remove(input.id, signal)
+  expect(send.mock.calls[2][1]?.method).toBe('DELETE')
+  for (const [url] of send.mock.calls.slice(1)) expect(String(url)).toBe('http://localhost:8000/v1/children/' + input.id)
+})
+
+it('잘못된 삭제 경로와 다른 아이의 저장 응답을 거부한다', async () => {
+  const { profileClient } = await import('../features/parent/profileClient')
+  const signal = new AbortController().signal
+  await expect(profileClient.remove('../account', signal)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(send).not.toHaveBeenCalled()
+  const fields = { nickname: '별', age: 5 } as const
+  send.mockResolvedValueOnce(Response.json({ ...fields, id: crypto.randomUUID(), filter_level: 'active_protection' }))
+  await expect(profileClient.update(crypto.randomUUID(), fields, signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
