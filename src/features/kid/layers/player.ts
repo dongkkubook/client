@@ -243,10 +243,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       id = next
     },
     settled(now, around) {
+      const inStory = story.keeps(screens[now]) && !isOver(now)
       const near = [now, ...around]
       const soon = near.find((one) => screens[one] && story.isStaged(screens[one]))
-      // 책이 펼쳐지는 동안에는 준비하지 않는다. 다 펼쳐지면 다시 불린다
-      if (soon && !hurry) void story.prepare(screens[soon])
+      // 책이 펼쳐지는 동안에는 홈을 치우거나 무대를 준비하지 않는다. 다 펼쳐지면 다시 불린다
+      if (!hurry) {
+        if (inStory) home.release()
+        if (soon) void story.prepare(screens[soon])
+      }
       images.keep(near.flatMap(needs))
       // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
       void (async () => {
@@ -256,11 +260,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         }
       })()
       setTimeout(() => {
-        if (disposed) return
+        if (disposed || id !== now) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
-        // 지금 화면의 그림이 다 온 뒤에 홈을 뒤에서 준비해 둔다
-        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
+        // 이야기 화면에서는 홈을 다시 짓지 않고, 그 밖의 화면(나가기 확인·커튼 포함)에서만 뒤에서 준비한다
+        if (!inStory) images.ensure(needs(now)).then(() => { if (!disposed && id === now) void home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
       }, 0)
     },
     pressed(hot: Hot) {

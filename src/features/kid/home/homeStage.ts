@@ -255,12 +255,13 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   })()
 
   /** 숫자 없는 동그라미에 책 수를 쓴다. 글꼴 파일이 커서 기다리지 않고, 늦게 오면 그때 다시 쓴다 */
-  const numbered = (badge: HTMLImageElement) => {
+  const numbered = (badge: ImageBitmap) => {
     const { width, height } = badge
     const { g } = canvas2d(width, height)
     const t = drawnTexture(g)
     const font = `800 ${width * badgeFont(books)}px ${BADGE_FAMILY}`
     const write = () => {
+      if (!renderer) return
       g.clearRect(0, 0, width, height)
       g.drawImage(badge, 0, 0)
       Object.assign(g, { font, fillStyle: '#3D2819', textAlign: 'center', textBaseline: 'alphabetic' })
@@ -276,27 +277,33 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   }
 
   const T: Record<string, Texture> = {}
-  /** 아직 내려받는 중인 조각 그림 */
-  const pending = new Set<HTMLImageElement>()
-  const load = (n: string) =>
-    new Promise<void>((ok, fail) => {
-      const i = new Image()
-      pending.add(i)
-      i.onload = () => {
-        pending.delete(i)
-        const t = n === 'badge' ? numbered(i) : new Texture(i)
-        t.colorSpace = NoColorSpace
-        t.anisotropy = renderer!.capabilities.getMaxAnisotropy()
-        t.needsUpdate = true
-        T[n] = t
-        ok()
-      }
-      i.onerror = () => {
-        pending.delete(i)
-        fail(new Error(`홈 조각을 불러오지 못함: ${n}`))
-      }
-      i.src = `${base}${n === 'shelf' ? `shelf-${shelfLook(books)}` : n}.webp`
-    })
+  /** 내려받는 중인 조각 그림을 dispose 때 취소한다 */
+  const abort = new AbortController()
+  /** WebGL 컨텍스트가 돌아오면 다시 올려야 하므로 dispose 때까지 열어 둔다 */
+  const bitmaps: ImageBitmap[] = []
+  const load = async (n: string) => {
+    const res = await fetch(`${base}${n === 'shelf' ? `shelf-${shelfLook(books)}` : n}.webp`, { signal: abort.signal })
+    if (!res.ok) throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+    const blob = await res.blob()
+    if (abort.signal.aborted || !renderer) throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+    // badge는 2D 캔버스에 다시 그리므로 뒤집지 않고, 나머지는 texSubImage2D의 메인 스레드 디코딩을 피하려고 미리 뒤집어 푼다
+    const options: ImageBitmapOptions =
+      n === 'badge'
+        ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
+        : { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
+    const bitmap = await createImageBitmap(blob, options)
+    if (abort.signal.aborted || !renderer) {
+      bitmap.close()
+      throw new Error(`홈 조각을 불러오지 못함: ${n}`)
+    }
+    bitmaps.push(bitmap)
+    const t = n === 'badge' ? numbered(bitmap) : new Texture(bitmap)
+    if (n !== 'badge') t.flipY = false
+    t.colorSpace = NoColorSpace
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    t.needsUpdate = true
+    T[n] = t
+  }
 
   // ---- 조각 세우기 ----
   const pieces: Piece[] = []
@@ -811,12 +818,10 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       if (!renderer) return
       renderer.setAnimationLoop(null)
       // 내려받던 그림은 멈춘다. 남겨 두면 그림으로 된 홈이 쓸 연결을 붙잡는다
-      for (const i of pending) {
-        i.onload = i.onerror = null
-        i.src = ''
-      }
-      pending.clear()
+      abort.abort()
       for (const t of Object.values(T)) t.dispose()
+      for (const b of bitmaps) b.close()
+      bitmaps.length = 0
       renderer.dispose()
       renderer.forceContextLoss()
       renderer = null

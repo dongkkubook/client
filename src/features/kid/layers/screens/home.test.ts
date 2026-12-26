@@ -189,3 +189,110 @@ test('그림으로 된 홈의 책장도 책 수에 맞추고, 책이 없으면 �
     expect(shelf.g.querySelector('.kid-badge')?.textContent).toBe(badge)
   }
 })
+
+test('release는 홈이 떠 있을 때는 건드리지 않고, 떠난 뒤 치우면 다음 prepare에서 새 무대를 짓는다', async () => {
+  const makeStage = (init: () => Promise<void> = async () => {}) => {
+    let got: (string | undefined)[] = []
+    return {
+      canvas: document.createElement('canvas'), END: 5, init, onHud: null,
+      lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
+      open: vi.fn(), finish: vi.fn(), done: () => true,
+      startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
+      loadFriends: vi.fn(async (keys: (string | undefined)[]) => { got = got.concat(keys) }), hasFriend: (key?: string) => got.includes(key), setFriend: vi.fn(),
+    }
+  }
+
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const queue: (() => Promise<HomeStage>)[] = []
+  const home = createHomeScreen({
+    def,
+    books: 12,
+    friend: () => HOME_FRIENDS[1],
+    load: () => queue.shift()!(),
+    arrive: vi.fn(),
+    scale: () => 0.5,
+    base: '/home/',
+  })
+
+  // 준비 전(stage null, flat false)에는 그림 홈 조각을 미리 요구하지 않는다
+  expect(home.images().length).toBeLessThan(def.layers.length)
+
+  // 1. 첫 준비 후 홈이 떠 있는 동안에는 release가 무해하다
+  const first = makeStage()
+  queue.push(async () => first as unknown as HomeStage)
+  await home.prepare()
+  const v1 = new View(document.body, pic)
+  home.mount(v1, HOME)
+  home.release()
+  expect(first.dispose).not.toHaveBeenCalled()
+
+  // 떠난 뒤 release하면 첫 무대를 치우고 ready가 꺼진다
+  v1.destroy()
+  home.release()
+  expect(first.dispose).toHaveBeenCalledOnce()
+  expect(home.ready()).toBe(false)
+
+  // 2. load가 아직 진행 중일 때 release하면 늦게 도착한 무대는 버리고 새 무대를 덮어쓰지 않는다
+  let deliverLate!: (stage: HomeStage) => void
+  const late = makeStage()
+  const fresh = makeStage()
+  queue.push(() => new Promise<HomeStage>((ok) => { deliverLate = ok }))
+  const pending = home.prepare()
+  home.release()
+  await pending
+  expect(warn).not.toHaveBeenCalled()
+  expect(home.ready()).toBe(false)
+
+  queue.push(async () => fresh as unknown as HomeStage)
+  await home.prepare()
+  deliverLate(late as unknown as HomeStage)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(late.dispose).toHaveBeenCalledOnce()
+  expect(fresh.dispose).not.toHaveBeenCalled()
+  expect(warn).not.toHaveBeenCalled()
+
+  const v2 = new View(document.body, pic)
+  home.mount(v2, HOME)
+  expect(v2.root.contains(fresh.canvas)).toBe(true)
+  v2.destroy()
+  home.release()
+  expect(fresh.dispose).toHaveBeenCalledOnce()
+
+  // 3. init 중에 release하면 바로 dispose하고, 경고나 flat 전환 없이 끝난다
+  let finishInit = () => {}
+  const midInit = makeStage(() => new Promise<void>((ok) => { finishInit = ok }))
+  queue.push(async () => midInit as unknown as HomeStage)
+  const midPromise = home.prepare()
+  await vi.advanceTimersByTimeAsync(0)
+  home.release()
+  await midPromise
+  expect(midInit.dispose).toHaveBeenCalledOnce()
+  finishInit()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(midInit.dispose).toHaveBeenCalledOnce()
+  expect(warn).not.toHaveBeenCalled()
+  expect(home.ready()).toBe(false)
+
+  // 4. 다시 짓기가 실패하면 그림 홈으로 떨어지고, 다음 release 후 prepare하면 다시 입체 홈을 시도한다
+  const broken = makeStage(() => Promise.reject(new Error('WebGL 실패')))
+  queue.push(async () => broken as unknown as HomeStage)
+  await home.prepare()
+  expect(warn).toHaveBeenCalledOnce()
+  expect(home.ready()).toBe(true)
+  expect(home.images().length).toBeGreaterThanOrEqual(def.layers.length)
+  const vFlat = new View(document.body, pic)
+  home.mount(vFlat, HOME)
+  expect(vFlat.items).toHaveLength(def.layers.length)
+  vFlat.destroy()
+
+  home.release()
+  expect(home.ready()).toBe(false)
+  const recovered = makeStage()
+  queue.push(async () => recovered as unknown as HomeStage)
+  await home.prepare()
+  const v3 = new View(document.body, pic)
+  home.mount(v3, HOME)
+  expect(v3.root.contains(recovered.canvas)).toBe(true)
+  v3.destroy()
+  home.dispose()
+})
