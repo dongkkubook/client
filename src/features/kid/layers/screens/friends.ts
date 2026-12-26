@@ -1,4 +1,4 @@
-// 내 친구: 고른 친구를 누를 때마다 춤과 폴짝을 번갈아 한다. 무엇이 먼저인지는 친구의 말(friendTalk.ts)을 따른다. 하던 움직임이 끝나기 전에 누른 것은 세지 않는다.
+// 내 친구: 고른 친구를 누르면 춤이나 폴짝을 한다. 무엇을 할지는 친구의 말(friendTalk.ts)을 따른다. 하던 움직임이 끝나기 전에 누른 것은 세지 않는다.
 import { OUT } from '../motion'
 import type { Item } from '../view'
 
@@ -29,12 +29,19 @@ export const DANCE: Gesture = {
   ],
 }
 
-const memory = new WeakMap<Item, { count: number; now: Animation }>()
+const memory = new WeakMap<Item, { order: Gesture[]; count: number; now: Animation }>()
 
-export function respond(o: Item, order = [HOP, DANCE]) {
+/** 아직 하던 움직임을 하는 중인지 */
+export const isMoving = (o: Item) => memory.get(o)?.now.playState === 'running'
+
+/** 따로 정하지 않았을 때의 차례. 목록이 바뀌면 처음부터 세므로 하나만 만들어 둔다 */
+const TURNS = [HOP, DANCE]
+
+/** order의 다음 차례 움직임을 한다. order가 바뀌면 처음부터 한다 */
+export function respond(o: Item, order = TURNS) {
+  if (isMoving(o)) return
   const was = memory.get(o)
-  if (was?.now.playState === 'running') return
-  const count = was?.count ?? 0
+  const count = was?.order === order ? was.count : 0
   const { ms, poses } = order[count % order.length]
   const now = o.g.animate(
     poses.map(({ at, x = 0, y = 0, r = 0, sx = 1, sy = 1, e = 'ease-in-out' }) => ({
@@ -45,7 +52,7 @@ export function respond(o: Item, order = [HOP, DANCE]) {
     })),
     ms,
   )
-  memory.set(o, { count: count + 1, now })
+  memory.set(o, { order, count: count + 1, now })
 }
 
 /** 누르면 움직이는 곳인지 */

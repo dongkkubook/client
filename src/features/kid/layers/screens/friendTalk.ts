@@ -1,4 +1,4 @@
-// 내 친구의 말풍선: 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 그 친구가 묻는다. 말은 무작위로 고른다.
+// 내 친구의 말풍선: 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 그 친구가 묻는다. 고른 친구를 다시 누르면 말이 바뀐다. 말은 무작위로 고른다.
 import type { Layer, ScreenDef } from '../../data/types'
 import { DANCE, HOP, type Gesture } from './friends'
 
@@ -17,7 +17,7 @@ export const ASKS = [
   { k: 'friend-say-book', txt: '나랑 책 만들까요?' },
 ]
 
-const isBubble = (L: { n: string }) => L.n.startsWith('친구의 말풍선')
+export const isBubble = (L: { n: string }) => L.n.startsWith('친구의 말풍선')
 const talks = (layers: Layer[]) => layers.some(isBubble)
 /** 어떤 말이 나올지 몰라 모두 받아 둔다 */
 export const talkImages = (layers: Layer[]) => (talks(layers) ? [...HELLOS, ...ASKS].map(({ k }) => k) : [])
@@ -35,13 +35,20 @@ export function createFriendTalk() {
   const nextHello = shuffled(HELLOS)
   const nextAsk = shuffled(ASKS)
   let hello = HELLOS[0]
+  let asking = false
   return {
-    /** 말풍선의 말을 정한다. 인사는 내 친구에서 나갈 때까지 그대로이고, 묻는 말은 고를 때마다 바뀐다 */
+    /** 말풍선의 말을 정한다. 묻는 말은 고를 때마다 바뀌고, 들어올 때의 친구로 되돌리면 하던 인사를 한다 */
     say(def: ScreenDef, from?: ScreenDef): ScreenDef {
       if (!talks(def.layers)) return def
       if (!from || !talks(from.layers)) hello = nextHello()
-      const { k, txt } = def.layers.some((L) => L.n === '좋아!') ? nextAsk() : hello
+      asking = def.layers.some((L) => L.n === '좋아!')
+      const { k, txt } = asking ? nextAsk() : hello
       return { ...def, layers: def.layers.map((L) => (isBubble(L) ? { ...L, k, txt } : L)) }
+    },
+    /** 고른 친구를 다시 눌렀을 때의 새 말 */
+    again(bubble: Layer): Layer {
+      const { k, txt } = asking ? nextAsk() : (hello = nextHello())
+      return { ...bubble, k, txt }
     },
     order: () => hello.order,
   }

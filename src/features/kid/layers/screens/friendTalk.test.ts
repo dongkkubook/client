@@ -33,6 +33,22 @@ test('다른 친구를 고를 때마다 묻는 말이 바뀌고, 들어올 때�
   expect(said(talk.say(mine(), mine(2)))).toBe(hello)
 })
 
+test('고른 친구를 다시 누를 때마다 인사나 묻는 말이 바뀌고, 인사는 말한 움직임을 먼저 한다', () => {
+  for (const [def, list] of [[mine(), HELLOS], [mine(1), ASKS]] as const) {
+    const talk = createFriendTalk()
+    let bubble = talk.say(def, home).layers.find((L) => L.n.startsWith('친구의 말풍선'))!
+    const heard = Array.from({ length: 60 }, () => {
+      const before = bubble.txt
+      bubble = talk.again(bubble)
+      expect(bubble.txt).not.toBe(before)
+      if (bubble.txt!.includes('춤')) expect(talk.order()[0]).toBe(DANCE)
+      if (bubble.txt!.includes('뛰어요')) expect(talk.order()[0]).toBe(HOP)
+      return bubble.txt!
+    })
+    expect([...new Set(heard)].sort()).toEqual(texts([...list]))
+  }
+})
+
 test('내 친구 화면에서만 말풍선 그림을 모두 받아 두고, 다른 화면은 그대로 둔다', () => {
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp'))
   expect(talkImages(mine().layers)).toHaveLength(8)

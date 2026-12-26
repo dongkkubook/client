@@ -23,8 +23,8 @@ import { bookImages, makeBooks } from './screens/storyPick'
 import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { createDrawBoard } from './screens/drawBoard'
-import { isChosenFriend, respond } from './screens/friends'
-import { createFriendTalk, talkImages } from './screens/friendTalk'
+import { isChosenFriend, isMoving, respond } from './screens/friends'
+import { createFriendTalk, isBubble, talkImages } from './screens/friendTalk'
 import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
@@ -391,7 +391,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (isHome()) home.press(hot.n)
       board.press(hot)
       const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
-      if (friend) respond(friend, chat.order())
+      if (view && friend && !isMoving(friend)) {
+        const bubble = view.items.find((o) => isBubble(o.L))
+        if (bubble) view.reword(bubble, chat.again(bubble.L))
+        respond(friend, chat.order())
+      }
       if (cloudStepOf(id) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')
       if (!rider && !hot.n.startsWith('아이 그림 / ')) return

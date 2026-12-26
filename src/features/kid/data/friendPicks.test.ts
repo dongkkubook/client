@@ -181,7 +181,7 @@ test('정한 친구는 아이마다 따로 남고, 로그아웃이나 탈퇴로 
   const pick = (slot: number) => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: slot } }))
 
   expect(enter('a')).toBe('콩이')
-  pick(LEFT)
+  pick(MIDDLE)
   expect(enter('b')).toBe('콩이')
   pick(RIGHT)
   expect(enter('a')).toBe('퐁이')
