@@ -23,7 +23,7 @@ const HINT = ['shelf-hint-arrow', 'shelf-hint-finger']
 const HINT_FIRST = 900
 const HINT_AGAIN = 8000
 const HINT_MS = 2500
-/** 마우스를 누른 채 이만큼(화면 px) 넘게 움직이면 누르기가 아니라 밀기다 */
+/** 끄는 손이 이만큼(화면 px) 넘게 움직이면 누르기가 아니라 밀기다 */
 const DRAG_START = 10
 const SNAP_BACK = 600
 
@@ -47,8 +47,8 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
   view.root.append(shelf)
   const canSwipe = shelfWidth(books.length) > CLIP.w
   const slide = (left: number) => shelf.scrollTo({ left, behavior: calm ? 'auto' : 'smooth' })
-  /** 마우스로 밀고 있는 동안. 민 뒤에 따라오는 click은 누르기로 치지 않는다 */
-  let drag: { x: number; left: number } | null = null
+  /** 직접 끌고 있는 동안. 민 뒤에 따라오는 click은 누르기로 치지 않는다 */
+  let drag: { pointer: number; x: number; left: number } | null = null
   let dragged = false
 
   books.forEach((book, i) => {
@@ -92,16 +92,18 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
   }
   plan(HINT_FIRST)
 
-  // ---- 밀기: 손가락과 트랙패드는 브라우저가, 마우스로 끄는 것만 여기서 맡는다 ----
+  // ---- 밀기: 손가락과 트랙패드는 브라우저가 맡는다. 마우스로 끌 때와, 태블릿을 쥔 손이 닿아 있어
+  // 브라우저가 밀어 주지 않는 두 번째 손가락만 여기서 맡는다 ----
   let snapTimer: ReturnType<typeof setTimeout> | undefined
   const onMove = (e: PointerEvent) => {
-    if (!drag || (!dragged && Math.abs(e.clientX - drag.x) < DRAG_START)) return
+    if (!drag || e.pointerId !== drag.pointer || (!dragged && Math.abs(e.clientX - drag.x) < DRAG_START)) return
     dragged = true
     shelf.style.scrollSnapType = 'none'
     shelf.scrollLeft = drag.left - (e.clientX - drag.x) / (shelf.getBoundingClientRect().width / CLIP.w || 1)
   }
-  const onUp = () => {
-    if (drag && dragged) {
+  const onUp = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.pointer) return
+    if (dragged) {
       const way = Math.sign(shelf.scrollLeft - drag.left)
       slide(Math.round(shelf.scrollLeft / PITCH + way * 0.3) * PITCH)
       snapTimer = setTimeout(() => { shelf.style.scrollSnapType = '' }, SNAP_BACK)
@@ -111,20 +113,24 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
   shelf.addEventListener('pointerdown', (e) => {
     plan(HINT_AGAIN)
     dragged = false
-    if (e.pointerType !== 'mouse' || e.button) return
+    if (e.pointerType === 'mouse' ? e.button : e.isPrimary) return
     clearTimeout(snapTimer)
-    drag = { x: e.clientX, left: shelf.scrollLeft }
+    drag = { pointer: e.pointerId, x: e.clientX, left: shelf.scrollLeft }
   })
+  // 두 번째 손가락이 닿으면 브라우저가 확대하려고 가져가지 않게 한다
+  shelf.addEventListener('touchstart', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault() }, { passive: false })
   shelf.addEventListener('scroll', () => {
     swiped = true
     hide()
   })
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
   view.onDestroy.push(() => {
     hide()
     clearTimeout(snapTimer)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
   })
 }

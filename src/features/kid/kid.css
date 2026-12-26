@@ -30,7 +30,6 @@
 .kid-book { position: absolute; border-radius: 10px; scroll-snap-align: start; cursor: pointer; transition: scale .42s var(--kid-spring), translate .42s var(--kid-spring); }
 .kid-book > img { position: absolute; left: -14px; top: -8px; width: 292px; height: 286px; max-width: none; }
 .kid-book:active { z-index: 1; scale: 1.045; translate: 0 -9px; }
-@media (hover: hover) { .kid-book:hover { z-index: 1; scale: 1.045; translate: 0 -9px; } }
 .kid-calm .kid-book { transition: none; scale: none; translate: none; }
 /* 옆으로 밀기 안내: 손가락이 오른쪽에서 왼쪽으로 밀고, 책이 따라 살짝 밀렸다 돌아온다 */
 .kid-shelf-hint { pointer-events: none; animation: kid-hint 2.5s both; }

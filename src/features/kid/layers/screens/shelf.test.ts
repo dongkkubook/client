@@ -62,6 +62,26 @@ test('마우스로 밀고 나면 책이 열리지 않고 칸에 맞춰 선다', 
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
 })
 
+test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', () => {
+  const { shelf, slid } = mount(12)
+  const at = (type: string, pointerId: number, clientX: number) => Object.assign(new MouseEvent(type, { clientX, bubbles: true }), { pointerType: 'touch', pointerId, isPrimary: pointerId === 1 })
+  shelf.dispatchEvent(at('pointerdown', 1, 100))
+  window.dispatchEvent(at('pointermove', 1, 50))
+  expect(shelf.scrollLeft).toBe(0)
+  shelf.dispatchEvent(at('pointerdown', 2, 600))
+  window.dispatchEvent(at('pointermove', 1, 90))
+  window.dispatchEvent(at('pointermove', 2, 400))
+  expect(shelf.scrollLeft).toBe(200)
+  window.dispatchEvent(at('pointerup', 1, 90))
+  expect(slid).not.toHaveBeenCalled()
+  window.dispatchEvent(at('pointerup', 2, 400))
+  expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+
+  // 두 번째 손가락부터는 브라우저가 가져가지 못하게 막고, 한 손가락은 브라우저에 맡긴다
+  const blocked = (fingers: number) => !shelf.dispatchEvent(Object.assign(new Event('touchstart', { cancelable: true }), { touches: Array(fingers) }))
+  expect([blocked(1), blocked(2)]).toEqual([false, true])
+})
+
 test('손가락 안내는 두 번까지만 나오고, 한 번 밀어 보면 다시 나오지 않는다', () => {
   const { shelf, hint, view } = mount(12)
   vi.advanceTimersByTime(900)
