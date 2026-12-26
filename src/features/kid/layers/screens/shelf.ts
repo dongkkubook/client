@@ -1,5 +1,5 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
-import { COVERS, type Book } from '../../data/books'
+import { COVERS, type Book } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { calm } from '../calm'
 import type { View } from '../view'

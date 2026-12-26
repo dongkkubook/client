@@ -5,10 +5,10 @@
 | 맡는 것 | 하는 일 | 파일 |
 | --- | --- | --- |
 | JSON 흐름 | 아이 모드 **안**에서 화면 넘기기, 알림, 음악 버튼. 바깥 화면은 `open`으로 이름만 부르고 주소는 모름 | `data/flow.json`, `data/flow.patch.json`, `flow/guide.ts` |
-| `KidStage` | `open`을 받아 props 함수로 밖에 알림. 라우터를 직접 쓰지 않음 | `kidApp.ts`, `KidStage.tsx` |
-| 라우터 (`App`) | 주소를 정하고 바깥 화면을 염. 부모 모드는 `KidStage`를 둔 채 같은 주소 위에 팝업으로 얹고, `/draw`처럼 별도 주소로 떠날 때만 `KidStage`가 사라지며 three.js 홈과 타이머를 치움 | `src/App.tsx` |
+| `KidMode` | `open`을 받아 props 함수로 밖에 알림. 라우터를 직접 쓰지 않음 | `kidEngine.ts`, `KidMode.tsx` |
+| 라우터 (`App`) | 주소를 정하고 바깥 화면을 염. 부모 모드는 `KidMode`를 둔 채 같은 주소 위에 팝업으로 얹고, `/draw`처럼 별도 주소로 떠날 때만 `KidMode`가 사라지며 three.js 홈과 타이머를 치움 | `src/App.tsx` |
 
-기준은 하나임. **Figma 층 그림으로 재생하는 화면과 홈, 이야기 장면은 JSON 흐름, React로 만든 화면은 `App`이 엶.** 부모 모드는 연 아이 화면 위에 팝업으로 띄우므로 아이 화면과 3D 홈 캔버스가 그대로 남아 계속 움직임. 별도 주소로 떠나는 React 화면일 때만 `KidStage`가 내려가며 3D 캔버스를 치움.
+기준은 하나임. **Figma 층 그림으로 재생하는 화면과 홈, 이야기 장면은 JSON 흐름, React로 만든 화면은 `App`이 엶.** 부모 모드는 연 아이 화면 위에 팝업으로 띄우므로 아이 화면과 3D 홈 캔버스가 그대로 남아 계속 움직임. 별도 주소로 떠나는 React 화면일 때만 `KidMode`가 내려가며 3D 캔버스를 치움.
 
 시작 화면과 홈의 자물쇠는 `parentGate`를 통해 매번 보호자 확인을 아이 화면 위 팝업으로 연다. 팝업이 열린 동안 아이 화면은 계속 움직이지만 눌리지 않으며, 닫히면 다시 불러오지 않고 원래 화면으로 바로 돌아간다.
 
@@ -23,17 +23,17 @@
    ```
 
 2. `data/types.ts`와 `flow/guide.ts`의 `open` 타입에 `'drawing'`을 더함
-3. `kidApp.ts`의 `open`에서 이름을 보고 `onOpenDrawing`을 부르고, `KidStage`의 props에도 더함
+3. `kidEngine.ts`의 `open`에서 이름을 보고 `onOpenDrawing`을 부르고, `KidMode`의 props에도 더함
 4. `src/App.tsx`에서 주소를 이음
 
    ```tsx
-   <Route path="/*" element={<KidStage onOpenParentGate={…} onOpenDrawing={() => navigate('/draw')} />} />
+   <Route path="/*" element={<KidMode onOpenParentGate={…} onOpenDrawing={() => navigate('/draw')} />} />
    <Route path="/draw" element={<DrawingPage onDone={() => navigate('/')} />} />
    ```
 
 **그 PR에서 함께 정할 것**
 
-- 돌아올 때 여는 화면: 별도 주소(`/draw`)로 떠나면 `KidStage`가 내려가고 `/`로 돌아올 때 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기거나, 부모 모드처럼 팝업으로 띄워 아이 화면을 유지할지 함께 정함
+- 돌아올 때 여는 화면: 별도 주소(`/draw`)로 떠나면 `KidMode`가 내려가고 `/`로 돌아올 때 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기거나, 부모 모드처럼 팝업으로 띄워 아이 화면을 유지할지 함께 정함
 - 넘겨줄 값: 고른 이야기나 그린 그림은 주소에 넣지 않고 `src/stores/`에 둠
 
 ## 내 친구의 친구 수
@@ -42,25 +42,25 @@
 
 ## 이야기 장면(`stages/story`)
 
-이야기의 사건(SCR-47)과 질문(SCR-46)은 배경·그림자·주인공만 `stages/story`가 그리고, 버튼과 글은 지금처럼 층으로 얹음. 앞뒤 장면이 같은 그림에서 끊기지 않게 이어져야 해서 라우터로 옮기지 않고 `KidStage` 안의 층 뒤에 무대를 깖.
+이야기의 사건(SCR-47)과 질문(SCR-46)은 배경·그림자·주인공만 `stages/story`가 그리고, 버튼과 글은 지금처럼 층으로 얹음. 앞뒤 장면이 같은 그림에서 끊기지 않게 이어져야 해서 라우터로 옮기지 않고 `KidMode` 안의 층 뒤에 무대를 깖.
 
 | 하는 일 | 파일 |
 | --- | --- |
 | 장면의 그림과 움직임 | `src/stages/story/scenes/brokenBridge.ts` |
-| 무대를 언제 준비하고, 멈추고, 치울지 | `layers/screens/storyStage.ts` |
+| 무대를 언제 준비하고, 멈추고, 치울지 | `layers/screens/storyStageControl.ts` |
 | 무대가 그리는 층을 빼고 나머지를 그림 | `layers/player.ts`의 `drawn` |
 
 - 첫 장면(SCR-45)의 책이 다 펼쳐지면 홈의 3D 캔버스를 먼저 치운 뒤 이야기 무대를 멈춘 채 준비함. 나가기 확인이나 멈춤 커튼이 열리면 홈을 뒤에서 다시 짓고, 이야기로 돌아가면 다시 치움. 사건으로 넘어갈 때 첫 장면의 그림만 걷어 내고 질문도 같은 무대를 이어 씀.
-- 나가기 확인이 떠 있는 동안에는 무대가 멈춤. 태블릿을 세워 들거나 앱을 나가 있는 동안에는 첫 장면부터 질문까지 저절로 넘어가는 시간과 글도 함께 멈추고, 돌아오면 남은 만큼 이어 감(`KidStage.tsx`의 `away`). 이야기를 떠나면 새 화면이 다 덮은 뒤에 치움.
+- 나가기 확인이 떠 있는 동안에는 무대가 멈춤. 태블릿을 세워 들거나 앱을 나가 있는 동안에는 첫 장면부터 질문까지 저절로 넘어가는 시간과 글도 함께 멈추고, 돌아오면 남은 만큼 이어 감(`KidMode.tsx`의 `away`). 이야기를 떠나면 새 화면이 다 덮은 뒤에 치움.
 - WebGL을 못 쓰거나, 그림을 못 불러오거나, 9초 안에 준비되지 않으면 `screens.json`의 Figma 그림으로 보여 줌. 다음 화면은 길잡이의 타이머가 넘기므로 무대가 멈춰도 갇히지 않음.
 - 말하기(SCR-05)도 질문의 무대를 그대로 이어 씀.
-- 장면을 더할 때는 Figma 자료를 `screens.json`에 넣고, `storyStage.ts`에서 어느 배경을 어느 장면으로 바꿀지 정하면 됨.
+- 장면을 더할 때는 Figma 자료를 `screens.json`에 넣고, `storyStageControl.ts`에서 어느 배경을 어느 장면으로 바꿀지 정하면 됨.
 
 ## 이야기 속 말하기
 
 질문의 "말할래!"를 누르면 내 차례(SCR-05A), 큰 마이크를 누르면 말하는 중(SCR-05B)이 됨. Figma에는 공룡 이야기의 그림 한 벌뿐이라, `data/talk.ts`가 장면마다 그 장면의 배경과 주인공 위에 얹은 화면을 만듦(`<장면 id>-turn`, `<장면 id>-talking`). "말할래!"의 연결이 SCR-05A를 가리키는 화면이면 어디든 붙고, 뒤로를 누르면 들어온 화면으로 돌아감.
 
-진짜 마이크는 아직 쓰지 않음. 막대는 `layers/screens/voice.ts`가 지어낸 말소리 크기로 움직임. 진짜 마이크를 붙일 때는 `level`이 돌려주는 값만 바꾸면 됨.
+진짜 마이크는 아직 쓰지 않음. 막대는 `layers/screens/fakeVoice.ts`가 지어낸 말소리 크기로 움직임. 진짜 마이크를 붙일 때는 `level`이 돌려주는 값만 바꾸면 됨.
 
 ## 홈을 그림으로 보여 주는 때
 
@@ -70,6 +70,6 @@ WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`layers/scree
 
 ## 내 책의 책 수
 
-책장에 꽂힌 책과 홈의 숫자는 모두 `data/books.ts`의 목록에서 나옴. 저장 기능이 없어 지금은 누구에게나 예시 책 12권이 보임. 저장된 책이 생기면 `KidStage.tsx`에서 `createKidApp`에 넘기는 `books`만 바꾸면 됨.
+책장에 꽂힌 책과 홈의 숫자는 모두 `data/myBooks.ts`의 목록에서 나옴. 저장 기능이 없어 지금은 누구에게나 예시 책 12권이 보임. 저장된 책이 생기면 `KidMode.tsx`에서 `createKidEngine`에 넘기는 `books`만 바꾸면 됨.
 
 개발 중에는 주소 뒤에 `?books=0`처럼 붙여 다른 권수를 볼 수 있음. 0권이면 홈의 책장이 빈 책장(SCR-17)으로 감.

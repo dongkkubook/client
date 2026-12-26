@@ -1,1 +1,1 @@
-export { KidStage, type KidStageProps } from './KidStage'
+export { KidMode, type KidModeProps } from './KidMode'

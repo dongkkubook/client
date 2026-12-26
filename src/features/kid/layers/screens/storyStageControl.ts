@@ -1,0 +1,96 @@
+// 이야기의 사건, 질문, 말하기(SCR-47, 46, 05): 배경과 주인공은 stages/story가 그리고, 그 위의 버튼과 글은 층으로 얹는다.
+// 첫 장면을 보는 동안 뒤에서 멈춘 채 준비해 두므로, 넘어갈 때 같은 그림에서 이어서 움직인다.
+import type { StageProps } from '../../../../stages/story/StoryStage'
+import { brokenBridge } from '../../../../stages/story/scenes/brokenBridge'
+import { MIC } from '../../data/talk'
+import type { ScreenDef } from '../../data/types'
+import type { View } from '../view'
+import { STORY_STARTS } from './storyOpen'
+
+/** 이 시간(ms) 안에 준비하지 못하면 Figma 그림으로 보여 준다 */
+const PREPARE_TIMEOUT = 9000
+/** 다리가 무너진 뒤에 친구가 말한다(ms) */
+export const TALK_DELAY = 1950
+/** 다리가 무너진 강가 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
+const BROKEN = 'p8c63801ab7'
+/** 장면 위에 얹은 화면(나가기 확인, 멈춤)의 id 끝 */
+const OVER = /-(leave|rest)$/
+export const isOver = (id: string) => OVER.test(id)
+const sceneOf = (id: string) => id.replace(OVER, '')
+
+const isStaged = ({ layers }: ScreenDef) => layers[0]?.k === BROKEN
+/** 다리가 이미 무너진 뒤의 화면: 질문과 말하기 */
+const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
+
+type Stage = { hero: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
+
+export function createStoryStageControl(set: (stage: StageProps | null) => void) {
+  let stage: Stage | null = null
+  const heroOf = (def: ScreenDef) => def.layers.find((L) => L.n.startsWith('주인공 / '))!.k!
+
+  const drop = () => {
+    if (!stage) return
+    stage.close()
+    stage = null
+    set(null)
+  }
+
+  /** 무대를 연다. 이미 연 것이 있으면 그대로 쓴다 */
+  const prepare = (def: ScreenDef): Promise<void> => {
+    const hero = heroOf(def)
+    if (stage?.hero === hero) return stage.settled
+    drop()
+    const over = isAfter(def)
+    let settle = () => {}
+    const settled = new Promise<void>((done) => { settle = done })
+    const finish = (state: 'ready' | 'failed') => {
+      if (stage !== mine || mine.state !== 'loading') return
+      mine.state = state
+      clearTimeout(timer)
+      if (state === 'failed') set(null)
+      settle()
+    }
+    const timer = setTimeout(() => finish('failed'), PREPARE_TIMEOUT)
+    const props: StageProps = { scene: brokenBridge(hero, over), paused: !over, onError: () => finish('failed'), [over ? 'onEnd' : 'onReady']: () => finish('ready') }
+    const mine: Stage = { hero, props, state: 'loading', settled, close: () => { clearTimeout(timer); settle() } }
+    stage = mine
+    set(props)
+    return settled
+  }
+
+  return {
+    isStaged,
+    prepare,
+    drop,
+    /** 움직임을 잇거나(true) 나가기 확인과 커튼 뒤에서 멈춘다 */
+    play(on: boolean) {
+      if (stage && stage.props.paused === on) set((stage.props = { ...stage.props, paused: !on }))
+    },
+    /** 이 화면을 무대로든 그림으로든 바로 보여 줄 수 있는지 */
+    settled: (def: ScreenDef) => !isStaged(def) || (stage?.hero === heroOf(def) && stage.state !== 'loading'),
+    /** 이 화면의 배경과 주인공을 무대가 그리는지. 준비하지 못했을 때만 Figma 그림을 쓴다 */
+    draws: (def: ScreenDef) => isStaged(def) && !(stage?.hero === heroOf(def) && stage.state === 'failed'),
+    /** 이 화면으로 가도 무대를 치우지 않는지. 첫 장면에서는 뒤에서 준비 중이다 */
+    keeps: (def: ScreenDef) => isStaged(def) || STORY_STARTS.includes(sceneOf(def.id)),
+  }
+}
+export type StoryStageControl = ReturnType<typeof createStoryStageControl>
+
+/** 무대가 그리는 층: 배경, 그림자, 주인공 */
+export const isScenery = (p = '') => p === '배경' || p === '장면'
+
+/** 첫 장면의 그림을 한 덩어리로 묶어 걷어 내고 뒤의 무대를 드러낸다. 층마다 따로 흐려지면 겹친 곳이 비쳐 보인다 */
+export function uncover(view: View, duration: number) {
+  const scene = view.items.filter(({ L }) => isScenery(L.p))
+  const [back, ...actors] = scene
+  const old = document.createElement('div')
+  old.className = 'kid-story-fill'
+  old.append(back.g, ...view.root.querySelectorAll(':scope > .kid-story-fill'), ...actors.map(({ g }) => g))
+  view.root.prepend(old)
+  view.items = view.items.filter((o) => !scene.includes(o))
+  const gone = () => {
+    scene.forEach(({ m }) => m.stop())
+    old.remove()
+  }
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' }).finished.then(gone, gone)
+}

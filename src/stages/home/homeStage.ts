@@ -22,7 +22,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
-import { badgeFont, shelfLook } from '../../features/kid/data/books'
+import { badgeFont, shelfLook } from '../../features/kid/data/myBooks'
 import { drawnTexture, readDrawing } from './drawnTexture'
 import { inviteAt, type InviteLook } from './invite'
 import { mix } from '../math'
