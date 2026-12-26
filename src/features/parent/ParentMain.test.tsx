@@ -102,6 +102,22 @@ test('조회 실패와 빈 책장을 구별하고 재시도하며 사라진 화�
   expect(exit).toHaveBeenCalledWith(a, null)
 })
 
+test('부모 화면을 다시 열어도 삭제 확인 중인 아이로 진입하지 않고 다른 아이를 선택할 수 있다', async () => {
+  useSession.setState({ pendingProfileDeletes: new Set([a.id]) })
+  const { client } = await setup()
+  expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
+  expect(node.querySelector<HTMLButtonElement>('[aria-label="별 프로필 열기"]')!.disabled).toBe(true)
+  expect(node.textContent).not.toContain('‹ 돌아가기')
+  await click('달 프로필 열기')
+  expect(useSession.getState().profile).toEqual(b)
+  await click('아이 전환, 달 7세')
+  client.list.mockResolvedValueOnce([b])
+  await click('별 삭제 여부 다시 확인')
+  expect(client.remove).not.toHaveBeenCalled()
+  expect(node.textContent).not.toContain('별')
+  expect(useSession.getState().profile).toEqual(b)
+})
+
 test('선택한 아이가 목록에 없으면 프로필을 다시 고른다', async () => {
   useSession.setState({ profile: { ...a, id: 'deleted' } })
   await setup()

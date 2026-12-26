@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ApiError } from '../../api/request'
 import { useSession } from '../../stores/session'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
 
@@ -86,40 +87,160 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
     pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, { bookId: 'book' }]]) })
   const { client, onProfilesChange, onDeleted } = setup()
-  client.remove.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(undefined)
+  client.remove.mockResolvedValueOnce('failed').mockResolvedValueOnce('deleted')
   await click('수정')
   await click('프로필 삭제')
   await click('프로필 삭제')
   expect(onDeleted).not.toHaveBeenCalled()
   expect(useSession.getState().profile).toEqual(child)
+  expect(client.list).not.toHaveBeenCalled()
+  expect(node.textContent).toContain('삭제하지 못했어요')
   await click('다시 시도')
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
-  expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice', pendingSafety: new Map(), pendingBookDeletes: new Map() })
+  expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice',
+    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map() })
 })
 
-async function loseResponse(first = true) {
+async function confirmDelete() {
+  await click('수정')
+  await click('프로필 삭제')
+  await click('프로필 삭제')
+}
+
+test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서 사라진 아이만 정리한다', async code => {
+  const other = { ...child, id: 'b', nickname: '별' }
+  useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
+    pendingSafety: new Map([['a', child.filterLevel], ['b', other.filterLevel]]),
+    pendingBookDeletes: new Map([['a', { bookId: '1' }], ['b', { bookId: '2' }]]) })
+  const { client, onProfilesChange, onDeleted } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError(code))
+  client.list.mockResolvedValueOnce([other])
+  await confirmDelete()
+  expect(client.remove).toHaveBeenCalledTimes(1)
+  expect(client.list).toHaveBeenCalledTimes(1)
+  expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([other])
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
+  expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice',
+    pendingSafety: new Map([['b', other.filterLevel]]), pendingBookDeletes: new Map([['b', { bookId: '2' }]]) })
+  expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
+})
+
+test('재조회 실패 뒤 취소하고 목록으로 돌아가도 미확정 아이를 열거나 다시 삭제하지 않는다', async () => {
+  useSession.setState({ profile: child, safetyMode: child.filterLevel })
+  const { client, onDeleted, onProfilesChange, onSelectChild } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('NETWORK_ERROR'))
+  client.list.mockRejectedValueOnce(new Error()).mockResolvedValueOnce([])
+  await click('수정')
+  fill('달')
+  await click('프로필 삭제')
+  await click('프로필 삭제')
+  expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
+  expect(node.textContent).not.toContain('삭제하지 못했어요')
+  expect(onDeleted).not.toHaveBeenCalled()
+  expect(onProfilesChange).not.toHaveBeenCalled()
+  expect(useSession.getState().profile).toEqual(child)
+  await click('취소')
+  expect(node.querySelector('input')!.value).toBe('달')
+  expect(node.querySelector<HTMLButtonElement>('[type=submit]')!.disabled).toBe(true)
+  await click('‹ 돌아가기')
+  const open = node.querySelector<HTMLButtonElement>('[aria-label="토끼 프로필 열기"]')!
+  expect(open.disabled).toBe(true)
+  await act(async () => open.click())
+  expect(onSelectChild).not.toHaveBeenCalled()
+  await click('다시 확인')
+  expect(client.remove).toHaveBeenCalledTimes(1)
+  expect(client.list).toHaveBeenCalledTimes(2)
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith(child.id)
+  expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([])
+})
+
+test('삭제 직후 목록에 남아 있어도 실패로 단정하지 않고 다시 확인할 때 조회만 한다', async () => {
+  const other = { ...child, id: 'b' }
+  useSession.setState({ profile: other, safetyMode: other.filterLevel })
+  const { client, onDeleted, onProfilesChange } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('INTERNAL_ERROR', 500))
+  client.list.mockResolvedValueOnce([child, other]).mockResolvedValueOnce([child, other]).mockResolvedValueOnce([other])
+  await confirmDelete()
+  expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
+  expect(onDeleted).not.toHaveBeenCalled()
+  await click('다시 확인')
+  expect(onDeleted).not.toHaveBeenCalled()
+  expect(useSession.getState().pendingProfileDeletes.has('a')).toBe(true)
+  await click('다시 확인')
+  expect(client.remove).toHaveBeenCalledTimes(1)
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
+  expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([other])
+  expect(useSession.getState().profile).toEqual(other)
+})
+
+test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입해도 조회만 보낸다', async () => {
+  const props = setup()
+  const { client, onDeleted } = props
+  client.remove.mockReturnValueOnce(new Promise(() => {}))
+  client.list.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce([])
+  vi.useFakeTimers()
+  try {
+    await confirmDelete()
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(client.remove.mock.calls[0][1].aborted).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(9000))
+    expect(client.list.mock.calls[0][0].aborted).toBe(true)
+    expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
+    act(() => root.render(null))
+    act(() => root.render(<ChildProfiles {...props} />))
+    await click('다시 확인')
+    expect(client.remove).toHaveBeenCalledTimes(1)
+    expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
+    expect(useSession.getState().pendingProfileDeletes.size).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+async function loseResponse(first = true, age: ChildProfile['age'] = 5) {
   const props = setup(first)
   if (!first) await click('+아이 추가새 프로필 만들기')
   props.client.create.mockRejectedValueOnce(new Error('응답 유실'))
   fill('별')
-  await click('5세')
+  await click(`${age}세`)
   await click(first ? '저장하고 시작하기' : '저장하기')
-  const saved = { ...child, ...props.client.create.mock.calls[0][0] }
+  const saved: ChildProfile = { ...child, ...props.client.create.mock.calls[0][0],
+    filterLevel: age === 5 ? 'active_protection' : 'balanced_protection' }
   props.client.list.mockResolvedValue([...props.profiles, saved])
   return { ...props, saved }
 }
 
-test('등록 응답 유실 뒤 바뀐 입력은 기존 ID에 수정한다', async () => {
-  const { client, saved, onProfilesChange } = await loseResponse()
+test.each([
+  [6, 5, 'active_protection'],
+  [5, 6, 'balanced_protection'],
+  [5, 7, 'balanced_protection'],
+] as const)('등록 응답 유실 뒤 %i세에서 %i세로 바꾸면 같은 ID에 새 나이의 기본 단계를 저장한다', async (from, age, filterLevel) => {
+  const { client, saved, onProfilesChange, onSelectChild } = await loseResponse(true, from)
   fill('달')
-  await click('7세')
-  const edited = { ...saved, nickname: '달', age: 7 as const }
+  await click(`${age}세`)
+  const edited = { ...saved, nickname: '달', age, filterLevel }
   client.update.mockResolvedValue(edited)
   await click('다시 시도')
   expect(client.create).toHaveBeenCalledTimes(1)
-  expect(client.update).toHaveBeenCalledWith(saved.id, { nickname: '달', age: 7 }, expect.anything())
+  expect(client.update).toHaveBeenCalledWith(saved.id, { nickname: '달', age, applyAgeDefault: true }, expect.anything())
   expect(onProfilesChange).toHaveBeenCalledWith([edited])
+  expect(onSelectChild).toHaveBeenCalledWith(edited)
+  expect(useSession.getState().safetyMode).toBe(filterLevel)
+})
+
+test('추가 등록을 재시도할 때 같은 ID의 POST가 이전 나이를 돌려줘도 안전 단계를 보정한다', async () => {
+  const { client, saved, onProfilesChange, onSelectChild } = await loseResponse(false, 6)
+  client.list.mockResolvedValueOnce([child])
+  client.create.mockResolvedValueOnce(saved)
+  const edited = { ...saved, age: 5, filterLevel: 'active_protection' } as const
+  client.update.mockResolvedValueOnce(edited)
+  await click('5세')
+  await click('다시 시도')
+  expect(client.create.mock.calls[1][0].id).toBe(saved.id)
+  expect(client.update).toHaveBeenCalledExactlyOnceWith(saved.id, { nickname: '별', age: 5, applyAgeDefault: true }, expect.anything())
+  expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([child, edited])
+  expect(onSelectChild).not.toHaveBeenCalled()
 })
 
 test('조회 직후 이전 등록이 완료돼도 수정한 애칭을 버리지 않는다', async () => {
@@ -130,6 +251,7 @@ test('조회 직후 이전 등록이 완료돼도 수정한 애칭을 버리지 
   client.update.mockResolvedValue({ ...saved, nickname: '달' })
   await click('다시 시도')
   expect(client.create.mock.calls[1][0].id).toBe(saved.id)
+  expect(client.update).toHaveBeenCalledWith(saved.id, { nickname: '달', age: 5 }, expect.anything())
   expect(onSelectChild).toHaveBeenCalledWith({ ...saved, nickname: '달' })
 })
 

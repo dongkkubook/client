@@ -3,6 +3,7 @@ import { create } from 'zustand'
 export type SafetyLevel = 'respect_imagination' | 'balanced_protection' | 'active_protection'
 
 type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
+  pendingProfileDeletes: ReadonlySet<string>
   pendingSafety: ReadonlyMap<string, SafetyLevel>
   pendingBookDeletes: ReadonlyMap<string, { bookId: string }>
 }
@@ -12,6 +13,7 @@ export const useSession = create<Session>(() => ({
   profile: null,
   voiceId: null,
   safetyMode: null,
+  pendingProfileDeletes: new Set(),
   pendingSafety: new Map(),
   pendingBookDeletes: new Map(),
 }))
@@ -31,5 +33,14 @@ export function setPendingSafety(childId: string, level: SafetyLevel | null) {
     if (level === null) pendingSafety.delete(childId)
     else pendingSafety.set(childId, level)
     return { pendingSafety }
+  })
+}
+
+export function setPendingProfileDelete(childId: string, pending: boolean) {
+  useSession.setState(state => {
+    const pendingProfileDeletes = new Set(state.pendingProfileDeletes)
+    if (pending) pendingProfileDeletes.add(childId)
+    else pendingProfileDeletes.delete(childId)
+    return { pendingProfileDeletes }
   })
 }

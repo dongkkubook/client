@@ -52,7 +52,8 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
   const [page, setPage] = useState<'main' | 'settings' | 'profiles'>('main')
   const [withdrawUnknown, setWithdrawUnknown] = useState(false)
   const [ended, setEnded] = useState<'logout' | 'withdraw' | null>(null)
-  const active = profiles.find(p => p.id === activeId)
+  const deletingActive = useSession(s => !!activeId && s.pendingProfileDeletes.has(activeId))
+  const active = deletingActive ? undefined : profiles.find(p => p.id === activeId)
   const back = () => setPage('main')
 
   function bookDeleted(childId: string, bookId: string) {
