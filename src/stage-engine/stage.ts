@@ -22,13 +22,23 @@ export type StageLayer = {
   position: [number, number]
   /** 장면 좌표에서 PNG 전체 높이. 너비는 PNG 비율을 따른다 */
   height: number
+  /** 동작을 시작하기 전 투명도 0~1. 없으면 1 */
+  opacity?: number
 }
 
-/** position은 StageLayer와 같은 장면 좌표, rotation은 기준점을 축으로 시계 방향(도) */
-export type LayerPose = { position: [number, number]; rotation: number }
+/** position은 StageLayer와 같은 장면 좌표, rotation은 기준점을 축으로 시계 방향(도). scale은 height의 몇 배인지. scale·opacity를 빼면 그대로 둔다 */
+export type LayerPose = { position: [number, number]; rotation: number; scale?: number; opacity?: number }
 
-/** poseAt은 0~duration(초) 시점에 움직이는 레이어의 자세를 이름별로 돌려준다 */
-export type StageMotion = { duration: number; poseAt: (seconds: number) => Record<string, LayerPose> }
+/** center는 화면 가운데에 놓을 장면 좌표, zoom은 장면 전체를 볼 때의 몇 배로 다가가는지 */
+export type StageCamera = { center: [number, number]; zoom: number }
+
+export type StageMotion = {
+  duration: number
+  /** 0~duration(초) 시점에 움직이는 레이어의 자세를 이름별로 돌려준다 */
+  poseAt: (seconds: number) => Record<string, LayerPose>
+  /** 같은 시점에 카메라가 보는 곳. 없으면 장면 전체를 본다. 동작이 끝나면 마지막 곳을 계속 본다 */
+  cameraAt?: (seconds: number) => StageCamera
+}
 
 /** layers는 뒤 → 앞 순서. layers의 position은 동작을 시작하기 전 모습이다 */
 export type StageScene = { width: number; height: number; layers: StageLayer[]; motion?: StageMotion }
@@ -36,9 +46,9 @@ export type StageScene = { width: number; height: number; layers: StageLayer[]; 
 const frameMs = 1000 / 60
 
 type LayerMesh = Mesh<PlaneGeometry, MeshBasicMaterial>
-type LoadedScene = StageScene & { scene: Scene; meshes: LayerMesh[] }
+type LoadedScene = StageScene & { scene: Scene; meshes: LayerMesh[]; view?: StageCamera }
 
-function createLayer({ pivotPx: [px, py], position: [x, y], height }: StageLayer, bitmap: ImageBitmap, order: number) {
+function createLayer({ pivotPx: [px, py], position: [x, y], height, opacity = 1 }: StageLayer, bitmap: ImageBitmap, order: number) {
   const { width: textureWidth, height: textureHeight } = bitmap
   const texture = new Texture(bitmap)
   texture.flipY = false
@@ -51,7 +61,7 @@ function createLayer({ pivotPx: [px, py], position: [x, y], height }: StageLayer
   // 리깅 계약의 x=(u-px)/H, y=(py-v)/H로 기준점을 로컬 원점에 둔다
   const geometry = new PlaneGeometry(textureWidth / textureHeight, 1)
   geometry.translate((textureWidth / 2 - px) / textureHeight, (py - textureHeight / 2) / textureHeight, 0)
-  const mesh = new Mesh(geometry, new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity }))
   mesh.scale.set(height, height, 1)
   mesh.position.set(x, -y, 0)
   mesh.renderOrder = order
@@ -97,15 +107,15 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   function draw() {
     if (!current) return
-    const { width, height } = current
+    const { width, height, view = { center: [width / 2, height / 2], zoom: 1 } } = current
     const aspect = viewWidth / viewHeight
-    const halfWidth = Math.min(width, height * aspect) / 2
+    const halfWidth = Math.min(width, height * aspect) / 2 / view.zoom
     const halfHeight = halfWidth / aspect
     camera.left = -halfWidth
     camera.right = halfWidth
     camera.top = halfHeight
     camera.bottom = -halfHeight
-    camera.position.set(width / 2, -height / 2, 1)
+    camera.position.set(view.center[0], -view.center[1], 1)
     camera.updateProjectionMatrix()
     renderer.render(current.scene, camera)
   }
@@ -151,6 +161,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     playAction() {
       stopAction()
       if (!current?.motion) return Promise.resolve()
+      const playing = current
       const { motion, layers, meshes } = current
       return new Promise<void>((resolve, reject) => {
         abortAction = reject
@@ -166,12 +177,16 @@ export function createStage(canvas: HTMLCanvasElement) {
           if (last !== undefined) elapsed += Math.min(time - last, 100) / 1000
           last = time
           const done = elapsed >= motion.duration
-          const poses = motion.poseAt(done ? motion.duration : elapsed)
-          layers.forEach(({ name }, i) => {
+          const seconds = done ? motion.duration : elapsed
+          const poses = motion.poseAt(seconds)
+          playing.view = motion.cameraAt?.(seconds)
+          layers.forEach(({ name, height }, i) => {
             const pose = name === undefined ? undefined : poses[name]
             if (!pose) return
             meshes[i].position.set(pose.position[0], -pose.position[1], 0)
             meshes[i].rotation.z = -MathUtils.degToRad(pose.rotation)
+            if (pose.scale !== undefined) meshes[i].scale.set(height * pose.scale, height * pose.scale, 1)
+            if (pose.opacity !== undefined) meshes[i].material.opacity = pose.opacity
           })
           draw()
           if (!done) return

@@ -337,6 +337,56 @@ test('동작은 첫 프레임 0초부터 이름이 같은 레이어에 자세를
   expect(mocks.render).toHaveBeenCalledTimes(poseAt.mock.calls.length + 1)
 })
 
+test('자세의 크기와 투명도를 적용하고, 빼면 앞 모습을 그대로 둔다', async () => {
+  const stage = createStage(canvas)
+  const size: Size = [1194, 834]
+  const { scene } = actionScene(0.1)
+  scene.layers[1].opacity = 0.25
+  const pose = { position: [100, 200] as Size, rotation: 0 }
+  scene.motion!.poseAt = (s) => ({ whale: s ? pose : { ...pose, scale: 2, opacity: 0.5 } })
+  stage.resize(...size)
+  await stage.loadScene(scene)
+  const [background, whale] = lastRender().layers
+  expect([background.material.opacity, whale.material.opacity]).toEqual([1, 0.25])
+
+  void stage.playAction()
+  for (const time of [0, 100]) {
+    tick(time)
+    const { camera } = lastRender()
+    const { min, max } = bounds(whale)
+    expectNear(toScreen(whale, camera, size, min.x, max.y), [100, 200])
+    expectNear(toScreen(whale, camera, size, max.x, min.y), [100 + 805 * 2, 200 + 440 * 2])
+    expect(whale.material.opacity).toBe(0.5)
+  }
+})
+
+test('카메라는 동작을 따라 다가가고, 끝난 뒤 크기가 바뀌어도 마지막 곳을 보며, 새 장면은 다시 전체를 본다', async () => {
+  const stage = createStage(canvas)
+  const { scene } = actionScene(0.1)
+  scene.motion!.cameraAt = (s) => ({ center: [597 + s * 1000, 417], zoom: 1 + s * 20 })
+  // 화면의 가운데와 왼쪽 위에 놓이는 장면 좌표
+  const seen = () => {
+    const { camera } = lastRender()
+    const point = (x: number, y: number) => new Vector3(x, y, 0).unproject(camera)
+    return [point(0, 0), point(-1, 1)].flatMap(({ x, y }) => [Math.round(x) + 0, Math.round(-y) + 0])
+  }
+  stage.resize(1194, 834)
+  await stage.loadScene(scene)
+  expect(seen()).toEqual([597, 417, 0, 0])
+  const playing = stage.playAction()
+  tick(0)
+  expect(seen()).toEqual([597, 417, 0, 0])
+  tick(100)
+  await playing
+  const end = [697, 417, 697 - 597 / 3, 417 - 417 / 3]
+  expect(seen()).toEqual(end)
+  stage.resize(597, 417)
+  expect(seen()).toEqual(end)
+
+  await stage.loadScene(sampleScene)
+  expect(seen()).toEqual([597, 417, 0, 0])
+})
+
 function restoreContext() {
   lost = false
   canvas.dispatchEvent(new Event('webglcontextrestored'))
