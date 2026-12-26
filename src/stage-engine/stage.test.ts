@@ -58,7 +58,7 @@ const sizes: Record<string, Size> = {
   '/assets/samples/whale.png': [805, 440],
   '/assets/samples/waves.png': [1044, 290],
 }
-const canvas = { getContext: () => ({}), width: 300, height: 150 } as unknown as HTMLCanvasElement
+let canvas: HTMLCanvasElement
 let bitmaps: Bitmap[]
 
 function bitmap(url: string) {
@@ -116,6 +116,7 @@ function expectCover(size: Size, fill: 'width' | 'height') {
 }
 
 beforeEach(() => {
+  canvas = Object.assign(new EventTarget(), { getContext: () => ({}), width: 300, height: 150 }) as unknown as HTMLCanvasElement
   bitmaps = []
   mocks.load.mockImplementation(async (url) => bitmap(url))
 })
@@ -161,9 +162,9 @@ test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 �
       minFilter: LinearFilter,
       colorSpace: SRGBColorSpace,
     })
-    expect(bitmaps[i].close).not.toHaveBeenCalled()
+    // 연결이 끊겼다 돌아오면 다시 올려야 하므로 올린 뒤에도 원본을 닫지 않는다
     texture.onUpdate?.(texture)
-    expect(bitmaps[i].close).toHaveBeenCalledOnce()
+    expect(bitmaps[i].close).not.toHaveBeenCalled()
   })
 })
 
@@ -259,6 +260,25 @@ test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dis
   stage.dispose()
   expect(mocks.clear).toHaveBeenCalledTimes(2)
   expect(mocks.dispose).toHaveBeenCalledOnce()
+})
+
+test('그래픽 연결이 돌아오면 현재 장면을 다시 그리고 해제한 뒤에는 반응하지 않는다', async () => {
+  const stage = createStage(canvas)
+  const restore = () => canvas.dispatchEvent(new Event('webglcontextrestored'))
+  restore()
+  expect(mocks.render).not.toHaveBeenCalled()
+
+  await stage.loadScene(sampleScene)
+  const { scene } = lastRender()
+  restore()
+  expect(mocks.render).toHaveBeenCalledTimes(2)
+  expect(lastRender().scene).toBe(scene)
+
+  const remove = vi.spyOn(canvas, 'removeEventListener')
+  stage.dispose()
+  expect(remove).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function))
+  restore()
+  expect(mocks.render).toHaveBeenCalledTimes(2)
 })
 
 function actionScene(duration = 2) {
