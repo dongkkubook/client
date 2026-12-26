@@ -1,2 +1,2 @@
-/** 기기의 "움직임 줄이기" 설정. 켜져 있으면 움직임을 바로 끝낸 모습으로 보여 준다 */
-export const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** 기기의 "움직임 줄이기" 설정은 고려하지 않기로 해서, 움직임을 늘 모두 보여 준다 */
+export const calm = false
