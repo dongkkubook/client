@@ -108,6 +108,41 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     expect(guide.tap).toHaveBeenCalledOnce()
   })
 
+  test('선을 긋는 화면에서는 한 손가락으로 눌러도 떼는 순간 눌러 주고, 버튼이 아닌 자리는 대신 누르지 않는다', () => {
+    unbind()
+    unbind = bindInput(stage, guide, { ...host, early: () => true })
+    for (const target of [button, stage.querySelector('.rest')!]) {
+      touch(target, 'pointerdown', 1)
+      touch(target, 'pointerup', 1)
+    }
+    expect(guide.tap).toHaveBeenCalledOnce()
+    expect(host.clickStage).not.toHaveBeenCalled()
+  })
+
+  test('대신 눌러 준 손가락의 click은 다음 손가락이 닿은 뒤에 늦게 와도 버리고, 다른 손가락의 click은 듣는다', () => {
+    unbind()
+    const listen = vi.spyOn(stage, 'addEventListener')
+    unbind = bindInput(stage, guide, { ...host, early: () => true })
+    // 시험에서는 브라우저가 보낸 click(isTrusted)을 만들 수 없어, 그것을 거르는 함수를 바로 부른다
+    const sift = listen.mock.calls.find(([type, , first]) => type === 'click' && first)![1] as (e: unknown) => void
+    const dropped = (pointerId: number) => {
+      const stopPropagation = vi.fn()
+      sift({ isTrusted: true, detail: 1, pointerId, stopPropagation })
+      return stopPropagation.mock.calls.length > 0
+    }
+    touch(button, 'pointerdown', 1)
+    touch(button, 'pointerup', 1)
+    touch(button, 'pointerdown', 2)
+    vi.advanceTimersByTime(200)
+    expect(dropped(1)).toBe(true)
+    expect(dropped(2)).toBe(false)
+    // 같은 번호로 다시 닿으면 새 누르기다
+    touch(button, 'pointerup', 2)
+    touch(button, 'pointerdown', 2)
+    vi.advanceTimersByTime(200)
+    expect(dropped(2)).toBe(false)
+  })
+
   test('나가기 확인의 두 버튼을 함께 누르면 어느 손을 먼저 떼어도 이야기에 남고, 손바닥을 얹어 둔 것이면 누른 쪽을 듣는다', () => {
     stage.innerHTML = '<button data-hot="0" data-layer="leave-stay"></button><button data-hot="1" data-layer="leave-go"></button>'
     const [stay, leave] = stage.querySelectorAll('button')

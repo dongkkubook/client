@@ -60,6 +60,8 @@ export type GuideOptions = {
   custom?: Record<string, GuideCustom>
   /** 보고 있지 않은 동안(hold) 저절로 넘어가지 않을 화면 */
   holds?: (id: string) => boolean
+  /** 지금은 받지 않을 버튼인지 (그림을 긋는 동안 화면을 떠나는 버튼) */
+  shuts?: (hot: Hot) => boolean
   /** 움직임 줄이기: 기다리는 시간도 줄인다 */
   calm?: boolean
 }
@@ -79,7 +81,7 @@ export const initialGuideState = (flow: Flow): GuideState => ({
 /** 손가락이 닿은 자리(무대 좌표). 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
-export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, calm = false }: GuideOptions) {
+export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누른 것을 따라가기까지 기다리는 중이다(TAP_DELAY) */
   let following = false
@@ -232,7 +234,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const at = cur()
     const hot = hotsOf(at)[index]
     const on = trigger(hot, 'ON_CLICK')
-    if (!on) return
+    if (!on || shuts(hot)) return
     const next = destinations(on.a)
     /** 같은 장면 안에서 고르기만 하는 것(책, 인형) */
     const picks = next.length > 0 && next.every(host.joins)

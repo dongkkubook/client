@@ -84,3 +84,26 @@
   border-radius: 10px; background: var(--paper-cream); color: var(--text-primary);
   font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* 그리기: 그린 것은 도화지 안에서만 보이고, 그 위의 투명한 층이 손길을 받는다 */
+.kid-draw-art { overflow: hidden; border-radius: 6px; }
+.kid-draw-input { touch-action: none; cursor: crosshair; }
+/* 도구와 굵기: 안 고른 바탕과 고른 바탕, 그림을 겹쳐 두고 고르면(data-on) 큰 바탕이 나타나며 그림이 커진다. 색은 상자에서 왼쪽으로 길게 나온다 */
+.kid-tool svg, .kid-size svg, .kid-pen svg { position: absolute; overflow: visible; max-width: none; }
+.kid-tool-box { position: absolute; inset: 0; filter: drop-shadow(0 3px 5px rgb(59 40 27 / .26)); }
+.kid-tool-box > svg, .kid-pen-box > svg { transition: opacity .14s linear, transform .42s var(--kid-spring); }
+.kid-tool-box > .kid-on, .kid-tool-box > .kid-pic-on { opacity: 0; transform: scale(.86); }
+[data-on] > .kid-tool-box > .kid-on, [data-on] > .kid-tool-box > .kid-pic-on { opacity: 1; transform: none; }
+[data-on] > .kid-tool-box > .kid-off, [data-on] > .kid-tool-box > .kid-pic-off { opacity: 0; }
+.kid-tool[data-on] .kid-pic { transform: translate(-1.7px, -1.8px) scale(1.166); }
+.kid-tool[data-on] .kid-pic-on { transform: none; }
+.kid-size[data-on] .kid-pic { transform: translate(.95px, -.95px) scale(1.156); }
+.kid-tool .k { fill: #c49463; stroke: #c49463; }
+.kid-tool[data-on] .k { fill: #3b281b; stroke: #3b281b; }
+.kid-tool[data-off] .kid-pic { opacity: .4; }
+/* 되돌릴 것이 없다. opacity는 등장 움직임이 쓰므로 filter로 흐리게 한다 */
+.kid-undo[data-off] { filter: opacity(.4); }
+.kid-pen { clip-path: inset(-12px -1px -12px -64px); }
+.kid-pen-box { position: absolute; left: 0; top: 0; width: 76px; height: 64px; transform: scale(1.0625); transform-origin: 0 0; }
+.kid-pen-box > .kid-on { opacity: 0; transform: translateX(38px); }
+.kid-pen[data-on] .kid-on { opacity: 1; transform: none; }
+.kid-pen[data-on] .kid-off { opacity: 0; transform: translateX(-30px); }

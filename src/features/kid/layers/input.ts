@@ -38,6 +38,8 @@ export type InputHost = {
   look(x: number, y: number): void
   /** 두 버튼을 함께 눌렀을 때 layer를 other보다 먼저 듣는지 */
   wins(layer?: string, other?: string): boolean
+  /** 손을 떼는 순간 바로 누르는 화면인지. 선을 휙 그은 다음에 톡 누르면 브라우저가 click을 보내지 않을 때가 있다 */
+  early?(): boolean
 }
 
 /** 누르기를 길잡이에 전한다 */
@@ -46,8 +48,11 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   let blocked = false
   /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
   const fingers = new Map<number, Finger>()
-  /** 대신 눌러 준 때. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
+  /** 대신 눌러 준 때와, 그 뒤로 새로 닿은 손가락이 없는지. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
   let filledAt = -Infinity
+  let filled = false
+  /** 대신 눌러 준 손가락. 앱이 바쁘면 다음 손가락이 닿은 뒤에야 그 손가락의 click이 온다 */
+  const tapped = new Set<number>()
 
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
@@ -56,7 +61,9 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     if (finger) finger.blocked = blocked
   }
   const onFinger = (e: PointerEvent) => {
+    filled = false
     if (e.pointerType !== 'touch') return
+    tapped.delete(e.pointerId)
     // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
     if (e.isPrimary) fingers.clear()
     const finger: Finger = { target: e.target, x: e.clientX, y: e.clientY, since: performance.now(), blocked: false, shared: false, spent: false }
@@ -73,7 +80,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   const fill = (e: PointerEvent) => {
     const finger = fingers.get(e.pointerId)
     fingers.delete(e.pointerId)
-    if (!finger?.shared || finger.spent || slipped(finger, e) || performance.now() - finger.since > HOLD_MS) return
+    const early = finger && host.early?.() && hotOf(finger.target) !== null
+    if (!finger || !(finger.shared || early) || finger.spent || slipped(finger, e) || performance.now() - finger.since > HOLD_MS) return
     const { target, x, y } = finger.as ?? finger
     if (!(target instanceof Element) || !stage.contains(target)) return
     blocked = finger.blocked
@@ -81,6 +89,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     if (!blocked) for (const other of fingers.values()) if ((other.as ?? other).target === target) other.spent = true
     target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
     filledAt = performance.now()
+    filled = true
+    tapped.add(e.pointerId)
   }
   const onUp = (e: PointerEvent) => {
     fill(e)
@@ -88,7 +98,9 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
   const onCancel = (e: PointerEvent) => { fingers.delete(e.pointerId) }
   const onRepeat = (e: MouseEvent) => {
-    if (e.isTrusted && e.detail && performance.now() - filledAt < REPEAT_MS) e.stopPropagation()
+    if (!e.isTrusted || !e.detail) return
+    const late = tapped.delete((e as PointerEvent).pointerId)
+    if (late || filled || performance.now() - filledAt < REPEAT_MS) e.stopPropagation()
   }
   // 브라우저는 손으로 누른 버튼에도 아무 키나 눌리면 초점 테두리를 켠다. Tab으로 다닐 때만 보이고, 다시 손으로 누르면 끈다
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab') stage.dataset.keys = '' }
