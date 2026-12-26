@@ -240,7 +240,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     // 따라가기 직전에 들어온 누르기가 앞에 누른 것을 가로채지 않게, 시간이 아니라 따라갔는지로 막는다
     following = true
     if (!next.length) lockFor(300)
-    setTimeout(follow, calm ? 0 : TAP_DELAY)
+    // 위에 뜨는 팝업(open)은 뒤에서 눌린 느낌이 그대로 보이므로 기다리지 않는다
+    setTimeout(follow, calm || on.a.some((a) => 'open' in a) ? 0 : TAP_DELAY)
   }
 
   return {

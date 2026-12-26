@@ -40,6 +40,15 @@ test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화
   expect(guide.tap).toHaveBeenCalledTimes(2)
 })
 
+test('위에 팝업이 떠 있는 동안에는 가리키는 자리를 전하지 않는다', () => {
+  document.body.setAttribute('inert', '')
+  send(window, 'pointermove')
+  document.body.removeAttribute('inert')
+  expect(host.look).not.toHaveBeenCalled()
+  send(window, 'pointermove')
+  expect(host.look).toHaveBeenCalledOnce()
+})
+
 test('초점 테두리는 Tab으로 다닐 때만 보이고, 손으로 누른 뒤에는 다른 키를 눌러도 보이지 않는다', () => {
   const key = (name: string) => button.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
   send(button, 'pointerdown')
