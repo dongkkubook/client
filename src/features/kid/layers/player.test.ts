@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { leaveAskOf } from '../data/leaveAsk'
 import type { ImageCache } from './images'
 import { createPlayer } from './player'
 import { HOME, type HomeScreen } from './screens/home'
@@ -14,6 +15,7 @@ let came: Set<string>
 let waiting: { keys: string[]; done: () => void }[]
 let homeReady: boolean
 let music: boolean
+const arrived = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
@@ -31,7 +33,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false })
+  return createPlayer(root, { screens, images, home, music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -101,6 +103,24 @@ test.each([[HOME, 'music-off-home'], ['685:19325', 'music-off']])('음악을 끄
   again.show(id, null, 0)
   expect(button()).toEqual([off])
   again.dispose()
+})
+
+test('나가기 확인은 보던 장면 위에 뜨고, 돌아오면 책을 다시 열지 않으며 꺼 둔 음악도 꺼져 있다', () => {
+  const scene = '1054:17600'
+  music = false
+  const player = make()
+  player.show(scene, null, 0)
+  const before = shown()
+  const hero = root.querySelector('img[alt=story-turtle]')
+  player.show(leaveAskOf(scene), scene, 0)
+  expect(root.querySelector('img[alt=story-turtle]')).toBe(hero)
+  expect(shown()).toEqual(expect.arrayContaining(['story-v-house', 'pc1304b52c3', 'p34881a0da3']))
+  expect(shown()).not.toContain('music-off')
+  expect(root.querySelectorAll('.kid-dim')).toHaveLength(1)
+  player.show(scene, leaveAskOf(scene), 0)
+  expect(player.opening()).toBe(false)
+  expect(shown().sort()).toEqual(before.sort())
+  player.dispose()
 })
 
 test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 아니고, 가자! 버튼은 새로 나온 것이다', () => {

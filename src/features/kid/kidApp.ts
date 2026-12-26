@@ -8,6 +8,7 @@ import { bindInput } from './layers/input'
 import { W } from './layers/motion'
 import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
+import { STORY_STARTS } from './layers/screens/storyOpen'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 /** 알림이 떠 있는 시간(ms) */
@@ -43,7 +44,7 @@ export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) 
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
-  const player = createPlayer(views, { screens, images, home, music: () => useKid.getState().music, resting: (index) => guide.resting(index) })
+  const player = createPlayer(views, { screens, images, home, music: () => useKid.getState().music, resting: (index) => guide.resting(index), arrive: (id) => guide.arrive(id) })
   const guide: Guide = createGuide({
     screens,
     flow,
@@ -58,11 +59,18 @@ export function createKidApp({ stage, views, onOpenParentGate }: KidAppOptions) 
       },
       open: onOpenParentGate,
     },
-    custom: Object.fromEntries(home.ids.map((id) => [id, { group: 'home', busy: home.busy }])),
+    custom: Object.fromEntries([
+      ...home.ids.map((id) => [id, { group: 'home', busy: home.busy }]),
+      ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
+    ]),
     calm,
   })
 
-  const unbindInput = bindInput(stage, guide, { clickStage: home.click, look: home.look })
+  const clickStage = () => {
+    home.click()
+    player.hurry()
+  }
+  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look })
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
     clearTimeout(refitTimer)
