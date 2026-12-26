@@ -139,12 +139,14 @@ export function createSurface(host: HTMLElement, drawing: Drawing, options: Surf
   const onDown = (e: PointerEvent) => {
     // 이 누르기는 그리기다: 무대가 "빈 곳을 눌렀다"고 듣지 않게 한다
     e.stopPropagation()
+    /** 긋고 있거나, 긋기를 기다리며(tapRest) 누르고 있는 손가락 */
+    const holding = active ?? held?.id
     // 긋는 손가락이 있으면 둘째 손가락은 그리지 않는다. isPrimary 는 화면 전체에서 처음 닿은 손가락이라는 뜻이라,
     // 태블릿을 쥔 손가락이 도화지 밖에 닿아 있을 때는 false 여도 그려야 한다
-    if (e.button > 0 || ((active !== null || held) && e.isPrimary === false)) return
+    if (e.button > 0 || (holding !== undefined && e.isPrimary === false)) return
     // 펜과 손가락은 따로 세어서, 펜으로 긋는 중에 닿은 손바닥도 isPrimary 다. 긋던 것이 아직 닿아 있으면(붙잡고 있으면) 받지 않는다.
     // 거꾸로 손바닥이 먼저 닿아 있을 때 온 펜은 받는다
-    if (active !== null && e.pointerType !== 'pen' && input?.hasPointerCapture?.(active)) return
+    if (holding !== undefined && e.pointerType !== 'pen' && input?.hasPointerCapture?.(holding)) return
     // 손을 뗀 것을 듣지 못한 채 남은 선이 있으면 여기서 끝낸다 (그러지 않으면 다음 선을 그을 수 없다)
     settle()
     if (!W) resize()

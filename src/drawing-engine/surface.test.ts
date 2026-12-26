@@ -471,3 +471,21 @@ test('tapRest 동안의 톡은 그림이 되지 않지만, 손가락이 움직�
   swipe(0.7, 0.7, 0.7, 0.7)
   expect(drawing.commands).toHaveLength(3)
 })
+
+test('tapRest 동안 펜을 대고 있을 때 닿은 손바닥은 펜의 자리를 빼앗지 않는다', () => {
+  vi.useFakeTimers()
+  const { drawing } = mount(new Drawing(), { tapRest: 1000 })
+  const caught = new Set<number>()
+  Object.assign(input, { setPointerCapture: (id: number) => caught.add(id), hasPointerCapture: (id: number) => caught.has(id) })
+  const pen = { pointerId: 1, pointerType: 'pen' }
+  const palm = { pointerId: 2, pointerType: 'touch' }
+  pointer('pointerdown', 0.2, 0.5, pen)
+  // 쉬는 동안에 닿아도, 쉬는 때가 지나고 닿아도 마찬가지다
+  pointer('pointerdown', 0.6, 0.8, palm)
+  vi.advanceTimersByTime(1000)
+  pointer('pointerdown', 0.7, 0.8, { ...palm, pointerId: 3 })
+  pointer('pointermove', 0.4, 0.5, pen)
+  pointer('pointerup', 0.4, 0.5, pen)
+  pointer('pointerup', 0.6, 0.8, palm)
+  expect(drawing.commands.map((line) => (line as { points: number[] }).points.map((v) => +v.toFixed(3)))).toEqual([[0.2, 0.5, 0.4, 0.5]])
+})
