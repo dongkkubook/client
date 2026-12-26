@@ -13,7 +13,7 @@ import { createPlayer } from './player'
 import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
-import { SHELF } from './screens/shelf'
+import { BARE_SHELF, SHELF } from './screens/shelf'
 import { OPENING } from './screens/curtain'
 import { createStoryStageControl, TALK_DELAY } from './screens/storyStageControl'
 import type { View } from './view'
@@ -603,6 +603,22 @@ test('무대를 열지 못해도 구름은 그림으로 걷히고 주인공은 �
   animate.mockClear()
   player.pressed(kidData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
   expect(animate).toHaveBeenCalled()
+  player.dispose()
+})
+
+test('빈 책장을 보고 있을 때 책이 도착하면 내 책장으로 가서 책을 꽂는다', () => {
+  shelf = []
+  const player = make()
+  player.show(BARE_SHELF, null, 0)
+  player.syncShelf()
+  expect(go).not.toHaveBeenCalled()
+  shelf = ['whale']
+  player.syncShelf()
+  expect(go).toHaveBeenCalledExactlyOnceWith(SHELF)
+  player.show(SHELF, BARE_SHELF, 300)
+  expect(root.querySelectorAll('.kid-book')).toHaveLength(1)
+  // 책을 덮는 층 번호가 없다
+  expect(root.querySelector('.kid-shelf')!.parentElement!.querySelector('[style*="z-index"]')).toBeNull()
   player.dispose()
 })
 

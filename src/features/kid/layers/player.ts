@@ -21,7 +21,7 @@ import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { bindBook, bindBookDrag, spreadImages } from './screens/storyBook'
-import { mountShelf, SHELF, shelfImages } from './screens/shelf'
+import { BARE_SHELF, mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { isOver, isScenery, TALK_DELAY, uncover, type StoryStageControl } from './screens/storyStageControl'
 import { View, type Item } from './view'
@@ -203,7 +203,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const staged = story.draws(screens[next])
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const starts = staged && !!from && STORY_STARTS.includes(from)
-      const same = !!from && sameScene(screens[from], screens[next])
+      // 내 책장은 빈 책장과 배경이 같아도 새로 띄운다. 이어 쓰면 배경의 층 번호가 책을 덮는다
+      const same = !!from && next !== SHELF && sameScene(screens[from], screens[next])
       // 커튼이 열린 뒤에 이어 간다. 커튼에 가려 못 보는 장면이 없게 한다
       shut = from === restOf(next)
       const late = shut ? OPENING : 0
@@ -287,8 +288,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     setMusic(on: boolean) {
       if (view) dressMusic(view, on, true)
     },
-    /** 책장 화면이 떠 있을 때 책 목록이 달라졌으면 다시 그리고, 비었으면 홈으로 돌아간다 */
+    /** 책장 화면이 떠 있을 때 책 목록이 달라졌으면 다시 그리고, 비었으면 홈으로 돌아간다. 빈 책장에 책이 도착하면 내 책장으로 간다 */
     syncShelf() {
+      if (id === BARE_SHELF && books().length) return go(SHELF)
       if (id !== SHELF || !view || shelved === shelfKey(books())) return
       if (!books().length) return go(HOME)
       clearShelf()

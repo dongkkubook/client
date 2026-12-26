@@ -6,6 +6,8 @@ import { calm } from '../calm'
 import type { View } from '../view'
 
 export const SHELF = '685:17483'
+/** 빈 책장(SCR-17) */
+export const BARE_SHELF = '685:19100'
 
 // 자리는 Figma SCR-14에서 읽은 값(px). 책은 위, 아래 순서로 한 칸씩 채운다
 const CLIP = { x: 18, y: 146, w: 1158, h: 670 }
