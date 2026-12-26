@@ -1,5 +1,6 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { Book } from '../data/books'
+import { withFriend, type HomeFriend } from '../data/friendPicks'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
 import { calm } from './calm'
@@ -8,6 +9,7 @@ import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/books'
+import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
@@ -19,6 +21,8 @@ export type PlayerOptions = {
   images: ImageCache
   /** 층 대신 three.js로 그리는 홈. 이 화면만 스스로 그리고 스스로 움직인다 */
   home: HomeScreen
+  /** 정한 친구 */
+  friend: () => HomeFriend
   /** 내 책장에 꽂힌 책 */
   books: Book[]
   /** 음악을 켰는지 */
@@ -35,11 +39,13 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-export function createPlayer(root: HTMLElement, { screens, images, home, books, music, openBook, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, books, music, openBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
   const isHome = () => home.ids.includes(id)
+  /** 정한 친구가 말하는 화면 */
+  const defOf = (screenId: string) => withFriend(screens[screenId], friend())
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
@@ -49,7 +55,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
-    const { layers } = screens[screenId]
+    const { layers } = defOf(screenId)
     return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...(screenId === SHELF ? shelfImages(books) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
@@ -121,7 +127,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
   return {
     joins,
     show(next: string, from: string | null, duration: number) {
-      const def = screens[next]
+      const def = defOf(next)
       const before = view
       id = next
       root.style.background = def.bg ?? ''
@@ -185,7 +191,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
         // 지금 화면의 그림이 다 온 뒤에 홈을 뒤에서 준비해 둔다
-        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare() })
+        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
       }, 0)
     },
     pressed(hot: Hot) {
@@ -195,6 +201,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
         letGo()
       }
       if (isHome()) home.press(hot.n)
+      const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
+      if (friend) respond(friend)
     },
     ready: (one) => (!usesHome(one) || home.ready()) && waitsFor(one).every(images.ready),
     async prepare(one) {

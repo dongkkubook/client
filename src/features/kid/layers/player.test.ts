@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
+import { HOME_FRIENDS } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import type { ImageCache } from './images'
 import { createPlayer } from './player'
@@ -35,7 +36,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => HOME_FRIENDS[1], books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -210,4 +211,22 @@ test('이어 그린 화면에서 줄곧 보이던 책은 새로 나온 것이 �
   expect(appears(hood, '가자! 버튼')).toBeGreaterThan(0)
   player.show(pigs, hood, 300)
   expect(appears(pigs, '책 / 빨간 모자')).toBeNull()
+})
+
+test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르고, 그 사이에 떠났으면 부르지 않는다', async () => {
+  const [stories, friends] = ['685:19325', '819:21784']
+  const asked = (id: string) => waiting.some(({ keys }) => keysOf(id).every((key) => keys.includes(key)))
+  for (const left of [false, true]) {
+    came = new Set()
+    waiting = []
+    const player = make()
+    player.show(HOME, null, 0)
+    player.settled(HOME, [stories, friends])
+    await arrive([])
+    expect([asked(stories), asked(friends)]).toEqual([true, false])
+    if (left) player.show(stories, HOME, 0)
+    await arrive(waiting.flatMap(({ keys }) => keys))
+    expect(asked(friends)).toBe(!left)
+    player.dispose()
+  }
 })

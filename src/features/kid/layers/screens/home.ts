@@ -1,5 +1,6 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
 import { badgeFont, shelfLook } from '../../data/books'
+import { HOME_FRIENDS, type HomeFriend } from '../../data/friendPicks'
 import type { ScreenDef } from '../../data/types'
 import { MASH_MS } from '../../flow/guide'
 import type { HomeStage, HomeTarget } from '../../home/homeStage'
@@ -42,6 +43,8 @@ export type HomeScreenOptions = {
   def: ScreenDef
   /** 완성한 책 수 */
   books: number
+  /** 정한 친구 */
+  friend: () => HomeFriend
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
   load: () => Promise<HomeStage>
   /** 다 펼쳐졌거나 안내가 끝났다. hurried는 화면을 눌러 서둘러 끝냈다는 뜻 */
@@ -65,10 +68,16 @@ function flip(front: HTMLElement, back: HTMLElement) {
   else front.animate([tilt(0), tilt(-90, 1.06)], { duration: 200, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished.then(turn, () => {})
 }
 
-export function createHomeScreen({ def: figma, books, load, arrive, scale, base }: HomeScreenOptions) {
+export function createHomeScreen({ def: figma, books, friend, load, arrive, scale, base }: HomeScreenOptions) {
   // 그림으로 된 홈의 책장도 책 수에 맞춘다
   const look = shelfLook(books)
   const def = { ...figma, layers: figma.layers.map((L) => (targetOf(L.n) === '내 책' ? { ...L, k: look ? `shelf-flat-${look}` : 'pe02894f5cd' } : L)) }
+  /** 그림으로 된 홈의 액자와 바닥에 정한 친구를 넣는다 */
+  const dressed = () => {
+    const { key, flat } = friend()
+    if (!key) return def
+    return { ...def, layers: def.layers.map((L) => (L.n === '안내 친구' ? { ...L, ...flat } : L.n === '액자 속 안내 친구' ? { ...L, k: `home-frame-${key}` } : L)) }
+  }
   let stage: HomeStage | null = null
   // WebGL이 안 되거나 조각을 제때 못 불러오면 Figma 그림으로 보여 준다
   let flat = false
@@ -125,7 +134,7 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     })
 
   const mountFlat = (view: View) => {
-    view.fill(def)
+    view.fill(dressed())
     for (const o of view.items) {
       const target = targetOf(o.L.n)
       const at = target && HOME_LOCKED.includes(target) ? LOCK_FLAT[target] : undefined
@@ -164,6 +173,7 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     })
     home.onHud = (on) => { for (const o of view.items) o.g.classList.toggle('on', on) }
     home.setScale(scale())
+    home.setFriend(friend().key)
     hovered = held = null
 
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -233,9 +243,10 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     ids: [...HOME_OPENING, HOME, HOME_INVITE],
     /** 펼쳐지는 동안은 Figma 타이머 대신 three.js 움직임이 끝나기를 기다린다 */
     busy: (id: string) => HOME_OPENING.includes(id),
-    images: () => [ASK, ...(stage ? hudLayers : def.layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
-    ready: () => flat || !!stage,
-    prepare: () =>
+    images: () => [ASK, ...(stage ? hudLayers : dressed().layers).flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(def.layers)],
+    ready: () => flat || !!stage?.hasFriend(friend().key),
+    /** everyone이면 정한 친구만이 아니라 고를 수 있는 친구의 그림을 모두 받아 둔다 */
+    prepare: (everyone = false) =>
       (loading ??= build()
         .then((made) => {
           if (disposed) return made.dispose()
@@ -245,7 +256,7 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
         .catch((e) => {
           flat = true
           console.warn('입체 홈 대신 그림으로 보여 줌', e)
-        })),
+        })).then(() => stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key))),
     mount(view: View, id: string) {
       shown = view
       const opening = HOME_OPENING.includes(id)

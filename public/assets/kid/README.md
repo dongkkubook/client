@@ -8,8 +8,8 @@
 
 | 폴더 | 내용 | 개수 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 내 책장 화면의 층 그림 | 139 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
-| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 37 | `src/features/kid/home/pieces.json`과 `homeStage.ts` |
+| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 내 책장 화면의 층 그림 | 167 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
+| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 41 | `src/features/kid/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
 - `story-*`는 책이 열리는 장면과 이야기 첫 장면의 조각입니다. 마을의 소품을 하나씩 일으키려고 한 장이던 그림을 나누어 뽑았고, `src/features/kid/layers/screens/village.ts`와 `storyOpen.ts`가 이름으로 가리킵니다.
@@ -19,6 +19,7 @@
 - `layers/shelf-cover-*`는 책장에 꽂힌 예시 책의 표지, `shelf-hint-*`는 옆으로 밀기 안내입니다.
 - 주인공 고르기의 무대 세 장(`xstage`, `xstage-doll`, `xstage-easel`)은 Figma 무대에서 커튼과 윗장식만 인형과 같은 종이 결의 그림으로 바꾼 것입니다. 커튼은 끈 쪽으로 모이게 접혀 있습니다.
 - 이젤을 고른 화면의 무대(`xstage-easel`)와 안내 띠(`xband-easel`)는 Figma에 없어 새로 만들었습니다. 무대는 Figma 무대의 조명을 이젤 쪽으로 옮긴 것이고, 안내 띠는 Figma 띠에서 글자를 바꾸고 폭을 줄인 것입니다.
+- `-whale`, `-turtle`이 붙은 그림은 내 친구에서 퐁이, 토토를 정했을 때 쓰는 것으로, Figma에 없어 새로 만들었습니다. 대화창 그림은 Figma 대화창에서 콩이와 이름표의 글자만 바꾼 것이고, `src/features/kid/data/friendPicks.ts`가 가리킵니다.
 - 화면이 늘어나면 그 화면이 쓰는 그림만 더합니다.
 
 ## 좌표와 순서

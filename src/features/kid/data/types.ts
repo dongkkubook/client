@@ -19,7 +19,7 @@ export type Layer = {
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }
 export type ScreensFile = { W: number; H: number; screens: Record<string, ScreenDef> }
 export type ScreensPatch = {
-  move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k'>>>>
+  move?: Record<string, Record<string, Partial<Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'k' | 'b'>>>>
   hide?: Record<string, string[]>
 }
 

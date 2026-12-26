@@ -5,13 +5,12 @@ import { startScreen } from './layers/screens/loading'
 import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell } from '../../components/paper'
 import './kid.css'
+import { HOME_BASE } from './data'
 import { demoBooks } from './data/books'
+import { homeFriend } from './data/friendPicks'
 import { createKidApp } from './kidApp'
 import { HotSpots, Toast, Waiting } from './KidChrome'
 import { resolveKidScreen } from './kidScreen'
-
-// 친구 자료가 아직 없어 홈에 서 있는 예시 친구를 쓴다. 자료가 생기면 고른 친구를 넣고, 친구가 없으면 비워 토끼 친구가 말하게 한다
-const FRIEND = { name: '콩이', image: '/assets/kid/home/friend.webp' }
 
 export interface KidStageProps {
   /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때. 취소 시 복귀할 화면을 전달한다. */
@@ -23,6 +22,8 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewsRef = useRef<HTMLDivElement>(null)
   const openGateRef = useRef(onOpenParentGate)
+  // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
+  const { name: friend, key } = useKid((s) => homeFriend(s.vars))
   const resume = useLocation().state?.kidScreen
   const name = useParams()['*']
   const screen = resume === HOME || resume === startScreen ? resume : resolveKidScreen(name, import.meta.env.DEV)
@@ -46,7 +47,7 @@ export function KidStage({ onOpenParentGate }: KidStageProps) {
   }, [screen])
 
   return (
-    <PaperShell friend={FRIEND}>
+    <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
       <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
         <div ref={viewsRef} className="absolute inset-0" />
         <HotSpots />
