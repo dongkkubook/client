@@ -63,6 +63,19 @@ test('1px 도 안 움직인 점은 버린다', () => {
   expect(doc.live!.points).toHaveLength(6)
 })
 
+test('세로로 움직인 거리도 도화지 비율대로 재서, 가로와 같은 길이에서 점을 받는다', () => {
+  // 가로로 긴 도화지: 세로 0.8px 은 버리고 1.2px 은 받는다
+  const wide = new Drawing()
+  wide.begin({ x: 0.5, y: 0.5 })
+  expect(wide.extend({ x: 0.5, y: 0.5 + 0.8 / 684 })).toBe(false)
+  expect(wide.extend({ x: 0.5, y: 0.5 + 1.2 / 684 })).toBe(true)
+  // 세로로 두 배 긴 도화지(932x1864)
+  const tall = new Drawing({ aspect: 0.5 })
+  tall.begin({ x: 0.5, y: 0.5 })
+  expect(tall.extend({ x: 0.5, y: 0.5 + 0.8 / 1864 })).toBe(false)
+  expect(tall.extend({ x: 0.5, y: 0.5 + 1.2 / 1864 })).toBe(true)
+})
+
 test('굵기 세 가지와 붓 종류와 색이 선에 적힌다', () => {
   const doc = new Drawing()
   const drawn = (['crayon', 'brush', 'marker'] as const).flatMap((pen) =>
@@ -86,13 +99,11 @@ test('굵기 세 가지와 붓 종류와 색이 선에 적힌다', () => {
   }
 })
 
-test('되돌리기는 마지막 명령 하나를 뺀다. 긋는 중에는 되돌리지 않는다', () => {
+test('되돌리기는 마지막 명령 하나를 뺀다', () => {
   const doc = new Drawing()
   const a = line(doc, { x: 0.1, y: 0.1 })
   const b = line(doc, { x: 0.2, y: 0.2 })
-  doc.begin({ x: 0.3, y: 0.3 })
-  expect(doc.undo()).toBe(false)
-  doc.commit()
+  line(doc, { x: 0.3, y: 0.3 })
   expect(doc.undo()).toBe(true)
   expect(doc.commands).toEqual([a, b])
   expect(doc.undo()).toBe(true)
@@ -100,6 +111,22 @@ test('되돌리기는 마지막 명령 하나를 뺀다. 긋는 중에는 되돌
   expect(doc.commands).toEqual([])
   expect([doc.inked, doc.touched]).toEqual([false, false])
   expect(doc.undo()).toBe(false)
+})
+
+test.each(['crayon', 'eraser'] as const)('긋는 중에 되돌리면 긋던 선만 없어지고, 앞에 그린 것은 한 번 더 눌러야 되돌린다: %s', (tool) => {
+  const doc = new Drawing()
+  const a = line(doc, { x: 0.1, y: 0.1 })
+  doc.pickTool(tool)
+  doc.begin({ x: 0.3, y: 0.3 })
+  const heard: Change[] = []
+  doc.subscribe((change) => heard.push(change))
+  expect(doc.undo()).toBe(true)
+  expect([doc.live, doc.commands, doc.tools.tool]).toEqual([null, [a], tool])
+  // 손가락이 아직 닿아 있어도 그 선은 다시 살아나지 않는다
+  expect([doc.extend({ x: 0.4, y: 0.4 }), doc.commit()]).toEqual([false, null])
+  expect(doc.undo()).toBe(true)
+  expect(doc.commands).toEqual([])
+  expect(heard).toEqual(['cancel', 'undo'])
 })
 
 test('지우개는 지울 것이 있을 때만 쥘 수 있고, 지운 자국도 명령이라 되돌릴 수 있다', () => {
@@ -156,6 +183,29 @@ test('새 종이는 모두 지우는 명령이고, 되돌리면 지운 그림이
   doc.undo()
   expect(doc.visible()).toEqual([a, b])
   expect([doc.inked, doc.wiped]).toEqual([true, false])
+})
+
+test('다 지운 뒤 새 선을 긋기 시작하면, 손을 떼기 전에도 막 지운 종이가 아니다', () => {
+  const doc = new Drawing()
+  line(doc, { x: 0.1, y: 0.1 })
+  doc.clear()
+  doc.begin({ x: 0.2, y: 0.2 })
+  expect(doc.wiped).toBe(false)
+  // 그 선이 취소되면 다시 막 지운 종이다
+  doc.cancel()
+  expect(doc.wiped).toBe(true)
+})
+
+test('긋는 중에는 새 종이로 지우지 않는다. 그린 것도, 긋던 선도, 고른 도구도 그대로다', () => {
+  const doc = new Drawing()
+  line(doc, { x: 0.1, y: 0.1 })
+  doc.pickTool('eraser')
+  doc.begin({ x: 0.2, y: 0.2 })
+  expect(doc.clear()).toBe(false)
+  expect(types(doc)).toEqual(['stroke'])
+  expect([doc.live?.type, doc.tools.tool]).toEqual(['erase', 'eraser'])
+  doc.commit()
+  expect(doc.clear()).toBe(true)
 })
 
 test('새 종이로 지우면 지우개를 내려놓는다', () => {
