@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createGuide, FRESH_MS, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
-import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, isFriend } from './friendPicks'
+import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, homeFriend, isFriend } from './friendPicks'
 import type { Layer } from './types'
 import { kidData } from './index'
 
@@ -60,6 +60,7 @@ test('다른 친구를 고르면 "좋아!"가 나오고, 눌러야 정해진다.
   tap('토토')
   tap('좋아!')
   expect(state).toMatchObject({ cur: HOME, vars: { [FRIEND_PICK]: RIGHT } })
+  expect(homeFriend(state.vars).name).toBe('토토')
   tap('액자')
   expect(state.cur).toBe(friendScreen(3, RIGHT))
   expect(names()).toContain('고른 친구 / 토토')

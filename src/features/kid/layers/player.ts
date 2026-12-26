@@ -179,7 +179,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
         // 지금 화면의 그림이 다 온 뒤에 홈을 뒤에서 준비해 둔다
-        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare() })
+        images.ensure(needs(now)).then(() => { if (!disposed) home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
       }, 0)
     },
     pressed(hot: Hot) {

@@ -341,6 +341,18 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
 
   // ---- 장면 ----
   const world = new Group()
+  const brighten = (group: Object3D) => group.traverse((o) => { if (!(o instanceof Mesh && o.material === blob)) o.layers.enable(BRIGHT) })
+  /** 바닥에 세운 친구들. 정한 친구만 보인다. 이름은 'friend'(콩이) 또는 'friend-<친구>' */
+  const friends: Record<string, Piece> = {}
+  const standFriend = (n: string) => {
+    const p = stand(n, world, -151, 0, 246, 0.6, -20, 7, { foot: true, plain: true, sh: 0.14 })
+    brighten(p.g)
+    return p
+  }
+  const friendImages = (key?: string) => (key ? [`friend-${key}`, `frame-${key}`] : [])
+  const asked: Record<string, Promise<void>> = {}
+  /** 다 받았거나 받지 못한 친구 그림 */
+  const tried = new Set<string>()
   const left = new Group()
   const right = new Group()
   const house = new Group()
@@ -424,7 +436,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     floor('easel', -326, 90, 0.765, 30, 16)
     floor('sofa', 270, 40, 0.75, -30, 20)
     floor('shelf', 456, 60, 0.755, -36, 34)
-    floor('friend', -151, 246, 0.6, -20, 7, { plain: true, sh: 0.14 })
+    P.friend = friends.friend = standFriend('friend')
     floor('l_easel', -322, 262, 0.84, 15, 7)
     floor('l_sofa', 266, 262, 0.84, -15, 7)
     floor('l_shelf', 460, 268, 0.84, -18, 7)
@@ -475,9 +487,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     }
     // 안내할 때 밝게 남는 것: 이젤, 탁자, 안내 친구. 바닥 그림자는 어두운 층 아래에 둔다
     sun.layers.enable(BRIGHT)
-    for (const group of [table, P.l_table.g, P.easel.g, P.l_easel.g, P.friend.g]) {
-      group.traverse((o) => { if (!(o instanceof Mesh && o.material === blob)) o.layers.enable(BRIGHT) })
-    }
+    for (const group of [table, P.l_table.g, P.easel.g, P.l_easel.g]) brighten(group)
   }
 
   // ---- 펼쳐지는 움직임 (순서와 시간은 unfold.ts) ----
@@ -667,8 +677,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     }
     for (const p of pieces) {
       if (p.a != null) p.q.rotation.x = p.a
-      if (p.n === 'friend') p.q.scale.set(1 - (p.e || 0) * 0.3, 1 + (p.e || 0) * 0.55, 1)
-      if (p.n === 'friend' && !st.play) p.q.rotation.z = Math.sin(phase * 1.3) * 0.012 * rate
+      if (p === P.friend) p.q.scale.set(1 - (p.e || 0) * 0.3, 1 + (p.e || 0) * 0.55, 1)
+      if (p === P.friend && !st.play) p.q.rotation.z = Math.sin(phase * 1.3) * 0.012 * rate
       p.g.getWorldPosition(tmp).applyMatrix4(cam.matrixWorldInverse)
       p.f.renderOrder = 5000 + tmp.z
     }
@@ -696,7 +706,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     /** 조각 그림을 불러 장면을 짓는다. WebGL 을 못 쓰거나 그림을 못 불러오면 실패한다 */
     async init() {
       if (!renderer) throw new Error('WebGL을 쓸 수 없음')
-      await Promise.all(Object.keys(M).map(load))
+      await Promise.all(Object.keys(M).filter((n) => !n.startsWith('friend-')).map(load))
       build()
       for (const k of Object.keys(TARGETS) as HomeTarget[]) {
         pressed[k] = { x: 0, v: 0 }
@@ -710,6 +720,18 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       pose(0)
       view(0, 0)
       render()
+    },
+    /** 친구의 그림을 받아 둔다. 받지 못한 친구 자리에는 콩이가 선다 */
+    async loadFriends(keys: (string | undefined)[]) {
+      await Promise.all(keys.flatMap(friendImages).map((n) => (asked[n] ??= load(n).catch(() => {}).then(() => { tried.add(n) }))))
+    },
+    hasFriend: (key?: string) => friendImages(key).every((n) => tried.has(n)),
+    /** 바닥과 액자의 친구를 바꾼다. init 뒤, start 앞에 부른다 */
+    setFriend(key?: string) {
+      const suffix = key && friendImages(key).every((n) => T[n]) ? `-${key}` : ''
+      P.friend.g.visible = false
+      P.friend = friends[`friend${suffix}`] ??= standFriend(`friend${suffix}`)
+      P.frame.f.material.uniforms.uMap.value = T[`frame${suffix}`]
     },
     /** 무대 좌표로 본 가리키는 자리 */
     look(x: number, y: number) {

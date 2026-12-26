@@ -1,6 +1,7 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { EMPTY_SHELF, type Book } from './data/books'
+import { homeFriend } from './data/friendPicks'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -43,6 +44,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
   const home = createHomeScreen({
     def: screens[HOME],
     books: books.length,
+    friend: () => homeFriend(useKid.getState().vars),
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
     load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
     arrive: () => guide.arrive(HOME),

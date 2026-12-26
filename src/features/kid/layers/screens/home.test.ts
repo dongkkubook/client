@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
+import { HOME_FRIENDS } from '../../data/friendPicks'
 import { FRESH_MS } from '../../flow/guide'
 import type { HomeStage } from '../../home/homeStage'
 import { View } from '../view'
@@ -10,16 +11,18 @@ const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 
 /** init이 실패하면 WebGL을 못 쓰는 기기다 */
-const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12) => {
+const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[1]) => {
   let done = false
+  let got: (string | undefined)[] = []
   const stage = {
     canvas: document.createElement('canvas'), END: 5, init, onHud: null,
     lock: vi.fn(), setScale: vi.fn(), start: vi.fn(), stop: vi.fn(), dispose: vi.fn(), touch: vi.fn(), press: vi.fn(),
     open: vi.fn(), finish: vi.fn(() => { done = true }), done: () => done,
     startInvite: vi.fn(() => document.createElement('canvas')), stopInvite: vi.fn(),
+    loadFriends: vi.fn(async (keys: (string | undefined)[]) => { got = got.concat(keys) }), hasFriend: (key?: string) => got.includes(key), setFriend: vi.fn(),
   }
   const arrive = vi.fn()
-  const home = createHomeScreen({ def, books, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
+  const home = createHomeScreen({ def, books, friend: () => friend, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
   const prepared = home.prepare()
   await vi.advanceTimersByTimeAsync(wait)
   await prepared
@@ -148,6 +151,24 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
     expect(view.root.querySelector('.kid-invite-dim, img[alt="band-make"]')).toBeNull()
     expect(view.root.querySelectorAll('canvas')).toHaveLength(1)
   }
+})
+
+test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운다. 내 친구 화면에서는 모두 받아 둔다', async () => {
+  const { home, stage } = await open(HOME, undefined, 0, 12, HOME_FRIENDS[0])
+  expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale'])
+  expect(stage.setFriend).toHaveBeenCalledWith('whale')
+  expect(stage.setFriend.mock.invocationCallOrder[0]).toBeLessThan(stage.start.mock.invocationCallOrder[0])
+  expect(home.ready()).toBe(true)
+  stage.hasFriend = () => false
+  expect(home.ready()).toBe(false)
+  await home.prepare(true)
+  expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale', undefined, 'turtle'])
+})
+
+test('그림으로 된 홈에서도 바닥과 액자에 정한 친구가 나온다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { view } = await open(HOME, () => Promise.reject(new Error('WebGL 없음')), 0, 12, HOME_FRIENDS[2])
+  expect([view.named('안내 친구')!.L.k, view.named('액자 속 안내 친구')!.L.k]).toEqual(['friend-turtle', 'home-frame-turtle'])
 })
 
 test('안내하다 떠나면 홈에 닿았다고 알리지 않는다', async () => {

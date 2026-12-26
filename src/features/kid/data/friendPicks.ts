@@ -1,4 +1,5 @@
 // 내 친구(SCR-66)에서 다른 친구를 고른 화면. Figma에는 가운데 친구를 고른 모습만 있어, 고름 표시를 옮기고 그림 크기를 바꿔 만든다.
+import type { Vars } from '../flow/expr'
 import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 처음 보이는 친구 수(1~3). 저장 기능이 생기면 저장된 친구 수를 쓴다 */
@@ -21,6 +22,15 @@ const HOME_FRAME = '685:17040'
 const SCREENS = ['827:21818', '819:21877', '819:21784']
 /** 정한 친구가 saved이고 지금 고른 친구가 now인 화면 id. 둘이 다르면 "좋아!"가 있다 */
 export const friendScreen = (count: number, saved = MIDDLE, now = saved) => SCREENS[count - 1] + (saved === MIDDLE && now === MIDDLE ? '' : `-${saved}${now}`)
+
+/** 홈의 액자와 바닥에 나오는 친구. key가 없으면 홈의 원래 그림이고, flat은 입체 홈을 못 쓸 때 바닥에 세우는 그림이다 */
+export type HomeFriend = { name: string; key?: string; flat?: Partial<Layer> }
+export const HOME_FRIENDS: HomeFriend[] = [
+  { name: '퐁이', key: 'whale', flat: { k: 'pfa546b0e4d', x: 383, y: 644, w: 134, h: 73 } },
+  { name: '콩이' },
+  { name: '토토', key: 'turtle', flat: { k: 'friend-turtle', x: 379, y: 652, w: 142, h: 73 } },
+]
+export const homeFriend = (vars: Vars) => HOME_FRIENDS[Number(vars[FRIEND_PICK])] ?? HOME_FRIENDS[MIDDLE]
 
 /** 액자의 왼쪽 x */
 const SLOTS = [62, 418, 774]
