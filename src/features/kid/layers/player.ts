@@ -166,7 +166,13 @@ export function createPlayer(root: HTMLElement, { screens, images, home, books, 
     settled(now, around) {
       const near = [now, ...around]
       images.keep(near.flatMap(needs))
-      for (const one of near) images.ensure(needs(one))
+      // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
+      void (async () => {
+        for (const one of near) {
+          if (disposed || id !== now) return
+          await images.ensure(needs(one))
+        }
+      })()
       setTimeout(() => {
         if (disposed) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
