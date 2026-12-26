@@ -19,7 +19,7 @@ interface ListProps {
   profiles: readonly ChildProfile[]
   pendingDeletes: ReadonlySet<string>
   pending: boolean
-  onVerify: (child: ChildProfile) => void
+  onVerify: () => void
   onSelect: (child: ChildProfile) => void
   onEdit: (child?: ChildProfile) => void
   onExit?: () => void
@@ -45,8 +45,10 @@ export function ProfileList({ profiles, onSelect, onEdit, onExit, onCancel, pend
             </button>
             {pendingDeletes.has(child.id) ? <>
               <p role="alert" className="mb-1 text-lg text-[var(--parent-danger-ink)]">! 삭제 여부 확인 필요</p>
-              <button aria-label={child.nickname + ' 삭제 여부 다시 확인'} className="parent-btn-cream h-[50px] w-[138px] rounded-2xl text-xl"
-                onClick={() => onVerify(child)}>다시 확인</button>
+              <button aria-label={child.nickname + ' 삭제 여부 다시 확인'} className="parent-btn-cream h-[50px] w-[120px] rounded-2xl text-xl"
+                onClick={onVerify}>다시 확인</button>
+              <button aria-label={child.nickname + ' 프로필 다시 삭제'} className="ml-2 h-[50px] w-[120px] text-xl text-[var(--parent-danger-ink)]"
+                onClick={() => onEdit(child)}>다시 삭제</button>
             </> : <button aria-label={child.nickname + ' 프로필 수정'} className="parent-btn-cream h-[50px] w-[138px] rounded-2xl text-xl"
               onClick={() => onEdit(child)}>수정</button>}
           </div>)}
@@ -102,8 +104,9 @@ export function ProfileEditor({ child, first, deleting, pending, failed, deleteU
             <div className="flex h-[52px] justify-between">
               <button type="button" className="parent-btn-cream rounded-2xl px-6" onClick={onBack}>‹ 돌아가기</button>
               {first && <button type="button" className="rounded-2xl bg-[var(--parent-badge-mint)] px-6 text-[var(--parent-mint-ink)]" onClick={onSkip}>나중에 하기</button>}
-              {child && <button type="button" className="px-4 text-[var(--parent-danger-ink)]" onClick={deleteUnknown ? onVerify : () => onDeletePrompt(true)}>
-                {deleteUnknown ? '다시 확인' : '프로필 삭제'}
+              {deleteUnknown && <button type="button" className="parent-btn-cream rounded-2xl px-5" onClick={onVerify}>다시 확인</button>}
+              {child && <button type="button" className="px-4 text-[var(--parent-danger-ink)]" onClick={() => onDeletePrompt(true)}>
+                {deleteUnknown ? '다시 삭제' : '프로필 삭제'}
               </button>}
             </div>
             <h1 className="mt-6 text-[36px] font-black">{child ? '프로필 수정' : '아이 프로필'}</h1>
@@ -130,9 +133,9 @@ export function ProfileEditor({ child, first, deleting, pending, failed, deleteU
         </form>
       </ParentLoginPanel>
     </div>
-    {child && <PaperModal danger open={!!deleting} pending={pending} title={child.nickname + (deleteUnknown ? ' 프로필 삭제 확인' : ' 프로필을 삭제할까요?')}
-      description={deleteUnknown ? '아이 목록에서 삭제 여부를 확인해요.' : '한 번 삭제하면 되돌릴 수 없어요.'} onCancel={() => onDeletePrompt(false)}
-      confirmLabel={pending ? '처리 중…' : deleteUnknown ? '다시 확인' : failed ? '다시 시도' : '프로필 삭제'} onConfirm={() => onSubmit()}>
+    {child && <PaperModal danger open={!!deleting} pending={pending} title={child.nickname + (deleteUnknown ? ' 프로필을 다시 삭제할까요?' : ' 프로필을 삭제할까요?')}
+      description={deleteUnknown ? '프로필이 남아 있으면 다시 삭제해요. 삭제하면 되돌릴 수 없어요.' : '한 번 삭제하면 되돌릴 수 없어요.'} onCancel={() => onDeletePrompt(false)}
+      confirmLabel={pending ? '처리 중…' : deleteUnknown ? '다시 삭제' : failed ? '다시 시도' : '프로필 삭제'} onConfirm={() => onSubmit()}>
       <div data-screen="W-20E" className="grid w-full gap-6 rounded-3xl bg-[var(--paper-cream)] p-8 text-left text-xl">
         <p><strong className="mr-4 rounded-full bg-[var(--parent-danger-bg)] px-5 py-2">삭제돼요</strong>아이 프로필, 동화, 그림, 마스코트, 안전 집계</p>
         <p><strong className="mr-4 rounded-full bg-[var(--parent-badge-mint)] px-5 py-2">유지돼요</strong>보호자 계정과 목소리, 다른 아이의 기록</p>
@@ -140,6 +143,7 @@ export function ProfileEditor({ child, first, deleting, pending, failed, deleteU
       </div>
       {!pending && (deleteUnknown || failed) && <p role="alert" className="text-xl text-[var(--parent-danger-ink)]">
         ! {deleteUnknown ? unknownMessage : '삭제하지 못했어요.'}
+        {deleteUnknown && <button type="button" className="ml-4 min-h-12 px-3 font-bold underline" onClick={onVerify}>다시 확인</button>}
       </p>}
     </PaperModal>}
   </>

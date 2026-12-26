@@ -126,7 +126,7 @@ test.each(['TIMEOUT', 'NETWORK_ERROR', 'INVALID_RESPONSE'])('%s 후 목록에서
   expect(node.querySelector('[data-screen="W-20A"]')).not.toBeNull()
 })
 
-test('재조회 실패 뒤 취소하고 목록으로 돌아가도 미확정 아이를 열거나 다시 삭제하지 않는다', async () => {
+test('취소 후 목록의 다시 확인은 조회만 하고 이미 사라진 아이를 정리한다', async () => {
   useSession.setState({ profile: child, safetyMode: child.filterLevel })
   const { client, onDeleted, onProfilesChange, onSelectChild } = setup()
   client.remove.mockRejectedValueOnce(new ApiError('NETWORK_ERROR'))
@@ -172,6 +172,45 @@ test('삭제 직후 목록에 남아 있어도 실패로 단정하지 않고 다
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
   expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([other])
   expect(useSession.getState().profile).toEqual(other)
+})
+
+test.each([new ApiError('NETWORK_ERROR'), new ApiError('INTERNAL_ERROR', 500)])(
+  '%s 뒤 재연결은 조회만 하고 보호자가 다시 삭제를 확정할 때만 같은 아이를 삭제한다', async error => {
+    useSession.setState({ profile: child, safetyMode: child.filterLevel, voiceId: 'voice' })
+    const { client, onDeleted, onProfilesChange } = setup()
+    client.remove.mockRejectedValueOnce(error).mockResolvedValueOnce('deleted')
+    client.list.mockResolvedValue([child])
+    if (error.code === 'NETWORK_ERROR') client.list.mockRejectedValueOnce(error)
+    await confirmDelete()
+    await click('취소')
+    await click('‹ 돌아가기')
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(client.list).toHaveBeenCalledTimes(2)
+    await click('다시 삭제')
+    await click('취소')
+    expect(client.remove).toHaveBeenCalledTimes(1)
+    await click('다시 삭제')
+    const confirm = [...node.querySelectorAll<HTMLButtonElement>('[role=dialog] button')]
+      .find(button => button.textContent === '다시 삭제')!
+    await act(async () => { confirm.click(); confirm.click() })
+    expect(client.remove.mock.calls.map(([id]) => id)).toEqual([child.id, child.id])
+    expect(onDeleted).toHaveBeenCalledExactlyOnceWith(child.id)
+    expect(onProfilesChange).toHaveBeenCalledExactlyOnceWith([])
+    expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice' })
+    expect(useSession.getState().pendingProfileDeletes.size).toBe(0)
+  },
+)
+
+test('다시 삭제 전 목록 조회에 실패하거나 이미 삭제됐으면 DELETE를 재전송하지 않는다', async () => {
+  const { client, onDeleted } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('TIMEOUT'))
+  client.list.mockResolvedValueOnce([child]).mockRejectedValueOnce(new Error()).mockResolvedValueOnce([])
+  await confirmDelete()
+  await click('다시 삭제')
+  expect(onDeleted).not.toHaveBeenCalled()
+  await click('다시 삭제')
+  expect(client.remove).toHaveBeenCalledTimes(1)
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith(child.id)
 })
 
 test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입해도 조회만 보낸다', async () => {

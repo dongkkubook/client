@@ -1,7 +1,7 @@
 import { profileClient } from './profileClient'
 import { profileRequest } from './profileRequest'
 import { createId as createProfileId } from './createId'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperShell } from '../../components/paper'
 import { setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession, type SafetyLevel } from '../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
@@ -101,40 +101,62 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
     onDeleted(id)
   }
 
-  function removeOrVerify({ id }: ChildProfile) {
-    return runRequest(async signal => {
-      if (!pendingDeletes.has(id)) {
-        setPendingProfileDelete(id, true)
-        const result = await profileRequest(signal, s => client.remove(id, s)).catch(() => 'unknown' as const)
-        if (signal.aborted) return
-        if (result === 'failed') {
-          setPendingProfileDelete(id, false)
-          setFailed(true)
-          return
-        }
-        if (result === 'deleted') {
-          finishDeletion(id)
-          onProfilesChange(profiles.filter(p => p.id !== id))
-          changeEditor(null)
-          return
-        }
-      }
-      // 조회가 삭제보다 먼저 끝날 수 있다. 목록에서 사라진 아이만 정리하고 DELETE는 반복하지 않는다.
-      const latest = await profileRequest(signal, s => client.list(s)).catch(() => null)
-      if (!latest || signal.aborted) return
-      const remaining = new Set(latest.map(p => p.id))
-      const deleted = [...useSession.getState().pendingProfileDeletes].filter(pendingId => !remaining.has(pendingId))
-      if (!deleted.length) return
+  // 조회가 삭제보다 먼저 끝날 수 있으므로 목록에서 사라진 아이만 정리한다.
+  async function verifyDeletes(signal: AbortSignal) {
+    const latest = await profileRequest(signal, s => client.list(s)).catch(() => null)
+    if (!latest || signal.aborted) return null
+    const remaining = new Set(latest.map(p => p.id))
+    const deleted = [...useSession.getState().pendingProfileDeletes].filter(id => !remaining.has(id))
+    if (deleted.length) {
       deleted.forEach(finishDeletion)
       onProfilesChange(latest)
-      if (!remaining.has(id)) changeEditor(null)
+      if (editor?.child && deleted.includes(editor.child.id)) changeEditor(null)
+    }
+    return latest
+  }
+
+  function verifyOnly() {
+    return runRequest(async signal => { await verifyDeletes(signal) })
+  }
+
+  const reconnect = useEffectEvent(() => {
+    if (pendingDeletes.size && !listState && (!editor || (editor.child && pendingDeletes.has(editor.child.id)))) {
+      void verifyOnly()
+    }
+  })
+  useEffect(() => {
+    const online = () => reconnect()
+    window.addEventListener('online', online)
+    return () => window.removeEventListener('online', online)
+  }, [])
+
+  // W-20E에서 보호자가 직접 확정했을 때만 DELETE를 보낸다.
+  function removeProfile({ id }: ChildProfile) {
+    return runRequest(async signal => {
+      const retry = pendingDeletes.has(id)
+      const current = retry ? await verifyDeletes(signal) : profiles
+      if (signal.aborted || !current?.some(p => p.id === id)) return
+      if (!retry) setPendingProfileDelete(id, true)
+      const result = await profileRequest(signal, s => client.remove(id, s)).catch(() => 'unknown' as const)
+      if (signal.aborted) return
+      if (result === 'deleted') {
+        finishDeletion(id)
+        onProfilesChange(current.filter(p => p.id !== id))
+        changeEditor(null)
+      } else if (result === 'failed' && !retry) {
+        setPendingProfileDelete(id, false)
+        setFailed(true)
+      } else {
+        // 재요청이 거절돼도 이전 요청의 처리 결과는 확실하지 않다.
+        await verifyDeletes(signal)
+      }
     })
   }
 
   function submit(fields?: Fields, leave?: () => void) {
     if (!editor || request.current) return
     const { child, deleting, first } = editor
-    if (child && deleting) return removeOrVerify(child)
+    if (child && deleting) return removeProfile(child)
     // 등록 결과를 모르는 아이가 있다. 화면을 나가도 ID를 남겨 다음 등록 때 이어서 확인한다.
     const uncertain = !child && createId.current !== null
     if (leave && !uncertain) return leave()
@@ -177,12 +199,12 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
   return <PaperShell>
     {editor ? <ProfileEditor {...editor} pending={pending} failed={failed}
       deleteUnknown={!!editor.child && pendingDeletes.has(editor.child.id)}
-      onVerify={() => editor.child && removeOrVerify(editor.child)}
+      onVerify={verifyOnly}
       onBack={() => submit(undefined, editor.first && onExitToKidMode ? onExitToKidMode : () => changeEditor(null))}
       onSkip={() => submit(undefined, onSkipLater)}
       onDeletePrompt={deleting => changeEditor({ ...editor, deleting })} onSubmit={submit} />
-      : <ProfileList profiles={profiles} onSelect={select} onEdit={child => changeEditor({ child })}
-          pendingDeletes={pendingDeletes} pending={pending} onVerify={removeOrVerify}
+      : <ProfileList profiles={profiles} onSelect={select} onEdit={child => changeEditor({ child, deleting: !!child && pendingDeletes.has(child.id) })}
+          pendingDeletes={pendingDeletes} pending={pending} onVerify={verifyOnly}
           onExit={onExitToKidMode} onCancel={activeId && pendingDeletes.has(activeId) ? undefined : onCancelSelection} />}
   </PaperShell>
 }
