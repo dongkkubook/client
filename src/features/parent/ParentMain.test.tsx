@@ -520,23 +520,90 @@ test('저장 미확정 시 안내 후 나갈 수 있고 재진입하면 같은 �
   expect(next.exit).toHaveBeenCalledExactlyOnceWith({ ...a, filterLevel: 'balanced_protection' }, 'v1')
 })
 
-test('자동 조회 횟수를 넘겨도 재연결하면 저장 요청 없이 현재 아이의 단계만 확인한다', async () => {
+test.each([
+  ['적극 보호', 'active_protection'],
+  ['상상 존중', 'respect_imagination'],
+] as const)('마지막 자동 조회에서 서버 값이 %s일 때 선택을 복원하고 직접 재시도할 수 있다', async (label, filterLevel) => {
   vi.useFakeTimers()
   try {
     const { overview, client } = await setup()
     overview.saveLevel.mockRejectedValueOnce(new Error())
-    client.list.mockResolvedValue([a, b])
+    client.list.mockResolvedValue([b, { ...a, filterLevel }])
+    await click('안전 설정')
+    await act(async () => radio('균형 보호').click())
+    for (const ms of [1000, 2000, 4000, 8000, 16000, 29999]) {
+      await act(async () => vi.advanceTimersByTimeAsync(ms))
+    }
+    expect(client.list).toHaveBeenCalledTimes(6)
+    expect(radio('균형 보호').matches(':disabled')).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(1))
+    expect(client.list).toHaveBeenCalledTimes(7)
+    expect(overview.saveLevel).toHaveBeenCalledOnce()
+    expect(radio(label).checked).toBe(true)
+    expect(radio('균형 보호').matches(':disabled')).toBe(false)
+    expect(node.textContent).toContain('안전 단계를 바꾸지 못했어요')
+    expect(useSession.getState().pendingSafety.has(a.id)).toBe(false)
+    expect(useSession.getState().safetyMode).toBe(filterLevel)
+    expect(useSession.getState().profile).toEqual({ ...a, filterLevel })
+    await click('안전 단계 저장 다시 시도')
+    expect(overview.saveLevel).toHaveBeenCalledTimes(2)
+    expect(overview.saveLevel).toHaveBeenLastCalledWith(a.id, 'balanced_protection', expect.any(AbortSignal))
+    expect(radio('균형 보호').checked).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test.each([
+  ['균형 보호', 'balanced_protection'],
+  ['적극 보호', 'active_protection'],
+] as const)('자동 조회가 전부 실패해도 재연결하면 저장 요청 없이 현재 아이의 단계만 확인한다 (%s)', async (label, filterLevel) => {
+  vi.useFakeTimers()
+  try {
+    const { overview, client } = await setup()
+    overview.saveLevel.mockRejectedValueOnce(new Error())
+    client.list.mockRejectedValue(new Error())
     await click('안전 설정')
     await act(async () => radio('균형 보호').click())
     for (const ms of [1000, 2000, 4000, 8000, 16000, 30000, 60000]) {
       await act(async () => vi.advanceTimersByTimeAsync(ms))
     }
     expect(client.list).toHaveBeenCalledTimes(7)
-    client.list.mockResolvedValue([b, { ...a, filterLevel: 'balanced_protection' }])
+    expect(useSession.getState().pendingSafety.get(a.id)).toBe('balanced_protection')
+    expect(radio('적극 보호').matches(':disabled')).toBe(true)
+    client.list.mockResolvedValueOnce([b]).mockResolvedValue([b, { ...a, filterLevel }])
+    await click('저장 여부 다시 확인')
+    expect(useSession.getState().pendingSafety.has(a.id)).toBe(true)
     await act(async () => window.dispatchEvent(new Event('online')))
     expect(overview.saveLevel).toHaveBeenCalledOnce()
-    expect(radio('균형 보호').checked).toBe(true)
+    expect(radio(label).checked).toBe(true)
+    expect(radio('균형 보호').matches(':disabled')).toBe(false)
     expect(useSession.getState().pendingSafety.has(a.id)).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('자동 확인으로 닫힌 아이 모드 전환 경고가 다음 저장 중 다시 나타나지 않는다', async () => {
+  vi.useFakeTimers()
+  try {
+    const { overview, client, exit } = await setup()
+    let finish!: () => void
+    overview.saveLevel.mockRejectedValueOnce(new Error())
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    client.list.mockResolvedValueOnce([a]).mockResolvedValueOnce([{ ...a, filterLevel: 'balanced_protection' }])
+    await click('안전 설정')
+    await act(async () => radio('균형 보호').click())
+    await click('아이 모드로')
+    expect(node.querySelector('[role=dialog]')?.textContent).toContain('기존 안전 단계')
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(node.querySelector('[role=dialog]')).toBeNull()
+    await act(async () => radio('상상 존중').click())
+    expect(node.textContent).toContain('안전 단계를 저장하고 있어요')
+    expect(node.querySelector('[role=dialog]')).toBeNull()
+    await act(async () => finish())
+    expect(exit).not.toHaveBeenCalled()
+    expect(useSession.getState().safetyMode).toBe('respect_imagination')
   } finally {
     vi.useRealTimers()
   }

@@ -170,6 +170,7 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
               overview={'saveLevel' in overview ? overview : safetyClient}
               unconfirmed={unconfirmed} onBusy={setSavingSafety}
               onConfirmed={filterLevel => {
+                setExitWarning(null)
                 setPendingSafety(active.id, null)
                 if (filterLevel === active.filterLevel) return
                 const updated = { ...active, filterLevel }

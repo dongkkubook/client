@@ -16,6 +16,8 @@ interface Props {
   onConfirmed: (level: Level) => void
 }
 
+const verifyDelays = [1000, 2000, 4000, 8000, 16000, 30000]
+
 const levels = [
   ['respect_imagination', '상상 존중', '가벼운 갈등은 살리고 스스로 해결하는 이야기로 이어 가요.', '공룡과 괴물이 다투다가 서로의 말을 들어 줬어요.'],
   ['balanced_protection', '균형 보호', '다투는 표현을 부드럽게 바꿔 놀이로 이어 가요.', '공룡과 괴물이 재미있게 힘겨루기 놀이를 했어요.'],
@@ -57,8 +59,9 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     const profiles = await profileRequest(signal, s => client.list(s)).catch(() => null)
     const stored = profiles?.find(p => p.id === child.id)?.filterLevel
     // 응답이 끊긴 직후의 조회는 늦게 끝나는 저장보다 먼저 도착할 수 있다 (#53).
-    // 목표값이 확인될 때까지 미확정으로 두고 저장을 다시 보내지 않는다.
-    return stored === level ? stored : undefined
+    // 마지막 자동 조회부터는 해당 아이의 실제 단계로 복원하고 재저장은 보호자에게 맡긴다.
+    const finalCheck = verifyOnly && verifyAttempt.current >= verifyDelays.length
+    return stored === level || finalCheck ? stored : undefined
   }
 
   async function save(level: Level) {
@@ -92,14 +95,14 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     }
 
     // 지연 저장 확인은 조회만 한다. 서버가 계속 응답하지 않으면 자동 조회를 멈춘다.
-    const delays = [1000, 2000, 4000, 8000, 16000, 30000]
-    const delay = delays[verifyAttempt.current]
+    const delay = verifyDelays[verifyAttempt.current]
     const verifyOnReturn = () => {
       if (document.visibilityState !== 'hidden') verifyPending(feedback.level)
     }
     const timer = delay && setTimeout(() => {
+      if (request.current || document.visibilityState === 'hidden') return
       verifyAttempt.current += 1
-      verifyOnReturn()
+      verifyPending(feedback.level)
     }, delay)
     window.addEventListener('online', verifyOnReturn)
     document.addEventListener('visibilitychange', verifyOnReturn)
