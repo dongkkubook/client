@@ -77,6 +77,16 @@ export class View {
     this.enter(fresh, Math.round(duration * 0.3), false, picked)
   }
 
+  /** 잠깐 가려졌던 위쪽 버튼은 다시 내려오지 않고 있던 자리에서 바로 나타난다 */
+  returnTop() {
+    for (const o of this.items) {
+      if (o.kept || kindOf(o.L) !== 'top') continue
+      o.kept = true
+      o.m.stop()
+      o.m.fade(o, 0)
+    }
+  }
+
   private move(o: Item, L: Layer, duration: number, picked: boolean) {
     const was = o.L
     o.L = L

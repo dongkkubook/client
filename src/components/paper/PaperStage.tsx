@@ -3,7 +3,7 @@ import { createStage, type StageScene } from '../../stage-engine/stage'
 
 type Stage = ReturnType<typeof createStage>
 
-type PaperStageProps = {
+export type StageProps = {
   scene: StageScene
   paused?: boolean
   /** 장면의 첫 모습을 그린 직후, 장면마다 한 번 */
@@ -14,7 +14,7 @@ type PaperStageProps = {
   onError?: () => void
 }
 
-export default function PaperStage({ scene, paused = false, onReady, onEnd, onError }: PaperStageProps) {
+export default function PaperStage({ scene, paused = false, onReady, onEnd, onError }: StageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const [unavailable, setUnavailable] = useState(false)

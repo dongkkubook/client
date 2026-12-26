@@ -33,7 +33,7 @@ export const HOME_FRIENDS: HomeFriend[] = [
 export const homeFriend = (vars: Vars) => HOME_FRIENDS[Number(vars[FRIEND_PICK])] ?? HOME_FRIENDS[MIDDLE]
 
 /** 콩이가 말하는 대화창 그림. 다른 친구가 말하는 그림은 이름 뒤에 -key가 붙는다 */
-export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask']
+export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask', 'p9cd6d70569', 'p13ed3813ce', 'pa6a6256dea', 'p94b37d4ed8']
 /** 이야기와 안내의 대화창에서 정한 친구가 말하게 한다 */
 export const withFriend = (def: ScreenDef, { key }: HomeFriend): ScreenDef =>
   key ? { ...def, layers: def.layers.map((L) => (L.k && TALKS.includes(L.k) ? { ...L, k: `${L.k}-${key}` } : L)) } : def

@@ -25,14 +25,14 @@ const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom> } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -66,6 +66,36 @@ test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이
   guide.arrive(HOME)
   expect(state.cur).toBe(HOME)
   expect(state.hots).toHaveLength(7)
+})
+
+test('보고 있지 않은 동안 이야기는 저절로 넘어가지 않고, 돌아오면 남은 만큼 기다린다. 로딩은 그대로 간다', () => {
+  const [first, event, question] = ['685:19973', '685:19992', '685:20009']
+  const guide = make({ holds: (id) => [first, event, question].includes(id) })
+  guide.go(first)
+  vi.advanceTimersByTime(5000)
+  guide.hold(true)
+  vi.advanceTimersByTime(60_000)
+  expect(state.cur).toBe(first)
+  guide.hold(false)
+  vi.advanceTimersByTime(999)
+  expect(state.cur).toBe(first)
+  vi.advanceTimersByTime(1)
+  expect(state.cur).toBe(event)
+
+  // 멈춘 채 새 화면에 닿아도 기다리고, 이미 넘어간 화면의 타이머는 되살아나지 않는다
+  guide.hold(true)
+  guide.go(event)
+  vi.advanceTimersByTime(60_000)
+  expect(state.cur).toBe(event)
+  guide.hold(false)
+  vi.advanceTimersByTime(6000)
+  expect(state.cur).toBe(question)
+
+  guide.hold(true)
+  guide.go(kidData.flow.start)
+  vi.advanceTimersByTime(2700)
+  expect(state.cur).toBe(LOADED)
+  guide.dispose()
 })
 
 test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
@@ -171,7 +201,14 @@ test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바�
   expect(state.cur).toBe(PICKED[book])
 })
 
-test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 다 열리면 첫 장면에 머물고 홈은 나갈지 묻는다', ({ after, start }) => {
+/** 첫 장면 → 사건, 질문 */
+const NEXT: Record<string, [string, string]> = {
+  '685:19973': ['685:19992', '685:20009'],
+  '1054:17014': ['1054:17332', '1054:17440'],
+  '1054:17600': ['1054:17918', '1054:18026'],
+}
+
+test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 첫 장면, 사건, 질문이 차례로 이어지고 홈은 어디서나 나갈지 묻는다', ({ after, start }) => {
   let opening = true
   const guide = make({ custom: { [start]: { group: 'story', busy: () => opening } } })
   guide.go(after)
@@ -181,15 +218,35 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   opening = false
   guide.arrive(start)
   expect(state.hots.map((h) => h.name)).toEqual(['홈', '멈춤', '음악'])
-  // 다음 장면을 넣기 전이라 저절로 넘어가지 않는다
+  const asks = (scene: string) => {
+    tap(guide, '홈')
+    expect(state.cur).toBe(leaveAskOf(scene))
+    expect(state.hots.map((h) => h.name)).toEqual(['더 볼래!', '그만 볼래!'])
+    // 묻는 동안에는 이야기가 저절로 넘어가지 않는다
+    vi.advanceTimersByTime(20000)
+    tap(guide, '더 볼래!')
+    expect(state.cur).toBe(scene)
+  }
+  asks(start)
+  const [event, question] = NEXT[start]
+  vi.advanceTimersByTime(6400)
+  expect(state.cur).toBe(event)
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '멈춤', '음악'])
+  asks(event)
+  vi.advanceTimersByTime(6400)
+  expect(state.cur).toBe(question)
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '그릴래!', '말할래!', '음악'])
+  asks(question)
   vi.advanceTimersByTime(20000)
-  expect(state.cur).toBe(start)
+  expect(state.cur).toBe(question)
   expect(host.toast).not.toHaveBeenCalled()
-  tap(guide, '홈')
-  expect(state.cur).toBe(leaveAskOf(start))
-  expect(state.hots.map((h) => h.name)).toEqual(['더 볼래!', '그만 볼래!'])
-  tap(guide, '더 볼래!')
-  expect(state.cur).toBe(start)
+  // 그리기와 말하기는 아직 넣지 않아 알림만 띄운다
+  for (const answer of ['그릴래!', '말할래!']) {
+    tap(guide, answer)
+    expect(host.toast).toHaveBeenLastCalledWith()
+    expect(state.cur).toBe(question)
+  }
+  expect(host.toast).toHaveBeenCalledTimes(2)
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
@@ -315,6 +372,17 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
   guide.tap(spot('부모 모드'))
   vi.advanceTimersByTime(300)
   expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
+})
+
+test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 홈을 막지 않는다', () => {
+  const guide = make()
+  guide.go('685:20009')
+  vi.advanceTimersByTime(FRESH_MS)
+  guide.tap(spot('그릴래!'))
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
+  guide.tap(spot('홈'))
+  vi.advanceTimersByTime(150)
+  expect(state.cur).toBe(leaveAskOf('685:20009'))
 })
 
 test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면에 머문다', async () => {

@@ -4,7 +4,7 @@ import { calm } from './calm'
 import type { View } from './view'
 
 /** 켜진 그림 → 꺼진 그림. 화면마다 그림자가 달라 짝이 따로 있다 */
-const OFF: Record<string, string> = { p3a37d224d6: 'music-off-home', p15c236bfc0: 'music-off' }
+const OFF: Record<string, string> = { p3a37d224d6: 'music-off-home', p15c236bfc0: 'music-off', p5e44f5b72f: 'music-off-cut' }
 const FADE = 180
 
 /** 음악 버튼이 있는 화면이면 꺼진 그림도 미리 불러 둔다 */

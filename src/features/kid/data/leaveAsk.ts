@@ -7,8 +7,8 @@ const HOME = '685:17038'
 /** 장면 id → 그 장면의 나가기 확인 화면 id */
 export const leaveAskOf = (scene: string) => `${scene}-leave`
 
-/** 보던 장면에서 숨기는 것: 위쪽 막대와 이야기 글 */
-const covered = (L: Layer) => /위쪽 막대/.test(L.p ?? '') || L.n.endsWith('내레이션')
+/** 보던 장면에서 숨기는 것: 위쪽 막대, 이야기 글, 질문의 두 버튼과 어두운 층 */
+const covered = (L: Layer) => /위쪽 막대|고르기 버튼 줄/.test(L.p ?? '') || L.n.endsWith('내레이션') || L.n === '어두운 층'
 const STAY: Layer = { n: '더 볼래!', id: 'leave-stay', k: 'pc1304b52c3', x: 236, y: 223, w: 353, h: 335, b: [240, 224, 340, 320.57] }
 const LEAVE: Layer = { n: '그만 볼래!', id: 'leave-go', k: 'p34881a0da3', x: 610, y: 223, w: 353, h: 335, b: [614, 224, 340, 320.57] }
 const ON_TOP: Layer[] = [
@@ -17,6 +17,9 @@ const ON_TOP: Layer[] = [
   LEAVE,
   { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'xleave-ask', x: 219, y: 572, w: 756, h: 241, txt: '더 볼까요, / 그만 볼까요?' },
 ]
+
+/** 두 버튼을 함께 누르면 이야기에 남는다. 나갔다 오면 처음부터 다시 봐야 한다 */
+export const staysFirst = (layer?: string, other?: string) => layer === STAY.id && other === LEAVE.id
 
 const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
 const button = ({ id, n, b }: Layer, to: string): Hot => ({ id, n, box: b, layer: id, on: [{ t: { type: 'ON_CLICK' }, a: go(to) }] })

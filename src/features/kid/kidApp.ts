@@ -2,6 +2,7 @@
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { EMPTY_SHELF, type Book } from './data/books'
 import { homeFriend } from './data/friendPicks'
+import { staysFirst } from './data/leaveAsk'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -11,6 +12,7 @@ import { W } from './layers/motion'
 import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
+import { createStoryStage } from './layers/screens/storyStage'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 /** 알림이 떠 있는 시간(ms) */
@@ -52,11 +54,13 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  const story = createStoryStage((stage) => useKid.setState({ stage }))
   const player = createPlayer(views, {
     screens,
     images,
     home,
     friend,
+    story,
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
@@ -81,6 +85,8 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
       ...home.ids.map((id) => [id, { group: 'home', busy: home.busy }]),
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
+    // 로딩은 세워 든 동안에도 준비를 마친다. 이야기만 멈춘다
+    holds: (id) => !!screens[id] && story.keeps(screens[id]),
     calm,
   })
 
@@ -88,7 +94,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look })
+  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: staysFirst })
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
     clearTimeout(refitTimer)
@@ -99,6 +105,11 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
 
   return {
     open: (id: string) => guide.go(id),
+    /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
+    hold(on: boolean) {
+      guide.hold(on)
+      player.hold(on)
+    },
     dispose() {
       unbindInput()
       window.removeEventListener('resize', refit)

@@ -15,7 +15,7 @@ export function kindOf(L: Layer): Kind {
   if (L.n === '시작' || /^(가자!|좋아!)/.test(L.n)) return 'button'
   if (L.n.startsWith('고르기 / ')) return 'choice'
   if (/^(초록 고름 테두리|고름 표시|친구의 말풍선)/.test(L.n)) return 'mark'
-  if (L.n.endsWith('볼래!')) return 'answer'
+  if (/(볼|그릴|말할)래!$/.test(L.n)) return 'answer'
   if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'
   if (L.n.endsWith('내레이션')) return 'bubble'
   if (L.n === '안내 친구' || L.n.startsWith('주인공 / ')) return 'char'
