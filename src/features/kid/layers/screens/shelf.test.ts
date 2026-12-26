@@ -74,10 +74,13 @@ test('더 밀 곳이 없는 쪽으로 밀 때만 브라우저가 뒤로·앞으�
     shelf.dispatchEvent(e)
     return e.defaultPrevented
   }
-  const blocked = (left: number) => { shelf.scrollLeft = left; touch('touchstart', 500); return [touch('touchmove', 600), touch('touchmove', 500), touch('touchmove', 400)] }
-  expect(blocked(0)).toEqual([true, false, false])
-  expect(blocked(400)).toEqual([false, false, false])
-  expect(blocked(842)).toEqual([false, false, true])
+  const blocked = (left: number, ...path: number[]) => { shelf.scrollLeft = left; touch('touchstart', 500); return path.map((x) => touch('touchmove', x)) }
+  expect(blocked(0, 600, 700)).toEqual([true, true])
+  expect(blocked(842, 400, 300)).toEqual([true, true])
+  expect(blocked(400, 600, 400)).toEqual([false, false])
+  // 손을 떼지 않고 방향을 바꾸면, 처음 댄 곳을 지나지 않아도 바로 밀린다
+  expect(blocked(0, 600, 550, 650)).toEqual([true, false, true])
+  expect(blocked(842, 400, 450, 350)).toEqual([true, false, true])
 })
 
 test('한 손가락이 닿아 있어도 두 번째 손가락으로 밀린다', () => {
