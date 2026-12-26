@@ -38,25 +38,22 @@ const submitWithdraw = async () => {
   await click('회원 탈퇴')
 }
 const sibling = { ...child, id: 'b' }
-const refreshed = {
-  generation: 1,
-  books: new Map([['a', new Set(['new'])], ['b', new Set(['other'])]]),
-  voices: new Set(['v2']),
-}
+const third = { ...child, id: 'c' }
+const refreshed = { generation: 1, books: new Map([['a', new Set<string>()], ['b', new Set<string>()]]), voices: new Set<string>() }
 async function setup(withStatusCheck = false, contents: Omit<SettingsClient, 'logout' | 'withdraw' | 'checkAccountStatus'> = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   rotate(1194, 834)
   root = createRoot(document.body.appendChild(node))
   useSession.setState({ profile: child, voiceId: 'v1', safetyMode: child.filterLevel, pendingSafety: new Map([['a', 'active_protection']]) })
   const lib = { consented: true, voices: [{ id: 'v1', label: '엄마', status: 'ready' as const, preview_url: 'blob:voice-1' }] }
-  const voice = { consentText: '', reading: '', read: vi.fn().mockResolvedValue(lib), grant: vi.fn(), revoke: vi.fn(), remove: vi.fn(), submit: vi.fn(), retry: vi.fn(), begin: vi.fn() }
+  const voice = { consentText: '', reading: '문장', read: vi.fn().mockResolvedValue(lib), grant: vi.fn(), revoke: vi.fn(), remove: vi.fn(), submit: vi.fn(), retry: vi.fn(), begin: vi.fn() }
   const overview = { saveLevel: vi.fn(), deleteBook: vi.fn(), books: vi.fn().mockResolvedValue([]), summary: vi.fn().mockResolvedValue({ softened: 0, blocked: 0 }) }
   const cb = { onLoggedOut: vi.fn(), onAccountDeleted: vi.fn(), onProfilesChange: vi.fn() }
   const client = { ...contents, logout: vi.fn<SettingsClient['logout']>(), withdraw: vi.fn<SettingsClient['withdraw']>(), ...(withStatusCheck ? { checkAccountStatus: vi.fn<NonNullable<SettingsClient['checkAccountStatus']>>() } : {}) }
   const auth = new AbortController()
   const owner = createContentSession('first', auth.signal)
-  const render = (contentSession = owner, adapter = client) => act(async () => root.render(
-    <ParentMain profiles={[child, sibling]} contentSession={contentSession} client={{ list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }}
+  const render = (contentSession = owner, adapter = client, list = [child, sibling]) => act(async () => root.render(
+    <ParentMain profiles={list} contentSession={contentSession} client={{ list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }}
     overview={overview} BookReader={() => null} onBookDeleted={vi.fn()} provider="카카오" initialLibrary={lib} voiceClient={voice}
     settingsClient={adapter} onDeleted={vi.fn()} onExitToKidMode={vi.fn()} {...cb} />))
   await render()
@@ -225,6 +222,10 @@ test('세로→가로 회전 복귀 시 P-28P 체크 유지 및 P-28O·W-18·P-2
 })
 
 const clearLabel = '동화·목소리 모두 삭제'
+const submitClear = async () => {
+  await click(clearLabel)
+  await click('영구 삭제')
+}
 test('W-25 취소와 Esc 복귀, 미연결 시 거짓 성공 없음', async () => {
   await setup()
   const trigger = btn(clearLabel)
@@ -235,8 +236,7 @@ test('W-25 취소와 Esc 복귀, 미연결 시 거짓 성공 없음', async () =
   await click(clearLabel)
   await click('취소')
   expect(document.activeElement).toBe(trigger)
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   expect(node.textContent).toContain('요청을 보내지 않았어요')
   expect(useSession.getState().voiceId).toBe('v1')
 })
@@ -246,16 +246,13 @@ test('W-25 시간 초과와 후속 인증 오류는 재발송 없이 결과만 �
   const clearContents = vi.fn().mockReturnValue(new Promise(() => {}))
   const checkClearResult = vi.fn().mockRejectedValueOnce({ status: 401 }).mockResolvedValue('notApplied')
   await setup(false, { clearContents, checkClearResult, onContentsCleared: vi.fn() })
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   await press('Escape')
   expect(btn('영구 삭제').disabled).toBe(true)
   await act(() => vi.advanceTimersByTimeAsync(9001))
   expect(clearContents.mock.calls[0][0].aborted).toBe(true)
   await click('상태 확인')
-  expect(btn(clearLabel).disabled).toBe(true)
-  expect(btn('회원 탈퇴').disabled).toBe(true)
-  expect(useSession.getState().voiceId).toBe('v1')
+  expect([btn(clearLabel).disabled, btn('회원 탈퇴').disabled, useSession.getState().voiceId]).toEqual([true, true, 'v1'])
   await click('상태 확인')
   await click(clearLabel)
   expect(clearContents).toHaveBeenCalledTimes(1)
@@ -279,62 +276,65 @@ test('W-25 확정 시 음성 참조만 해제하고 목록 오류는 읽기만 �
   expect(btn('돌아가기').disabled).toBe(true)
   await click('목록 다시 불러오기')
   expect(node.querySelector('[role=status]')?.textContent).toContain('삭제했어요')
-  expect(clearContents).toHaveBeenCalledTimes(1)
-  expect(onContentsCleared).toHaveBeenCalledTimes(2)
+  expect([clearContents.mock.calls.length, onContentsCleared.mock.calls.length]).toEqual([1, 2])
   expect(cb.onProfilesChange).not.toHaveBeenCalled()
 })
 
 test('W-25 전송 계약과 전체 갱신 계약이 함께 있어야 발송한다', async () => {
   const clearContents = vi.fn()
   await setup(false, { clearContents })
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   expect(clearContents).not.toHaveBeenCalled()
   expect(node.textContent).toContain('요청을 보내지 않았어요')
 })
 
-test('W-25 적용 확인 후 이전 음성 객체를 차단하되 새 등록은 허용한다', async () => {
+test('W-25 빈 스냅샷 완료 후 이전 ID는 차단하고 신규 목소리·동화·새 아이는 허용한다', async () => {
+  vi.useFakeTimers()
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: () => 'blob:rec' })
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const clearContents = vi.fn().mockRejectedValue({ code: 'NETWORK_ERROR' })
   const checkClearResult = vi.fn().mockResolvedValueOnce('unknown').mockResolvedValue('cleared')
   const onContentsCleared = vi.fn().mockResolvedValue(refreshed)
-  const { voice, overview } = await setup(false, { clearContents, checkClearResult, onContentsCleared })
+  const { voice, overview, render } = await setup(false, { clearContents, checkClearResult, onContentsCleared })
   const book = { id: 'old', title: '이전 책', date: '', cover: null, voiceId: null }
   overview.books.mockResolvedValue([book])
   await click('돌아가기')
   expect(node.textContent).toContain('이전 책')
   await click('설정')
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   await click('상태 확인')
   expect(onContentsCleared).not.toHaveBeenCalled()
   await click('상태 확인')
-  expect(onContentsCleared).toHaveBeenCalledOnce()
-  expect(revoke).not.toHaveBeenCalled()
-  const previous = await voice.read()
-  voice.read.mockResolvedValue({
-    ...previous,
-    voices: [{ ...previous.voices[0] }, { ...previous.voices[0], id: 'v2', label: '새 목소리', preview_url: null }],
-  })
-  overview.books.mockResolvedValue([{ ...book }, { ...book, id: 'new', title: '새 책' },
-    { ...book, id: 'other', title: '둘째 책' }])
+  expect([onContentsCleared.mock.calls.length, revoke.mock.calls.length]).toEqual([1, 0])
+  const oldVoice = JSON.parse(JSON.stringify((await voice.read()).voices[0]))
+  const created = { id: 'v2', label: '아빠', status: 'ready' as const, preview_url: null }
+  voice.read.mockResolvedValue({ consented: true, voices: [oldVoice] })
+  voice.begin.mockResolvedValue({ finish: vi.fn().mockResolvedValue(new Blob(['a'])) })
+  voice.submit.mockResolvedValue(created)
+  overview.books.mockImplementation(async (id: string) => id === 'c' ? [{ ...book, id: 'c1', title: '새 아이 책' }] : [JSON.parse(JSON.stringify(book)), { ...book, id: 'new', title: '새 책' }])
   await click('돌아가기')
-  expect(node.textContent).not.toMatch(/이전 책|둘째 책/)
-  expect(node.textContent).toContain('새 책')
-  await act(async () => useSession.setState({ profile: sibling }))
-  expect(node.textContent).not.toMatch(/이전 책|새 책/)
-  expect(node.textContent).toContain('둘째 책')
+  expect([node.textContent?.includes('이전 책'), node.textContent?.includes('새 책')]).toEqual([false, true])
+  await render(undefined, undefined, [child, sibling, third])
+  await act(async () => useSession.setState({ profile: third }))
+  expect(node.textContent).toContain('새 아이 책')
   await click('목소리')
   expect(node.textContent).not.toContain('엄마')
-  expect(node.textContent).toContain('새 목소리')
-  expect(clearContents).toHaveBeenCalledOnce()
+  for (const label of ['＋ 새 목소리 등록', '아빠', '녹음 시작', '마치기', '등록하기']) await click(label, node)
+  expect([node.textContent?.includes('목소리 등록을 마쳤어요.'), node.textContent?.includes('아빠 목소리'), node.textContent?.includes('등록한 목소리가 없어요.')]).toEqual([true, true, false])
+  voice.read.mockResolvedValue({ consented: true, voices: [oldVoice, created] })
+  await click('책장')
+  await click('목소리')
+  expect([node.textContent?.includes('엄마'), node.textContent?.includes('아빠 목소리')]).toEqual([false, true])
+  await click('설정')
+  await act(() => vi.advanceTimersByTimeAsync(5100))
+  await click('돌아가기')
+  expect([node.textContent?.includes('엄마'), node.textContent?.includes('아빠 목소리'), clearContents.mock.calls.length]).toEqual([false, true, 1])
 })
 
 test('W-25 같은 세션 재진입과 아이 변경으로 미확정 잠금을 풀 수 없다', async () => {
   const clearContents = vi.fn().mockRejectedValue({ code: 'TIMEOUT' })
   const { client, render } = await setup(false, { clearContents, checkClearResult: vi.fn().mockResolvedValue('cleared'), onContentsCleared: vi.fn().mockResolvedValue(refreshed) })
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   await act(() => root.render(null))
   useSession.setState({ profile: sibling })
   await render(undefined, { ...client })
@@ -356,8 +356,7 @@ test('W-25 설정 진입 시 재생을 멈추고 확정 후에만 소유 Blob을
   await click('미리 듣기')
   await click('설정')
   expect(pause).toHaveBeenCalledOnce()
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   expect(revoke).not.toHaveBeenCalled()
   expect(node.textContent).toContain('삭제하지 못했어요')
   await click(clearLabel)
@@ -372,8 +371,7 @@ test('W-25 같은 어댑터로 계정을 바꾼 후 이전 인증의 완료를 �
   const pending = new Promise<void>(resolve => { finish = resolve })
   const onContentsCleared = vi.fn()
   const { render, auth } = await setup(false, { clearContents: () => pending, onContentsCleared })
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   auth.abort()
   useSession.setState({ voiceId: 'v1' })
   await render(createContentSession('second', new AbortController().signal))
@@ -387,7 +385,6 @@ test('W-25 같은 어댑터로 계정을 바꾼 후 이전 인증의 완료를 �
 test('W-25 비활성 아이가 빠진 갱신은 성공 처리하지 않는다', async () => {
   const onContentsCleared = vi.fn().mockResolvedValue({ ...refreshed, books: new Map([['a', new Set()]]) })
   await setup(false, { clearContents: vi.fn(), onContentsCleared })
-  await click(clearLabel)
-  await click('영구 삭제')
+  await submitClear()
   expect(btn('목록 다시 불러오기')).toBeTruthy()
 })

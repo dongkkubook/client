@@ -1,5 +1,5 @@
 export type AccountStatus = 'active' | 'deleted'
-/** 삭제 후 확인한 전체 계정의 ID 목록. 이후에도 해당 세대에서 확인한 신규 ID만 반영한다. */
+/** 삭제 후 확인한 전체 계정의 ID 스냅샷. 이전 세대 ID는 차단하고 이후 신규 생성 ID는 허용한다. */
 export type ContentSnapshot = {
   generation: number
   books: ReadonlyMap<string, ReadonlySet<string>>

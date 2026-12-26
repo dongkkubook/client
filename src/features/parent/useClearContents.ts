@@ -3,10 +3,10 @@ import { createStore, useStore } from 'zustand'
 import { useSession } from '../../stores/session'
 import { createId } from './createId'
 import { profileRequest } from './profileRequest'
-import type { ContentSnapshot, SettingsClient } from './settings'
+import type { SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'unknown' | 'checking' | 'refreshing' | 'retry' | 'done' | 'failed' | 'offline'
-type State = { phase: Phase; generation: number; data?: ContentSnapshot }
+type State = { phase: Phase; generation: number }
 /** 호스트가 인증마다 한 번 생성한다. 재연결 시 유지하고 계정 전환·재로그인 전 signal을 중단한다. */
 export function createContentSession(accountId: string, signal: AbortSignal) {
   const store = createStore<State>(() => ({ phase: 'idle', generation: 0 }))
@@ -57,7 +57,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
         // TIMEOUT, NETWORK_ERROR, 5xx 및 후속 인증 실패는 미적용 증거가 아니다.
         return update('unknown')
       }
-      session.setState({ generation: generation + 1, phase: 'refreshing', data: undefined })
+      session.setState({ generation: generation + 1, phase: 'refreshing' })
       useSession.setState({ voiceId: null })
       try {
         invalidate()
@@ -74,7 +74,9 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
       }
       if (signal.aborted || data?.generation !== next || !fresh(data.voices) ||
         profiles.some(child => !fresh(data.books.get(child.id), child.id))) return update('retry')
-      session.setState({ phase: 'done', data })
+      data.voices.forEach(id => seen.set(JSON.stringify([undefined, id]), next))
+      profiles.forEach(child => data.books.get(child.id)?.forEach(id => seen.set(JSON.stringify([child.id, id]), next)))
+      update('done')
     } catch {
       update('retry')
     }
@@ -82,9 +84,8 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
 
   function accept({ id }: { id: string }, childId?: string) {
     if (generation !== session.getState().generation || owner?.signal.aborted) return false
+    if (phase === 'refreshing' || phase === 'retry') return false
     const key = JSON.stringify([childId, id])
-    const ids = childId === undefined ? snapshot.data?.voices : snapshot.data?.books.get(childId)
-    if (generation && !ids?.has(id)) return false
     if (!seen.has(key)) seen.set(key, generation)
     return seen.get(key) === generation
   }
