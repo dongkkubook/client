@@ -1,5 +1,8 @@
 export type AccountStatus = 'active' | 'deleted'
 export type SettingsClient = {
+  /** 미적용이 확실할 때만 notApplied를 반환한다. */
+  clearContents?: (signal: AbortSignal) => Promise<void | 'notApplied'>
+  ownsPreview?: (url: string) => boolean
   logout: (signal?: AbortSignal) => Promise<void>
   withdraw: (signal?: AbortSignal) => Promise<void>
   checkAccountStatus?: (signal?: AbortSignal) => Promise<AccountStatus>

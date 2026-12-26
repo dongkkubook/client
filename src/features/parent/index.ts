@@ -1,6 +1,7 @@
 export { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './ParentGateLoginFlow'
 export { ParentOnboarding, type OnboardingClient } from './ParentOnboarding'
 export { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
+export { createContentSession } from './useClearContents'
 export { ParentMain } from './ParentMain'
 export type { Voice, VoiceClient, VoiceLibrary } from './voice'
 export type { ReaderProps, ShelfBook } from './BookShelf'
