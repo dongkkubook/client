@@ -71,7 +71,7 @@ beforeEach(() => {
   waiting = []
   homeReady = false
   music = true
-  friend = HOME_FRIENDS[1]
+  friend = HOME_FRIENDS[0]
   shelf = []
   stage = null
   go.mockClear()

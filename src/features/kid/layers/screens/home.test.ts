@@ -23,7 +23,7 @@ const makeStage = (init: () => Promise<void> = async () => {}, initiallyDone = t
 }
 
 /** init이 실패하면 WebGL을 못 쓰는 기기다 */
-const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[1]) => {
+const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[0]) => {
   const stage = makeStage(init, false)
   const arrive = vi.fn()
   const home = createHomeScreen({ def, friend: () => friend, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
@@ -162,7 +162,7 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
 })
 
 test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운다. 내 친구 화면에서는 모두 받아 둔다', async () => {
-  const { home, stage } = await open(HOME, undefined, 0, 12, HOME_FRIENDS[0])
+  const { home, stage } = await open(HOME, undefined, 0, 12, HOME_FRIENDS[1])
   expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale'])
   expect(stage.setFriend).toHaveBeenCalledWith('whale')
   expect(stage.setFriend.mock.invocationCallOrder[0]).toBeLessThan(stage.start.mock.invocationCallOrder[0])
@@ -170,7 +170,7 @@ test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운�
   stage.hasFriend = () => false
   expect(home.ready()).toBe(false)
   await home.prepare(true)
-  expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale', undefined, 'turtle'])
+  expect(stage.loadFriends).toHaveBeenLastCalledWith([undefined, 'whale', 'turtle'])
 })
 
 test('그림으로 된 홈에서도 바닥과 액자에 정한 친구가 나온다', async () => {
@@ -202,7 +202,7 @@ test('release는 홈이 떠 있을 때는 건드리지 않고, 떠난 뒤 치우
   const queue: (() => Promise<HomeStage>)[] = []
   const home = createHomeScreen({
     def,
-    friend: () => HOME_FRIENDS[1],
+    friend: () => HOME_FRIENDS[0],
     load: () => queue.shift()!(),
     arrive: vi.fn(),
     scale: () => 0.5,
@@ -296,7 +296,7 @@ test('setBooks는 입체 홈 준비 중·준비 후·다시 짓기·그림 홈 �
   let finishInit = () => {}
   const [first, second] = [makeStage(() => new Promise<void>((ok) => { finishInit = ok })), makeStage()]
   const queue = [first, second]
-  const home = createHomeScreen({ def, friend: () => HOME_FRIENDS[1], load: async () => queue.shift()! as unknown as HomeStage, arrive: vi.fn(), scale: () => 1, base: '/home/' })
+  const home = createHomeScreen({ def, friend: () => HOME_FRIENDS[0], load: async () => queue.shift()! as unknown as HomeStage, arrive: vi.fn(), scale: () => 1, base: '/home/' })
 
   const preparing = home.prepare()
   await vi.advanceTimersByTimeAsync(0)

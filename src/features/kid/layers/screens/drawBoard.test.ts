@@ -43,7 +43,7 @@ const art: GuestArtMaker = {
 }
 
 /** 길잡이와 이어 붙여 연다 */
-async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
+async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   state = initialGuideState(flow)
   state.vars[TALE] = story
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
@@ -377,7 +377,7 @@ test('그린 그림은 배를 타고 강을 건너고 책의 마지막 장에 �
 
 test('빈 도화지면 고래가 나오고 "우리가 그렸어요" 장을 건너뛴다. 새 이야기에는 앞 이야기의 그림이 남지 않는다', async () => {
   const [, question] = STORIES[0]
-  await open(DRAW.blank, 1, HOME_FRIENDS[0])
+  await open(DRAW.blank, 1, HOME_FRIENDS[1])
   await stroke()
   visit(cloudOf(question, 'cloud'))
   await settle()
