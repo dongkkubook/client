@@ -4,10 +4,16 @@ import { evaluate, type Vars } from './expr'
 
 /** 눌림 느낌이 보인 뒤 다른 장면으로 넘어가기까지(ms) */
 const TAP_DELAY = 150
-/** 방금 누른 버튼이 그 자리에 남았을 때, 화면이 다 바뀐 뒤에도 더 쉬는 시간(ms) */
-const REST_MARGIN = 300
-/** 새로 나타난 누를 곳이 눌리지 않는 시간(ms). 앞 화면을 누르던 손가락으로 새 버튼을 잘못 누르지 않게 한다 */
-export const FRESH_MS = 1000
+/** 새로 나타난 누를 곳이 눌리지 않는 시간(ms). 눈에 보이면 바로 눌리게 한다 */
+export const FRESH_MS = 100
+/** 다음 화면에서 방금 누른 자리를 다시 눌러도 받지 않는 시간(ms). 두 번 톡톡 누른 손가락에 다음 화면까지 넘어가지 않게 한다 */
+export const SAME_SPOT_MS = 700
+/** 그 자리에 있는 것이 고르기만 하는 것(책, 친구)일 때. 되돌릴 수 있으니 아주 빠른 두 번 누르기만 거른다 */
+export const SAME_SPOT_PICK_MS = 200
+/** 방금 누른 자리로 보는 거리(px) */
+export const SAME_SPOT = 60
+/** 화면을 눌러 움직임을 서둘러 끝냈을 때 쉬는 시간(ms). 어디를 연달아 누르고 있을지 몰라 모두 쉰다 */
+export const MASH_MS = 1000
 
 /** 화면에 놓는 누를 곳. index는 그 화면의 hots 안 순서, layer는 눌림 느낌을 줄 층 id */
 export type HotSpot = { index: number; name: string; box: number[]; layer?: string }
@@ -65,10 +71,16 @@ export const initialGuideState = (flow: Flow): GuideState => ({
   hots: [],
 })
 
+/** 손가락이 닿은 자리. 키보드로 눌렀으면 없다 */
+export type Point = [x: number, y: number]
+
 export function createGuide({ screens, flow, store, host, custom = {}, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누를 곳(HotSpot.index)마다 눌리기 시작하는 때 */
   let pressableFrom = new Map<number, number>()
+  /** 마지막으로 누른 자리와, 그 자리를 다시 눌러도 받지 않는 곳들 */
+  let finger: Point | undefined
+  let again = { since: 0, rests: new Map<number, number>() }
   let timers: ReturnType<typeof setTimeout>[] = []
   let disposed = false
   /** 그림을 기다리는 이동의 차례. 더 늦게 시작한 이동이 이긴다 */
@@ -114,22 +126,33 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       ? []
       : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
-  // 새로 나타난 누를 곳은 보이기 시작한 때부터 FRESH_MS 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
+  // 새로 나타난 누를 곳은 보이기 시작한 때부터 rest 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
   // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
-  // 방금 누른 것이 그 자리에 그대로 있으면(뒤로) 화면이 다 바뀔 때까지 쉰다. 연달아 눌러 두 화면을 한꺼번에 돌아가지 않게 한다
-  const freshen = (id: string, duration = 0, pushed?: number) => {
+  // 방금 누른 버튼이 그대로 남았거나(뒤로), 방금 누른 자리를 다시 누르면 SAME_SPOT_MS 동안 받지 않는다.
+  // 고르기만 하는 것(책, 친구)은 되돌릴 수 있어 새 장면에서는 잠깐만, 같은 장면에 머물 때(stays)는 아예 막지 않는다
+  const freshen = (id: string, pushed?: number, rest = FRESH_MS, stays = false) => {
     const { hots } = store.get()
+    const picks = (index: number) => {
+      const actions = hotsOf(id)[index].on.flatMap((on) => on.a)
+      return destinations(actions).every(host.joins) && !actions.some((a) => 'toast' in a || 'open' in a)
+    }
+    const restOf = (index: number) => (!picks(index) ? SAME_SPOT_MS : stays ? 0 : SAME_SPOT_PICK_MS)
+    again = { since: now(), rests: new Map(pushed === undefined ? [] : hotSpots(id).map(({ index }) => [index, restOf(index)])) }
     pressableFrom = new Map(
       hotSpots(id).map(({ index, name, box, layer }) => {
         const same = hots.find((h) => h.name === name && h.box.join() === box.join())
-        if (same) return [index, same.index === pushed ? now() + duration + REST_MARGIN : (pressableFrom.get(same.index) ?? 0)]
+        if (same && same.index !== pushed) return [index, pressableFrom.get(same.index) ?? 0]
+        if (same) return [index, now() + SAME_SPOT_MS]
         const wait = layer ? host.appears(layer) : 0
-        return [index, wait === null ? 0 : now() + wait + FRESH_MS]
+        if (wait === null) return [index, 0]
+        return [index, now() + wait + rest]
       }),
     )
   }
-  /** 새로 나타나 아직 눌리지 않는 곳인지 */
-  const resting = (index: number) => now() < (pressableFrom.get(index) ?? 0)
+  /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지 */
+  const resting = (index: number, at?: Point) =>
+    now() < (pressableFrom.get(index) ?? 0) ||
+    (!!at && !!finger && now() < again.since + (again.rests.get(index) ?? 0) && Math.hypot(at[0] - finger[0], at[1] - finger[1]) < SAME_SPOT)
 
   // 기다리는 시간(AFTER_DELAY)은 Figma처럼 화면이 다 바뀐 뒤(wait)부터 센다
   const settle = (id: string, wait = 0) => {
@@ -146,13 +169,13 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     host.settled(id, [...new Set(next)].filter((to) => has(to) && !(group && custom[to]?.group === group)))
   }
 
-  /** 직접 그리는 화면이 스스로 다음 상태에 닿았을 때. 그 사이에 다른 곳으로 떠났으면 따르지 않는다 */
-  const arrive = (id: string) => {
+  /** 직접 그리는 화면이 스스로 다음 상태에 닿았을 때. hurried는 화면을 눌러 서둘러 끝냈다는 뜻. 그 사이에 다른 곳으로 떠났으면 따르지 않는다 */
+  const arrive = (id: string, hurried = false) => {
     if (disposed || custom[id]?.group !== custom[cur() ?? '']?.group) return
     clearTimers()
     store.set({ cur: id })
     host.arrive(id)
-    freshen(id)
+    freshen(id, undefined, hurried ? MASH_MS : FRESH_MS)
     settle(id)
   }
 
@@ -167,21 +190,23 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
       return
     }
     clearTimers()
+    const stays = host.joins(id)
     store.set({ cur: id })
     const duration = !tr || tr.type === 'INSTANT' ? 0 : Math.round((tr.d ?? 0.3) * 1000)
     lockFor(host.show(id, from, duration))
     // 앞 화면이 없으면 누르던 손가락도 없다
-    if (from) freshen(id, duration, pushed)
+    if (from) freshen(id, pushed, FRESH_MS, stays)
     settle(id, duration)
   }
 
   /** 누를 곳을 눌렀다. index는 HotSpot.index */
-  const tap = (index: number) => {
-    if (now() < lockUntil || resting(index)) return
+  const tap = (index: number, point?: Point) => {
+    if (now() < lockUntil || resting(index, point)) return
     const at = cur()
     const hot = hotsOf(at)[index]
     const on = trigger(hot, 'ON_CLICK')
     if (!on) return
+    finger = point
     host.pressed(hot)
     // 켜고 끄는 버튼은 화면을 옮기지 않으므로 기다리지 않는다
     if (on.a.every((a) => 'toggle' in a)) {
@@ -194,7 +219,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, calm = fa
     // 같은 장면 안에서 고르는 것(책, 인형)은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
     const next = destinations(on.a)
     if (next.length && next.every(host.joins)) return follow()
-    lockFor(300)
+    // 화면을 옮기면 새 화면이 뜬 뒤부터는 새 화면의 규칙(freshen)을 따른다
+    lockFor(next.length ? TAP_DELAY : 300)
     setTimeout(follow, calm ? 0 : TAP_DELAY)
   }
 

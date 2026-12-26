@@ -25,15 +25,18 @@ afterEach(() => {
 })
 
 test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화면을 눌렀다고 전하고, 치운 뒤에는 전하지 않는다', () => {
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 40, clientY: 50 }))
+  expect(guide.tap).toHaveBeenLastCalledWith(3, [40, 50])
+  // 키보드로 누르면 자리가 없다
   button.click()
-  expect(guide.tap).toHaveBeenCalledWith(3)
+  expect(guide.tap).toHaveBeenLastCalledWith(3, undefined)
   expect(host.clickStage).not.toHaveBeenCalled()
   stage.querySelector<HTMLElement>('.rest')!.click()
   expect(host.clickStage).toHaveBeenCalledTimes(1)
 
   unbind()
   button.click()
-  expect(guide.tap).toHaveBeenCalledTimes(1)
+  expect(guide.tap).toHaveBeenCalledTimes(2)
 })
 
 test('초점 테두리는 Tab으로 다닐 때만 보이고, 손으로 누른 뒤에는 다른 키를 눌러도 보이지 않는다', () => {
@@ -59,7 +62,7 @@ test('아직 눌리지 않는 버튼에서 누르기 시작하면, 떼기 전에
   vi.advanceTimersByTime(0)
   send(button, 'pointerdown')
   button.click()
-  expect(guide.tap).toHaveBeenCalledWith(3)
+  expect(guide.tap).toHaveBeenCalledWith(3, undefined)
 })
 
 test('줄어든 무대에서도 가리키는 자리를 1194×834 좌표로 전한다', () => {

@@ -45,7 +45,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     books: books.length,
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
     load: async () => (await import('./home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
-    arrive: () => guide.arrive(HOME),
+    arrive: (hurried) => guide.arrive(HOME, hurried),
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
@@ -56,8 +56,8 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
-    resting: (index) => guide.resting(index),
-    arrive: (id) => guide.arrive(id),
+    resting: (index, at) => guide.resting(index, at),
+    arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({
     screens,

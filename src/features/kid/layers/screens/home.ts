@@ -1,7 +1,7 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
 import { badgeFont, shelfLook } from '../../data/books'
 import type { ScreenDef } from '../../data/types'
-import { FRESH_MS } from '../../flow/guide'
+import { MASH_MS } from '../../flow/guide'
 import type { HomeStage, HomeTarget } from '../../home/homeStage'
 import { INVITE_FADE, INVITE_MS } from '../../home/invite'
 import { calm } from '../calm'
@@ -44,8 +44,8 @@ export type HomeScreenOptions = {
   books: number
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
   load: () => Promise<HomeStage>
-  /** 다 펼쳐졌다 */
-  arrive: () => void
+  /** 다 펼쳐졌거나 안내가 끝났다. hurried는 화면을 눌러 서둘러 끝냈다는 뜻 */
+  arrive: (hurried?: boolean) => void
   /** 창에 맞춰 줄인 배율. 그리는 해상도를 여기에 맞춘다 */
   scale: () => number
   /** 홈 조각 그림이 있는 자리 (끝에 / 포함) */
@@ -76,10 +76,12 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
   /** 지금 무대가 들어가 있는 화면 */
   let shown: View | null = null
   let disposed = false
+  /** 펼치는 동안 화면을 눌러 바로 다 펼쳤다 */
+  let hurried = false
   let hovered: HomeTarget | null = null
   let held: HomeTarget | null = null
   /** 안내하는 동안에만 있고, 막 시작했을 때는 아직 없다. 부르면 바로 끝난다 */
-  let endInvite: (() => void) | null = null
+  let endInvite: ((byTouch: boolean) => void) | null = null
 
   const hudLayers = def.layers.filter((L) => /위쪽 줄/.test(L.p ?? ''))
 
@@ -167,13 +169,14 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     const timers: ReturnType<typeof setTimeout>[] = []
     let poll: ReturnType<typeof setInterval> | undefined
     if (opening) {
+      hurried = false
       home.start(0)
       timers.push(setTimeout(home.open, OPEN_DELAY), setTimeout(home.finish, OPEN_TIMEOUT))
       poll = setInterval(() => {
         if (!home.done()) return
         timers.forEach(clearTimeout)
         clearInterval(poll)
-        arrive()
+        arrive(hurried)
       }, 60)
     } else home.start(home.END)
     view.onDestroy.push(() => {
@@ -205,7 +208,7 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     band.i.style.opacity = '0'
     band.g.append(ask)
 
-    const end = () => {
+    const end = (byTouch: boolean) => {
       endInvite = null
       stage?.stopInvite()
       dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 0 : INVITE_FADE, easing: 'ease-in', fill: 'forwards' })
@@ -214,12 +217,12 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
         setTimeout(() => {
           dim.remove()
           bright?.remove()
-          arrive()
+          arrive(byTouch)
         }, FLIP_END),
       )
     }
     // 첫 책을 두 번 누른 손가락에 안내가 끝나지 않게 한다
-    const timers = [setTimeout(() => { endInvite = end }, FRESH_MS), setTimeout(() => endInvite?.(), INVITE_MS)]
+    const timers = [setTimeout(() => { endInvite = end }, MASH_MS), setTimeout(() => endInvite?.(false), INVITE_MS)]
     view.onDestroy.push(() => {
       timers.forEach(clearTimeout)
       if (endInvite === end) endInvite = null
@@ -254,11 +257,13 @@ export function createHomeScreen({ def: figma, books, load, arrive, scale, base 
     },
     /** 화면을 누르면 펼치던 것은 바로 다 펼치고, 안내는 바로 끝낸다 */
     click() {
-      endInvite?.()
-      if (shown && stage && !stage.done()) stage.finish()
+      endInvite?.(true)
+      if (!shown || !stage || stage.done()) return
+      hurried = true
+      stage.finish()
     },
     press(name: string) {
-      endInvite?.()
+      endInvite?.(true)
       const target = targetOf(name)
       if (target && !isHomeLocked(name)) stage?.press(target)
     },
