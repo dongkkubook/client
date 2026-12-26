@@ -1,5 +1,6 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
-import { COVERS, type Book } from '../../data/books'
+import { COVERS, type ShelfEntry } from '../../data/books'
+import type { ShelfBook } from '../../../parent/BookShelf'
 import { FRESH_MS } from '../../flow/guide'
 import { calm } from '../calm'
 import type { View } from '../view'
@@ -27,7 +28,9 @@ const HINT_MS = 2500
 const DRAG_START = 10
 const SNAP_BACK = 600
 
-export const shelfImages = (books: Book[]) => [...books.map((book) => `shelf-cover-${book}`), ...HINT]
+const isDemoBook = (book: ShelfEntry): book is keyof typeof COVERS => typeof book === 'string'
+const titleOf = (book: ShelfEntry) => isDemoBook(book) ? COVERS[book] : book.title
+export const shelfImages = (books: ShelfEntry[]) => [...books.filter(isDemoBook).map((book) => `shelf-cover-${book}`), ...HINT]
 
 /** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
 let swiped = false
@@ -39,7 +42,7 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
   return el
 }
 
-export function mountShelf(view: View, books: Book[], open: (title: string) => void) {
+export function mountShelf(view: View, books: ShelfEntry[], open: (selection: string | ShelfBook) => void) {
   const pressableFrom = performance.now() + FRESH_MS
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
   const track = box('div', 'kid-item', [0, 0, shelfWidth(books.length), CLIP.h])
@@ -55,16 +58,34 @@ export function mountShelf(view: View, books: Book[], open: (title: string) => v
     const x = LEFT + (i >> 1) * PITCH
     const button = box('button', 'kid-book kid-hot', [x, ROWS[i % 2], BOOK.w, BOOK.h])
     button.type = 'button'
-    button.setAttribute('aria-label', COVERS[book])
-    const cover = view.pic(`shelf-cover-${book}`)
+    const title = titleOf(book)
+    button.setAttribute('aria-label', title)
+    const cover = isDemoBook(book) ? view.pic(`shelf-cover-${book}`) : document.createElement('img')
+    if (!isDemoBook(book)) {
+      cover.referrerPolicy = 'no-referrer'
+      const fallback = '/assets/kid/home/cover.webp'
+      let usingFallback = !book.cover && !book.cutout
+      cover.src = usingFallback ? fallback : book.cover || book.cutout || fallback
+      cover.onerror = () => {
+        if (usingFallback) return
+        usingFallback = true
+        cover.src = fallback
+      }
+    }
     cover.draggable = false
     button.append(cover)
+    if (!isDemoBook(book)) {
+      button.classList.add('kid-saved-book')
+      const label = document.createElement('span')
+      label.textContent = title
+      button.append(label)
+    }
     button.onclick = () => {
       if (dragged || performance.now() < pressableFrom) return
       // 잘려 보이는 책은 열지 않고 다 보이게 민다
       if (x < shelf.scrollLeft - 1) slide(x - LEFT)
       else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
-      else open(COVERS[book])
+      else open(isDemoBook(book) ? title : book)
     }
     track.append(button)
   })

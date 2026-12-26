@@ -1,6 +1,7 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { EMPTY_SHELF, type Book } from './data/books'
+import { EMPTY_SHELF, type ShelfEntry } from './data/books'
+import type { ShelfBook } from '../parent/BookShelf'
 import { homeFriend } from './data/friendPicks'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
@@ -24,11 +25,13 @@ export type KidAppOptions = {
   /** 화면을 그려 넣는 곳 (무대 안) */
   views: HTMLElement
   /** 완성한 책 */
-  books: Book[]
+  books: ShelfEntry[]
+  /** Opens a saved book selected from the child's shelf. */
+  onReadBook?: (book: ShelfBook) => void
   onOpenParentGate: () => void
 }
 
-export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOptions) {
+export function createKidApp({ stage, views, books, onOpenParentGate, onReadBook }: KidAppOptions) {
   const { screens, flow } = kidData
   const fresh = freshKidState()
   useKid.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: !books.length } })
@@ -60,6 +63,7 @@ export function createKidApp({ stage, views, books, onOpenParentGate }: KidAppOp
     books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
+    onReadBook,
     resting: (index, at) => guide.resting(index, at),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })

@@ -3,6 +3,7 @@ import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/books
 import { FRESH_MS } from '../../flow/guide'
 import { View } from '../view'
 import { mountShelf, shelfWidth } from './shelf'
+import type { ShelfBook } from '../../../parent/BookShelf'
 
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 const opened = vi.fn()
@@ -47,6 +48,38 @@ test('다 보이는 책은 열고, 잘려 보이는 책은 다 보이게 민다.
   books[6].click()
   expect(opened).toHaveBeenCalledOnce()
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
+})
+
+test('저장 책은 제목을 텍스트로 보여 주고 같은 제목이어도 고른 ID의 책을 읽는다', () => {
+  const saved: ShelfBook[] = [
+    { id: 'book-a', title: '<img src=x onerror=alert(1)>', date: '', cover: 'https://covers.example/a.webp', voiceId: null },
+    { id: 'book-b', title: '<img src=x onerror=alert(1)>', date: '', cover: null, cutout: null, voiceId: null },
+  ]
+  const selected = vi.fn()
+  const view = new View(document.body, pic)
+  mountShelf(view, saved, selected)
+  const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(saved.map((book) => book.title))
+  expect(buttons[0].textContent).toBe(saved[0].title)
+  expect(buttons[0].querySelectorAll('img')).toHaveLength(1)
+  expect(buttons[0].querySelector('img')?.src).toBe(saved[0].cover)
+  expect(buttons[0].querySelector('img')?.referrerPolicy).toBe('no-referrer')
+  buttons[1].click()
+  expect(selected).toHaveBeenCalledExactlyOnceWith(saved[1])
+  buttons[0].click()
+  expect(selected).toHaveBeenLastCalledWith(saved[0])
+  view.destroy()
+})
+
+test('저장 책 표지가 없거나 깨지면 같은 로컬 표지로 돌아간다', () => {
+  const saved: ShelfBook = { id: 'book', title: '저장한 책', date: '', cover: 'https://covers.example/book.webp', voiceId: null }
+  const view = new View(document.body, pic)
+  mountShelf(view, [saved], vi.fn())
+  const image = view.root.querySelector<HTMLImageElement>('.kid-book img')!
+  image.onerror?.(new Event('error'))
+  expect(image.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
+  view.destroy()
 })
 
 test('마우스로 밀고 손을 뗄 때는 책이 열리지 않고 칸에 맞춰 서며, 그 뒤에 키보드로 누르면 열린다', () => {

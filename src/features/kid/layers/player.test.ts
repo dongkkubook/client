@@ -9,6 +9,8 @@ import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
 import { SHELF } from './screens/shelf'
 import type { View } from './view'
+import type { ShelfEntry } from '../data/books'
+import type { ShelfBook } from '../../parent/BookShelf'
 
 const { screens } = kidData
 const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
@@ -27,7 +29,7 @@ const arrive = async (keys: string[]) => {
   waiting = waiting.filter((w) => (w.keys.every((key) => came.has(key)) ? w.done() : true))
   await vi.advanceTimersByTimeAsync(0)
 }
-const make = () => {
+const make = (books: ShelfEntry[] = [], onReadBook = vi.fn<(book: ShelfBook) => void>()) => {
   const ready = (keys: string[]) => keys.every((key) => came.has(key))
   const images = {
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
@@ -36,7 +38,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  return createPlayer(root, { screens, images, home, friend: () => HOME_FRIENDS[1], books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => HOME_FRIENDS[1], books, onReadBook, openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -198,6 +200,20 @@ test('나가기 확인은 보던 장면 위에 뜨고, 돌아오면 책을 다�
   player.show(scene, leaveAskOf(scene), 0)
   expect(player.opening()).toBe(false)
   expect(shown().sort()).toEqual(before.sort())
+  player.dispose()
+})
+
+test('책장에서 저장 책을 누르면 제목이 같은 책 중 선택한 ID의 객체가 reader 콜백에 전달된다', () => {
+  const books: ShelfBook[] = [
+    { id: 'saved-1', title: '같은 제목', date: '', cover: null, voiceId: null },
+    { id: 'saved-2', title: '같은 제목', date: '', cover: null, voiceId: null },
+  ]
+  const onReadBook = vi.fn<(book: ShelfBook) => void>()
+  const player = make(books, onReadBook)
+  player.show(SHELF, null, 0)
+  vi.advanceTimersByTime(100)
+  root.querySelectorAll<HTMLButtonElement>('.kid-book')[1].click()
+  expect(onReadBook).toHaveBeenCalledExactlyOnceWith(books[1])
   player.dispose()
 })
 

@@ -11,6 +11,8 @@ export const COVERS = {
   dino: '공룡과 토끼',
 }
 export type Book = keyof typeof COVERS
+/** 저장된 책은 제목이 같아도 ID로 구분하고, 예시 책은 기존 표지 키를 쓴다. */
+export type ShelfEntry = Book | import('../../parent/BookShelf').ShelfBook
 
 /** 데모에서 누구에게나 보이는 책 12권. 표지가 8가지라 뒤의 4권은 다시 쓴다 */
 export const BOOKS: Book[] = ['whale', 'hare', 'pigs', 'flower', 'red', 'family', 'dragon', 'dino', 'hare', 'red', 'pigs', 'flower']

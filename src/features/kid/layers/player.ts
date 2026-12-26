@@ -1,5 +1,6 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
-import type { Book } from '../data/books'
+import type { ShelfEntry } from '../data/books'
+import type { ShelfBook } from '../../parent/BookShelf'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import type { Hot, ScreenDef } from '../data/types'
 import type { Guide, GuideHost } from '../flow/guide'
@@ -24,12 +25,13 @@ export type PlayerOptions = {
   /** 정한 친구 */
   friend: () => HomeFriend
   /** 내 책장에 꽂힌 책 */
-  books: Book[]
+  books: ShelfEntry[]
   /** 음악을 켰는지 */
   music: () => boolean
   resting: Guide['resting']
   /** 책장의 책을 눌렀다 */
   openBook: (title: string) => void
+  onReadBook?: (book: ShelfBook) => void
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
   arrive: (id: string, hurried: boolean) => void
 }
@@ -39,7 +41,7 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, books, music, openBook, resting, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, books, music, openBook, onReadBook, resting, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -151,7 +153,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           arrive(next, hurried)
         })
       } else fresh.fill(def)
-      if (next === SHELF) mountShelf(fresh, books, openBook)
+      if (next === SHELF) mountShelf(fresh, books, (book) => {
+        if (typeof book === 'string') openBook(book)
+        else onReadBook?.(book)
+      })
       makeBooks(fresh)
       if (!music()) dressMusic(fresh, false, false)
       const fade = calm ? 0 : Math.max(duration, 280)
