@@ -47,7 +47,7 @@ function toBook(story: StoryList['stories'][number]): ShelfBook {
   }
 }
 
-function coverUrl(value: string | null) {
+export function coverUrl(value: string | null) {
   if (typeof value !== 'string' || !URL.canParse(value)) return null
   const url = new URL(value)
   // 서버가 서명 주소 대신 내려주는 임시 example.com 주소로 요청하지 않는다.
