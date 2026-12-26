@@ -42,15 +42,16 @@ async function setup(profiles = [a, b], lookup: 'ready' | 'pending' | 'failed' |
   function Reader({ book, childId, from, onClose }: ReaderProps) {
     return <button onClick={onClose}>{from}/{childId}/{book.id} 닫기</button>
   }
-  function Host() {
+  function Host({ openShelf = lookup === 'books' }: { openShelf?: boolean }) {
     const [current, setCurrent] = useState<readonly ChildProfile[]>(profiles)
     return <ParentMain profiles={current} BookReader={Reader} onBookDeleted={removed} provider="카카오"
-    initialTab={lookup === 'books' ? 'W-24' : 'W-21'}
+    initialTab={openShelf ? 'W-24' : 'W-21'}
     initialLibrary={lookup === 'ready' ? initialLibrary : undefined} voiceClient={voiceClient}
     client={client} overview={overview} onProfilesChange={setCurrent} onDeleted={vi.fn()} onExitToKidMode={exit} />
   }
   await act(async () => root.render(<Host />))
-  return { overview, exit, client, removed }
+  const reopenShelf = () => act(async () => root.render(<Host key="reopened" openShelf />))
+  return { overview, exit, client, removed, reopenShelf }
 }
 
 function click(label: string) {
@@ -392,6 +393,22 @@ test('미확정 삭제는 같은 책 이름으로 다시 확인을 거쳐 명시
   expect(removed).toHaveBeenCalledExactlyOnceWith('a', whale.id)
 })
 
+test('재삭제가 거절되면 이전 삭제는 미확정으로 두고 다시 시도할 때 확인부터 받는다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  const token = useSession.getState().pendingBookDeletes.get(a.id)?.get(whale.id)
+  overview.books.mockResolvedValue([whale, pig])
+  overview.deleteBook.mockResolvedValueOnce('failed')
+  await click('다시 삭제')
+  await click('동화책 다시 삭제')
+  expect(node.querySelector('[role=alert]')?.textContent).toContain('동화책을 삭제하지 못했어요')
+  expect(useSession.getState().pendingBookDeletes.get(a.id)?.get(whale.id)).toBe(token)
+  await click('다시 시도')
+  expect(node.querySelector('[role=dialog]')?.textContent).toContain('파란 고래')
+  await click('취소')
+  expect(overview.deleteBook).toHaveBeenCalledTimes(2)
+  expect(removed).not.toHaveBeenCalled()
+})
+
 test('재삭제 전 조회가 실패하면 DELETE를 보내지 않고 책마다 다시 확인할 수 있다', async () => {
   const { overview, removed } = await setup()
   overview.books.mockResolvedValue([whale, pig])
@@ -557,6 +574,25 @@ test('재진입 시 책이 남아 있어도 미확정 기록을 유지하고 재
   expect(removed).toHaveBeenCalledExactlyOnceWith(a.id, whale.id)
   expect(overview.deleteBook).toHaveBeenCalledOnce()
   expect(useSession.getState().pendingBookDeletes.size).toBe(0)
+})
+
+test('책장 재진입 중 아이 모드로 나갈 때 보낸 조회가 먼저 삭제를 확인하면 최신 목록을 다시 읽는다', async () => {
+  const { overview, removed, reopenShelf } = await loseDeleteResponse()
+  let finishExit!: (books: typeof pig[]) => void
+  let finishShelf!: (books: typeof pig[]) => void
+  overview.books
+    .mockImplementationOnce(() => new Promise(resolve => { finishExit = resolve }))
+    .mockImplementationOnce(() => new Promise(resolve => { finishShelf = resolve }))
+    .mockResolvedValue([pig])
+  await click('아이 모드로')
+  await reopenShelf()
+  expect(node.textContent).toContain('책장을 불러오고 있어요')
+  await act(async () => finishExit([pig]))
+  await act(async () => finishShelf([whale, pig]))
+  expect(node.textContent).toContain('아기 돼지')
+  expect(node.textContent).not.toContain('파란 고래')
+  expect(removed).toHaveBeenCalledExactlyOnceWith(a.id, whale.id)
+  expect(overview.deleteBook).toHaveBeenCalledOnce()
 })
 
 test('수동 재확인과 아이 모드 복귀가 겹쳐도 먼저 확인한 결과만 알린다', async () => {

@@ -47,7 +47,11 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
 
   const reconcile = useEffectEvent((result: readonly ShelfBook[], snapshot?: ReadonlyMap<string, object>) => {
     // 조회 중 시작한 삭제나 교체된 세션에는 이전 목록을 적용하지 않는다.
-    if (snapshot !== useSession.getState().pendingBookDeletes.get(child.id)) return
+    if (snapshot !== useSession.getState().pendingBookDeletes.get(child.id)) {
+      // 아이 모드로 나갈 때 보낸 조회가 먼저 끝나면 첫 목록을 새 상태로 다시 읽는다.
+      if (books === null || books === 'error') setAttempt(n => n + 1)
+      return
+    }
     setBooks(result)
     for (const [id, token] of snapshot ?? []) {
       if (result.some(book => book.id === id) || !clearPendingBookDelete(child.id, id, token)) continue
@@ -136,7 +140,10 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
       if (signal.aborted || currentToken() !== token) return
       if (response === 'deleted' || (response === 'failed' && !previous)) return finish(response)
       // 재시도가 거절돼도 앞선 요청의 결과는 여전히 미확정일 수 있다.
-      if (await inspect(id, signal) === 'deleted') finish('deleted')
+      if (await inspect(id, signal) === 'deleted') return finish('deleted')
+      if (response === 'failed' && !signal.aborted && currentToken() === token) {
+        setNotice({ kind: 'failed', book })
+      }
     } finally {
       if (requests.current.get(id) === controller) {
         requests.current.delete(id)
