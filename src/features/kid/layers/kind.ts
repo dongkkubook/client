@@ -1,3 +1,4 @@
+import { MIC } from '../data/talk'
 import type { Layer, ScreenDef } from '../data/types'
 import { H, W } from './motion'
 
@@ -12,8 +13,8 @@ export function kindOf(L: Layer): Kind {
   if (L.n === '어두운 층') return 'fade'
   if (full(L) || /^배경|종이 틀/.test(path)) return 'still'
   if (/위쪽 (막대|줄)/.test(path)) return 'top'
-  if (L.n === '시작' || /^(가자!|좋아!)/.test(L.n)) return 'button'
-  if (L.n.startsWith('고르기 / ')) return 'choice'
+  if (L.n === '시작' || /^(가자!|좋아!|다 했어요!)/.test(L.n)) return 'button'
+  if (L.n.startsWith('고르기 / ') || L.n === MIC) return 'choice'
   if (/^(초록 고름 테두리|고름 표시|친구의 말풍선)/.test(L.n)) return 'mark'
   if (/(볼|그릴|말할)래!$/.test(L.n)) return 'answer'
   if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'

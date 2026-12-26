@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
+import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
 import type { Expr, Flow } from '../data/types'
 import { EMPTY_SHELF } from '../data/books'
@@ -241,13 +242,24 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   vi.advanceTimersByTime(20000)
   expect(state.cur).toBe(question)
   expect(host.toast).not.toHaveBeenCalled()
-  // 그리기와 말하기는 아직 넣지 않아 알림만 띄운다
-  for (const answer of ['그릴래!', '말할래!']) {
-    tap(guide, answer)
-    expect(host.toast).toHaveBeenLastCalledWith()
-    expect(state.cur).toBe(question)
-  }
+  // 그리기는 아직 넣지 않아 알림만 띄운다
+  tap(guide, '그릴래!')
+  expect(state.cur).toBe(question)
+  expect(host.toast).toHaveBeenCalledTimes(1)
+  // 말하기는 마이크까지 가고, 어디서든 뒤로를 누르면 들어온 질문으로 돌아온다. 저절로 넘어가지 않는다
+  tap(guide, '말할래!')
+  expect(state.cur).toBe(turnOf(question))
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(question)
+  tap(guide, '말할래!')
+  vi.advanceTimersByTime(20000)
+  tap(guide, '큰 마이크')
+  expect(state.cur).toBe(talkingOf(question))
+  tap(guide, '다 했어요!')
   expect(host.toast).toHaveBeenCalledTimes(2)
+  expect(state.cur).toBe(talkingOf(question))
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(question)
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
@@ -351,9 +363,36 @@ test('다른 장면으로 가면 새 버튼은 곧 눌리지만, 방금 누른 �
   vi.advanceTimersByTime(150 + SAME_SPOT_PICK_MS)
   expect([guide.resting(spot('빨간 모자'), [600, 500]), guide.resting(spot('뒤로'), [600, 500])]).toEqual([false, true])
   guide.tap(spot('빨간 모자'), [700, 500])
+  host.appears.mockReturnValue(null)
+  guide.go(PICKED['빨간 모자'])
   // 같은 장면에서 책을 고르는 것은 같은 자리를 빠르게 다시 눌러도 받는다
   vi.advanceTimersByTime(FRESH_MS)
   expect(guide.resting(spot('아기돼지'), [700, 500])).toBe(false)
+})
+
+test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 톡톡 눌러도 이어서 눌리지 않는다', () => {
+  const guide = make()
+  host.joins.mockReturnValue(true)
+  const question = '685:20009'
+  guide.go(question)
+  const twice = (word: string, at: [number, number], next: string) => {
+    vi.advanceTimersByTime(SAME_SPOT_MS)
+    guide.tap(spot(word), at)
+    vi.advanceTimersByTime(SAME_SPOT_MS - 100)
+    guide.tap(spot(next), at)
+  }
+  twice('말할래!', [780, 380], '큰 마이크')
+  expect(state.cur).toBe(turnOf(question))
+  twice('뒤로', [96, 86], '홈')
+  expect(state.cur).toBe(question)
+  // 큰 버튼 안에서 손가락이 밀려도 같은 자리다. 버튼 밖에 있는 마이크 한가운데는 바로 눌린다
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('말할래!'), [900, 300])
+  vi.advanceTimersByTime(FRESH_MS)
+  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(true)
+  expect(guide.resting(spot('큰 마이크'), [597, 384])).toBe(false)
+  vi.advanceTimersByTime(SAME_SPOT_MS - FRESH_MS)
+  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
 })
 
 test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {

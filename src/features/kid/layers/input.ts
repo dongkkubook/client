@@ -15,8 +15,14 @@ const REPEAT_MS = 50
 type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean; as?: Finger }
 const slipped = (finger: Finger, e: PointerEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
 
+/** 창 좌표를 무대 좌표로. 무대는 창에 맞춰 커지고 작아진다 */
+const onStage = (stage: HTMLElement, e: MouseEvent): Point => {
+  const box = stage.getBoundingClientRect()
+  const scale = box.width / W || 1
+  return [(e.clientX - box.left) / scale, (e.clientY - box.top) / scale]
+}
 /** 손가락이나 마우스가 닿은 자리. 키보드로 누른 click은 자리가 없다 */
-const pointOf = (e: MouseEvent): Point | undefined => (e.type === 'click' && !e.detail ? undefined : [e.clientX, e.clientY])
+const pointOf = (stage: HTMLElement, e: MouseEvent) => (e.type === 'click' && !e.detail ? undefined : onStage(stage, e))
 
 const hotOf = (target: EventTarget | null) => {
   const button = target instanceof Element ? target.closest<HTMLElement>('[data-hot]') : null
@@ -45,7 +51,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
 
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
-    blocked = hot !== null && guide.resting(hot, pointOf(e))
+    blocked = hot !== null && guide.resting(hot, pointOf(stage, e))
     const finger = fingers.get(e.pointerId)
     if (finger) finger.blocked = blocked
   }
@@ -93,15 +99,13 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     if (finger && slipped(finger, e)) finger.spent = true
     // 위에 팝업이 떠 있으면(inert) 뒤의 홈이 손을 따라 돌아보지 않는다
     if (stage.closest('[inert]')) return
-    const box = stage.getBoundingClientRect()
-    const scale = box.width / W || 1
-    host.look((e.clientX - box.left) / scale, (e.clientY - box.top) / scale)
+    host.look(...onStage(stage, e))
   }
   const onClick = (e: MouseEvent) => {
     if (blocked) return
     const hot = hotOf(e.target)
     if (hot === null) host.clickStage()
-    else guide.tap(hot, pointOf(e))
+    else guide.tap(hot, pointOf(stage, e))
   }
 
   stage.addEventListener('pointerdown', onDown)
@@ -158,7 +162,7 @@ export function bindFeel(stage: HTMLElement, host: FeelHost) {
       host.hover(null)
     }
     const hot = hotOf(e.target)
-    if (e.button || hot === null || host.resting(hot, pointOf(e))) return
+    if (e.button || hot === null || host.resting(hot, pointOf(stage, e))) return
     const layer = layerAt(e.clientX, e.clientY, e.target)
     if (!layer) return
     down = { x: e.clientX, y: e.clientY, layer, pointer: e.pointerId }

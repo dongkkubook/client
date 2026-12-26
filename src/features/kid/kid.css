@@ -35,6 +35,22 @@
 [data-keys] .kid-hot:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
 /* 움직임 줄이기: 눌러도 움직이지 않는 대신 테두리가 잠깐 밝아진다 */
 .kid-hot-calm:active { box-shadow: 0 0 0 5px var(--paper-cushion); }
+/* 큰 마이크(layers/screens/mic.ts). 원반의 가운데는 (--cx, 193.5), 원반은 반지름 141 안쪽, 고리는 141부터 --edge까지 */
+.kid-mic { position: absolute; left: 0; top: 0; width: 644px; height: 386px; }
+.kid-mic > img { position: absolute; top: 0; max-width: none; transform-origin: var(--cx) 193.5px; will-change: transform; }
+.kid-mic-disc { clip-path: circle(141.5px at var(--cx) 193.5px); }
+.kid-mic-ring { mask-image: radial-gradient(circle at var(--cx) 193.5px, transparent 141px, #000 142px var(--edge), transparent calc(var(--edge) + 1px)); }
+/* 내 차례의 하얀 점: 아래로 골판지 두께 4 */
+.kid-mic-dot { position: absolute; top: 181px; width: 20px; height: 20px; border-radius: 50%; background: #fff9eb; box-shadow: 0 4px 0 #c49463, 0 6px 6px rgb(59 40 27 / .3); will-change: transform; }
+/* 말하는 중의 막대: 크림색 오림 테두리 안에 색종이, 아래로 골판지 두께 5. 위아래 두 조각이 저마다 제 쪽만 보이고, 조각을 밀면(transform) 막대가 길어지고 짧아진다 */
+.kid-mic-bar { position: absolute; top: 191px; width: 30px; height: 0; }
+.kid-mic-half { position: absolute; left: 0; width: 100%; height: 130px; }
+.kid-mic-up { bottom: 0; clip-path: inset(-10px -20px 0); }
+.kid-mic-down { top: 0; clip-path: inset(0 -20px -10px); }
+.kid-mic-half > div { position: absolute; left: 0; width: 100%; height: 240px; border-radius: var(--r); background: #fff9ec; box-shadow: 0 5px 0 #c49463, 0 8px 8px rgb(59 40 27 / .3); will-change: transform; }
+.kid-mic-up > div { top: 100%; }
+.kid-mic-down > div { bottom: 100%; }
+.kid-mic-half > div::before { content: ''; position: absolute; inset: 5px; border-radius: calc(var(--r) - 5px); opacity: var(--ink); background: linear-gradient(90deg, transparent 47.5%, rgb(59 40 27 / .08) 47.5% 96%, transparent 96%), var(--paper); }
 /* 내 책장: 옆으로 밀면 칸마다 멈춘다. 아래의 무대가 손길을 모두 막으므로(touch-none) 옆으로 미는 것만 연다 */
 .kid-shelf { position: absolute; overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: 70px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .kid-shelf::-webkit-scrollbar { display: none; }
