@@ -1,3 +1,4 @@
+import type { ChildProfile } from './ChildProfiles'
 import { onboardingClient } from './onboardingClient'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperButton, PaperShell } from '../../components/paper'
@@ -6,7 +7,7 @@ import { ParentLoginPanel } from './ParentLoginPanel'
 export interface OnboardingClient {
   readConsent(signal: AbortSignal): Promise<boolean>
   grantConsent(signal: AbortSignal): Promise<void>
-  listChildIds(signal: AbortSignal): Promise<readonly string[]>
+  listChildren(signal: AbortSignal): Promise<readonly ChildProfile[]>
 }
 
 type Destination = { screen: 'W-20' | 'W-20A' } | { screen: 'W-21'; childId: string }
@@ -21,7 +22,7 @@ export function childDestination(ids: readonly string[], previous?: string): Des
 interface Props {
   client?: OnboardingClient
   previousChildId?: string
-  onReady: (destination: Destination) => void
+  onReady: (destination: Destination, children: readonly ChildProfile[]) => void
   onPreview: () => void
   onBack: () => void
 }
@@ -43,7 +44,9 @@ export function ParentOnboarding({ client = onboardingClient, previousChildId, o
   const [state, setState] = useState<State>({ step: 'busy', task: 'consent' })
   const active = useRef<AbortController | null>(null)
 
-  const complete = useEffectEvent((ids: readonly string[]) => onReady(childDestination(ids, previousChildId)))
+  const complete = useEffectEvent((children: readonly ChildProfile[]) => {
+    onReady(childDestination(children.map(child => child.id), previousChildId), children)
+  })
 
   useEffect(() => {
     if (state.step !== 'busy') return
@@ -54,8 +57,8 @@ export function ParentOnboarding({ client = onboardingClient, previousChildId, o
     async function run() {
       try {
         if (task === 'children') {
-          const ids = await client.listChildIds(signal)
-          if (!signal.aborted) complete(ids)
+          const children = await client.listChildren(signal)
+          if (!signal.aborted) complete(children)
           return
         }
         if (task === 'save') await client.grantConsent(signal)

@@ -1,5 +1,7 @@
 export type AccountStatus = 'active' | 'deleted'
 export type SettingsClient = {
+  /** 서버 로그아웃·계정 탈퇴가 아직 연결되지 않은 기기 세션. */
+  localOnly?: boolean
   logout: (signal?: AbortSignal) => Promise<void>
   withdraw: (signal?: AbortSignal) => Promise<void>
   checkAccountStatus?: (signal?: AbortSignal) => Promise<AccountStatus>

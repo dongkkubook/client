@@ -82,7 +82,7 @@ export function ParentSettings({ child, provider, client = defaultSettingsClient
               <p className="my-4 text-xl text-[var(--parent-subtext-muted)]">삭제하면 되돌릴 수 없어요</p>
               <button type="button" disabled className={ROW}><MenuIcon kind="clear" />동화·목소리 모두 삭제{chevron}</button>
             </div>
-            <button type="button" onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
+            <button type="button" disabled={client.localOnly} onClick={open('W-18')} className={`${ROW} cursor-pointer text-[var(--parent-danger-ink)]`}><MenuIcon kind="withdraw" danger />회원 탈퇴{chevron}</button>
             <div className="mt-2 flex items-center gap-2 text-[var(--parent-subtext-muted)]">
               <button type="button" onClick={open('P-28K')} className={LEGAL_LINK}>이용약관</button>
               <span aria-hidden="true">·</span>

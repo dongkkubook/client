@@ -1,3 +1,4 @@
+import type { ChildProfile } from './ChildProfiles'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -17,11 +18,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const children: ChildProfile[] = [
+  { id: 'a', nickname: '별', age: 5, filterLevel: 'active_protection' },
+  { id: 'b', nickname: '달', age: 7, filterLevel: 'balanced_protection' },
+]
+
 function setup() {
   const client = {
     readConsent: vi.fn(async () => false),
     grantConsent: vi.fn(async () => {}),
-    listChildIds: vi.fn(async (): Promise<string[]> => []),
+    listChildren: vi.fn(async (): Promise<ChildProfile[]> => []),
   }
   const onReady = vi.fn()
   const onPreview = vi.fn()
@@ -50,7 +56,7 @@ test('동의 거절은 저장과 아이 조회 없이 맛보기로 이동한다'
   await click('동의하지 않아요')
   expect(onPreview).toHaveBeenCalledOnce()
   expect(client.grantConsent).not.toHaveBeenCalled()
-  expect(client.listChildIds).not.toHaveBeenCalled()
+  expect(client.listChildren).not.toHaveBeenCalled()
 })
 
 test('동의 저장 후 재조회에서 확인된 경우에만 아이를 조회한다', async () => {
@@ -60,7 +66,7 @@ test('동의 저장 후 재조회에서 확인된 경우에만 아이를 조회�
   await click('동의하고 계속하기')
   expect(client.grantConsent).toHaveBeenCalledOnce()
   expect(client.readConsent).toHaveBeenCalledTimes(2)
-  expect(onReady).toHaveBeenCalledWith({ screen: 'W-20' })
+  expect(onReady).toHaveBeenCalledWith({ screen: 'W-20' }, [])
 })
 
 test('저장 결과가 불확실하면 재시도에서 동의만 다시 조회한다', async () => {
@@ -68,7 +74,7 @@ test('저장 결과가 불확실하면 재시도에서 동의만 다시 조회�
   await render()
   client.grantConsent.mockRejectedValueOnce(new Error())
   await click('동의하고 계속하기')
-  expect(client.listChildIds).not.toHaveBeenCalled()
+  expect(client.listChildren).not.toHaveBeenCalled()
   client.readConsent.mockResolvedValue(true)
   await click('다시 시도')
   expect(client.grantConsent).toHaveBeenCalledOnce()
@@ -78,24 +84,24 @@ test('저장 결과가 불확실하면 재시도에서 동의만 다시 조회�
 test('동의 조회 실패와 아이 목록 실패를 미동의나 0명으로 처리하지 않는다', async () => {
   const { client, render, onReady } = setup()
   client.readConsent.mockRejectedValueOnce(new Error()).mockResolvedValue(true)
-  client.listChildIds.mockRejectedValueOnce(new Error()).mockResolvedValue(['a','b'])
+  client.listChildren.mockRejectedValueOnce(new Error()).mockResolvedValue(children)
   await render()
   expect(node.textContent).toContain('동의 여부를 확인하지 못했어요')
   await click('다시 시도')
   expect(node.textContent).toContain('아이 목록을 불러오지 못했어요')
   expect(onReady).not.toHaveBeenCalled()
   await click('다시 시도')
-  expect(onReady).toHaveBeenCalledWith({ screen: 'W-20A' })
+  expect(onReady).toHaveBeenCalledWith({ screen: 'W-20A' }, children)
 })
 
 test('돌아간 뒤 도착한 응답은 아이 목록을 열지 않는다', async () => {
   const { client, render, onReady } = setup()
-  let finish!: (ids: string[]) => void
+  let finish!: (ids: ChildProfile[]) => void
   client.readConsent.mockResolvedValue(true)
-  client.listChildIds.mockReturnValue(new Promise(resolve => { finish = resolve }))
+  client.listChildren.mockReturnValue(new Promise(resolve => { finish = resolve }))
   await render()
   await click('‹ 돌아가기')
-  await act(async () => finish(['a']))
+  await act(async () => finish(children))
   expect(onReady).not.toHaveBeenCalled()
 })
 

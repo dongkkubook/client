@@ -44,6 +44,7 @@ export function ParentSettingsModal({ kind, guardianName, provider, client, with
   }
   async function confirm() {
     if (request.current || unknown || (isWithdraw && !agreed)) return
+    if (!isWithdraw && client.localOnly) return complete()
     const result = await run('pending', signal => (isWithdraw ? client.withdraw(signal) : client.logout(signal)))
     if (!result) return
     if (result.ok) return complete()

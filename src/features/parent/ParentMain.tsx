@@ -32,13 +32,15 @@ type Props = SettingsExitProps & {
   initialLibrary?: VoiceLibrary
   voiceClient: VoiceClient
   initialTab?: Tab
+  firstRegistration?: boolean
+  onSkipRegistration?: () => void
   onProfilesChange: (profiles: readonly ChildProfile[]) => void
   onDeleted: (id: string) => void
   /** 등록하거나 고른 아이가 없으면 profile은 null이다 */
   onExitToKidMode: (profile: ChildProfile | null, voiceId: string | null) => void
 }
 
-export function ParentMain({ profiles, client = profileClient, overview = booksClient, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+export function ParentMain({ firstRegistration, onSkipRegistration, profiles, client = profileClient, overview = booksClient, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
@@ -122,9 +124,9 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
   if (ended) return null
 
   if (page === 'profiles' || !active) {
-    return <ChildProfiles profiles={profiles} client={client} onProfilesChange={onProfilesChange}
+    return <ChildProfiles initialScreen={firstRegistration && !profiles.length ? 'W-20' : undefined} profiles={profiles} client={client} onProfilesChange={onProfilesChange}
       onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
-      onExitToKidMode={() => enterKidMode(null)} onSkipLater={back} />
+      onExitToKidMode={() => enterKidMode(null)} onSkipLater={onSkipRegistration ?? back} />
   }
 
   if (reading && active.id === reading.childId) {
@@ -179,7 +181,7 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
               }} /> :
             <BookShelf key={active.id} child={active} client={overview}
               onRead={book => setReading({ book, childId: active.id, from: 'W-24' })}
-              isRemoved={id => removedBooks.has(active.id + '/' + id)}
+              isRemoved={id => removedBooks.has(active.id + '/' + id) || !!useSession.getState().removedBooks.get(active.id)?.has(id)}
               onRemoved={id => bookDeleted(active.id, id)} />}
       </PaperPanel>
       <PaperModal open={showWarning} title="안전 단계 저장 여부를 확인하지 못했어요"

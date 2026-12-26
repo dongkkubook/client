@@ -3,6 +3,7 @@ import { create } from 'zustand'
 export type SafetyLevel = 'respect_imagination' | 'balanced_protection' | 'active_protection'
 
 type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
+  removedBooks: ReadonlyMap<string, ReadonlySet<string>>
   pendingProfileDeletes: ReadonlySet<string>
   pendingSafety: ReadonlyMap<string, SafetyLevel>
   pendingBookDeletes: ReadonlyMap<string, ReadonlyMap<string, object>>
@@ -13,6 +14,7 @@ export const useSession = create<Session>(() => ({
   profile: null,
   voiceId: null,
   safetyMode: null,
+  removedBooks: new Map(),
   pendingProfileDeletes: new Set(),
   pendingSafety: new Map(),
   pendingBookDeletes: new Map(),
@@ -70,5 +72,22 @@ export function setPendingProfileDelete(childId: string, pending: boolean) {
     if (pending) pendingProfileDeletes.add(childId)
     else pendingProfileDeletes.delete(childId)
     return { pendingProfileDeletes }
+  })
+}
+
+// 서버 목록이 삭제보다 먼저 만들어졌어도 이미 지운 책이 되살아나지 않게 한다.
+export function markBookRemoved(childId: string, id: string) {
+  useSession.setState(state => {
+    const removedBooks = new Map(state.removedBooks)
+    removedBooks.set(childId, new Set(removedBooks.get(childId)).add(id))
+    return { removedBooks }
+  })
+}
+
+export function forgetBooks(childId: string) {
+  useSession.setState(state => {
+    const removedBooks = new Map(state.removedBooks)
+    removedBooks.delete(childId)
+    return { removedBooks }
   })
 }

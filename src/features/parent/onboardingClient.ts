@@ -27,8 +27,5 @@ export const onboardingClient: OnboardingClient = {
     await apiRequest(endpoint, { method: 'PUT', body, signal })
   },
 
-  async listChildIds(signal) {
-    const children = await profileClient.list(signal)
-    return children.map(child => child.id)
-  },
+  listChildren: signal => profileClient.list(signal),
 }

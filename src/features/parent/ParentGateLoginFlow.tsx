@@ -9,12 +9,14 @@ type GateOptions = Pick<ParentGateProps, 'storage' | 'initialProblemIndex' | 'ra
 type LoginOptions = Pick<ParentLoginProps, 'loginClient' | 'onPreviewStory' | 'onLoginSuccess'>
 export interface ParentGateLoginFlowProps extends GateOptions, LoginOptions {
   initialScreen?: ParentScreen
+  onVerified?: () => void
 }
 
 /** 부모 확인을 통과하면 로그인을 보인다. 둘의 내부 상태는 각 컴포넌트가 맡는다. */
 export function ParentGateLoginFlow({
   storage = gateStorage,
   initialScreen,
+  onVerified,
   initialProblemIndex,
   randomFn,
   onExitToKidMode,
@@ -37,7 +39,7 @@ export function ParentGateLoginFlow({
           initialScreen={isLoginScreen(firstScreen) ? undefined : firstScreen}
           initialProblemIndex={initialProblemIndex}
           randomFn={randomFn}
-          onPass={() => setPassed(true)}
+          onPass={onVerified ?? (() => setPassed(true))}
           onExitToKidMode={onExitToKidMode}
         />
       )}

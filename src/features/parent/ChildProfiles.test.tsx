@@ -99,7 +99,7 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
   expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map() })
+    pendingProfileDeletes: new Set(), pendingSafety: new Map(), removedBooks: new Map(), pendingBookDeletes: new Map() })
 })
 
 async function confirmDelete() {
@@ -261,7 +261,7 @@ test('등록 복구로 목록을 다시 읽을 때도 사라진 아이의 미확
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith('a')
   expect(onProfilesChange).toHaveBeenLastCalledWith([other, saved])
   expect(useSession.getState()).toMatchObject({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingProfileDeletes: new Set(['b']), pendingSafety: new Map(), pendingBookDeletes: new Map() })
+    pendingProfileDeletes: new Set(['b']), pendingSafety: new Map(), removedBooks: new Map(), pendingBookDeletes: new Map() })
 })
 
 test('미확정 프로필 확인 중에는 검증 오류 대신 조회 중인 버튼에 진행 상태를 표시한다', async () => {

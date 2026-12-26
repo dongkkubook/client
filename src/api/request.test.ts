@@ -63,6 +63,8 @@ it('선택한 책 하나만 삭제하고 204 성공, 명확한 거절, 미확정
   expect(init?.method).toBe('DELETE')
   expect(init?.body).toBeUndefined()
   await expect(remove()).resolves.toBe('failed')
+  const { startSession } = await import('./access')
+  startSession('synthetic-next', '테스트')
   await expect(remove()).rejects.toMatchObject({ status: 500 })
   await expect(remove()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   await expect(remove()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
@@ -126,6 +128,10 @@ it('서버의 개발자용 문구를 전달하지 않고 게이트웨이 오류�
   const { apiRequest } = await import('./request')
   send.mockResolvedValueOnce(Response.json({ code: 'LOGIN_REQUIRED', message: 'private' }, { status: 401 }))
   await expect(apiRequest('/v1/children')).rejects.toMatchObject({ status: 401, message: 'LOGIN_REQUIRED' })
+  await expect(apiRequest('/v1/children')).rejects.toMatchObject({ code: 'LOGIN_REQUIRED' })
+  expect(send).toHaveBeenCalledOnce()
+  const { startSession } = await import('./access')
+  startSession('synthetic-next', '테스트')
   send.mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
   await expect(apiRequest('/v1/children')).rejects.toMatchObject({ status: 502, code: 'NETWORK_ERROR' })
 })
@@ -302,4 +308,27 @@ it('W-23은 경로와 저장 응답을 검증하고 명확한 거절과 응답 �
   await expect(save()).resolves.toBe('failed')
   send.mockRejectedValueOnce(new TypeError('offline'))
   await expect(save()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+})
+
+it('이전 세션의 늦은 401로 새 로그인 세션을 만료시키지 않는다', async () => {
+  const { apiRequest } = await import('./request')
+  const { startSession, currentProvider } = await import('./access')
+  let finish!: (response: Response) => void
+  send.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  const pending = apiRequest('/v1/children')
+  startSession('synthetic-next', '테스트')
+  finish(Response.json({ code: 'LOGIN_REQUIRED' }, { status: 401 }))
+  await expect(pending).rejects.toMatchObject({ code: 'LOGIN_REQUIRED' })
+  expect(currentProvider()).toBe('테스트')
+})
+
+it('이전 세션의 늦은 자녀 목록은 새 세션에 전달하지 않는다', async () => {
+  const { apiRequest } = await import('./request')
+  const { startSession } = await import('./access')
+  let finish!: (response: Response) => void
+  send.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  const pending = apiRequest('/v1/children')
+  startSession('synthetic-next', '테스트')
+  finish(Response.json({ children: [] }))
+  await expect(pending).rejects.toMatchObject({ code: 'LOGIN_REQUIRED' })
 })
