@@ -259,10 +259,10 @@ const untouched = (commands: Command[], ratio: number): boolean =>
 
 /**
  * 캔버스가 눈에 빈 종이로 보이는지: 지우개로 다 지웠는지 볼 때 쓴다. 읽을 수 없으면 비지 않은 것으로 본다.
- * commands 는 캔버스에 칠한 명령(지금 긋는 지우개까지). 조금만 남았어도 지우개가 닿지 않은 선이 있으면 빈 종이가 아니다
+ * commands 는 명령 목록(지금 긋는 지우개까지)이고, 새 종이로 치운 선은 세지 않는다. 조금만 남았어도 지우개가 닿지 않은 선이 있으면 빈 종이가 아니다
  */
 export const isBare = (canvas: HTMLCanvasElement, commands: Command[]): boolean =>
-  (inkOf(canvas) ?? 1) < CRUMBS && !untouched(commands, canvas.height / canvas.width)
+  (inkOf(canvas) ?? 1) < CRUMBS && !untouched(visibleOf(commands), canvas.height / canvas.width)
 
 /**
  * 명령 목록을 처음부터 다시 그린다 (되돌리기, 새 종이, 화면 크기가 바뀌었을 때).
