@@ -4,7 +4,7 @@ import { MIC } from '../../data/talk'
 import type { Layer } from '../../data/types'
 import { BEAT, OUT } from '../motion'
 import type { Item, View } from '../view'
-import { BAR_MIN, BARS, barHeight, barLevel, createVoice, EDGE, follow, levelAt, type Bar, type Spring } from './voice'
+import { BAR_MIN, BARS, barHeight, barLevel, createVoice, EDGE, follow, levelAt, type Bar, type Spring } from './fakeVoice'
 
 /** 말하는 중(SCR-05B)의 마이크 그림 */
 const TALKING_ART = 'p354f06250a'

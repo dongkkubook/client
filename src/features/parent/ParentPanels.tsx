@@ -1,7 +1,7 @@
 import { profileRequest } from './profileRequest'
 import { useEffect, useState } from 'react'
-import type { ChildProfile } from './ChildProfiles'
-import type { ShelfBook } from './BookShelf'
+import type { ChildProfile } from './profile/ChildProfiles'
+import type { ShelfBook } from './books/BookShelf'
 
 interface Summary { softened: number; blocked: number }
 export interface BooksClient {

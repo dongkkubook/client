@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { PaperShell } from '../../components/paper'
-import { gateStorage } from './gateRules'
-import { ParentGate, type ParentGateProps } from './ParentGate'
-import { ParentLogin, type ParentLoginProps } from './ParentLogin'
+import { gateStorage } from './gate/gateRules'
+import { ParentGate, type ParentGateProps } from './gate/ParentGate'
+import { ParentLogin, type ParentLoginProps } from './login/ParentLogin'
 import { isLoginScreen, resolveInitialScreen, type ParentScreen } from './parentScreen'
 
 type GateOptions = Pick<ParentGateProps, 'storage' | 'initialProblemIndex' | 'randomFn' | 'onExitToKidMode'>

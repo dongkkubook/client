@@ -1,5 +1,5 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
-import type { Book } from '../data/books'
+import type { Book } from '../data/myBooks'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { restOf } from '../data/rest'
@@ -12,7 +12,7 @@ import type { ImageCache } from './images'
 import { bindFeel } from './input'
 import { feelOf, kindOf, sameScene } from './kind'
 import { dressMusic, musicOffImages } from './music'
-import { bookImages, makeBooks } from './screens/books'
+import { bookImages, makeBooks } from './screens/storyPick'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { isChosenFriend, respond } from './screens/friends'
 import type { HomeScreen } from './screens/home'
@@ -21,7 +21,7 @@ import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, star
 import { bindBook, bindBookDrag, spreadImages } from './screens/storyBook'
 import { mountShelf, SHELF, shelfImages } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
-import { isOver, isScenery, TALK_DELAY, uncover, type StoryStage } from './screens/storyStage'
+import { isOver, isScenery, TALK_DELAY, uncover, type StoryStageControl } from './screens/storyStageControl'
 import { View, type Item } from './view'
 
 export type PlayerOptions = {
@@ -34,7 +34,7 @@ export type PlayerOptions = {
   /** 고른 동화의 주인공 */
   hero: () => string
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
-  story: StoryStage
+  story: StoryStageControl
   /** 내 책장에 꽂힌 책 */
   books: Book[]
   /** 음악을 켰는지 */

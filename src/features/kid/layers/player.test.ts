@@ -12,7 +12,7 @@ import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
 import { SHELF } from './screens/shelf'
 import { OPENING } from './screens/curtain'
-import { createStoryStage, TALK_DELAY } from './screens/storyStage'
+import { createStoryStageControl, TALK_DELAY } from './screens/storyStageControl'
 import type { View } from './view'
 
 const { screens } = kidData
@@ -45,7 +45,7 @@ const make = () => {
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  const story = createStoryStage((next) => { stage = next })
+  const story = createStoryStageControl((next) => { stage = next })
   return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: [], openBook: vi.fn(), music: () => music, resting: () => false, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
@@ -441,7 +441,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
-  const story = createStoryStage((next) => {
+  const story = createStoryStageControl((next) => {
     if (next && !stage) order.push('prepareStory')
     stage = next
   })

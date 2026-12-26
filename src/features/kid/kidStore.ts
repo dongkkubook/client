@@ -13,7 +13,7 @@ export type KidState = GuideState & {
   /** 알림 글과, 지금 보이는지 */
   toast: string
   toastOn: boolean
-  /** 화면 층 뒤에 까는 이야기 무대(stages/story). layers/screens/storyStage.ts가 정한다 */
+  /** 화면 층 뒤에 까는 이야기 무대(stages/story). layers/screens/storyStageControl.ts가 정한다 */
   stage: StageProps | null
 }
 

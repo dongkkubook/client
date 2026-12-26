@@ -2,9 +2,9 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useSession } from '../../stores/session'
-import type { ChildProfile } from './ChildProfiles'
+import type { ChildProfile } from './profile/ChildProfiles'
 import { ParentMain } from './ParentMain'
-import type { ReaderProps } from './BookShelf'
+import type { ReaderProps } from './books/BookShelf'
 import type { OverviewClient } from './ParentPanels'
 
 const a: ChildProfile = { id: 'a', nickname: '별', age: 5, filterLevel: 'active_protection' }
