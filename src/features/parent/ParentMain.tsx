@@ -1,7 +1,7 @@
 import { profileClient, safetyClient } from './profileClient'
 import { useEffect, useEffectEvent, useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
-import { setPendingBookDelete, setPendingSafety, useSession } from '../../stores/session'
+import { clearPendingBookDelete, setPendingSafety, useSession } from '../../stores/session'
 import { booksClient } from './booksClient'
 import { profileRequest } from './profileRequest'
 import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
@@ -66,10 +66,11 @@ export function ParentMain({ profiles, client = profileClient, overview = booksC
     const pending = useSession.getState().pendingBookDeletes.get(childId)
     if (!pending) return
     const books = await profileRequest(signal, s => overview.books(childId, s)).catch(() => null)
-    if (!books || signal.aborted || useSession.getState().pendingBookDeletes.get(childId) !== pending) return
-    if (books.some(book => book.id === pending.bookId)) return
-    setPendingBookDelete(childId, null)
-    bookDeleted(childId, pending.bookId)
+    if (!books || signal.aborted) return
+    for (const [bookId, token] of pending) {
+      if (books.some(book => book.id === bookId)) continue
+      if (clearPendingBookDelete(childId, bookId, token)) bookDeleted(childId, bookId)
+    }
   }
 
   const visibleShelf = page === 'main' && tab === 'W-24' && !reading ? active?.id : undefined
