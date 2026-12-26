@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { setPendingSafety } from '../../stores/session'
 import { profileRequest } from './profileRequest'
 import type { ChildProfile, ProfileClient } from './ChildProfiles'
@@ -16,6 +16,8 @@ interface Props {
   onConfirmed: (level: Level) => void
 }
 
+const verifyDelays = [1000, 2000, 4000, 8000, 16000, 30000]
+
 const levels = [
   ['respect_imagination', '상상 존중', '가벼운 갈등은 살리고 스스로 해결하는 이야기로 이어 가요.', '공룡과 괴물이 다투다가 서로의 말을 들어 줬어요.'],
   ['balanced_protection', '균형 보호', '다투는 표현을 부드럽게 바꿔 놀이로 이어 가요.', '공룡과 괴물이 재미있게 힘겨루기 놀이를 했어요.'],
@@ -27,7 +29,9 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     unconfirmed ? { kind: 'unknown', level: unconfirmed } : null,
   )
   const request = useRef<AbortController | null>(null)
+  const verifyAttempt = useRef(0)
   const saving = feedback?.kind === 'saving'
+  const [checking, setChecking] = useState(false)
   const selected = saving ? feedback.level : child.filterLevel
   const recommended = child.age === 5 ? 'active_protection' : 'balanced_protection'
 
@@ -55,9 +59,9 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     const profiles = await profileRequest(signal, s => client.list(s)).catch(() => null)
     const stored = profiles?.find(p => p.id === child.id)?.filterLevel
     // 응답이 끊긴 직후의 조회는 늦게 끝나는 저장보다 먼저 도착할 수 있다 (#53).
-    // 값이 다르면 한 번 더 확인할 때까지 재전송을 막는다.
-    if (!verifyOnly && stored !== level) return
-    return stored
+    // 마지막 자동 조회부터는 해당 아이의 실제 단계로 복원하고 재저장은 보호자에게 맡긴다.
+    const finalCheck = verifyOnly && verifyAttempt.current >= verifyDelays.length
+    return stored === level || finalCheck ? stored : undefined
   }
 
   async function save(level: Level) {
@@ -65,17 +69,49 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
-    onBusy(true)
-    setFeedback({ kind: 'saving', level })
+    const verifyOnly = feedback?.kind === 'unknown'
+    if (verifyOnly) setChecking(true)
+    else {
+      onBusy(true)
+      setFeedback({ kind: 'saving', level })
+    }
 
-    const confirmed = await saveOrVerify(level, signal, feedback?.kind === 'unknown')
+    const confirmed = await saveOrVerify(level, signal, verifyOnly)
     if (signal.aborted) return
     request.current = null
-    onBusy(false)
+    if (verifyOnly) setChecking(false)
+    else onBusy(false)
     if (confirmed) onConfirmed(confirmed)
     if (!confirmed) setFeedback({ kind: 'unknown', level })
     else setFeedback({ kind: confirmed === level ? 'saved' : 'failed', level })
   }
+
+  const verifyPending = useEffectEvent((level: Level) => void save(level))
+
+  useEffect(() => {
+    if (feedback?.kind !== 'unknown') {
+      if (!feedback || feedback.kind === 'saved' || feedback.kind === 'failed') verifyAttempt.current = 0
+      return
+    }
+
+    // 지연 저장 확인은 조회만 한다. 서버가 계속 응답하지 않으면 자동 조회를 멈춘다.
+    const delay = verifyDelays[verifyAttempt.current]
+    const verifyOnReturn = () => {
+      if (document.visibilityState !== 'hidden') verifyPending(feedback.level)
+    }
+    const timer = delay && setTimeout(() => {
+      if (request.current || document.visibilityState === 'hidden') return
+      verifyAttempt.current += 1
+      verifyPending(feedback.level)
+    }, delay)
+    window.addEventListener('online', verifyOnReturn)
+    document.addEventListener('visibilitychange', verifyOnReturn)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('online', verifyOnReturn)
+      document.removeEventListener('visibilitychange', verifyOnReturn)
+    }
+  }, [feedback, child.id])
 
   return <section className="mt-5">
     <h2 className="text-[34px] leading-[48px] font-black">안전 단계를 골라 주세요</h2>
@@ -107,7 +143,7 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
         : <>
           <span role="alert"><span aria-hidden className="mr-2 inline-block size-6 rounded-full bg-[var(--parent-danger-ink)] text-center">!</span>
             {feedback.kind === 'unknown' ? '저장 여부를 확인하지 못했어요' : '안전 단계를 바꾸지 못했어요'}</span>
-          <button aria-label={feedback.kind === 'unknown' ? '저장 여부 다시 확인' : '안전 단계 저장 다시 시도'} className="h-12 text-green-200" onClick={() => void save(feedback.level)}>{feedback.kind === 'unknown' ? '다시 확인' : '다시 시도'}</button>
+          <button disabled={checking} aria-label={feedback.kind === 'unknown' ? '저장 여부 다시 확인' : '안전 단계 저장 다시 시도'} className="h-12 text-green-200" onClick={() => void save(feedback.level)}>{checking ? '확인 중…' : feedback.kind === 'unknown' ? '다시 확인' : '다시 시도'}</button>
         </>}
     </div>}
   </section>
