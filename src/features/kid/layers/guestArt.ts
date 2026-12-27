@@ -2,12 +2,10 @@
 import type { Command } from '../../../drawing-engine'
 import { LAYER_BASE } from '../data'
 import { ART_KEY, DECK, spotsOf, type GuestArt } from '../data/guest'
-import { cutOut, fitIn, sheet, type Cutout } from './cutout'
+import { cutOut, fitIn, sheet, toBlob, type Cutout } from './cutout'
 
 /** 장면의 그림은 놓이는 크기의 1.5배로 만든다 */
 const PX = 1.5
-
-const toBlob = (canvas: HTMLCanvasElement, type = 'image/webp') => new Promise<Blob>((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('그림을 만들지 못함'))), type, 0.92))
 
 type Made = GuestArt & { cut: Cutout; flat: Cutout; blob: Blob; url: string }
 

@@ -49,7 +49,7 @@ export const homeFriend = (vars: Vars): HomeFriend => {
 }
 
 /** 콩이가 나오는 그림: 대화창과, 그리기 전 도화지 옆에 선 안내 친구. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
-export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask', 'rest-ask', 'p9cd6d70569', 'p13ed3813ce', 'pa6a6256dea', 'p94b37d4ed8', 'pb2410ada3e', 'p84ce6ec751', 'p26043ce9a9', 'pe54e73f55b', 'p2af6d70e60', 'p9e3571d484', 'cloud-open', 'ride-hood', 'ride-pig', 'ride-turtle', 'draw-friend', 'p0e5702ec1f', 'draw-leave-ask']
+export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask', 'rest-ask', 'p9cd6d70569', 'p13ed3813ce', 'pa6a6256dea', 'p94b37d4ed8', 'pb2410ada3e', 'p84ce6ec751', 'p26043ce9a9', 'pe54e73f55b', 'p2af6d70e60', 'p9e3571d484', 'cloud-open', 'ride-hood', 'ride-pig', 'ride-turtle', 'draw-friend', 'p0e5702ec1f', 'draw-leave-ask', 'pebdf4a0a86']
 /** 이야기와 안내의 대화창에서 정한 친구가 말하게 한다 */
 export const withFriend = (def: ScreenDef, { key }: HomeFriend): ScreenDef =>
   key ? { ...def, layers: def.layers.map((L) => (L.k && TALKS.includes(L.k) ? { ...L, k: `${L.k}-${key}` } : L)) } : def
@@ -150,6 +150,9 @@ function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
   const sorted = placed.sort((a, b) => height(a) - height(b))
   return trial ? [...sorted.slice(0, -1), OK, sorted.at(-1)!] : sorted
 }
+
+/** 홈의 액자를 누를 때처럼, 지금 친구들과 정한 친구에 맞는 내 친구 화면으로 간다 */
+export const friendsLink = (flow: Flow): Action[] => flow.screens[HOME].hots.find((hot) => hot.id === HOME_FRAME)!.on[0].a
 
 export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
   flow.vars[FRIEND_PICK] = { name: '정한 친구', type: 'STRING', def: '' }

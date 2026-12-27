@@ -1,7 +1,8 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import { insideOf, type ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
-import { DRAW_IDS, withNote } from '../data/drawScreens'
+import { CUT, HELLO, withFriendArt } from '../data/drawFriend'
+import { drawOf, FRIEND_DRAW, withNote } from '../data/drawScreens'
 import { isEaselLocked } from '../data/easelLock'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
@@ -14,6 +15,7 @@ import type { Hot, Layer, ScreenDef } from '../data/types'
 import type { Guide, GuideHost, GuideOptions } from '../flow/guide'
 import { createTimers } from '../flow/timers'
 import { calm } from './calm'
+import type { FriendArtMaker } from './friendArt'
 import type { GuestArtMaker } from './guestArt'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
@@ -23,6 +25,7 @@ import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/storyPick'
 import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
+import { CUT_FADE, greet, openCut } from './screens/cutFriend'
 import { createDrawBoard } from './screens/drawBoard'
 import { isChosenFriend, isMoving, respond } from './screens/friends'
 import { createFriendTalk, isBubble, talkImages } from './screens/friendTalk'
@@ -48,6 +51,8 @@ export type PlayerOptions = {
   tell?: (def: ScreenDef) => ScreenDef
   /** 아이 그림을 이야기와 책에 넘겨주는 곳 */
   art: GuestArtMaker
+  /** 친구 그리기에서 오려 낸 친구 */
+  made: FriendArtMaker
   /** 그림에 맞는 그리기 화면으로 간다 */
   draw: (id: string) => void
   /** 마이크를 못 쓸 때 갈 그리기 화면 */
@@ -87,7 +92,7 @@ const RUB_EMPTY = 110
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -103,7 +108,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (pulled ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
   /** 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴 화면 */
-  const defOf = (screenId: string) => tell(withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest()))
+  const defOf = (screenId: string) => tell(withFriendArt(withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest()), made.art()))
   /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
   const starts = (screenId: string) => !!cloudStepOf(screenId) && !cloudStepOf(sceneOf(id))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
@@ -117,6 +122,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     handing = mine
     return mine.wait
   }
+  /** 친구를 오려 낸 때의 마지막 획. 더 그렸으면 다시 오린다 */
+  let cutLine: ReturnType<typeof lastLine> | undefined
+  const isCut = () => !!made.art() && cutLine === lastLine()
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
@@ -176,7 +184,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     // 그리는 도중에 화면이 바뀌어도 그림을 기다리지 않게 그리기 화면은 모두 함께 받는다
-    const layers = (DRAW_IDS.includes(screenId) ? DRAW_IDS : [screenId]).flatMap((one) => drawn(one).layers)
+    const layers = Object.values(drawOf(screenId) ?? [screenId]).flatMap((one) => drawn(one).layers)
     return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...talkImages(layers), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books()) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
@@ -246,7 +254,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
 
   /** 책장에서 꺼낸 책이 펼쳐지는 때. 배경이 같아도 이어 그리지 않고, 새 화면 위에서 책을 연다 */
   const pulls = (from: string | null, next: string) => from === SHELF && next === FIRST && !!pulled
-  const joins = (next: string) => !!view && !pulls(id, next) && !home.ids.includes(next) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
+  // 오리기는 바탕이 같아도 새로 띄운다. 스스로 그리고 스스로 움직인다
+  const joins = (next: string) => !!view && next !== CUT && !pulls(id, next) && !home.ids.includes(next) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
 
   return {
     joins,
@@ -266,7 +275,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const opens = staged && !!from && STORY_STARTS.includes(from)
       // 내 책장은 빈 책장과 배경이 같아도 새로 띄운다. 이어 쓰면 배경의 층 번호가 책을 덮는다
-      const same = !!from && next !== SHELF && !cover && sameScene(screens[from], screens[next])
+      const same = !!from && next !== SHELF && next !== CUT && !cover && sameScene(screens[from], screens[next])
       // 커튼이 열린 뒤에 이어 간다. 커튼에 가려 못 보는 장면이 없게 한다
       shut = from === restOf(next)
       const late = shut ? OPENING : 0
@@ -300,6 +309,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         bindBook(before)
         fillCloudBar(before, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
         board.enter(before, next)
+        if (next === HELLO) greet(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
@@ -318,6 +328,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           if (!music()) dressMusic(fresh, false, false)
           arrive(next, hurried)
         })
+      } else if (next === CUT) {
+        hurry = openCut(fresh, def, made.art()!, () => {
+          hurry = null
+          go(HELLO)
+        })
       } else fresh.fill(def)
       if (next === SHELF) putBooks(fresh)
       makeBooks(fresh)
@@ -325,8 +340,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       bindBook(fresh)
       fillCloudBar(fresh, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
       board.enter(fresh, next)
+      if (next === HELLO) greet(fresh)
       if (!music()) dressMusic(fresh, false, false)
-      const fade = calm ? 0 : Math.max(duration, 280)
+      // 오리기는 그리던 종이와 같은 자리에서 시작하므로, 줄어들기 전에 다 나타나게 한다
+      const fade = calm ? 0 : next === CUT ? CUT_FADE : Math.max(duration, 280)
       const done = () => {
         before?.destroy()
         if (view === fresh) paint()
@@ -456,10 +473,16 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     shuts: (hot: Hot) => (id === SHELF && !!pulled) || board.shuts(hot),
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),
-    ready: (one) => (!turnBefore(one) || mic.on()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
+    ready: (one) => (!turnBefore(one) || mic.on()) && (one !== CUT || isCut()) && (one !== HELLO || !!made.art()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
     async prepare(one) {
       const at = id
       if (starts(one)) await hand()
+      if (one === CUT && !isCut()) {
+        cutLine = lastLine()
+        made.take(board.drawn())
+      }
+      // 오릴 그림이 없으면 도화지로 간다
+      if ((one === CUT || one === HELLO) && !made.art()) return go(FRIEND_DRAW.blank)
       // 로딩 중에는 화면에 보일 그림이 먼저다
       if (one === loadedScreen) await images.ensure(needs(one))
       if (usesHome(one)) await home.prepare()

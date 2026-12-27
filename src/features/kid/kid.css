@@ -95,6 +95,15 @@
 /* 그리기: 그린 것은 도화지 안에서만 보이고, 그 위의 투명한 층이 손길을 받는다 */
 .kid-draw-art { overflow: hidden; border-radius: 6px; }
 .kid-draw-input { touch-action: none; cursor: crosshair; }
+/* 오려 낸 친구 뒤의 빛줄기 열네 줄. 70초에 한 바퀴 돈다 */
+.kid-rays { overflow: hidden; }
+.kid-rays::before { content: ''; position: absolute; left: -321px; top: -570px; width: 1800px; height: 1800px; border-radius: 50%; background: repeating-conic-gradient(from 95.7deg, rgb(255 249 236 / .5) 0deg 12.7deg, transparent 12.86deg 25.56deg, rgb(255 249 236 / .5) 25.7143deg); animation: kid-rays 70s linear infinite; }
+.kid-calm .kid-rays::before { animation: none; }
+@keyframes kid-rays { to { transform: rotate(1turn); } }
+/* 오리는 선: 남은 선은 점선, 가위가 지나간 선은 진한 실선 */
+.kid-cut-line { position: absolute; inset: 0; width: 1194px; height: 834px; fill: none; stroke: #b69d78; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.kid-cut-line > :first-child { stroke-dasharray: 8 7; }
+.kid-cut-line > :last-child { stroke: #6e4d30; stroke-width: 3.2; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
 /* 도구와 굵기: 안 고른 바탕과 고른 바탕, 그림을 겹쳐 두고 고르면(data-on) 큰 바탕이 나타나며 그림이 커진다. 색은 상자에서 왼쪽으로 길게 나온다 */
 .kid-tool svg, .kid-size svg, .kid-pen svg { position: absolute; overflow: visible; max-width: none; }
 .kid-tool-box { position: absolute; inset: 0; filter: drop-shadow(0 3px 5px rgb(59 40 27 / .26)); }

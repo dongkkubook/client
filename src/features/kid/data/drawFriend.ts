@@ -1,0 +1,70 @@
+// 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(drawScreens.ts)와 같은 것을 쓴다.
+import { addAsks, boxOf, click, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots, wide } from './drawScreens'
+import { friendsLink } from './friendPicks'
+import { go } from './leaveAsk'
+import type { Flow, Hot, Layer, ScreenDef } from './types'
+
+/** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
+export const CUT = '685:17901'
+export const HELLO = '685:17988'
+
+/** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (layers/friendArt.ts) */
+export const FRIEND_ART = 'friend-art'
+/** "안녕!" 하는 친구가 서는 자리: 가운데 x, 가운데 y, 너비, 높이 */
+export const HELLO_SPOT: [number, number, number, number] = [597, 418, 408, 411]
+/** 오려 낸 친구. n은 그림마다 다른 번호, box는 SCR-25에서의 자리(왼쪽, 위, 너비, 높이), light는 뒤에 두는 크레파스 종이의 그림 키 */
+export type FriendArt = { n: number; box: number[]; light: string }
+
+const isMade = (L: Layer) => L.n.startsWith('살아난 그림')
+/** 오리기와 "안녕!"에 오려 낸 친구와, 그 친구에게 어울리는 색종이를 넣는다 */
+export const withFriendArt = (def: ScreenDef, art?: FriendArt): ScreenDef => {
+  if (!art || (def.id !== CUT && def.id !== HELLO)) return def
+  const [x, y, w, h] = art.box
+  return { ...def, layers: def.layers.map((L) => (isMade(L) ? { ...L, k: `${FRIEND_ART}~${art.n}`, x, y, w, h, b: undefined } : L.n === '둥근 종이 빛' ? { ...L, k: art.light } : L)) }
+}
+
+/** 오리는 동안 차례로 쓰는 그림: 빈 도화지, 다 오린 뒤의 안내 띠, 벌린 가위, 다문 가위, 내려놓은 가위 */
+const PIECES: Layer[] = [
+  { n: '도화지', id: 'cut:paper', k: 'p56b4ae4120', x: 120, y: 112, w: 954, h: 712 },
+  { n: '나왔다 띠', id: 'cut:done', k: 'p0e9d9139fd', x: 479, y: 40, w: 236, h: 98 },
+  { n: '벌린 가위', id: 'cut:open', k: 'p5a747e515a', x: 0, y: 0, w: 320, h: 270 },
+  { n: '다문 가위', id: 'cut:shut', k: 'pd83bea20da', x: 0, y: 0, w: 290, h: 224 },
+  { n: '내려놓은 가위', id: 'cut:rest', k: 'p150121d7c8', x: 1006, y: 500, w: 142, h: 188 },
+]
+
+/** 이야기 속 그리기를 고친(addDrawing) 다음에 부른다 */
+export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
+  const { blank, drawn, wiped, confirm } = FRIEND_DRAW
+  const hotOf = (id: string, name: RegExp) => flow.screens[id].hots.find((hot) => name.test(hot.n))!
+  /** 같은 그림이 화면마다 따로 뽑혔다. 이야기 속 그리기의 파일을 함께 쓴다 */
+  const twin = (L: Layer) => screens[DRAW.drawn].layers.find((one) => one.n === L.n && one.x === L.x)?.k ?? L.k
+  // 말로 만들기는 아직 없어 "말할래!"를 뺀다
+  for (const id of [blank, drawn]) screens[id] = { ...screens[id], layers: [...redraw(screens[id].layers.filter((L) => !L.n.startsWith('말할래!')).map((L) => ({ ...L, k: twin(L) })), true), INPUT] }
+  const lines = screens[DRAW.wiped].layers.find((L) => L.id === 'draw:undo-lines')!
+  const left = screens[drawn].layers.filter((L) => !isDecor(L) && L.n !== '새 종이' && L.n !== '다 했어요!')
+  screens[wiped] = { ...screens[drawn], id: wiped, code: 'SCR-37B', name: '캐릭터 그리기 · 새 종이를 누른 직후', layers: [...left, lines] }
+
+  /** 뒤로는 모두 내 친구로 간다 */
+  const back = (id: string): Hot => ({ ...hotOf(id, /^뒤로/), on: click(friendsLink(flow)) })
+  const fresh = screens[drawn].layers.find((L) => L.n === '새 종이')!
+  const only: Record<string, Hot[]> = {
+    [blank]: [],
+    [drawn]: [hotOf(drawn, /^다 했어요!/), { id: fresh.id, n: fresh.n, layer: fresh.id, box: wide(boxOf(fresh)), on: click(go(confirm)) }],
+    [wiped]: [],
+  }
+  for (const [id, hots] of Object.entries(only)) flow.screens[id] = { hots: [back(id === wiped ? drawn : id), ...hots, ...toolHots(screens[id])] }
+  addAsks(screens, flow, FRIEND_DRAW)
+
+  // 누를 것이 없고, 다 오리면 스스로 넘어간다 (layers/screens/cutFriend.ts)
+  const made = { ...screens[HELLO].layers.find(isMade)!, n: '살아난 그림', k: undefined }
+  screens[CUT] = { ...screens[CUT], code: 'SCR-24', layers: [...screens[CUT].layers.filter((L) => /^(상자 바탕|안내 띠|배경)$/.test(L.n)), ...PIECES, made] }
+  flow.screens[CUT] = { hots: [{ id: CUT, n: '(화면)', self: true, on: [{ t: { type: 'AFTER_DELAY', delay: 0 }, a: go(HELLO) }] }] }
+
+  // 내 친구의 말풍선(layers/screens/friendTalk.ts)처럼 말이 바뀌지 않게 이름을 달리한다
+  screens[HELLO] = { ...screens[HELLO], layers: screens[HELLO].layers.map((L) => (isMade(L) ? made : L.n === '종이 빛줄기' ? { ...L, k: undefined } : L.n === '친구의 말풍선' ? { ...L, n: '안녕!' } : L)) }
+  const music = screens[HELLO].layers.find((L) => L.n === '음악')!
+  const done = hotOf(HELLO, /^다 그렸어!/)
+  // 이름 말하기(SCR-60). 아직 없어 알림이 뜬다
+  done.on = click(go('685:18337'))
+  flow.screens[HELLO] = { hots: [back(HELLO), { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, hotOf(HELLO, /^더 그릴래!/), done] }
+}
