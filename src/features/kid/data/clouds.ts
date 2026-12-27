@@ -27,6 +27,7 @@ const STORY = '$VariableID:726:16679'
 
 /**
  * 저절로 넘어가는 때(초). 구름은 다 걷지 않아도, 마지막 구름은 누르지 않아도 넘어가 갇히지 않는다.
+ * 강을 건너는 때(play)는 무대가 정하고(flow/guide.ts의 leads), 무대를 열지 못했을 때만 8초를 센다.
  * shortcut: 구름의 12초는 그림이 준비되는 시간을 흉내 낸 값이다. 서버가 그림을 만들면 준비됐다는 소식으로 바꾼다
  */
 const WAIT: Record<CloudStep, number> = { cloud: 12, last: 8, open: 1.8, play: 8 }
@@ -43,8 +44,8 @@ export const cloudOf = (question: string, step: CloudStep) => `${question}-${ste
 /** 구름 화면이면 어느 단계인지. 나가기 확인과 멈춤은 아니다 */
 export const cloudStepOf = (id: string) => CLOUD_STEPS.find((step) => STORIES.some(({ question }) => id === cloudOf(question, step)))
 
-/** 구름 화면의 다음 단계 */
-export const cloudNext = (id: string) => id.replace(/[a-z]+$/, (step) => CLOUD_STEPS[CLOUD_STEPS.indexOf(step as CloudStep) + 1])
+/** 구름 화면의 다음 단계. 강을 건너면 책이다 */
+export const cloudNext = (id: string) => (id.endsWith('play') ? BOOK : id.replace(/[a-z]+$/, (step) => CLOUD_STEPS[CLOUD_STEPS.indexOf(step as CloudStep) + 1]))
 
 const isScene = (L: Layer) => /^(배경|장면)/.test(L.p ?? '')
 /** Figma의 층을 우리 이야기에 맞게 고친다 */
