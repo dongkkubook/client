@@ -445,7 +445,7 @@ test('이야기 고르기 그림이 다 온 뒤에 내 친구 그림을 부르�
   }
 })
 
-test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우고, 고르는 화면·나가기 확인·멈춤 커튼에서는 홈을 유지하거나 다시 짓는다', async () => {
+test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우고, 고르는 화면·나가기 확인에서만 홈을 유지하거나 다시 짓는다', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const order: string[] = []
   releaseHome.mockImplementation(() => { order.push('releaseHome') })
@@ -520,17 +520,17 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
   expect(releaseHome).toHaveBeenCalledTimes(releasesBeforeLeave + 1)
   expect(prepareHome).toHaveBeenCalledTimes(1)
 
-  // 멈춤 커튼에서도 홈을 준비하고, 이야기로 돌아가면 다시 치운다
+  // 멈춤 커튼에서는 홈을 준비하지 않는다. 커튼에서 홈으로 가려면 나가기 확인을 거친다
   player.show(restOf(EVENT), EVENT, 0)
   player.settled(restOf(EVENT), [EVENT])
   await flush()
-  expect(prepareHome).toHaveBeenCalledTimes(2)
+  expect(prepareHome).toHaveBeenCalledTimes(1)
 
   player.show(EVENT, restOf(EVENT), 0)
   player.settled(EVENT, [QUESTION])
   await flush()
   expect(releaseHome).toHaveBeenCalledTimes(releasesBeforeLeave + 2)
-  expect(prepareHome).toHaveBeenCalledTimes(2)
+  expect(prepareHome).toHaveBeenCalledTimes(1)
 
   // 나가기 확인 그림이 오기 전에 이야기로 돌아가면 늦게 도착한 뒤에도 홈을 준비하지 않는다
   came.delete('xleave-ask')
@@ -539,7 +539,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
   await vi.advanceTimersByTimeAsync(0)
   player.show(EVENT, leaveAskOf(EVENT), 0)
   await arrive(['xleave-ask'])
-  expect(prepareHome).toHaveBeenCalledTimes(2)
+  expect(prepareHome).toHaveBeenCalledTimes(1)
   player.dispose()
 })
 

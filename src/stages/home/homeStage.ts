@@ -190,6 +190,14 @@ const canvas2d = (width: number, height: number, willReadFrequently = true) => {
   return { c, g: c.getContext('2d', { willReadFrequently })! }
 }
 
+/** 홈을 짓는 동안 한 프레임에 쓰는 시간 */
+const BUILD_SLICE_MS = 8
+/** 다음 프레임까지 쉰다. 화면이 가려져 프레임이 오지 않으면 오래 기다리지 않는다 */
+const nextFrame = () => new Promise<void>((ok) => {
+  requestAnimationFrame(() => setTimeout(ok, 0))
+  setTimeout(ok, 100)
+})
+
 export function createHomeStage({ base, books = 0, calm = false }: HomeStageOptions) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;display:block`
@@ -754,6 +762,16 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
         touches[k] = createTouch(calm)
       }
       size()
+      // 그림과 셰이더를 한꺼번에 준비하면 앞 화면이 멈칫하므로 나눠 한다. 가려진 동안에는 타이머가 느려져 쉬지 않는다
+      let from = performance.now()
+      for (const t of Object.values(T)) {
+        renderer.initTexture(t)
+        if (document.hidden || performance.now() - from < BUILD_SLICE_MS) continue
+        await nextFrame()
+        if (!renderer) return
+        from = performance.now()
+      }
+      await renderer.compileAsync(scene, cam)
       // 다 펼친 모습과 덮인 모습을 한 번씩 그려 재질을 미리 준비한다
       pose(END)
       view(0, 0)
