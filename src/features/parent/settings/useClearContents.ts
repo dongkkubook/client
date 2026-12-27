@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createStore, useStore } from 'zustand'
 import { useSession } from '../../../stores/session'
 import { createId } from '../createId'
-import { profileRequest } from '../profileRequest'
 import { isDefiniteApiFailure, type SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'checking' | 'unknown' | 'retry' | 'ready' | 'empty' | 'done' | 'failed'
@@ -42,7 +41,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
       const { clearContents } = client
       session.setState({ phase: 'sending', confirmed: false })
       try {
-        const result = await profileRequest(signal, s => clearContents.call(client, s))
+        const result = await clearContents.call(client, signal)
         if (signal.aborted) return update('unknown')
         if (result === 'notApplied') return update('failed')
         if (result !== undefined) return update('unknown')
@@ -55,7 +54,7 @@ export function useClearContents(client?: SettingsClient, owner?: ReturnType<typ
     update('checking')
     try {
       if (action === 'delete') invalidate?.()
-      const remaining = await profileRequest(signal, refresh)
+      const remaining = await refresh(signal)
       if (signal.aborted) return update('retry')
       if (session.getState().confirmed) update('done')
       else if (remaining) session.setState({ phase: 'ready', reconfirm: true })

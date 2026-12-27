@@ -1,8 +1,9 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ApiError } from '../../api/request'
 import { useSession } from '../../stores/session'
-import type { ChildProfile } from './profile/ChildProfiles'
+import type { ChildProfile } from '../../api/profileClient'
 import { ParentMain } from './ParentMain'
 import type { ReaderProps } from './books/BookShelf'
 import type { OverviewClient } from './ParentPanels'
@@ -260,13 +261,11 @@ test('시간 초과 뒤 이전 값이 두 번 보여도 재저장하지 않고 �
   vi.useFakeTimers()
   try {
     const { overview, client } = await setup()
-    overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
+    overview.saveLevel.mockRejectedValueOnce(new ApiError('TIMEOUT'))
     client.list.mockResolvedValueOnce([a, b]).mockResolvedValueOnce([a, b])
       .mockResolvedValueOnce([{ ...a, filterLevel: 'balanced_protection' }, b])
     await click('안전 설정')
     await act(async () => radio('균형 보호').click())
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(overview.saveLevel.mock.calls[0][2].aborted).toBe(true)
     expect(client.list).toHaveBeenCalledOnce()
     expect(radio('적극 보호').checked).toBe(true)
     expect(radio('상상 존중').matches(':disabled')).toBe(true)
@@ -290,12 +289,11 @@ test('미확정 안전 저장은 backoff 조회로 늦게 반영된 값까지 �
   vi.useFakeTimers()
   try {
     const { overview, client } = await setup()
-    overview.saveLevel.mockImplementationOnce(() => new Promise(() => {}))
+    overview.saveLevel.mockRejectedValueOnce(new ApiError('TIMEOUT'))
     client.list.mockResolvedValueOnce([a, b])
       .mockResolvedValueOnce([{ ...a, filterLevel: 'respect_imagination' }, b])
     await click('안전 설정')
     await act(async () => radio('상상 존중').click())
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
     expect(client.list).toHaveBeenCalledOnce()
     expect(useSession.getState().pendingSafety.get(a.id)).toBe('respect_imagination')
     await act(async () => vi.advanceTimersByTimeAsync(1000))
@@ -368,12 +366,10 @@ test.each(['다시 확인', '아이 모드로'])('9초 뒤에도 책이 남아 �
   try {
     const { overview, removed } = await setup()
     overview.books.mockResolvedValue([whale, pig])
-    overview.deleteBook.mockImplementationOnce(() => new Promise(() => {}))
+    overview.deleteBook.mockRejectedValueOnce(new ApiError('TIMEOUT'))
     await click('책장')
     await click('삭제')
     await click('동화책 삭제')
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(overview.deleteBook.mock.calls[0][2].aborted).toBe(true)
     expect(overview.books).toHaveBeenCalledTimes(2)
     expect(node.textContent).toContain('삭제 여부를 확인하지 못했어요')
     expect(node.textContent).not.toContain('동화책을 삭제하지 못했어요')
@@ -644,6 +640,14 @@ test('아이 모드 복귀 후 이전 세션에서 늦게 확인된 삭제는 �
   act(() => useSession.setState(useSession.getInitialState()))
   await act(async () => finish([pig]))
   expect(removed).not.toHaveBeenCalled()
+})
+
+test('삭제 미확정 뒤 아이 모드로 갈 때 책이 아직 목록에 있으면 삭제로 처리하지 않는다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  overview.books.mockResolvedValue([whale, pig])
+  await click('아이 모드로')
+  expect(removed).not.toHaveBeenCalled()
+  expect(useSession.getState().pendingBookDeletes.get(a.id)?.has(whale.id)).toBe(true)
 })
 
 test('자녀 전환 후 이전 아이의 책장 응답은 무시한다', async () => {

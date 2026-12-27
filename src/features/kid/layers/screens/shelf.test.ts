@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ShelfBook } from '../../../parent'
+import type { ShelfBook } from '../../../../api/booksClient'
 import { BOOKS, COVERS, demoBooks } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { View } from '../view'

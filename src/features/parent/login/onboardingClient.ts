@@ -1,7 +1,12 @@
 import { ApiError, apiRequest } from '../../../api/request'
 import type { paths } from '../../../api/schema'
-import { profileClient } from '../profile/profileClient'
-import type { OnboardingClient } from './ParentOnboarding'
+import { profileClient, type ChildProfile } from '../../../api/profileClient'
+
+export interface OnboardingClient {
+  readConsent(signal: AbortSignal): Promise<boolean>
+  grantConsent(signal: AbortSignal): Promise<void>
+  listChildren(signal: AbortSignal): Promise<readonly ChildProfile[]>
+}
 
 type ConsentApi = paths['/v1/consents/{kind}']
 type Consent = ConsentApi['get']['responses'][200]['content']['application/json']

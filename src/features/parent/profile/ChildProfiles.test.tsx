@@ -1,9 +1,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { startSession } from '../../../api/access'
 import { ApiError } from '../../../api/request'
 import { useSession } from '../../../stores/session'
-import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
+import { profileClient, type ChildProfile, type ProfileClient } from '../../../api/profileClient'
+import { ChildProfiles } from './ChildProfiles'
 
 const child: ChildProfile = { id: 'a', nickname: '토끼', age: 5, avatar: 'rabbit', filterLevel: 'respect_imagination' }
 let root: Root
@@ -216,18 +218,25 @@ test('다시 삭제 전 목록 조회에 실패하거나 이미 삭제됐으면 
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith(child.id)
 })
 
+test('결과를 모르는 삭제를 다시 보냈다가 거절돼도 미확정 상태를 유지하고 목록만 다시 확인한다', async () => {
+  const { client } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('TIMEOUT')).mockResolvedValueOnce('failed')
+  client.list.mockResolvedValue([child])
+  await confirmDelete()
+  await click('다시 삭제')
+  expect(client.remove).toHaveBeenCalledTimes(2)
+  expect(useSession.getState().pendingProfileDeletes.has(child.id)).toBe(true)
+  expect(node.textContent).not.toContain('삭제하지 못했어요')
+})
+
 test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입해도 조회만 보낸다', async () => {
   const props = setup()
   const { client, onDeleted } = props
-  client.remove.mockReturnValueOnce(new Promise(() => {}))
-  client.list.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce([])
+  client.remove.mockRejectedValueOnce(new ApiError('TIMEOUT'))
+  client.list.mockRejectedValueOnce(new ApiError('TIMEOUT')).mockResolvedValueOnce([])
   vi.useFakeTimers()
   try {
     await confirmDelete()
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.remove.mock.calls[0][1].aborted).toBe(true)
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.list.mock.calls[0][0].aborted).toBe(true)
     expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
     act(() => root.render(null))
     act(() => root.render(<ChildProfiles {...props} />))
@@ -391,16 +400,24 @@ test.each(['나중에 하기', '‹ 돌아가기'])('첫 등록 후 조회가 �
 })
 
 test('첫 등록 뒤 목록 조회가 응답하지 않으면 조회를 중단하고 나간다', async () => {
+  // 화면에는 따로 시간 제한이 없으므로 실제 요청의 9초 제한으로 풀리는지 본다.
+  vi.stubEnv('VITE_API_BASE_URL', 'http://127.0.0.1:8000')
+  vi.stubGlobal('fetch', vi.fn((_: URL, init: RequestInit) => new Promise((_, reject) => {
+    init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+  })))
+  startSession('synthetic', '테스트')
   const { client, onSkipLater } = await loseResponse()
-  client.list.mockReturnValue(new Promise(() => {}))
+  client.list.mockImplementation(profileClient.list)
   vi.useFakeTimers()
   try {
     await click('나중에 하기')
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.list.mock.calls[0][0].aborted).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(8999))
+    expect(onSkipLater).not.toHaveBeenCalled()
+    await act(async () => vi.advanceTimersByTimeAsync(1))
     expect(onSkipLater).toHaveBeenCalledTimes(1)
   } finally {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   }
 })
 
@@ -408,4 +425,21 @@ test('randomUUID가 없는 환경에서도 UUID v4로 등록한다', async () =>
   vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
   const { saved } = await loseResponse()
   expect(saved.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})
+
+test('두 아이를 차례로 등록하면 서로 다른 ID로 만든다', async () => {
+  const { client } = setup()
+  client.create.mockImplementation(async input => ({
+    ...input,
+    filterLevel: input.age === 5 ? 'active_protection' : 'balanced_protection',
+  }))
+  for (const [name, age] of [['별', '5세'], ['달', '6세']]) {
+    await click('+아이 추가새 프로필 만들기')
+    fill(name)
+    await click(age)
+    await click('저장하기')
+  }
+  expect(client.create).toHaveBeenCalledTimes(2)
+  expect(client.create.mock.calls[1][0].id).not.toBe(client.create.mock.calls[0][0].id)
+  expect(client.update).not.toHaveBeenCalled()
 })

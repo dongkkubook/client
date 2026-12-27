@@ -1,5 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
+import { keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
@@ -60,6 +61,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home,
     friend,
     hero: () => heroOf(useKid.getState().vars),
+    draw: (id) => guide.go(id, { type: 'SMART_ANIMATE', d: 0.3 }),
     story,
     books: () => books,
     music: () => useKid.getState().music,
@@ -88,6 +90,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     ]),
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || (!!screens[id] && story.keeps(screens[id])),
+    shuts: player.shuts,
     calm,
   })
 
@@ -95,7 +98,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: staysFirst })
+  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other), early: player.drawing })
   const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {

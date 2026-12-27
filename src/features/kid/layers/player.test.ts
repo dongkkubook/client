@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ShelfBook } from '../../parent'
+import type { ShelfBook } from '../../../api/booksClient'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
@@ -51,7 +51,7 @@ const make = () => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -452,7 +452,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))

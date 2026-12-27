@@ -2,18 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperModal } from '../../../components/paper'
 import { clearPendingBookDelete, setPendingBookDelete, useSession } from '../../../stores/session'
 import { shelfLook } from '../../../stages/home/shelfLook'
-import type { ChildProfile } from '../profile/ChildProfiles'
-import type { BooksClient } from '../ParentPanels'
-import { profileRequest } from '../profileRequest'
-
-export interface ShelfBook {
-  id: string
-  title: string
-  date: string
-  cover: string | null
-  cutout?: string | null
-  voiceId: string | null
-}
+import type { BooksClient, ShelfBook } from '../../../api/booksClient'
+import type { ChildProfile } from '../../../api/profileClient'
 
 export interface ReaderProps {
   book: ShelfBook
@@ -65,7 +55,7 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
     const controller = new AbortController()
     const { signal } = controller
     const snapshot = useSession.getState().pendingBookDeletes.get(child.id)
-    profileRequest(signal, s => client.books(child.id, s)).then(
+    client.books(child.id, signal).then(
       result => { if (!signal.aborted) reconcile(result, snapshot) },
       () => { if (!signal.aborted) setBooks(previous => previous && previous !== 'error' ? previous : 'error') },
     )
@@ -94,7 +84,7 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
   }, [notice])
 
   async function inspect(id: string, signal: AbortSignal) {
-    const current = await profileRequest(signal, s => client.books(child.id, s)).catch(() => null)
+    const current = await client.books(child.id, signal).catch(() => null)
     if (!current || signal.aborted) return 'unknown'
     if (!current.some(book => book.id === id)) return 'deleted'
     return 'present'
@@ -136,7 +126,7 @@ export function BookShelf({ child, client, isRemoved, onRead, onRemoved }: Props
         if (checked === 'deleted') return finish('deleted')
         if (verifyOnly || checked !== 'present' || currentToken() !== token || signal.aborted) return
       }
-      const response = await profileRequest(signal, s => client.deleteBook(child.id, id, s)).catch(() => 'unknown' as const)
+      const response = await client.deleteBook(child.id, id, signal).catch(() => 'unknown' as const)
       if (signal.aborted || currentToken() !== token) return
       if (response === 'deleted' || (response === 'failed' && !previous)) return finish(response)
       // 재시도가 거절돼도 앞선 요청의 결과는 여전히 미확정일 수 있다.

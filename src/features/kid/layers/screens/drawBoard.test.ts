@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { StageProps } from '../../../../stages/story/StoryStage'
+import { kidData } from '../../data'
+import { cloudOf } from '../../data/clouds'
+import { DRAW, DRAW_IDS, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
+import { HOME_FRIENDS } from '../../data/friendPicks'
+import { heroOf, TALE } from '../../data/storyBook'
+import { turnOf } from '../../data/talk'
+import type { Layer } from '../../data/types'
+import { createGuide, initialGuideState, type GuideState } from '../../flow/guide'
+import type { ImageCache } from '../images'
+import { createPlayer } from '../player'
+import type { HomeScreen } from './home'
+import { createStoryStageControl } from './storyStageControl'
+
+const { screens, flow } = kidData
+/** 고른 동화 → 질문 화면과 쪽지 그림 */
+const STORIES = [[1, '685:20009', 'hood'], [2, '1054:17440', 'pig'], [3, '1054:18026', 'turtle']] as const
+let state: GuideState
+let root: HTMLElement
+let stage: StageProps | null
+let end = () => {}
+let visit: (id: string) => void = () => {}
+/** 손을 떼는 순간 누르는 화면인지 */
+let early = () => false
+const toast = vi.fn()
+const toggle = vi.fn()
+
+/** 길잡이와 이어 붙여 연다 */
+async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
+  state = initialGuideState(flow)
+  state.vars[TALE] = story
+  root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
+  const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
+  const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
+  const player = createPlayer(root, {
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), story: createStoryStageControl((next) => { stage = next }),
+    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
+  })
+  const guide = createGuide({ screens, flow, shuts: player.shuts, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  early = player.drawing
+  end = () => { guide.dispose(); player.dispose() }
+  visit = guide.go
+  guide.go(first)
+  await wait()
+  stage?.onEnd?.()
+  await wait(1100)
+  return async (word: string, ms = 300) => {
+    guide.tap(state.hots.find((hot) => hot.name.includes(word))!.index)
+    await wait(ms)
+  }
+}
+const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
+const item = (selector: string) => root.querySelector<HTMLElement>(selector)!
+const picked = () => [...root.querySelectorAll('[data-on]')].map((el) => el.className.match(/kid-(tool|size|pen)/)![1])
+const touch = (type: string, x: number, y: number) =>
+  item('.kid-draw-input').dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: 1, isPrimary: true, pointerType: 'touch' }))
+const down = () => touch('pointerdown', 0.2, 0.2)
+const up = () => { touch('pointermove', 0.6, 0.6); touch('pointerup', 0.6, 0.6) }
+const stroke = async () => { down(); up(); await wait() }
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  stage = null
+  toast.mockClear()
+  toggle.mockClear()
+})
+afterEach(() => {
+  end()
+  document.body.replaceChildren()
+  Reflect.deleteProperty(Element.prototype, 'animate')
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+test.each(STORIES)('동화 %i의 질문에서 "그릴래!"를 누르면 그 동화의 쪽지가 붙은 도화지가 나오고, 뒤로는 그 질문으로 온다', async (story, question, note) => {
+  const tap = await open(question, story)
+  await tap('그릴래!')
+  expect(state.cur).toBe(DRAW.blank)
+  expect(shown().filter((key) => key.startsWith('draw-note'))).toEqual([`draw-note-${note}`])
+  await wait(1000)
+  // 어느 질문으로 돌아갈지 모르는 무대를 미리 열지 않는다
+  expect(stage).toBeNull()
+  await tap('뒤로')
+  await wait()
+  stage!.onEnd!()
+  await wait()
+  expect(state.cur).toBe(question)
+})
+
+test('첫 획을 긋기 시작하면 그린 화면이 되고, 되돌리면 그리기 전으로 온다. 긋는 도중에도 그리기 판은 그대로다', async () => {
+  const tap = await open(DRAW.blank)
+  const canvases = [...root.querySelectorAll('canvas')]
+  expect(canvases).toHaveLength(2)
+  down()
+  expect(state.cur).toBe(DRAW.drawn)
+  expect([...root.querySelectorAll('canvas')]).toEqual(canvases)
+  // 긋는 동안에는 화면을 떠나는 버튼을 받지 않고, 도구는 받는다
+  await tap('뒤로')
+  await tap('다 했어요!')
+  await tap('음악')
+  await tap('붓')
+  expect([state.cur, toast.mock.calls.length, toggle.mock.calls.length]).toEqual([DRAW.drawn, 0, 0])
+  expect(item('[data-on].kid-tool .kid-pic-on')).toBeNull()
+  up()
+  await wait(300)
+  await tap('음악')
+  expect(toggle).toHaveBeenCalledOnce()
+  await tap('되돌리기')
+  expect(state.cur).toBe(DRAW.blank)
+  expect(shown()).toContain('draw-friend')
+})
+
+test('새 종이는 먼저 묻고, "지울래!"로 지운 그림은 되돌리기로 돌아온다', async () => {
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('새 종이')
+  await wait(500)
+  expect([state.cur, early()]).toEqual([DRAW.confirm, true])
+  await tap('더 그릴래!')
+  expect(state.cur).toBe(DRAW.drawn)
+  await wait(1000)
+  await tap('새 종이')
+  await wait(500)
+  // 확인이 흐려지는 동안에도 도화지에 손이 닿는다
+  const card = item(`img[alt="${screens[DRAW.confirm].layers.find((L) => L.n === '지울래!')!.k}"]`).parentElement!
+  vi.mocked(Element.prototype.animate).mockReturnValue({ finish() {}, cancel() {}, finished: new Promise(() => {}) } as unknown as Animation)
+  await tap('지울래!')
+  expect([card.isConnected, card.style.pointerEvents]).toEqual([true, 'none'])
+  expect(state.cur).toBe(DRAW.wiped)
+  expect(shown()).toContain('draw-undo-lines')
+  await tap('되돌리기')
+  expect(state.cur).toBe(DRAW.drawn)
+})
+
+test('그린 것이 있으면 뒤로를 누를 때 묻고, 나갔다 오면 새 종이와 처음 도구로 시작한다', async () => {
+  const [story, question] = STORIES[1]
+  const tap = await open(question, story)
+  await tap('그릴래!')
+  await wait(1000)
+  await tap('굵은 선')
+  await stroke()
+  await wait(1000)
+  await tap('뒤로')
+  await wait(500)
+  expect(state.cur).toBe(DRAW.leave)
+  expect(shown()).toEqual(expect.arrayContaining(['draw-leave', 'draw-leave-ask']))
+  await tap('더 그릴래!')
+  expect(state.cur).toBe(DRAW.drawn)
+  await wait(1000)
+  await tap('뒤로')
+  await wait(500)
+  await tap('나갈래!')
+  stage!.onEnd!()
+  await wait(1000)
+  expect(state.cur).toBe(question)
+  await tap('그릴래!')
+  expect(state.cur).toBe(DRAW.blank)
+  expect(item('.kid-size[data-on] path[stroke-width="9"]')).not.toBeNull()
+})
+
+test.each(STORIES)('동화 %i의 그림을 그리고 "다 했어요!"를 누르면 그 동화의 구름으로 간다. 동화를 다시 시작하면 빈 종이다', async (story, question) => {
+  const tap = await open(DRAW.blank, story)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!')
+  stage!.onReady?.()
+  stage!.onEnd?.()
+  await wait(1000)
+  expect([state.cur, early(), root.querySelectorAll('canvas').length]).toEqual([cloudOf(question, 'cloud'), false, 0])
+  visit(question)
+  await wait()
+  stage!.onEnd!()
+  await wait(1000)
+  await tap('그릴래!')
+  expect([state.cur, toast.mock.calls.length]).toEqual([DRAW.blank, 0])
+})
+
+test.each(STORIES)('동화 %i을(를) 그리다가 "말할래!"로 그 동화의 말하기에 다녀오면 그림과 도구가 그대로고 이어서 그려진다. 질문까지 나가면 버린다', async (story, question) => {
+  const tap = await open(question, story)
+  await tap('그릴래!')
+  await wait(1000)
+  await tap('굵은 선')
+  await stroke()
+  await wait(1000)
+  await tap('말할래!')
+  stage!.onEnd!()
+  await wait(1000)
+  expect([state.cur, early(), root.querySelectorAll('canvas').length]).toEqual([turnOf(question), false, 0])
+  await tap('마이크')
+  await wait(1000)
+  await tap('뒤로')
+  await wait(1000)
+  expect([state.cur, early()]).toEqual([DRAW.drawn, true])
+  expect([...root.querySelectorAll('.kid-size')].map((el) => el.matches('[data-on]'))).toEqual([false, false, true])
+  // 다녀온 뒤에 그은 것도 다녀오기 전에 그은 것도 하나씩 되돌아간다
+  await stroke()
+  await wait(500)
+  await tap('되돌리기')
+  expect(state.cur).toBe(DRAW.drawn)
+  await tap('되돌리기')
+  expect(state.cur).toBe(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('뒤로')
+  await wait(500)
+  await tap('나갈래!')
+  stage!.onEnd!()
+  await wait(1000)
+  await tap('그릴래!')
+  expect([state.cur, state.hots.some((hot) => hot.name === '새 종이')]).toEqual([DRAW.blank, false])
+})
+
+test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STORIES[0][1], 'cloud')]])('"%s"를 누르고 화면이 바뀌기 전에 다시 그으면 그리기에 남고, 다 그은 뒤 다시 누르면 간다', async (word, next) => {
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  // 다음 장면을 기다리는 동안
+  await tap(word)
+  down()
+  stage!.onReady?.()
+  stage!.onEnd?.()
+  await wait(1000)
+  expect(state.cur).toBe(DRAW.drawn)
+  up()
+  await wait(1000)
+  // 다음 장면이 이미 준비되어, 누른 뒤 바로 넘어가려는 때
+  await tap(word, 50)
+  down()
+  await wait(1000)
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([DRAW.drawn, 2])
+  up()
+  await wait(1000)
+  await tap(word)
+  await wait(1000)
+  expect(state.cur).toBe(next)
+})
+
+test('도구, 굵기, 색은 하나씩만 골라지고, 색을 누르면 지우개에서 쓰던 붓으로 돌아온다. 지울 것이 없으면 지우개를 쥐지 않는다', async () => {
+  const tap = await open(DRAW.blank)
+  const tool = () => item('.kid-tool[data-on]').dataset.layer ?? [...root.querySelectorAll('.kid-tool')].findIndex((el) => el.matches('[data-on]'))
+  expect(picked().sort()).toEqual(['pen', 'size', 'tool'])
+  expect(item('.kid-pen[data-on]').style.color).toBe('rgb(74, 159, 216)')
+  await tap('형광펜')
+  await tap('지우개')
+  expect(tool()).toBe(2)
+  await stroke()
+  await tap('지우개')
+  expect(tool()).toBe(3)
+  await tap('초록')
+  expect(tool()).toBe(2)
+  expect(item('.kid-size[data-on]').style.color).toBe('rgb(77, 161, 81)')
+  expect(picked().sort()).toEqual(['pen', 'size', 'tool'])
+})
+
+test.each(HOME_FRIENDS)('도화지 옆에는 정한 친구 $name 이(가) 서 있다', async (friend) => {
+  await open(DRAW.blank, 1, friend)
+  expect(shown().filter((key) => key.startsWith('draw-friend'))).toEqual([friend.key ? `draw-friend-${friend.key}` : 'draw-friend'])
+})
+
+test('그리기 화면의 층 그림은 모두 있고, 손길을 받는 자리는 서로 겹치지 않는다', () => {
+  const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1)!.replace('.webp', ''))
+  // 기울어진 "말할래!"는 모서리가 도화지에 2쯤 걸친다
+  const paper = [PAPER.x + 3, PAPER.y, PAPER.w, PAPER.h]
+  for (const id of DRAW_IDS) {
+    for (const L of screens[id].layers.filter((one: Layer) => one.k)) expect(files, L.n).toContain(L.k)
+    const boxes = flow.screens[id].hots.map((hot) => hot.box!)
+    if (screens[id].layers.some((L) => L.id === 'draw:input')) boxes.push(paper)
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
+      expect(a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1], `${a} / ${b}`).toBe(true)
+    }))
+  }
+  expect(PARTS).toHaveLength(17)
+})
+
+test('확인의 두 버튼을 함께 누르면 그림을 지키는 쪽을 듣는다', () => {
+  const [stay, wipe] = flow.screens[DRAW.confirm].hots.map((hot) => hot.layer)
+  const out = flow.screens[DRAW.leave].hots[1].layer
+  expect([keepsFirst(stay, wipe), keepsFirst(stay, out), keepsFirst(wipe, stay), keepsFirst(undefined, wipe)]).toEqual([true, true, false, false])
+})

@@ -165,6 +165,8 @@ export class View {
     const gone = () => o.g.remove()
     if (!duration || calm) return gone()
     if (o.leave) return o.leave()
+    // 흐려지는 동안 아래 도화지를 가리지 않는다
+    o.g.style.pointerEvents = 'none'
     o.g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(140, duration * 0.7), fill: 'forwards' }).finished.then(gone, gone)
   }
 

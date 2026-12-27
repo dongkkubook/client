@@ -4,13 +4,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../../api/request'
 import { PaperShell } from '../../../components/paper'
 import { useSession } from '../../../stores/session'
-import { booksClient } from '../books/booksClient'
+import { booksClient, type ShelfBook } from '../../../api/booksClient'
 import { GATE_PROBLEMS, gateStorage } from '../gate/gateRules'
 import { createContentSession } from './useClearContents'
 import { ParentMain } from '../ParentMain'
 import { ParentSettings } from './ParentSettings'
 import { SettingsRequestError, type SettingsClient } from './settings'
-import type { ShelfBook } from '../books/BookShelf'
 import type { Voice, VoiceLibrary } from '../voice/voice'
 
 vi.mock('../../../api/testToken', () => ({ testToken: 'synthetic' }))
@@ -172,11 +171,10 @@ test('탈퇴 9초 타임아웃 unknown·재진입 차단 및 deleted·active·�
   vi.useFakeTimers()
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const { cb, client } = await setup(true)
-  client.withdraw.mockImplementation(() => new Promise(() => {}))
+  client.withdraw.mockRejectedValue(new ApiError('TIMEOUT'))
   client.checkAccountStatus!.mockRejectedValueOnce(new Error('401')).mockResolvedValueOnce('deleted')
   await submitWithdraw()
-  await act(async () => vi.advanceTimersByTimeAsync(9000))
-  expect([client.withdraw.mock.calls[0][0]!.aborted, box().disabled, dialog().querySelector('[role="alert"]')?.textContent]).toEqual([true, true, '탈퇴 여부를 확인하지 못했어요. 계정 상태를 먼저 확인해 주세요.'])
+  expect([box().disabled, dialog().querySelector('[role="alert"]')?.textContent]).toEqual([true, '탈퇴 여부를 확인하지 못했어요. 계정 상태를 먼저 확인해 주세요.'])
   await click('상태 다시 확인')
   for (const label of ['취소', '← 돌아가기', '설정']) await click(label, node)
   await openModal('회원 탈퇴')
@@ -268,7 +266,8 @@ test('W-25 취소와 Esc는 삭제를 보내지 않고 트리거에 초점을 �
 
 test('W-25 타임아웃 이후 돌아가기, 부분 조회 실패, 새 확인을 순서대로 처리한다', async () => {
   vi.useFakeTimers()
-  const clearContents = vi.fn().mockReturnValueOnce(new Promise(() => {}))
+  const sending = deferred<never>()
+  const clearContents = vi.fn().mockReturnValueOnce(sending.promise)
   const { client, overview, render } = await setup(false, { clearContents })
   await click(clearLabel)
   const confirm = btn('영구 삭제')
@@ -278,8 +277,7 @@ test('W-25 타임아웃 이후 돌아가기, 부분 조회 실패, 새 확인을
   })
   await press('Escape')
   expect(btn('취소').disabled).toBe(true)
-  await act(() => vi.advanceTimersByTimeAsync(9001))
-  expect(clearContents.mock.calls[0][0].aborted).toBe(true)
+  await act(async () => sending.reject(new ApiError('TIMEOUT')))
   expect([btn(clearLabel).disabled, btn('돌아가기').disabled]).toEqual([true, false])
   await click('돌아가기')
   await act(() => root.render(null))
