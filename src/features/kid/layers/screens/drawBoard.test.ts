@@ -12,6 +12,7 @@ import type { ImageCache } from '../images'
 import type { Microphone } from '../microphone'
 import { createPlayer } from '../player'
 import type { HomeScreen } from './home'
+import { GIVE_UP_MS, REST_MS } from './recognize'
 import { createStoryStageControl } from './storyStageControl'
 
 const { screens, flow } = kidData
@@ -26,6 +27,7 @@ let visit: (id: string) => void = () => {}
 let early = () => false
 const toast = vi.fn()
 const toggle = vi.fn()
+const refreshed = vi.fn()
 
 /** 길잡이와 이어 붙여 연다 */
 async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
@@ -37,10 +39,10 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
   let micOn = false
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), story: createStoryStageControl((next) => { stage = next }),
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
-  const guide = createGuide({ screens, flow, shuts: player.shuts, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   early = player.drawing
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
@@ -103,7 +105,7 @@ test('첫 획을 긋기 시작하면 그린 화면이 되고, 되돌리면 그�
   expect([...root.querySelectorAll('canvas')]).toEqual(canvases)
   // 긋는 동안에는 화면을 떠나는 버튼을 받지 않고, 도구는 받는다
   await tap('뒤로')
-  await tap('다 했어요!')
+  await tap('말할래!')
   await tap('음악')
   await tap('붓')
   expect([state.cur, toast.mock.calls.length, toggle.mock.calls.length]).toEqual([DRAW.drawn, 0, 0])
@@ -241,6 +243,61 @@ test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STO
   await tap(word)
   await wait(1000)
   expect(state.cur).toBe(next)
+})
+
+test('"다 했어요!"는 손을 떼고 쉰 뒤에 나오고, 확인에 다녀와도 그대로 있고, 다 되돌리면 숨는다', async () => {
+  const has = () => state.hots.some((hot) => hot.name === '다 했어요!')
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(REST_MS - 1)
+  expect([state.cur, has(), root.querySelectorAll('.kid-done[data-off]').length]).toEqual([DRAW.drawn, false, 4])
+  await wait(1)
+  expect([has(), root.querySelectorAll('.kid-done[data-off]').length]).toEqual([true, 0])
+  await wait(500)
+  await tap('새 종이')
+  await wait(500)
+  await tap('더 그릴래!')
+  expect(has()).toBe(true)
+  // 말하기의 "다 했어요!"는 그림과 상관없이 눌리고, 다녀와도 버튼은 그대로다
+  await tap('되돌리기')
+  await stroke()
+  expect([state.cur, has()]).toEqual([DRAW.drawn, false])
+  await wait(REST_MS)
+  await tap('말할래!')
+  stage!.onEnd!()
+  await wait(1000)
+  await tap('마이크')
+  expect(has()).toBe(true)
+  await wait(1000)
+  await tap('뒤로')
+  expect([state.cur, has(), root.querySelectorAll('.kid-done[data-off]').length]).toEqual([DRAW.drawn, true, 0])
+  await wait(1000)
+  await tap('되돌리기')
+  expect(has()).toBe(false)
+})
+
+test('아직 알아볼 수 없는 그림을 두고 말하기에 가도 말하기의 "다 했어요!"는 눌린다', async () => {
+  const tap = await open(DRAW.blank)
+  await tap('말할래!')
+  stage!.onEnd!()
+  await wait(1000)
+  await tap('마이크')
+  await wait(GIVE_UP_MS)
+  await tap('다 했어요!')
+  stage!.onReady?.()
+  stage!.onEnd?.()
+  await wait(1000)
+  expect(state.cur).toBe(cloudOf(STORIES[0][1], 'cloud'))
+})
+
+test('아이 화면을 닫으면 그림을 판단하려고 기다리던 것도 멈춘다', async () => {
+  await open(DRAW.blank)
+  await stroke()
+  end()
+  end = () => {}
+  refreshed.mockClear()
+  await wait(GIVE_UP_MS)
+  expect(refreshed).not.toHaveBeenCalled()
 })
 
 test('도구, 굵기, 색은 하나씩만 골라지고, 색을 누르면 지우개에서 쓰던 붓으로 돌아온다. 지울 것이 없으면 지우개를 쥐지 않는다', async () => {

@@ -68,6 +68,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     draws: () => drawAfterTalk(useKid.getState().vars),
     mic,
     noMic: () => toast(TOAST_NO_MIC),
+    refresh: () => guide.refresh(),
     story,
     books: () => books,
     music: () => useKid.getState().music,
@@ -97,6 +98,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
+    hides: player.hides,
     calm,
   })
 

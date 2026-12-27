@@ -47,6 +47,8 @@ export type PlayerOptions = {
   mic: Microphone
   /** 마이크를 못 쓸 때 알린다 */
   noMic: () => void
+  /** "다 했어요!"가 나오거나 숨었다 */
+  refresh: () => void
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
   story: StoryStageControl
   /** 내 책장에 꽂힌 책 */
@@ -76,11 +78,11 @@ const RUB_EMPTY = 110
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, draw, draws, mic, noMic, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
-  const board = createDrawBoard(draw)
+  const board = createDrawBoard(draw, refresh)
   /** 떠 있는 책장에 꽂힌 책과, 그 책장을 치우는 함수 */
   let shelved = ''
   let clearShelf = () => {}
@@ -407,6 +409,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       return cloud ? RUB_STEP : RUB_NEAR
     },
     shuts: board.shuts,
+    hides: board.hides,
     /** 그리기와 그 확인 화면인지 */
     drawing: board.active,
     ready: (one) => (!turnBefore(one) || mic.on()) && (!usesHome(one) || home.ready()) && story.settled(screens[one]) && waitsFor(one).every(images.ready),
@@ -446,11 +449,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       mic.close()
       talk.clear()
       story.drop()
+      board.dispose()
       feel.dispose()
       unbindDrag()
       view?.destroy()
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & Pick<GuideOptions, 'shuts'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; drawing(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; syncShelf(): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & Pick<GuideOptions, 'shuts' | 'hides'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; drawing(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; syncShelf(): void; dispose(): void }
 }
