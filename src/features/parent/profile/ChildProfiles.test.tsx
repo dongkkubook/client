@@ -216,6 +216,17 @@ test('다시 삭제 전 목록 조회에 실패하거나 이미 삭제됐으면 
   expect(onDeleted).toHaveBeenCalledExactlyOnceWith(child.id)
 })
 
+test('결과를 모르는 삭제를 다시 보냈다가 거절돼도 미확정 상태를 유지하고 목록만 다시 확인한다', async () => {
+  const { client } = setup()
+  client.remove.mockRejectedValueOnce(new ApiError('TIMEOUT')).mockResolvedValueOnce('failed')
+  client.list.mockResolvedValue([child])
+  await confirmDelete()
+  await click('다시 삭제')
+  expect(client.remove).toHaveBeenCalledTimes(2)
+  expect(useSession.getState().pendingProfileDeletes.has(child.id)).toBe(true)
+  expect(node.textContent).not.toContain('삭제하지 못했어요')
+})
+
 test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입해도 조회만 보낸다', async () => {
   const props = setup()
   const { client, onDeleted } = props
@@ -408,4 +419,21 @@ test('randomUUID가 없는 환경에서도 UUID v4로 등록한다', async () =>
   vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
   const { saved } = await loseResponse()
   expect(saved.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})
+
+test('두 아이를 차례로 등록하면 서로 다른 ID로 만든다', async () => {
+  const { client } = setup()
+  client.create.mockImplementation(async input => ({
+    ...input,
+    filterLevel: input.age === 5 ? 'active_protection' : 'balanced_protection',
+  }))
+  for (const [name, age] of [['별', '5세'], ['달', '6세']]) {
+    await click('+아이 추가새 프로필 만들기')
+    fill(name)
+    await click(age)
+    await click('저장하기')
+  }
+  expect(client.create).toHaveBeenCalledTimes(2)
+  expect(client.create.mock.calls[1][0].id).not.toBe(client.create.mock.calls[0][0].id)
+  expect(client.update).not.toHaveBeenCalled()
 })
