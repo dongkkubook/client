@@ -642,6 +642,14 @@ test('아이 모드 복귀 후 이전 세션에서 늦게 확인된 삭제는 �
   expect(removed).not.toHaveBeenCalled()
 })
 
+test('삭제 미확정 뒤 아이 모드로 갈 때 책이 아직 목록에 있으면 삭제로 처리하지 않는다', async () => {
+  const { overview, removed } = await loseDeleteResponse()
+  overview.books.mockResolvedValue([whale, pig])
+  await click('아이 모드로')
+  expect(removed).not.toHaveBeenCalled()
+  expect(useSession.getState().pendingBookDeletes.get(a.id)?.has(whale.id)).toBe(true)
+})
+
 test('자녀 전환 후 이전 아이의 책장 응답은 무시한다', async () => {
   const { overview } = await setup()
   let finish!: (books: typeof whale[]) => void

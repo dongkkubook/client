@@ -137,11 +137,39 @@ test('sessionStorage가 막혀도 똑같이 잠긴다', async () => {
   await lockAcrossReopen()
 })
 
+test('같은 화면에서 두 번째로 잠겨도 30초 동안 잠겨 있다', async () => {
+  vi.useFakeTimers()
+  show()
+  for (let i = 0; i < 3; i++) await answer('11')
+  expect(screen()).toBe('W-18C')
+  act(() => vi.advanceTimersByTime(30_250))
+  expect(screen()).toBe('W-18')
+  for (let i = 0; i < 3; i++) await answer('11')
+  expect(screen()).toBe('W-18C')
+  act(() => vi.advanceTimersByTime(29_750))
+  expect(screen()).toBe('W-18C')
+  act(() => vi.advanceTimersByTime(250))
+  expect(screen()).toBe('W-18')
+})
+
 test('오답 횟수와 잠금은 새로고침 뒤에도 남도록 sessionStorage에 저장한다', () => {
   gate.writeWrongAttempts(2)
   gate.writeLockoutUntil(123)
   expect(window.sessionStorage.getItem(gate.GATE_ATTEMPTS_KEY)).toBe('2')
   expect(window.sessionStorage.getItem(gate.GATE_LOCKOUT_KEY)).toBe('123')
+})
+
+test('새로고침 뒤에도 sessionStorage에 남은 잠금과 오답 횟수를 읽는다', async () => {
+  gate.writeLockoutUntil(Date.now() + 30_000)
+  gate.writeWrongAttempts(2)
+  vi.resetModules()
+  try {
+    const reloaded = await import('./gate/gateRules')
+    expect(reloaded.readLockoutUntil()).not.toBeNull()
+    expect(reloaded.readWrongAttempts()).toBe(2)
+  } finally {
+    vi.resetModules()
+  }
 })
 
 test('망가진 저장값과 지난 잠금은 무시한다', () => {
