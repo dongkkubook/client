@@ -3,7 +3,7 @@ import { kidData } from '../../data'
 import { MIC, talkingOf, turnOf } from '../../data/talk'
 import { View } from '../view'
 import { DOTS, makeMic } from './mic'
-import { BAR_MIN, BARS } from './fakeVoice'
+import { BAR_MIN, BARS } from './micBars'
 
 const QUESTION = '685:20009'
 const [turn, talking] = [turnOf, talkingOf].map((of) => kidData.screens[of(QUESTION)])
@@ -27,10 +27,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const voice = { level: (t: number) => (t >= 0 ? 0.8 : 0) }
 const open = (def: typeof turn) => {
   const view = new View(document.body, pic)
   view.fill(def)
-  makeMic(view)
+  makeMic(view, voice)
   return view
 }
 /** 막대의 높이(골판지 두께 5 포함): 위 조각과 아래 조각이 밀린 만큼 */
@@ -49,7 +50,7 @@ test('말하는 중으로 바뀌면 떠 있던 점이 그 자리에서 막대로
   const view = open(turn)
   all('.kid-mic-dot')[1].style.transform = 'translateY(-12px)'
   view.morph(talking, 300)
-  makeMic(view)
+  makeMic(view, voice)
   expect(all('.kid-mic-dot')).toHaveLength(0)
   expect(heights()).toEqual(BARS.map(() => BAR_MIN))
   const grown = all('.kid-mic-bar').map((el) => String(played.find((p) => p.el === el)!.frames[0].transform))

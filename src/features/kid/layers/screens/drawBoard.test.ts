@@ -2,13 +2,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StageProps } from '../../../../stages/story/StoryStage'
 import { kidData } from '../../data'
 import { cloudOf } from '../../data/clouds'
-import { DRAW, DRAW_IDS, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
+import { DRAW, DRAW_IDS, drawAfterTalk, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
 import { HOME_FRIENDS } from '../../data/friendPicks'
 import { heroOf, TALE } from '../../data/storyBook'
 import { turnOf } from '../../data/talk'
 import type { Layer } from '../../data/types'
 import { createGuide, initialGuideState, type GuideState } from '../../flow/guide'
 import type { ImageCache } from '../images'
+import type { Microphone } from '../microphone'
 import { createPlayer } from '../player'
 import type { HomeScreen } from './home'
 import { GIVE_UP_MS, REST_MS } from './recognize'
@@ -35,8 +36,10 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
   const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
+  let micOn = false
+  const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }),
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
   const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { kidData } from './index'
 import { DRAW } from './drawScreens'
-import { talkingOf, turnOf } from './talk'
+import { talkingOf, turnBefore, turnOf } from './talk'
 import type { Action } from './types'
 
 const { screens, flow } = kidData
@@ -14,6 +14,7 @@ const DRAWS = [DRAW.blank, DRAW.drawn, DRAW.wiped]
 
 test.each(Object.entries(QUESTIONS))('%s의 말하기 두 장에는 그 동화의 주인공이 서 있고, 뒤로는 들어온 질문이나 그리던 화면으로 간다', (hero, question) => {
   const [turn, talking] = [turnOf(question), talkingOf(question)]
+  expect([turnBefore(talking), turnBefore(turn), turnBefore(question)]).toEqual([turn, undefined, undefined])
   expect(links(question)['말할래!']).toEqual([turn])
   expect(links(turn)).toEqual({ 뒤로: [...DRAWS, question], '큰 마이크': [talking], 음악: ['music'] })
   expect(links(talking)).toEqual({ 뒤로: [...DRAWS, question], '다 했어요!': [`${question}-cloud`], 음악: ['music'] })

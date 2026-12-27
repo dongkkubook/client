@@ -1,54 +1,8 @@
-// 진짜 마이크 대신 쓰는 가짜 말소리 크기. 권한을 묻지 않고, 듣고 있는 것처럼 보이게만 한다.
-// 고른 사인 곡선은 기계처럼 보인다. 그래서 말의 짜임을 흉내 낸다: 짧은 소리마디가 이어져 낱말이 되고, 낱말 사이는 살짝, 몇 낱말 뒤에는 숨 쉬듯 길게 쉰다.
+// 말하는 중(SCR-05B) 마이크의 막대와 스프링. 소리 크기(Voice)를 받아 여덟 막대의 높이를 부드럽게 따라가게 한다.
 
-type Syllable = { at: number; ms: number; peak: number }
 export type Voice = {
   /** 그때(ms)의 소리 크기 0~1. 조금 지난 때도 물을 수 있다 */
   level(t: number): number
-}
-
-/** 이만큼(ms) 지난 소리는 잊는다. 먼 막대가 늦게 따라오는 시간보다 길어야 한다 */
-const KEEP = 800
-const smooth = (u: number) => u * u * (3 - 2 * u)
-
-export function createVoice(random: () => number = Math.random): Voice {
-  const between = (a: number, b: number) => a + (b - a) * random()
-  let said: Syllable[] = []
-  /** 여기까지 지어냈다 */
-  let end = 0
-  let wordsLeft = 3
-
-  const word = () => {
-    const loud = between(0.75, 1)
-    const count = Math.round(between(2, 4))
-    for (let i = 0; i < count; i++) {
-      const last = i === count - 1
-      // 끝소리는 조금 길고 작다
-      const ms = last ? between(420, 560) : between(300, 420)
-      said.push({ at: end, ms, peak: loud * (last ? between(0.6, 0.8) : between(0.75, 1)) })
-      // 다음 소리마디는 앞의 것이 다 잦아들기 전에 나온다
-      end += ms * (last ? 1 : 0.62)
-    }
-    if (--wordsLeft > 0) end += between(20, 140)
-    else {
-      wordsLeft = Math.round(between(2, 4))
-      end += between(380, 700)
-    }
-  }
-
-  return {
-    level(t) {
-      while (end <= t) word()
-      if (said[0] && said[0].at + said[0].ms < t - KEEP) said = said.filter((s) => s.at + s.ms >= t - KEEP)
-      let still = 1
-      for (const { at, ms, peak } of said) {
-        const u = (t - at) / ms
-        // 조금 빨리 커지고 천천히 잦아든다. 겹친 소리마디는 큰 쪽을 고르지 않고 어우러지게 더해서, 다음 소리로 넘어갈 때 꺾이지 않는다
-        if (u > 0 && u < 1) still *= 1 - peak * smooth(u < 0.42 ? u / 0.42 : (1 - u) / 0.58)
-      }
-      return 1 - still
-    },
-  }
 }
 
 /** 막대 하나: 왼쪽 x, 멈춰 있을 때의 높이(Figma, 골판지 두께 포함), 색, 마이크에서 몇 번째로 가까운지 */

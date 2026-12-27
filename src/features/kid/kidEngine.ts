@@ -1,6 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { keepsFirst } from './data/drawScreens'
+import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
@@ -10,6 +10,7 @@ import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
 import { createImageCache } from './layers/images'
 import { bindInput, bindRub } from './layers/input'
+import { createMicrophone } from './layers/microphone'
 import { W } from './layers/motion'
 import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
@@ -17,6 +18,7 @@ import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
+const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 /** 알림이 떠 있는 시간(ms) */
 const TOAST_MS = 1800
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
@@ -55,6 +57,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     base: HOME_BASE,
   })
   const story = createStoryStageControl((stage) => useKid.setState({ stage }))
+  const mic = createMicrophone()
   const player = createPlayer(views, {
     screens,
     images,
@@ -62,6 +65,9 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     friend,
     hero: () => heroOf(useKid.getState().vars),
     draw: (id) => guide.go(id, { type: 'SMART_ANIMATE', d: 0.3 }),
+    draws: () => drawAfterTalk(useKid.getState().vars),
+    mic,
+    noMic: () => toast(TOAST_NO_MIC),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
