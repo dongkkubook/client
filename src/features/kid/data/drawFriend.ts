@@ -34,7 +34,7 @@ const PIECES: Layer[] = [
 
 /** 이야기 속 그리기를 고친(addDrawing) 다음에 부른다 */
 export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
-  const { blank, drawn, wiped, confirm } = FRIEND_DRAW
+  const { blank, drawn, wiped, confirm, leave } = FRIEND_DRAW
   const hotOf = (id: string, name: RegExp) => flow.screens[id].hots.find((hot) => name.test(hot.n))!
   /** 같은 그림이 화면마다 따로 뽑혔다. 이야기 속 그리기의 파일을 함께 쓴다 */
   const twin = (L: Layer) => screens[DRAW.drawn].layers.find((one) => one.n === L.n && one.x === L.x)?.k ?? L.k
@@ -44,7 +44,7 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   const left = screens[drawn].layers.filter((L) => !isDecor(L) && L.n !== '새 종이' && L.n !== '다 했어요!')
   screens[wiped] = { ...screens[drawn], id: wiped, code: 'SCR-37B', name: '캐릭터 그리기 · 새 종이를 누른 직후', layers: [...left, lines] }
 
-  /** 뒤로는 모두 내 친구로 간다 */
+  /** 뒤로는 내 친구로 간다. 그린 것이 있으면("안녕!"에서도) 먼저 묻는다 */
   const back = (id: string): Hot => ({ ...hotOf(id, /^뒤로/), on: click(friendsLink(flow)) })
   const fresh = screens[drawn].layers.find((L) => L.n === '새 종이')!
   const only: Record<string, Hot[]> = {
@@ -66,5 +66,5 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   const done = hotOf(HELLO, /^다 그렸어!/)
   // 이름 말하기(SCR-60). 아직 없어 알림이 뜬다
   done.on = click(go('685:18337'))
-  flow.screens[HELLO] = { hots: [back(HELLO), { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, hotOf(HELLO, /^더 그릴래!/), done] }
+  flow.screens[HELLO] = { hots: [{ ...back(HELLO), on: click(go(leave)) }, { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, hotOf(HELLO, /^더 그릴래!/), done] }
 }

@@ -491,14 +491,14 @@ test('친구를 그리고 "다 했어요!"를 누르면 오린 뒤 "안녕!" 하
   await tap('다 그렸어!')
   expect(toast).toHaveBeenCalledOnce()
   // 내 친구로 나가면 그림을 버린다
-  await tap('뒤로')
-  await wait(500)
+  await tap('뒤로', 1500)
+  await tap('나갈래!', 800)
   visit(FRIEND_DRAW.blank)
   await wait(500)
   expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([FRIEND_DRAW.blank, false])
 })
 
-test('오리는 동안 화면을 누르면 빨라지고, 그 누름이 "안녕!"의 버튼까지 이어지지 않는다', async () => {
+test('오리는 동안 화면을 누르면 빨라지고, 그 누름이 "안녕!"의 버튼까지 이어지지 않는다. 뒤로는 먼저 묻는다', async () => {
   const tap = await open(FRIEND_DRAW.blank)
   await stroke()
   await wait(1000)
@@ -512,9 +512,10 @@ test('오리는 동안 화면을 누르면 빨라지고, 그 누름이 "안녕!"
   await tap('뒤로')
   expect(state.cur).toBe(HELLO)
   await wait(1000)
-  await tap('뒤로')
-  await wait(500)
-  expect(state.cur).toBe(FRIENDS_SCREEN)
+  await tap('뒤로', 1500)
+  expect([state.cur, state.hots.map(({ name }) => name)]).toEqual([FRIEND_DRAW.leave, ['더 그릴래!', '나갈래!']])
+  await tap('더 그릴래!', 1500)
+  expect([state.cur, state.hots.some(({ name }) => name === '되돌리기'), taken]).toEqual([FRIEND_DRAW.drawn, true, [1]])
 })
 
 test('친구 그리기에서도 새 종이와 뒤로는 먼저 묻고, 나가면 내 친구로 간다', async () => {
