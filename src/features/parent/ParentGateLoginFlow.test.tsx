@@ -146,8 +146,10 @@ test('같은 화면에서 두 번째로 잠겨도 30초 동안 잠겨 있다', a
   expect(screen()).toBe('W-18')
   for (let i = 0; i < 3; i++) await answer('11')
   expect(screen()).toBe('W-18C')
-  act(() => vi.advanceTimersByTime(1_000))
+  act(() => vi.advanceTimersByTime(29_750))
   expect(screen()).toBe('W-18C')
+  act(() => vi.advanceTimersByTime(250))
+  expect(screen()).toBe('W-18')
 })
 
 test('오답 횟수와 잠금은 새로고침 뒤에도 남도록 sessionStorage에 저장한다', () => {
