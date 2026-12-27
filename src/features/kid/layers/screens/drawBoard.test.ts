@@ -2,12 +2,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StageProps } from '../../../../stages/story/StoryStage'
 import { kidData } from '../../data'
 import { cloudOf } from '../../data/clouds'
+import { ART_KEY, type GuestArt } from '../../data/guest'
 import { DRAW, DRAW_IDS, drawAfterTalk, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
 import { HOME_FRIENDS } from '../../data/friendPicks'
 import { heroOf, TALE } from '../../data/storyBook'
 import { turnOf } from '../../data/talk'
 import type { Layer } from '../../data/types'
 import { createGuide, initialGuideState, type GuideState } from '../../flow/guide'
+import type { GuestArtMaker } from '../guestArt'
 import type { ImageCache } from '../images'
 import type { Microphone } from '../microphone'
 import { createPlayer } from '../player'
@@ -28,6 +30,17 @@ let early = () => false
 const toast = vi.fn()
 const toggle = vi.fn()
 const refreshed = vi.fn()
+/** 이야기에 넘겨받은 그림. 오려 내는 일은 하지 않고 몇 획인지만 적는다 */
+let guest: GuestArt | undefined
+const taken: (number | null)[] = []
+const art: GuestArtMaker = {
+  art: () => guest,
+  async take(commands) {
+    taken.push(commands && commands.length)
+    guest = commands ? { n: taken.length, box: [190, 240, 300, 300] } : undefined
+  },
+  urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
+}
 
 /** 길잡이와 이어 붙여 연다 */
 async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
@@ -39,7 +52,7 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
   let micOn = false
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }),
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
   const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
@@ -70,6 +83,8 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   stage = null
+  guest = undefined
+  taken.length = 0
   toast.mockClear()
   toggle.mockClear()
 })
@@ -241,8 +256,23 @@ test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STO
   up()
   await wait(1000)
   await tap(word)
-  await wait(1000)
+  await settle()
   expect(state.cur).toBe(next)
+  // 그 사이에 더 그은 선까지 이야기에 넘긴다
+  expect(taken.at(-1)).toBe(word === '다 했어요!' ? 3 : undefined)
+})
+
+test('그림을 넘겨받는 사이에 "다 했어요!"를 계속 눌러도 한 번만 오리고, 다 오리면 바로 간다', async () => {
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  const take = art.take
+  const slow = vi.spyOn(art, 'take').mockImplementation(async (commands) => { await new Promise((done) => setTimeout(done, 1000)); return take(commands) })
+  for (let i = 0; i < 4; i++) await tap('다 했어요!', 200)
+  expect(state.cur).toBe(DRAW.drawn)
+  await wait(1000)
+  await settle()
+  expect([state.cur, slow.mock.calls.length]).toEqual([cloudOf(STORIES[0][1], 'cloud'), 1])
 })
 
 test('"다 했어요!"는 손을 떼고 쉰 뒤에 나오고, 확인에 다녀와도 그대로 있고, 다 되돌리면 숨는다', async () => {
@@ -298,6 +328,69 @@ test('아이 화면을 닫으면 그림을 판단하려고 기다리던 것도 �
   refreshed.mockClear()
   await wait(GIVE_UP_MS)
   expect(refreshed).not.toHaveBeenCalled()
+})
+
+/** 무대가 다 준비됐다고 알리고 화면이 바뀌기를 기다린다 */
+const settle = async () => {
+  await wait()
+  stage!.onReady?.()
+  stage!.onEnd?.()
+  await wait(1000)
+}
+const river = () => stage!.scene.layers.filter(({ name }) => /^(boat|friend)$/.test(name!)).map(({ url }) => url)
+
+test('그린 그림은 배를 타고 강을 건너고 책의 마지막 장에 나온다. 말로 답해도 도화지에 남은 그림이 나온다', async () => {
+  const [story, question] = STORIES[0]
+  for (const talks of [false, true]) {
+    const tap = await open(DRAW.blank, story)
+    await stroke()
+    await wait(1000)
+    if (talks) {
+      await tap('말할래!')
+      await settle()
+      await tap('마이크')
+      await wait(1000)
+    }
+    await tap('다 했어요!')
+    await settle()
+    expect(state.cur).toBe(cloudOf(question, 'cloud'))
+    expect(taken.at(-1)).toBe(1)
+    expect(river()).toEqual(['story-boat', `${ART_KEY}~${taken.length}`])
+    // 나가기 확인에 다녀와도 그림을 다시 넘겨받지 않는다
+    const count = taken.length
+    await tap('홈')
+    await wait(1000)
+    visit(cloudOf(question, 'cloud'))
+    await wait(1000)
+    expect([taken.length, river().length]).toEqual([count, 2])
+
+    visit('685:18808')
+    await wait(1000)
+    await tap('다음 장')
+    await wait(1000)
+    expect(state.cur).toBe('685:18842-reading')
+    expect(shown()).toEqual(expect.arrayContaining([`p30cf561ad0-hood-boat~${count}`, 'book-page-3']))
+    end()
+    document.body.replaceChildren()
+  }
+})
+
+test('빈 도화지면 고래가 나오고 "우리가 그렸어요" 장을 건너뛴다. 새 이야기에는 앞 이야기의 그림이 남지 않는다', async () => {
+  const [, question] = STORIES[0]
+  await open(DRAW.blank, 1, HOME_FRIENDS[0])
+  await stroke()
+  visit(cloudOf(question, 'cloud'))
+  await settle()
+  expect(guest).toBeDefined()
+  visit(turnOf(question))
+  await settle()
+  visit(cloudOf(question, 'cloud'))
+  await settle()
+  expect([taken, river()]).toEqual([[1, null], ['story-whale-pink']])
+  visit('685:18808')
+  await wait(1000)
+  expect(shown()).toEqual(expect.arrayContaining(['p5c7f6b3fce-hood-pink', 'book-half-2']))
+  expect(state.hots.filter(({ name }) => name.startsWith('다음 장'))).toHaveLength(1)
 })
 
 test('도구, 굵기, 색은 하나씩만 골라지고, 색을 누르면 지우개에서 쓰던 붓으로 돌아온다. 지울 것이 없으면 지우개를 쥐지 않는다', async () => {

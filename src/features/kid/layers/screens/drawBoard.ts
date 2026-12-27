@@ -93,6 +93,8 @@ export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
       else if (kind === 'size') doc.pickSize(value as Size)
       else if (kind === 'color') doc.pickColor(value)
     },
+    /** 도화지에 그려진 것. 말하기에 가 있는 동안에도 남아 있다. 빈 도화지면 null */
+    drawn: () => (doc.inked ? doc.commands : null),
     /** 그림을 쥐고 있는 화면인지: 그리기와 두 확인 */
     active: () => DRAW_IDS.includes(at),
     /** 긋는 동안에는 화면을 떠나는 버튼을 받지 않는다. 도구와 되돌리기만 받는다 */

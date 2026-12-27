@@ -4,6 +4,7 @@ import type { StageProps } from '../../../../stages/story/StoryStage'
 import { brokenBridge } from '../../../../stages/story/scenes/brokenBridge'
 import { cloudRiver, type CloudRiver } from '../../../../stages/story/scenes/cloudRiver'
 import { cloudStepOf, RIVER } from '../../data/clouds'
+import { BOARD } from '../../data/guest'
 import { MIC } from '../../data/talk'
 import type { Layer, ScreenDef } from '../../data/types'
 import { LAYER_BASE } from '../../data'
@@ -19,32 +20,37 @@ const BROKEN = 'p8c63801ab7'
 /** 장면 위에 얹은 화면(나가기 확인, 멈춤)의 id 끝 */
 const OVER = /-(leave|rest)$/
 export const isOver = (id: string) => OVER.test(id)
-const sceneOf = (id: string) => id.replace(OVER, '')
+export const sceneOf = (id: string) => id.replace(OVER, '')
 
 const isRiver = ({ layers }: ScreenDef) => layers[0]?.k === RIVER
 const isStaged = (def: ScreenDef) => def.layers[0]?.k === BROKEN || isRiver(def)
 /** 다리가 이미 무너진 뒤의 화면: 질문과 말하기 */
 const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
 
-/** 구름 장면의 두 주인공을 층에서 읽는다. 도와주러 온 친구를 아이의 그림으로 바꿀 때는 friend만 바꾸면 된다 */
-const riverOf = (def: ScreenDef) => {
+/** 구름 장면의 주인공과 새 친구, 배를 층에서 읽는다 */
+const riverOf = (def: ScreenDef, urlOf: (key: string) => string) => {
   const actor = (name: string, pixels: (L: Layer) => number, foot: number) => {
     const L = def.layers.find(({ n }) => n.startsWith(name))!
-    return { url: `${LAYER_BASE}${L.k}.webp`, x: L.x, y: L.y, w: L.w, h: L.h, pixels: pixels(L), foot }
+    return { url: urlOf(L.k!), x: L.x, y: L.y, w: L.w, h: L.h, pixels: pixels(L), foot }
   }
+  const boat = def.layers.some(({ n }) => n === '배')
   return cloudRiver({
     // 첫 장면의 주인공 그림은 셋 다 1060×848이고 발이 824px에 있다
     rider: actor('주인공 / ', () => 1060, 824 / 848),
     friend: actor('아이 그림 / ', (L) => L.w * 1.5, 0.62),
+    ...(boat && { boat: actor('배', (L) => L.w * 1.5, 0.5), shift: BOARD }),
     first: cloudStepOf(sceneOf(def.id))!,
   })
 }
 
-type Stage = { river?: CloudRiver; hero: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
+type Stage = { river?: CloudRiver; cast: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
 
-export function createStoryStageControl(set: (stage: StageProps | null) => void) {
+/** urlOf는 그림 키의 주소. 아이 그림은 파일이 아니라 메모리에 있다 */
+export function createStoryStageControl(set: (stage: StageProps | null) => void, urlOf = (key: string) => `${LAYER_BASE}${key}.webp`) {
   let stage: Stage | null = null
   const heroOf = (def: ScreenDef) => def.layers.find((L) => L.n.startsWith('주인공 / '))!.k!
+  /** 주인공과 새 친구. 새로 그린 그림이면 무대도 새로 연다 */
+  const castOf = (def: ScreenDef) => def.layers.flatMap((L) => (/^(주인공|아이 그림) \/ /.test(L.n) ? [L.k] : [])).join()
 
   const drop = () => {
     if (!stage) return
@@ -55,11 +61,11 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void)
 
   /** 무대를 연다. 이미 연 것이 있으면 그대로 쓴다 */
   const prepare = (def: ScreenDef): Promise<void> => {
-    const hero = heroOf(def)
-    if (stage?.hero === hero) return stage.settled
+    const [hero, cast] = [heroOf(def), castOf(def)]
+    if (stage?.cast === cast) return stage.settled
     drop()
     const over = isAfter(def)
-    const river = isRiver(def) ? riverOf(def) : undefined
+    const river = isRiver(def) ? riverOf(def, urlOf) : undefined
     let settle = () => {}
     const settled = new Promise<void>((done) => { settle = done })
     const finish = (state: 'ready' | 'failed') => {
@@ -71,7 +77,7 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void)
     }
     const timer = setTimeout(() => finish('failed'), PREPARE_TIMEOUT)
     const props: StageProps = { scene: river?.scene ?? brokenBridge(hero, over), paused: !over, onError: () => finish('failed'), [over ? 'onEnd' : 'onReady']: () => finish('ready') }
-    const mine: Stage = { river, hero, props, state: 'loading', settled, close: () => { clearTimeout(timer); settle() } }
+    const mine: Stage = { river, cast, props, state: 'loading', settled, close: () => { clearTimeout(timer); settle() } }
     stage = mine
     set(props)
     return settled
@@ -88,9 +94,9 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void)
       if (stage && stage.props.paused === on) set((stage.props = { ...stage.props, paused: !on }))
     },
     /** 이 화면을 무대로든 그림으로든 바로 보여 줄 수 있는지 */
-    settled: (def: ScreenDef) => !isStaged(def) || (stage?.hero === heroOf(def) && stage.state !== 'loading'),
+    settled: (def: ScreenDef) => !isStaged(def) || (stage?.cast === castOf(def) && stage.state !== 'loading'),
     /** 이 화면의 배경과 주인공을 무대가 그리는지. 준비하지 못했을 때만 Figma 그림을 쓴다 */
-    draws: (def: ScreenDef) => isStaged(def) && !(stage?.hero === heroOf(def) && stage.state === 'failed'),
+    draws: (def: ScreenDef) => isStaged(def) && !(stage?.cast === castOf(def) && stage.state === 'failed'),
     /** 이 화면으로 가도 무대를 치우지 않는지. 첫 장면에서는 뒤에서 준비 중이다 */
     keeps: (def: ScreenDef) => isStaged(def) || STORY_STARTS.includes(sceneOf(def.id)),
   }

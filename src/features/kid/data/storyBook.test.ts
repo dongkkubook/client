@@ -46,7 +46,9 @@ test('읽어 주는 목소리는 보이는 화면마다 눌린다. 첫 장을 �
 
 test('다음 장은 읽어 주는 중으로, 앞 장은 다 읽은 화면으로 가고, 끝까지 넘기면 책장에 꽂기다', () => {
   expect(tap(FIRST, '다음 장 (귀퉁이)')).toEqual([readingOf(SECOND)])
-  expect(tap(SECOND, '다음 장 (귀퉁이)')).toEqual([readingOf(MINE)])
+  // 그린 그림이 없으면 내가 그린 친구 장을 건너뛴다
+  expect(tap(SECOND, '다음 장 (귀퉁이)')).toEqual([readingOf(MINE), BOOK_SLOT])
+  expect(flow.screens[SECOND].hots.filter(({ n }) => n.startsWith('다음 장')).map(({ guest }) => guest)).toEqual(['art', 'whale'])
   expect(tap(MINE, '다음 장 (귀퉁이)')).toEqual([BOOK_SLOT])
   expect(tap(FIRST, '앞 장 (귀퉁이)')).toEqual([])
   expect(tap(SECOND, '앞 장 (귀퉁이)')).toEqual([FIRST])

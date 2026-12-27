@@ -1,5 +1,6 @@
 // 구름 문지르기(SCR-06A·B·C)와 장면 꾸미기(SCR-07A). Figma에는 공룡 이야기 한 벌뿐이라, 고른 동화의 주인공으로 바꾼 화면을 동화마다 만든다.
 // 친구를 만진 뒤(SCR-07B)는 따로 화면을 두지 않는다. 만지면 그 자리에서 움직이고 화면은 그대로다.
+import { BOARD, DECK } from './guest'
 import { go } from './leaveAsk'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
 
@@ -81,7 +82,12 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       const spots: Hot[] = []
       if (step === 'last') spots.push(touch(LAST_CLOUD, [157, 150, 880, 470], go(next)))
       // 새 친구를 먼저 놓아, 겹친 곳은 위에 앉은 주인공이 눌린다
-      if (step === 'play') spots.push(touch('아이 그림 / ', [310, 381, 470, 247], []), touch('주인공 / ', story.rider.b!, []))
+      if (step === 'play') {
+        const [x, y, w, h] = story.rider.b!
+        const [deckX, deckY, deckW, deckH] = DECK
+        spots.push({ ...touch('아이 그림 / ', [310, 381, 470, 247], []), guest: 'whale' }, { ...touch('주인공 / ', [x, y, w, h], []), guest: 'whale' })
+        spots.push({ ...touch('아이 그림 / ', [deckX - deckW / 2, deckY - deckH / 2, deckW, deckH], []), n: '아이 그림 / 내가 그린 친구', guest: 'art' }, { ...touch('주인공 / ', [x + BOARD[0], y + BOARD[1], w, h], []), guest: 'art' })
+      }
       const buttons = flow.screens[FIGMA[step]].hots.filter((hot) => hot.n === '홈' || hot.n === '멈춤')
       // Figma에는 음악을 켜고 끄는 연결이 없다
       const music = touch('음악', [1038, 26, 120, 120], [{ toggle: 'music' }])

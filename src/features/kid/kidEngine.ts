@@ -8,7 +8,8 @@ import { heroOf, isReading } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
-import { createImageCache } from './layers/images'
+import { createGuestArt } from './layers/guestArt'
+import { browserIo, createImageCache } from './layers/images'
 import { bindInput, bindRub } from './layers/input'
 import { createMicrophone } from './layers/microphone'
 import { W } from './layers/motion'
@@ -45,7 +46,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     toastTimer = setTimeout(() => useKid.setState({ toastOn: false }), TOAST_MS)
   }
 
-  const images = createImageCache(LAYER_BASE)
+  const art = createGuestArt()
+  const images = createImageCache(LAYER_BASE, browserIo(art.dress))
   const friend = () => homeFriend(useKid.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
@@ -56,7 +58,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
-  const story = createStoryStageControl((stage) => useKid.setState({ stage }))
+  const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf)
   const mic = createMicrophone()
   const player = createPlayer(views, {
     screens,
@@ -64,6 +66,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home,
     friend,
     hero: () => heroOf(useKid.getState().vars),
+    art,
     draw: (id) => guide.go(id, { type: 'SMART_ANIMATE', d: 0.3 }),
     draws: () => drawAfterTalk(useKid.getState().vars),
     mic,
