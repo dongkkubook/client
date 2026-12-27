@@ -11,6 +11,7 @@ export function evaluate(expr: Expr, vars: Vars, warn: (text: string) => void = 
   const v = args.map((arg) => evaluate(arg, vars, warn))
   switch (name) {
     case 'EQUALS': return v[0] === v[1]
+    case 'NOT_EQUAL': return v[0] !== v[1]
     case 'AND': return v.every(Boolean)
     case 'OR': return v.some(Boolean)
     case 'LESS_THAN_OR_EQUAL': return v[0] <= v[1]

@@ -1,0 +1,79 @@
+// 이야기 속 그리기의 그림 한 장. 도화지에 그리기 엔진(drawing-engine)을 붙이고, 도구를 받고, 그림에 맞는 화면으로 옮긴다.
+import { createSurface, Drawing, type Size, type Surface, type Tool } from '../../../../drawing-engine'
+import { ART, canDraw, DRAW, DRAW_IDS, INPUT, START_COLOR, TALK_IDS } from '../../data/drawScreens'
+import type { Hot } from '../../data/types'
+import type { View } from '../view'
+import { build, dress } from './drawTools'
+
+/** 막 들어왔을 때 콕 찍은 것을 그림으로 치지 않는 시간(ms). "그릴래!"를 두 번 누른 손가락이 점을 찍지 않게 한다. 선은 바로 그어진다 */
+const TAP_REST = 1000
+
+export function createDrawBoard(go: (id: string) => void) {
+  const blank = () => new Drawing({ tools: { color: START_COLOR } })
+  let doc = blank()
+  let surface: Surface | null = null
+  let view: View | null = null
+  let at = ''
+  let unwatch = () => {}
+
+  /** 그림에 맞는 화면으로 간다: 첫 획을 그으면 그린 뒤, 다 되돌리면 그리기 전 */
+  const follow = () => {
+    const want = doc.inked ? DRAW.drawn : doc.wiped ? DRAW.wiped : DRAW.blank
+    if (canDraw(at) && want !== at) go(want)
+  }
+  const show = () => {
+    for (const o of view?.items ?? []) {
+      if (o.L.id.startsWith('draw:')) dress(o, doc)
+      if (o.L.n !== '되돌리기') continue
+      o.g.classList.add('kid-undo')
+      o.g.toggleAttribute('data-off', !doc.undoable)
+    }
+  }
+  const mount = (into: View) => {
+    const host = into.find(ART.id)!.g
+    host.classList.add('kid-draw-art')
+    const mine = (surface = createSurface(host, doc, { tapRest: TAP_REST }))
+    into.onDestroy.push(() => mine.destroy())
+    unwatch = doc.subscribe((change) => {
+      show()
+      if (change !== 'tools') follow()
+    })
+  }
+
+  return {
+    /** 층을 다 놓은 뒤에 부른다. 그리기를 떠나면 그림을 버리고, 말하기에 다녀오면 그대로 잇는다 */
+    enter(next: View, id: string) {
+      at = id
+      if (!DRAW_IDS.includes(id)) {
+        // 사라지는 화면의 그림은 그 모습 그대로 흐려진다
+        surface?.bind(null)
+        unwatch()
+        surface = view = null
+        if (!TALK_IDS.includes(id)) doc = blank()
+        return
+      }
+      view = next
+      for (const o of next.items) build(o)
+      if (!surface) mount(next)
+      const input = canDraw(id) ? next.find(INPUT.id)!.g : null
+      input?.classList.add('kid-draw-input')
+      surface!.bind(input)
+      show()
+      // 화면이 바뀌는 사이에 그림이 달라졌으면 맞는 화면으로 다시 간다
+      setTimeout(follow, 0)
+    },
+    press({ id, n }: Hot) {
+      if (n === '지울래!') doc.clear()
+      const [draw, kind, value] = id.split(':')
+      if (draw !== 'draw') return
+      if (kind === 'undo') doc.undo()
+      else if (kind === 'tool') doc.pickTool(value as Tool)
+      else if (kind === 'size') doc.pickSize(value as Size)
+      else if (kind === 'color') doc.pickColor(value)
+    },
+    /** 그림을 쥐고 있는 화면인지: 그리기와 두 확인 */
+    active: () => DRAW_IDS.includes(at),
+    /** 긋는 동안에는 화면을 떠나는 버튼을 받지 않는다. 도구와 되돌리기만 받는다 */
+    shuts: (hot: Hot) => !!doc.live && !hot.id.startsWith('draw:'),
+  }
+}

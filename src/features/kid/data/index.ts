@@ -1,4 +1,5 @@
 import { addClouds, linkClouds } from './clouds'
+import { addDrawing, linkTalks } from './drawScreens'
 import { addEaselPicks } from './easelPick'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
@@ -23,7 +24,9 @@ addEaselPicks(kidData.screens, kidData.flow)
 addClouds(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
+addDrawing(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)
+linkTalks(kidData.flow)
 addRests(kidData.screens, kidData.flow)
 addStoryBook(kidData.screens, kidData.flow)
 linkClouds(kidData.flow)

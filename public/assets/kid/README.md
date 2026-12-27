@@ -8,7 +8,7 @@
 
 | 폴더 | 내용 | 개수 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 내 책장 화면의 층 그림 | 195 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
+| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 이야기 속 그리기, 내 책장 화면의 층 그림 | 371 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
 | `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 41 | `src/stages/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
@@ -21,6 +21,7 @@
 - 주인공 고르기의 무대 세 장(`xstage`, `xstage-doll`, `xstage-easel`)은 Figma 무대에서 커튼과 윗장식만 인형과 같은 종이 결의 그림으로 바꾼 것입니다. 커튼은 끈 쪽으로 모이게 접혀 있습니다.
 - 이젤을 고른 화면의 무대(`xstage-easel`)와 안내 띠(`xband-easel`)는 Figma에 없어 새로 만들었습니다. 무대는 Figma 무대의 조명을 이젤 쪽으로 옮긴 것이고, 안내 띠는 Figma 띠에서 글자를 바꾸고 폭을 줄인 것입니다.
 - `-whale`, `-turtle`이 붙은 그림은 내 친구에서 퐁이, 토토를 정했을 때 쓰는 것으로, Figma에 없어 새로 만들었습니다. 대화창 그림은 Figma 대화창에서 콩이와 이름표의 글자만 바꾼 것이고, `src/features/kid/data/friendPicks.ts`가 가리킵니다.
+- `draw-*`는 이야기 속 그리기의 그림입니다. 도화지의 쪽지 세 장(`draw-note-*`)은 Figma의 공룡 장면 쪽지를 동화마다 주인공이 무너진 다리 앞에 선 장면으로 바꾼 것이고, 뒤로 확인(`draw-leave`, `draw-leave-ask`)은 새 종이 확인의 버튼과 대화창에서 글자와 그림만 바꾼 것입니다. `draw-undo-lines`는 되돌리기 둘레의 선 열다섯 조각을 한 장으로 합친 것입니다. 도구와 색은 고른 색으로 물들어야 해서 그림이 아니라 `src/features/kid/layers/screens/drawArt.ts`의 SVG로 그립니다.
 - 화면이 늘어나면 그 화면이 쓰는 그림만 더합니다.
 
 ## 좌표와 순서

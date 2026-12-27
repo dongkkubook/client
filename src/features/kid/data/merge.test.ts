@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+import { DRAW_IDS } from './drawScreens'
 import { mergeFlow, mergeScreens } from './merge'
 import type { FlowFile, Reaction, ScreensFile } from './types'
 import { kidData } from './index'
@@ -48,12 +49,13 @@ test('주인공 고르기의 이젤은 고르지 않은 인형과 크기가 비�
   }
 })
 
-test('음악은 그림도 누르는 자리도 어느 화면에서나 같은 곳에 있고, 홈의 부모 모드와 겹치지 않는다', () => {
+test('음악은 그림도 누르는 자리도 그리기 말고는 어느 화면에서나 같은 곳에 있고, 홈의 부모 모드와 겹치지 않는다', () => {
   const middle = ([x, y, w, h]: number[]) => [x + w / 2, y + h / 2]
   const placed = Object.entries(kidData.screens).flatMap(([id, { layers }]) => {
     const layer = layers.find((L) => L.n === '음악')
     const hot = kidData.flow.screens[id]?.hots.find((h) => h.n === '음악')
-    return layer && hot ? [{ id, layer: middle([layer.x, layer.y, layer.w, layer.h]), hot: middle(hot.box!) }] : []
+    // 그리기에서는 그 자리에 "다 했어요!"가 있다
+    return layer && hot && !DRAW_IDS.includes(id) ? [{ id, layer: middle([layer.x, layer.y, layer.w, layer.h]), hot: middle(hot.box!) }] : []
   })
   expect(placed.map(({ id }) => id)).toContain('685:17038')
   for (const { id, layer, hot } of placed) {

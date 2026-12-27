@@ -34,7 +34,7 @@ npm run dev
 | --- | --- | --- |
 | `src/stages/home` | 책이 펼쳐지는 입체 홈 무대를 담당합니다. | Three.js |
 | `src/stages/story` | 동화 사건·질문·말하기 장면의 배경과 주인공 무대를 담당합니다. | Three.js |
-| `src/drawing-engine` | 붓·지우개·칠하기 그리기 엔진입니다. 아직 연결된 화면이 없습니다. | HTML5 2D 캔버스 |
+| `src/drawing-engine` | 붓·지우개·칠하기 그리기 엔진입니다. 이야기 속 그리기 화면이 씁니다. | HTML5 2D 캔버스 |
 | `src/features/kid` | 아이 모드 화면과 흐름을 실행합니다. | HTML 층 (무대는 뒤에 둠) |
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |

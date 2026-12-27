@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
+import { DRAW } from '../data/drawScreens'
 import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
@@ -212,9 +213,10 @@ const NEXT: Record<string, [string, string]> = {
   '1054:17600': ['1054:17918', '1054:18026'],
 }
 
-test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 첫 장면, 사건, 질문이 차례로 이어지고 홈은 어디서나 나갈지 묻는다', ({ after, start }) => {
+test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동안 누를 곳이 없다가, 첫 장면, 사건, 질문이 차례로 이어지고 홈은 어디서나 나갈지 묻는다', ({ book, after, start }) => {
   let opening = true
   const guide = make({ custom: { [start]: { group: 'story', busy: () => opening } } })
+  state.vars = { ...state.vars, [STORY]: HEROES.findIndex((h) => h.book === book) + 1 }
   guide.go(after)
   tap(guide, '가자!')
   expect(state.cur).toBe(start)
@@ -244,10 +246,15 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   vi.advanceTimersByTime(20000)
   expect(state.cur).toBe(question)
   expect(host.toast).not.toHaveBeenCalled()
-  // 그리기는 아직 넣지 않아 알림만 띄운다
+  // 그리다가 말하기에 다녀와도 그리던 화면으로 돌아온다
   tap(guide, '그릴래!')
+  tap(guide, '말할래!')
+  expect(state.cur).toBe(turnOf(question))
+  tap(guide, '큰 마이크')
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(DRAW.blank)
+  tap(guide, '뒤로')
   expect(state.cur).toBe(question)
-  expect(host.toast).toHaveBeenCalledTimes(1)
   // 말하기는 마이크까지 가고, 어디서든 뒤로를 누르면 들어온 질문으로 돌아온다. 저절로 넘어가지 않는다
   tap(guide, '말할래!')
   expect(state.cur).toBe(turnOf(question))
@@ -266,7 +273,7 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   vi.advanceTimersByTime(1000)
   tap(guide, '다 했어요!')
   expect(state.cur).toBe(cloudOf(question, 'cloud'))
-  expect(host.toast).toHaveBeenCalledTimes(1)
+  expect(host.toast).not.toHaveBeenCalled()
   tap(guide, '홈')
   tap(guide, '그만 볼래!')
   expect(state.cur).toBe(HOME)
@@ -439,15 +446,15 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
   expect(host.open).toHaveBeenCalledExactlyOnceWith('parentGate')
 })
 
-test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 홈을 막지 않는다', () => {
+test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 뒤로를 막지 않는다', () => {
   const guide = make()
-  guide.go('685:20009')
+  guide.go('819:21784')
   vi.advanceTimersByTime(FRESH_MS)
-  guide.tap(spot('그릴래!'))
+  guide.tap(spot('친구 그릴래!'))
   expect(host.toast).toHaveBeenCalledExactlyOnceWith()
-  guide.tap(spot('홈'))
+  guide.tap(spot('뒤로'))
   vi.advanceTimersByTime(150)
-  expect(state.cur).toBe(leaveAskOf('685:20009'))
+  expect(state.cur).toBe(HOME)
 })
 
 test('누른 것을 따라가기 직전에 다른 것을 눌러도 앞에 누른 것이 이루어진다', () => {
