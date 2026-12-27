@@ -23,7 +23,8 @@ import { bookImages, makeBooks } from './screens/storyPick'
 import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { createDrawBoard } from './screens/drawBoard'
-import { isChosenFriend, respond } from './screens/friends'
+import { isChosenFriend, isMoving, respond } from './screens/friends'
+import { createFriendTalk, isBubble, talkImages } from './screens/friendTalk'
 import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
@@ -92,6 +93,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let shelved = ''
   let clearShelf = () => {}
   const isHome = () => home.ids.includes(id)
+  const chat = createFriendTalk()
   const guest = (): Guest => ({ art: art.art(), pink: friend().key === 'whale' })
   /** 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴 화면 */
   const defOf = (screenId: string) => withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest())
@@ -163,7 +165,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     if (home.ids.includes(screenId)) return home.images()
     // 그리는 도중에 화면이 바뀌어도 그림을 기다리지 않게 그리기 화면은 모두 함께 받는다
     const layers = (DRAW_IDS.includes(screenId) ? DRAW_IDS : [screenId]).flatMap((one) => drawn(one).layers)
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books()) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...talkImages(layers), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books()) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -235,7 +237,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   return {
     joins,
     show(next: string, from: string | null, duration: number) {
-      const def = drawn(next)
+      const def = chat.say(drawn(next), from ? screens[from] : undefined)
       const before = view
       id = next
       if (!turnBefore(next)) mic.close()
@@ -389,7 +391,11 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (isHome()) home.press(hot.n)
       board.press(hot)
       const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
-      if (friend) respond(friend)
+      if (view && friend && !isMoving(friend)) {
+        const bubble = view.items.find((o) => isBubble(o.L))
+        if (bubble) view.reword(bubble, chat.again(bubble.L))
+        respond(friend, chat.order())
+      }
       if (cloudStepOf(id) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')
       if (!rider && !hot.n.startsWith('아이 그림 / ')) return

@@ -129,6 +129,13 @@ export class View {
     return () => old.remove()
   }
 
+  /** 자리는 그대로 두고 말만 바꾼다. 두 글이 겹치지 않게 앞 말은 바로 치운다 */
+  reword(o: Item, L: Layer) {
+    o.L = L
+    this.cover(o, L.k!)()
+    if (!calm) o.i.animate([{ transform: 'scale(.9)' }, { transform: 'scale(1.04)', offset: 0.5 }, { transform: 'none' }], { duration: 240, easing: 'ease-out' })
+  }
+
   /** 고른 것: 작은 자리에서 앞자리로 통통 뛰어나온 뒤 천천히 흔들린다 */
   private hop(o: Item, was: Layer, key: string) {
     const gone = this.cover(o, key)
