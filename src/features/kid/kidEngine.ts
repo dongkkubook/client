@@ -76,7 +76,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     books: () => books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
-    resting: (index, at) => guide.resting(index, at),
+    resting: (index, at, when) => guide.resting(index, at, when),
     go: (next) => guide.go(next, { type: 'SMART_ANIMATE', d: 0.3 }),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })

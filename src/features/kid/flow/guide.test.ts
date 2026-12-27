@@ -394,6 +394,8 @@ test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 �
   expect(guide.resting(spot('큰 마이크'), [597, 384])).toBe(false)
   vi.advanceTimersByTime(SAME_SPOT_MS - FRESH_MS)
   expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
+  // 앱이 멈칫해 이제야 들어왔어도, 화면이 뜬 바로 뒤에 닿은 손가락이면 두 번째 누르기다
+  expect(guide.resting(spot('큰 마이크'), [640, 520], performance.now() - SAME_SPOT_MS + FRESH_MS)).toBe(true)
 })
 
 test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {
