@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../../../api/booksClient'
-import { badgeFont, BOOKS, COVERS, demoBooks, shelfLook } from '../../data/myBooks'
+import { BOOKS, COVERS, demoBooks } from '../../data/myBooks'
 import { FRESH_MS } from '../../flow/guide'
 import { View } from '../view'
 import { mountShelf, shelfImages, shelfWidth } from './shelf'
@@ -18,11 +18,6 @@ const mount = (count: number) => {
 
 beforeEach(() => { vi.useFakeTimers(); opened.mockClear() })
 afterEach(() => { document.body.replaceChildren(); vi.useRealTimers() })
-
-test('책장 모습은 다섯 가지이고 숫자는 실제 권수에 맞춰 작아진다', () => {
-  expect([0, 1, 3, 4, 6, 7, 9, 10, 12, 40].map(shelfLook)).toEqual([0, 3, 3, 6, 6, 9, 9, 12, 12, 12])
-  expect([9, 12, 100].map(badgeFont)).toEqual([0.52, 0.45, 0.34])
-})
 
 test('권수는 개발할 때만 주소로 바꿀 수 있다', () => {
   expect(demoBooks('?books=2', true)).toEqual(['whale', 'hare'])

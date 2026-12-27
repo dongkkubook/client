@@ -1,10 +1,10 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
-import { badgeFont, shelfLook } from '../../data/myBooks'
 import { HOME_FRIENDS, type HomeFriend } from '../../data/friendPicks'
 import type { ScreenDef } from '../../data/types'
 import { MASH_MS } from '../../flow/guide'
 import type { HomeStage, HomeTarget } from '../../../../stages/home/homeStage'
 import { INVITE_FADE, INVITE_MS } from '../../../../stages/home/invite'
+import { badgeFont, shelfLook } from '../../../../stages/home/shelfLook'
 import { calm } from '../calm'
 import { feelOf } from '../kind'
 import { H, W } from '../motion'
