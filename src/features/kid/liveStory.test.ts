@@ -151,3 +151,21 @@ test('홈으로 떠나면 하던 요청을 그만둔다', async () => {
   await vi.advanceTimersByTimeAsync(5000)
   expect([cur, client.scene.mock.calls.length]).toEqual([HOME, length])
 })
+
+test('첫 장면의 그림을 받는 사이에 "가자!"를 또 눌러도 이야기를 두 번 시작하지 않는다', async () => {
+  live.dispose()
+  // 길잡이는 그림을 다 받을 때까지 앞 화면에 머문다
+  live = createLiveStory({ child: () => 'child', cur: () => cur, go: (id) => { setTimeout(show, 300, id) }, toast, drawing: async () => drawing, begin: () => {} }, client as unknown as StoryClient)
+  client.start.mockImplementation(() => new Promise((done) => { setTimeout(() => done(story()), 400) }))
+  await move(START)
+  await vi.advanceTimersByTimeAsync(500)
+  await move(START)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(client.start).toHaveBeenCalledOnce()
+  expect([cur, live.now()?.scene.lines]).toEqual([START, ['1번 이야기']])
+  // 홈에 다녀오면 새 이야기다
+  await move(HOME)
+  cur = PICK
+  await move(START)
+  expect(client.start).toHaveBeenCalledTimes(2)
+})

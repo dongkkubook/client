@@ -212,7 +212,8 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (to === HOME) stop()
       const tale = TALES.find(({ start: first }) => first === to)
       const over = !!from && isOver(from)
-      if (tale && !over && host.child() && (run?.tale !== tale || run.shown)) start(tale, from)
+      // 첫 장면의 그림을 받는 사이에 같은 화면에서 또 누른 것은 새 이야기가 아니다
+      if (tale && !over && host.child() && (run?.tale !== tale || (run.shown && run.from !== from))) start(tale, from)
       // 나가기 확인이나 커튼을 여는 동안에도 가려던 화면은 잊지 않는다
       if (!run || isOver(to)) return to
       // 나가기 확인이나 커튼에서 이야기로 돌아왔다. 그동안 준비된 화면이 있으면 바로 그리 간다
