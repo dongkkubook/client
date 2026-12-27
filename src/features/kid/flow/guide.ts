@@ -106,6 +106,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   let waitId = 0
   /** 눌러서 다른 장면으로 옮기려고 그림을 기다리는 이동의 차례. 없으면 0 */
   let promised = 0
+  /** 눌렀지만 아직 갈 수 없어 머문 곳(HotSpot.index). 나중에 옮길 때 방금 누른 자리로 친다 */
+  let owed: number | undefined
 
   const now = () => performance.now()
   const cur = () => store.get().cur
@@ -129,6 +131,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       } else if ('go' in a) {
         const to = reroute(a.go, cur(), pushed !== undefined)
         if (to) go(to, a.tr, pushed)
+        else owed = pushed ?? owed
         return true
       } else if ('toast' in a) {
         host.toast(a.toast)
@@ -211,7 +214,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     settle(id)
   }
 
-  const go = (id: string, tr?: Transition, pushed?: number) => {
+  const go = (id: string, tr?: Transition, pushed = owed) => {
+    owed = undefined
     if (disposed) return
     if (!has(id)) return host.toast()
     const from = cur()
