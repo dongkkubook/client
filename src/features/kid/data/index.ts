@@ -1,5 +1,6 @@
 import { addClouds, linkClouds } from './clouds'
 import { addDrawing, linkTalks } from './drawScreens'
+import { lockEasels } from './easelLock'
 import { addEaselPicks } from './easelPick'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
@@ -18,9 +19,10 @@ export const kidData = {
   screens: mergeScreens(screensFile as ScreensFile, screensPatch as ScreensPatch).screens,
   flow: mergeFlow(flowFile as unknown as FlowFile, flowPatch as unknown as FlowPatch),
 }
-// 빈 책장에서 온 홈(SCR-01A)에서는 홈의 이젤과 탁자만 누를 수 있다
-kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots.filter((hot) => /이젤|탁자/.test(hot.n))
+// 빈 책장에서 온 홈(SCR-01A)에서는 홈의 탁자만 누를 수 있다
+kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots.filter((hot) => hot.n.includes('탁자'))
 addEaselPicks(kidData.screens, kidData.flow)
+lockEasels(kidData.screens, kidData.flow)
 addClouds(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)

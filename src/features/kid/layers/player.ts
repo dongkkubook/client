@@ -2,6 +2,7 @@
 import type { ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
 import { DRAW_IDS, withNote } from '../data/drawScreens'
+import { isEaselLocked } from '../data/easelLock'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { restOf } from '../data/rest'
@@ -157,7 +158,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let pressed: { layer: string; o?: Item; at: number } | null = null
   const feelable = (layer: string | null): Item | undefined => {
     const o = layer && !calm ? view?.find(layer) : undefined
-    if (!o || o.g.hasAttribute('data-off') || (isHome() && home.inert(o.L.n))) return undefined
+    if (!o || o.g.hasAttribute('data-off') || isEaselLocked(o.L.n) || (isHome() && home.inert(o.L.n))) return undefined
     const feel = feelOf(o.L)
     o.g.classList.add('kid-feel')
     o.g.style.setProperty('--kid-press', feel.press.toFixed(3))

@@ -8,8 +8,8 @@
 
 | 폴더 | 내용 | 개수 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 이야기 속 그리기, 내 책장 화면의 층 그림 | 371 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
-| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 41 | `src/stages/home/pieces.json`과 `homeStage.ts` |
+| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 이야기 속 그리기, 내 책장 화면의 층 그림 | 372 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
+| `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 43 | `src/stages/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
 - `story-*`는 책이 열리는 장면과 이야기 첫 장면의 조각입니다. 마을의 소품을 하나씩 일으키려고 한 장이던 그림을 나누어 뽑았고, `src/features/kid/layers/screens/village.ts`와 `storyOpen.ts`가 이름으로 가리킵니다.
