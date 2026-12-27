@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperModal } from '../../../components/paper'
 import { clearPendingBookDelete, setPendingBookDelete, useSession } from '../../../stores/session'
-import { shelfLook } from '../../kid/data/myBooks'
+import { shelfLook } from '../../../stages/home/shelfLook'
 import type { ChildProfile } from '../profile/ChildProfiles'
 import type { BooksClient } from '../ParentPanels'
 import { profileRequest } from '../profileRequest'
