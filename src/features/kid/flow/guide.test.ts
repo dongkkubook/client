@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
 import { DRAW } from '../data/drawScreens'
-import { easelPickOf } from '../data/easelPick'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
@@ -103,16 +102,11 @@ test('보고 있지 않은 동안 이야기는 저절로 넘어가지 않고, �
   guide.dispose()
 })
 
-test('아직 넣지 않은 화면으로 가는 가구는 알림만 띄우고 홈에 머문다. 잠근 소파는 따로 알린다', () => {
+test.each([['이젤', '내가 만들어요!'], ['소파', '같이 만들어요!']])('잠근 %s은(는) 알림만 띄우고 홈에 머문다', (word, name) => {
   const guide = make()
   guide.go(HOME)
-  for (const word of ['이젤']) {
-    host.toast.mockClear()
-    tap(guide, word)
-    expect(host.toast, word).toHaveBeenCalledExactlyOnceWith()
-  }
-  tap(guide, '소파')
-  expect(host.toast).toHaveBeenLastCalledWith('"같이 만들어요!"는 아직 구현하지 않았어요')
+  tap(guide, word)
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith(`"${name}"는 아직 구현하지 않았어요`)
   expect(state.cur).toBe(HOME)
 })
 
@@ -154,7 +148,7 @@ test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. �
     guide.tap(index)
     vi.advanceTimersByTime(300)
     expect(state.cur).toBe(HOME_INVITE)
-    expect(state.hots).toHaveLength(2)
+    expect(state.hots.map((h) => h.name)).toEqual([expect.stringContaining('탁자')])
     vi.advanceTimersByTime(SAME_SPOT_MS)
     guide.tap(spot('탁자'))
     guide.arrive(HOME)
@@ -188,22 +182,15 @@ test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누
   expect(state.cur).toBe(PICKED[book])
 })
 
-test.each(HEROES)('$book: 이젤도 인형처럼 고를 수 있고, 둘을 바꿔 고를 수 있다. 가자!를 눌러야 그리기로 간다', ({ book, hero, before, after }) => {
+test.each(HEROES)('$book: 잠근 이젤은 인형을 고르기 전에도 고른 뒤에도 알림만 띄우고, 고른 인형은 그대로다', ({ hero, before, after }) => {
   const guide = make()
   guide.go(before)
   tap(guide, '이젤')
-  expect(state.cur).toBe(easelPickOf(before))
-  expect(state.hots.map((h) => h.name)).not.toContain('고르기 / 이젤')
+  expect(state.cur).toBe(before)
   tap(guide, hero)
-  expect(state.cur).toBe(after)
   tap(guide, '이젤')
-  expect(state.cur).toBe(easelPickOf(before))
-  expect(host.toast).not.toHaveBeenCalled()
-  tap(guide, '가자!')
-  expect(host.toast).toHaveBeenCalledExactlyOnceWith()
-  expect(state.vars[STORY]).toBe(HEROES.findIndex((h) => h.book === book) + 1)
-  tap(guide, '뒤로')
-  expect(state.cur).toBe(PICKED[book])
+  expect(state.cur).toBe(after)
+  expect(host.toast.mock.calls).toEqual(Array(2).fill(['주인공 그리기는 아직 구현하지 않았어요']))
 })
 
 /** 첫 장면 → 사건, 질문 */

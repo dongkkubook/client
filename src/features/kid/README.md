@@ -16,7 +16,7 @@
 
 아직 없는 코드임. 이름과 주소(`drawing`, `/draw`)는 그림판을 붙이는 PR에서 정함.
 
-1. `data/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꿈
+1. `data/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `layers/screens/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
 
    ```json
    "685:17044": [{ "t": { "type": "ON_CLICK" }, "a": [{ "open": "drawing" }] }]

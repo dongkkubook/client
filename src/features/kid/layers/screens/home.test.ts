@@ -52,24 +52,25 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, 벗어나면 돌아온다. 잠근 소파는 가만히 있다', async () => {
+test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, 벗어나면 돌아온다. 잠근 이젤과 소파는 가만히 있다', async () => {
   const { home, stage, touched } = await open(HOME)
-  home.hover(layerOf('이젤').id)
-  expect(touched()).toEqual({ '내가 만들어요!': 'hover' })
-  home.hold(layerOf('이젤').id)
-  expect(touched()).toEqual({ '내가 만들어요!': 'down' })
+  home.hover(layerOf('탁자').id)
+  expect(touched()).toEqual({ '이야기 고르기': 'hover' })
+  home.hold(layerOf('탁자').id)
+  expect(touched()).toEqual({ '이야기 고르기': 'down' })
   home.hold(null)
   home.hover(layerOf('책장').id)
   expect(touched()).toEqual({ '내 책': 'hover' })
-  home.hover(layerOf('소파').id)
-  home.hold(layerOf('소파').id)
-  expect(touched()).toEqual({})
-
-  home.press(layerOf('소파').n)
+  for (const word of ['이젤', '소파']) {
+    home.hover(layerOf(word).id)
+    home.hold(layerOf(word).id)
+    expect(touched()).toEqual({})
+    home.press(layerOf(word).n)
+  }
   expect(stage.press).not.toHaveBeenCalled()
   home.press(layerOf('탁자').n)
   expect(stage.press).toHaveBeenCalledWith('이야기 고르기')
-  expect(stage.lock.mock.calls.map(([target]) => target)).toEqual(['같이 만들어요!'])
+  expect(stage.lock.mock.calls.map(([target]) => target)).toEqual(['내가 만들어요!', '같이 만들어요!'])
   expect(stage.setScale).toHaveBeenCalledWith(0.5)
 })
 
@@ -98,15 +99,16 @@ test('화면이 가려져 그리기가 멈춰도 9초 뒤에는 홈에 닿고, �
   expect(left.stage.stop).toHaveBeenCalledOnce()
 })
 
-test('입체 홈을 못 쓰면 그림으로 보여 준다. 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {
+test('입체 홈을 못 쓰면 그림으로 보여 준다. 이젤과 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const { stage, home, view, arrive } = await open(HOME_OPENING[0], () => Promise.reject(new Error('WebGL을 쓸 수 없음')))
   expect(stage.dispose).toHaveBeenCalledOnce()
   expect(home.ready()).toBe(true)
   expect(view.items).toHaveLength(def.layers.length)
-  expect(view.root.querySelector('img[src="/home/lock.webp"]')).not.toBeNull()
+  expect(view.root.querySelectorAll('img[src="/home/lock-flat.webp"]')).toHaveLength(2)
   expect(home.inert(layerOf('소파').n)).toBe(true)
-  expect(home.inert(layerOf('이젤').n)).toBe(false)
+  expect(home.inert(layerOf('이젤').n)).toBe(true)
+  expect(home.inert(layerOf('탁자').n)).toBe(false)
   expect(view.named('액자 속 안내 친구')!.g.parentElement).toBe(view.items.find((o) => o.L.n.includes('(액자)'))!.g)
   vi.advanceTimersByTime(0)
   expect(arrive).toHaveBeenCalledOnce()
