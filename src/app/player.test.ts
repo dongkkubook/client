@@ -5,7 +5,7 @@ import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { DRAW } from '../features/drawing/screens'
 import { FRIEND_ART, HELLO } from '../features/friends/draw'
-import { HOME_FRIENDS, isBubble, TALKS, withFriend, type HomeFriend } from '../features/friends/picks'
+import { HOME_FRIENDS, isBubble, TALK_PAPER, withFriend, type HomeFriend } from '../features/friends/picks'
 import { leaveAskOf } from '../features/story/leaveAsk'
 import { BOOKS, type ShelfEntry } from '../features/shelf/books'
 import { askOf, tellOf } from '../features/story/live'
@@ -24,7 +24,7 @@ import { BOOK_SLOT, FIRST, SHELF } from '../features/shelf/bookScreens'
 import { BARE_SHELF } from '../features/shelf/shelf'
 import { OPENING } from '../features/story/curtain'
 import { createStoryStageControl, TALK_DELAY } from '../features/story/stageControl'
-import type { Hot, Layer, ScreenDef } from '../screen-player/types'
+import type { Hot, Layer, Say, ScreenDef } from '../screen-player/types'
 import type { View } from '../screen-player/view'
 
 const { screens } = screenData
@@ -249,7 +249,7 @@ test('멈추면 보던 장면 위에 커튼이 닫히고, 이어 보면 커튼�
   player.show(restOf(scene), scene, 300)
   expect(root.querySelectorAll('.kid-rest.on canvas')).toHaveLength(1)
   expect(root.querySelector('img[alt=story-hood]')).toBe(hero)
-  expect(shown()).toEqual(expect.arrayContaining(['rest-floor', 'rest-valance', 'rest-ask', 'rest-go']))
+  expect(shown()).toEqual(expect.arrayContaining(['rest-floor', 'rest-valance', TALK_PAPER, 'rest-go']))
   await vi.advanceTimersByTimeAsync(2000)
   player.show(scene, restOf(scene), 300)
   expect(root.querySelector('.kid-rest.on')).toBeNull()
@@ -262,7 +262,12 @@ test('멈추면 보던 장면 위에 커튼이 닫히고, 이어 보면 커튼�
 const [START, EVENT, QUESTION] = ['1054:17014', '1054:17332', '1054:17440']
 const BACK = 'p8c63801ab7'
 const HERO = screens[EVENT].layers.find((L) => L.n.startsWith('주인공 / '))!.k!
-const talking = (id: string) => shown().includes(withFriend(screens[id], friend).layers.find((L) => L.n.endsWith('내레이션'))!.k!)
+/** 대화창에 쓴 이름과 말. 한 번에 하나만 보인다 */
+const talks = () => [...root.querySelectorAll('.kid-say')].map((el) => [el.querySelector('img')!.alt, ...[...el.querySelectorAll('b, span, mark')].map((one) => one.textContent)].join(' / '))
+const talking = (id: string) => {
+  const { k, say } = withFriend(screens[id], friend).layers.find((L) => L.n.endsWith('내레이션'))!
+  return talks().includes([k, (say as Say).name, ...(say as Say).lines].join(' / '))
+}
 
 test('첫 장면을 보는 동안 무대를 멈춘 채 준비하고, 사건에서 움직이며 다리가 무너진 뒤에 말하고, 질문까지 같은 무대를 쓴다', async () => {
   music = false
@@ -366,15 +371,15 @@ test.each(HOME_FRIENDS)('정한 친구 $name 이(가) 사건과 질문, 나가�
   stage!.onReady!()
   player.show(EVENT, START, 0)
   await vi.advanceTimersByTimeAsync(TALK_DELAY)
-  const talks = () => shown().filter((k) => TALKS.some((talk) => k.startsWith(talk)))
   const said = [talks()]
   for (const [next, from] of [[restOf(EVENT), EVENT], [leaveAskOf(EVENT), restOf(EVENT)], [EVENT, leaveAskOf(EVENT)], [QUESTION, EVENT], [turnOf(QUESTION), QUESTION]]) {
     player.show(next, from, 0)
     await vi.advanceTimersByTimeAsync(0)
     said.push(talks())
   }
-  const end = chosen.key ? `-${chosen.key}` : ''
-  expect(said).toEqual(['p9cd6d70569', 'rest-ask', 'xleave-ask', 'p9cd6d70569', 'pa6a6256dea', 'pb2410ada3e'].map((k) => [k + end]))
+  const start = `${TALK_PAPER}${chosen.key ? `-${chosen.key}` : ''} / ${chosen.name}`
+  const words = ['어? 다리가 / 없어졌어요!', '잠깐 쉬어요! / 이어 볼까요?', '더 볼까요, / 그만 볼까요?', '어? 다리가 / 없어졌어요!', '누가 막내 돼지를 / 도와줄까요?', '누가 도와줄까요? / 말해 봐요!']
+  expect(said).toEqual(words.map((one) => [`${start} / ${one}`]))
   player.dispose()
 })
 
@@ -542,12 +547,12 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
   expect(prepareHome).toHaveBeenCalledTimes(1)
 
   // 나가기 확인 그림이 오기 전에 이야기로 돌아가면 늦게 도착한 뒤에도 홈을 준비하지 않는다
-  came.delete('xleave-ask')
+  came.delete('pc1304b52c3')
   player.show(leaveAskOf(EVENT), EVENT, 0)
   player.settled(leaveAskOf(EVENT), [EVENT, HOME])
   await vi.advanceTimersByTimeAsync(0)
   player.show(EVENT, leaveAskOf(EVENT), 0)
-  await arrive(['xleave-ask'])
+  await arrive(['pc1304b52c3'])
   expect(prepareHome).toHaveBeenCalledTimes(1)
   player.dispose()
 })
@@ -950,7 +955,7 @@ test('고른 친구를 다시 누르면 말이 바뀌고 친구가 움직인다'
   const [friends, hot] = Object.keys(screens).filter((id) => screens[id].layers.some(isBubble)).flatMap((id) => screenData.flow.screens[id].hots.flatMap((one) => (one.n.startsWith('고른 친구 / ') ? [[id, one] as const] : [])))[0]
   const player = make()
   player.show(friends, null, 0)
-  const says = () => shown().filter((key) => /^(friend-say|pa6e43181ab)/.test(key))
+  const says = () => [...root.querySelectorAll('.say-friend')].map((bubble) => bubble.textContent)
   const before = says()
   const animate = vi.mocked(Element.prototype.animate)
   animate.mockClear()
@@ -1023,7 +1028,7 @@ test('구름이 걷히고 나올 장면의 그림을 못 받았으면 다시 받
     player.show(id, null, 0)
     expect(images.retryFailed).toHaveBeenCalledTimes(id === open ? 1 : 0)
   }
-  expect(images.retryFailed.mock.calls[0][0]).toContain('cloud-open')
+  expect(images.retryFailed.mock.calls[0][0]).toContain(screens[open].layers.find((L) => L.n === '반짝이')!.k)
   player.dispose()
 })
 

@@ -16,7 +16,7 @@ const ON_TOP: Layer[] = [
   { n: '어두운 층', id: 'leave-dim', x: 0, y: 0, w: 1194, h: 834 },
   STAY,
   LEAVE,
-  { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'xleave-ask', x: 219, y: 572, w: 756, h: 241, txt: '더 볼까요, / 그만 볼까요?' },
+  { n: '나가기 확인 내레이션', id: 'leave-ask', k: 'say-bubble', x: 219, y: 572, w: 756, h: 241, txt: '더 볼까요, / 그만 볼까요?' },
 ]
 
 /** 두 버튼을 함께 누르면 이야기에 남는다. 나갔다 오면 처음부터 다시 봐야 한다 */

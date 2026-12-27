@@ -16,7 +16,7 @@ const hidden = (L: Layer) => L.n === '진행 별' || L.n === '멈춤' || L.n.end
 const CLOSED = 930
 const CLOTH: Layer = { n: CURTAIN, id: 'rest-curtain', x: 0, y: 0, w: 1194, h: 834 }
 const RESUME: Layer = { n: '이어 볼래!', id: 'rest-go', k: 'rest-go', x: 423, y: 223, w: 353, h: 334, b: [427, 224, 340, 320.57], after: CLOSED }
-const ASK: Layer = { n: '쉬는 내레이션', id: 'rest-ask', k: 'rest-ask', x: 219, y: 572, w: 756, h: 241, txt: '잠깐 쉬어요! / 이어 볼까요?', after: CLOSED }
+const ASK: Layer = { n: '쉬는 내레이션', id: 'rest-ask', k: 'say-bubble', x: 219, y: 572, w: 756, h: 241, txt: '잠깐 쉬어요! / 이어 볼까요?', after: CLOSED }
 
 /** 홈 버튼은 장면과 똑같이 나가기 확인으로 가므로 addLeaveAsks 다음에 부른다 */
 export function addRests(screens: Record<string, ScreenDef>, flow: Flow) {

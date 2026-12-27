@@ -7,7 +7,7 @@ import { CUT_FADE, greet, openCut } from './cut'
 import { CUT, HELLO } from './draw'
 import { isChosenFriend, isMoving, respond } from './gestures'
 import { isBubble } from './picks'
-import { createFriendTalk, talkImages } from './talk'
+import { createFriendTalk } from './talk'
 
 export type FriendsPartOptions = {
   /** 친구 그리기에서 오려 낸 친구 */
@@ -24,7 +24,6 @@ export function createFriendsPart(desk: Desk, { made, drawn }: FriendsPartOption
   const isCut = () => !!made.art() && cutLine === lastLine()
 
   return {
-    images: (layers) => talkImages(layers),
     ready: (id) => (id !== CUT || isCut()) && (id !== HELLO || !!made.art()),
     prepare(id) {
       if (id === CUT && !isCut()) {

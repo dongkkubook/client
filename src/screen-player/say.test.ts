@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import type { Layer } from './types'
+import { sizeOf } from './say'
 import { View } from './view'
 
 const layer = (lines: string[], name = '콩이'): Layer => ({ n: '말풍선', id: 'say', k: 'board', x: 0, y: 0, w: 756, h: 241, say: { name, lines } })
@@ -15,4 +16,21 @@ test('판은 그림이고 이름과 말은 텍스트다. 같은 판에서 말이
   expect(view.root.querySelector('mark')!.textContent).toBe('쏙!')
   view.morph(def(layer(['또', '만나요!'], '초코')), 300)
   await vi.waitFor(() => expect(words()).toEqual(['초코', '또', '만나요!']))
+})
+
+test('종이와 이름이 같으면 말만 바뀌고, 이름이 바뀌면 종이째 바뀐다', async () => {
+  Element.prototype.animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {}, pause() {}, play() {} })) as never
+  const view = new View(document.createElement('div'), () => document.createElement('img'))
+  view.fill(def(layer(['어? 다리가', '없어졌어요!'])))
+  const [paper, tag] = [view.root.querySelector('img')!, view.root.querySelector('b')!]
+  for (const [first, strong] of [['누가 거북이를', '도와줄까요?'], ['누가 도와줄까요?', '말해 봐요!']]) view.morph(def(layer([first, strong])), 300)
+  await vi.waitFor(() => expect([...view.root.querySelectorAll('p')].map((el) => el.textContent)).toEqual(['누가 도와줄까요?말해 봐요!']))
+  expect([view.root.querySelector('img'), view.root.querySelector('b')]).toEqual([paper, tag])
+  view.morph(def(layer(['누가 도와줄까요?', '말해 봐요!'], '토토')), 0)
+  expect(view.root.querySelector('img')).not.toBe(paper)
+  expect(view.root.querySelector('b')!.textContent).toBe('토토')
+})
+
+test('내 친구의 말풍선은 글자가 많을수록 작게 쓴다', () => {
+  expect(['나 춤 잘 춰요!', '나 높이 뛰어요!', '나랑 책 만들까요?'].map((txt) => sizeOf('say-friend', txt))).toEqual([32, 29.5, 25.5])
 })

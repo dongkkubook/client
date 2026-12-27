@@ -3,24 +3,18 @@ import { isBubble } from './picks'
 import type { Layer, ScreenDef } from '../../screen-player/types'
 import { DANCE, HOP, type Gesture } from './gestures'
 
-/** 글자까지 그려진 그림이라 말마다 한 장씩 있다. order는 그 친구를 누르면 차례로 하는 움직임이고, 말한 것을 먼저 한다 */
-export const HELLOS: { k: string; txt: string; order: Gesture[] }[] = [
-  { k: 'friend-say-dance', txt: '나 춤 잘 춰요!', order: [DANCE, HOP] },
-  { k: 'friend-say-hop', txt: '나 높이 뛰어요!', order: [HOP, DANCE] },
-  { k: 'friend-say-hello', txt: '와, 반가워요!', order: [HOP, DANCE] },
-  { k: 'friend-say-happy', txt: '히히, 신나요!', order: [DANCE, HOP] },
+/** order는 그 친구를 누르면 차례로 하는 움직임이고, 말한 것을 먼저 한다 */
+export const HELLOS: { txt: string; order: Gesture[] }[] = [
+  { txt: '나 춤 잘 춰요!', order: [DANCE, HOP] },
+  { txt: '나 높이 뛰어요!', order: [HOP, DANCE] },
+  { txt: '와, 반가워요!', order: [HOP, DANCE] },
+  { txt: '히히, 신나요!', order: [DANCE, HOP] },
 ]
 /** 옆에 나온 "좋아!"로 대답할 수 있는 말만 둔다 */
-export const ASKS = [
-  { k: 'pa6e43181ab', txt: '같이 놀까요?' }, // Figma의 그림
-  { k: 'friend-say-play', txt: '나랑 놀래요?' },
-  { k: 'friend-say-go', txt: '내가 같이 갈까요?' },
-  { k: 'friend-say-book', txt: '나랑 책 만들까요?' },
-]
+export const ASKS = ['같이 놀까요?', '나랑 놀래요?', '내가 같이 갈까요?', '나랑 책 만들까요?']
 
 const talks = (layers: Layer[]) => layers.some(isBubble)
-/** 어떤 말이 나올지 몰라 모두 받아 둔다 */
-export const talkImages = (layers: Layer[]) => (talks(layers) ? [...HELLOS, ...ASKS].map(({ k }) => k) : [])
+const put = (bubble: Layer, txt: string): Layer => ({ ...bubble, txt, say: txt })
 
 /** 부를 때마다 무작위로 하나를 준다. 바로 앞에 준 것은 거른다 */
 function shuffled<T>(list: T[]) {
@@ -42,13 +36,12 @@ export function createFriendTalk() {
       if (!talks(def.layers)) return def
       if (!from || !talks(from.layers)) hello = nextHello()
       asking = def.layers.some((L) => L.n === '좋아!')
-      const { k, txt } = asking ? nextAsk() : hello
-      return { ...def, layers: def.layers.map((L) => (isBubble(L) ? { ...L, k, txt } : L)) }
+      const txt = asking ? nextAsk() : hello.txt
+      return { ...def, layers: def.layers.map((L) => (isBubble(L) ? put(L, txt) : L)) }
     },
     /** 고른 친구를 다시 눌렀을 때의 새 말 */
     again(bubble: Layer): Layer {
-      const { k, txt } = asking ? nextAsk() : (hello = nextHello())
-      return { ...bubble, k, txt }
+      return put(bubble, asking ? nextAsk() : (hello = nextHello()).txt)
     },
     order: () => hello.order,
   }

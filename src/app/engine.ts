@@ -135,7 +135,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const leaf = saved.now()
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
-      const shown = withLive(def, now, art.art(), friend().key)
+      const shown = withLive(def, now, art.art())
       if (def.id !== retryTurn || now?.scene !== retryScene) return shown
       return { ...shown, layers: shown.layers.map(layer => layer.n === '안내 친구 내레이션' ? { ...layer, say: SPEAK_AGAIN, txt: SPEAK_AGAIN } : layer) }
     },

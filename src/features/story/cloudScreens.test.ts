@@ -8,7 +8,7 @@ import type { Action, Flow } from '../../screen-player/types'
 
 const { screens, flow } = screenData
 const STORY = 'VariableID:726:16679'
-const STORIES = [['685:20009', 'story-hood', 'ride-hood'], ['1054:17440', 'story-pig', 'ride-pig'], ['1054:18026', 'story-turtle', 'ride-turtle']]
+const STORIES = [['685:20009', 'story-hood', '빨간 모자가'], ['1054:17440', 'story-pig', '막내 돼지가'], ['1054:18026', 'story-turtle', '거북이가']]
 const goes = (id: string, name: string) => flow.screens[id].hots.find((hot) => hot.n === name)?.on[0].a
 
 test.each(STORIES)('%s 이야기는 구름을 걷고 강을 건넌 뒤 바로 완성 책으로 이어진다', (question, hero, talk) => {
@@ -22,7 +22,7 @@ test.each(STORIES)('%s 이야기는 구름을 걷고 강을 건넌 뒤 바로 �
     expect(goes(id, '음악')).toEqual([{ toggle: 'music' }])
     expect([cloudStepOf(id), cloudStepOf(leaveAskOf(id))]).toEqual([CLOUD_STEPS[ids.indexOf(id)], undefined])
   }
-  expect(screens[ids[3]].layers.find((L) => L.n.endsWith('내레이션'))!.k).toBe(talk)
+  expect(screens[ids[3]].layers.find((L) => L.n.endsWith('내레이션'))!.txt).toBe(`${talk} 새 친구랑 / 강을 건너요!`)
   // 멈춤 커튼은 종이 틀 바로 뒤에서 닫히며 누르기 안내까지 덮는다
   const names = screens[restOf(ids[3])].layers.map((L) => L.n)
   expect(names.indexOf(CURTAIN)).toBeGreaterThan(names.findIndex((n) => n.startsWith('누르기 안내')))

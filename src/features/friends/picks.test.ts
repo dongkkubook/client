@@ -6,7 +6,7 @@ import { freshState, usePlay } from '../../app/store'
 import { HOME } from '../home/home'
 import { DRAWN_SPOTS, HELLO } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
-import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './picks'
+import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALK_PAPER, withFaces, withFriend } from './picks'
 import { withLive, type Telling } from '../story/live'
 import type { Layer, Say } from '../../screen-player/types'
 import { screenData } from '../../app/screenData'
@@ -153,33 +153,33 @@ test('위아래 순서는 누구를 골라도 같다: 테두리는 모든 액자
   }
 })
 
-test('콩이가 말하는 화면은 모두, 다른 친구를 정했으면 그 친구가 말하는 그림으로 바뀐다', () => {
+test('어느 화면에서나 정한 친구가 이름표를 달고 말한다. 종이만 그림이고 이름과 말은 텍스트다', () => {
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
   const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || /^(draw-friend|pebdf4a0a86)/.test(L.k ?? '')).map((L) => L.k!)
   const telling = Object.values(screens).filter((def) => talks(def).length)
-  expect(new Set(telling.flatMap(talks))).toEqual(new Set(TALKS))
+  expect(new Set(telling.flatMap(talks))).toEqual(new Set([...GUIDES, TALK_PAPER]))
   for (const def of telling) {
     for (const friend of HOME_FRIENDS) {
       const keys = talks(withFriend(def, friend))
       expect(keys).toEqual(talks(def).map((k) => (friend.key ? `${k}-${friend.key}` : k)))
       for (const k of keys) expect(files).toContain(`${k}.webp`)
     }
-    // 그린 친구의 대화창은 말마다 그림을 두지 않고, 판 한 장에 텍스트로 쓴다
-    for (const L of withFriend(def, friendOf(drawnId(3))).layers.filter((one) => one.k?.endsWith('~3'))) {
-      const file = L.k!.split('~')[0]
-      expect(DRAWN_SPOTS[file], file).toBeDefined()
-      if (!L.txt) continue
-      expect([L.k, L.w, L.h, sayOf(L).name]).toEqual(['say-bubble-mine~3', 756, 241, '내 친구'])
-      expect([...sayOf(L).lines, '콩이'].join(' / ')).toBe(L.txt.endsWith(' / 콩이') ? L.txt : `${L.txt} / 콩이`)
+    for (const L of withFriend(def, friendOf(drawnId(3))).layers.filter((one) => one.k?.endsWith('~3'))) expect(DRAWN_SPOTS[L.k!.split('~')[0]], L.k).toBeDefined()
+    for (const friend of [...HOME_FRIENDS, friendOf(drawnId(3))]) {
+      for (const L of withFriend(def, friend).layers.filter((one) => one.k?.startsWith(TALK_PAPER))) {
+        expect([L.w, L.h, sayOf(L).name]).toEqual([756, 241, friend.name])
+        expect(sayOf(L).lines.length, L.txt).toBeGreaterThan(1)
+        expect([...sayOf(L).lines, '콩이'].join(' / ')).toBe(L.txt!.endsWith(' / 콩이') ? L.txt : `${L.txt} / 콩이`)
+      }
     }
   }
 })
 
-test('서버가 만든 글도 그린 친구가 이름표를 달고 말한다', () => {
+test('서버가 만든 글도 정한 친구가 이름표를 달고 말한다', () => {
   const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, book: [] } as unknown as Telling
-  const told = (id: string) => withLive(withFriend(screens['685:19973'], friendOf(id)), now, undefined, friendOf(id).key).layers.find((L) => L.say)!
+  const told = (id: string) => withLive(withFriend(screens['685:19973'], friendOf(id)), now).layers.find((L) => L.say)!
   expect(told(drawnId(3))).toMatchObject({ k: 'say-bubble-mine~3', say: { name: '내 친구', lines: ['숲에 왔어요'] } })
-  expect(told('toto')).toMatchObject({ k: 'say-bubble-turtle', say: '숲에 왔어요' })
+  expect(told('toto')).toMatchObject({ k: 'say-bubble-turtle', say: { name: '토토', lines: ['숲에 왔어요'] } })
 })
 
 test('개발할 때만 주소로 친구 수를 바꾸고, 정한 친구는 아이 모드를 나갔다 와도 남는다', () => {

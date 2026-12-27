@@ -184,7 +184,7 @@ test('그린 것이 있으면 뒤로를 누를 때 묻고, 나갔다 오면 새 
   await tap('뒤로')
   await wait(500)
   expect(state.cur).toBe(DRAW.leave)
-  expect(shown()).toEqual(expect.arrayContaining(['draw-leave', 'draw-leave-ask']))
+  expect(shown()).toEqual(expect.arrayContaining(['draw-leave', 'say-bubble']))
   await tap('더 그릴래!')
   expect(state.cur).toBe(DRAW.drawn)
   await wait(1000)

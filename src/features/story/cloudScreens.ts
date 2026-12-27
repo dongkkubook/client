@@ -26,10 +26,10 @@ const WAIT: Record<CloudStep, number> = { cloud: 12, last: 8, open: 1.8, play: 8
 
 type Rider = Pick<Layer, 'n' | 'k' | 'x' | 'y' | 'w' | 'h' | 'b'>
 /** 고른 동화의 순서대로: 질문 화면 id, 새 친구를 타고 앉은 주인공, 강을 건너는 말 */
-const STORIES: { question: string; rider: Rider; talk: string; txt: string }[] = [
-  { question: TALE_SCREEN.hood.question, rider: { n: '주인공 / 빨간 모자', k: 'story-hood', x: 553.3, y: 198.6, w: 282.2, h: 225.8, b: [614, 212, 160, 206] }, talk: 'ride-hood', txt: '빨간 모자가 새 친구랑 / 강을 건너요!' },
-  { question: TALE_SCREEN.pigs.question, rider: { n: '주인공 / 막내 돼지', k: 'story-pig', x: 551.3, y: 195.8, w: 285.9, h: 228.7, b: [614, 212, 160, 206] }, talk: 'ride-pig', txt: '막내 돼지가 새 친구랑 / 강을 건너요!' },
-  { question: TALE_SCREEN.turtle.question, rider: { n: '주인공 / 거북이', k: 'story-turtle', x: 557, y: 211.4, w: 266, h: 212.8, b: [578, 254, 224, 164] }, talk: 'ride-turtle', txt: '거북이가 새 친구랑 / 강을 건너요!' },
+const STORIES: { question: string; rider: Rider; txt: string }[] = [
+  { question: TALE_SCREEN.hood.question, rider: { n: '주인공 / 빨간 모자', k: 'story-hood', x: 553.3, y: 198.6, w: 282.2, h: 225.8, b: [614, 212, 160, 206] }, txt: '빨간 모자가 새 친구랑 / 강을 건너요!' },
+  { question: TALE_SCREEN.pigs.question, rider: { n: '주인공 / 막내 돼지', k: 'story-pig', x: 551.3, y: 195.8, w: 285.9, h: 228.7, b: [614, 212, 160, 206] }, txt: '막내 돼지가 새 친구랑 / 강을 건너요!' },
+  { question: TALE_SCREEN.turtle.question, rider: { n: '주인공 / 거북이', k: 'story-turtle', x: 557, y: 211.4, w: 266, h: 212.8, b: [578, 254, 224, 164] }, txt: '거북이가 새 친구랑 / 강을 건너요!' },
 ]
 
 export const cloudOf = (question: string, step: CloudStep) => `${question}-${step}`
@@ -41,11 +41,11 @@ export const cloudNext = (id: string) => (id.endsWith('play') ? BOOK : id.replac
 
 const isScene = (L: Layer) => /^(배경|장면)/.test(L.p ?? '')
 /** Figma의 층을 우리 이야기에 맞게 고친다 */
-const dress = (L: Layer, step: CloudStep, { rider, talk, txt }: (typeof STORIES)[number]): Layer => {
+const dress = (L: Layer, step: CloudStep, { rider, txt }: (typeof STORIES)[number]): Layer => {
   if (L.n.startsWith('주인공 / ')) return { ...L, ...rider }
   if (L.n.endsWith('내레이션')) {
     // 다른 이야기 화면처럼 정한 친구가 서서 말한다. 이야기의 새 친구는 아이마다 달라 "파란 고래"라고 하지 않는다
-    const said = step === 'play' ? { k: talk, txt } : step === 'open' ? { k: 'cloud-open', txt: '짠! 새 친구가 / 나왔어요!' } : {}
+    const said = step === 'play' ? { txt } : step === 'open' ? { txt: '짠! 새 친구가 / 나왔어요!' } : {}
     return { ...L, y: 572, h: 241, ...said }
   }
   if (L.n === LAST_CLOUD) return { ...L, p: '장면', after: LAST_LANDS }

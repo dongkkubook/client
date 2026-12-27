@@ -7,7 +7,12 @@ const SIZES: [paper: string, sizes: [number, number][]][] = [
   ['say-book', [[40, 32], [69, 28], [Infinity, 23]]],
   ['say-strip', [[12, 26], [28, 18], [Infinity, 15]]],
 ]
-export const sizeOf = (key: string, text: string) => SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
+/** 내 친구의 말풍선은 한 줄이라, 띄어쓰기와 부호를 빼고 센다 */
+const FRIEND: [number, number][] = [[5, 32], [6, 29.5], [Infinity, 25.5]]
+export const sizeOf = (key: string, text: string) => {
+  if (key === 'say-friend') return FRIEND.find(([most]) => text.replace(/[^가-힣]/g, '').length <= most)![1]
+  return SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
+}
 
 const add = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
 
