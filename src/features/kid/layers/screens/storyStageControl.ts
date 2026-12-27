@@ -28,7 +28,7 @@ const isStaged = (def: ScreenDef) => def.layers[0]?.k === BROKEN || isRiver(def)
 const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
 
 /** 구름 장면의 주인공과 새 친구, 배를 층에서 읽는다 */
-const riverOf = (def: ScreenDef, urlOf: (key: string) => string) => {
+const riverOf = (def: ScreenDef, urlOf: (key: string) => string, onLand: () => void) => {
   const actor = (name: string, pixels: (L: Layer) => number, foot: number) => {
     const L = def.layers.find(({ n }) => n.startsWith(name))!
     return { url: urlOf(L.k!), x: L.x, y: L.y, w: L.w, h: L.h, pixels: pixels(L), foot }
@@ -40,13 +40,14 @@ const riverOf = (def: ScreenDef, urlOf: (key: string) => string) => {
     friend: actor('아이 그림 / ', (L) => L.w * 1.5, 0.62),
     ...(boat && { boat: actor('배', (L) => L.w * 1.5, 0.5), shift: BOARD }),
     first: cloudStepOf(sceneOf(def.id))!,
+    onLand,
   })
 }
 
 type Stage = { river?: CloudRiver; cast: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
 
-/** urlOf는 그림 키의 주소. 아이 그림은 파일이 아니라 메모리에 있다 */
-export function createStoryStageControl(set: (stage: StageProps | null) => void, urlOf = (key: string) => `${LAYER_BASE}${key}.webp`) {
+/** urlOf는 그림 키의 주소. 아이 그림은 파일이 아니라 메모리에 있다. onLand는 강을 다 건넜을 때 부른다 */
+export function createStoryStageControl(set: (stage: StageProps | null) => void, urlOf = (key: string) => `${LAYER_BASE}${key}.webp`, onLand = () => {}) {
   let stage: Stage | null = null
   const heroOf = (def: ScreenDef) => def.layers.find((L) => L.n.startsWith('주인공 / '))!.k!
   /** 주인공과 새 친구. 새로 그린 그림이면 무대도 새로 연다 */
@@ -65,7 +66,7 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void,
     if (stage?.cast === cast) return stage.settled
     drop()
     const over = isAfter(def)
-    const river = isRiver(def) ? riverOf(def, urlOf) : undefined
+    const river = isRiver(def) ? riverOf(def, urlOf, onLand) : undefined
     let settle = () => {}
     const settled = new Promise<void>((done) => { settle = done })
     const finish = (state: 'ready' | 'failed') => {
@@ -89,6 +90,8 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void,
     drop,
     /** 구름 장면. 무대를 열지 못했어도 걷은 구름은 센다 */
     river: () => stage?.river,
+    /** 무대가 강을 건너는 중인지. 다 건너면 onLand로 알린다 */
+    sails: (id: string) => cloudStepOf(id) === 'play' && !!stage?.river && stage.state === 'ready',
     /** 움직임을 잇거나(true) 나가기 확인과 커튼 뒤에서 멈춘다 */
     play(on: boolean) {
       if (stage && stage.props.paused === on) set((stage.props = { ...stage.props, paused: !on }))
