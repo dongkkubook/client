@@ -7,7 +7,7 @@ import { cutOut, fitIn, sheet, type Cutout } from './cutout'
 /** 장면의 그림은 놓이는 크기의 1.5배로 만든다 */
 const PX = 1.5
 
-const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('그림을 만들지 못함'))), 'image/webp', 0.92))
+const toBlob = (canvas: HTMLCanvasElement, type = 'image/webp') => new Promise<Blob>((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('그림을 만들지 못함'))), type, 0.92))
 
 type Made = GuestArt & { cut: Cutout; flat: Cutout; blob: Blob; url: string }
 
@@ -57,6 +57,8 @@ export function createGuestArt() {
       drop()
       made = next
     },
+    /** 서버에 보낼 그림. 테두리 없이 그린 그대로다 */
+    png: async () => made && toBlob(made.flat.image, 'image/png'),
     /** 무대가 그림을 받아 가는 주소 */
     urlOf: (key: string) => (made && key === `${ART_KEY}~${made.n}` ? made.url : `${LAYER_BASE}${key}.webp`),
     /** 그림 파일을 받을 때 끼어든다. 얹지 못하면 파일 그대로다 */

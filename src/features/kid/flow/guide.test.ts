@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
 import { DRAW } from '../data/drawScreens'
+import { tellOf } from '../data/live'
 import { leaveAskOf } from '../data/leaveAsk'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
@@ -29,14 +30,14 @@ const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean; reroute?: (to: string) => string | null } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, reroute: o.reroute, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -396,6 +397,34 @@ test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 �
   expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
   // 앱이 멈칫해 이제야 들어왔어도, 화면이 뜬 바로 뒤에 닿은 손가락이면 두 번째 누르기다
   expect(guide.resting(spot('큰 마이크'), [640, 520], performance.now() - SAME_SPOT_MS + FRESH_MS)).toBe(true)
+})
+
+test('서버를 기다렸다가 넘어가도 두 번 톡톡 누른 것에 장면을 건너뛰지 않는다', () => {
+  let ready = false
+  const tell = tellOf('685:20009')
+  const guide = make({ reroute: () => (ready ? tell : null) })
+  host.joins.mockReturnValue(true)
+  const at: [number, number] = [600, 700]
+  guide.go(tell)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('다음 이야기'), at)
+  // 기다리는 사이에 저절로 넘어갈 때가 되어도 누른 자리를 잊지 않는다
+  vi.advanceTimersByTime(7000)
+  expect(host.show).toHaveBeenCalledTimes(1)
+  // 다음 장면이 와서 길잡이가 아니라 이야기 쪽에서 옮긴다
+  ready = true
+  guide.go(tell)
+  vi.advanceTimersByTime(SAME_SPOT_MS - 1)
+  guide.tap(spot('다음 이야기'), at)
+  vi.advanceTimersByTime(150)
+  expect(host.show).toHaveBeenCalledTimes(2)
+  guide.tap(spot('다음 이야기'), at)
+  vi.advanceTimersByTime(150)
+  expect(host.show).toHaveBeenCalledTimes(3)
+  // 저절로 옮긴 뒤에는 앞에 누른 자리를 따지지 않는다
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.go(tell)
+  expect(guide.resting(spot('다음 이야기'), at)).toBe(false)
 })
 
 test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {

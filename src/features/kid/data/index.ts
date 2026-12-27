@@ -6,6 +6,7 @@ import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
 import { addFriendPicks } from './friendPicks'
 import { addLeaveAsks } from './leaveAsk'
+import { addLive } from './live'
 import { mergeFlow, mergeScreens } from './merge'
 import { addRests } from './rest'
 import screensFile from './screens.json'
@@ -24,6 +25,7 @@ kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots
 addEaselPicks(kidData.screens, kidData.flow)
 lockEasels(kidData.screens, kidData.flow)
 addClouds(kidData.screens, kidData.flow)
+addLive(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
 addDrawing(kidData.screens, kidData.flow)

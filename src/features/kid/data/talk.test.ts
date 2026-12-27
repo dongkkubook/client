@@ -28,6 +28,6 @@ test.each(Object.entries(QUESTIONS))('%s의 말하기 두 장에는 그 동화�
 })
 
 test('공룡이 서 있는 Figma의 두 장은 남지 않는다', () => {
-  expect(Object.values(screens).filter((def) => /^SCR-05[AB]/.test(def.code))).toHaveLength(6)
+  expect(Object.values(screens).filter((def) => /^SCR-05[AB]/.test(def.code))).toHaveLength(12)
   for (const id of ['685:18232', '685:18257']) expect([screens[id], flow.screens[id]]).toEqual([undefined, undefined])
 })

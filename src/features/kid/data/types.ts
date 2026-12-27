@@ -14,6 +14,8 @@ export type Layer = {
   h: number
   b?: number[]
   txt?: string
+  /** 그림 위에 글자로 쓰는 서버의 글. Figma에는 없고 코드에서만 쓴다 (layers/say.ts) */
+  say?: string
   /** 기본보다 이만큼(ms) 늦게 나타난다. Figma에는 없고 코드에서만 쓴다 */
   after?: number
   /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */

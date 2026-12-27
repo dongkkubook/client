@@ -66,6 +66,10 @@ export type GuideOptions = {
   hides?: (hot: Hot) => boolean
   /** 무대가 다음 화면으로 넘겨주므로 기다리는 시간(AFTER_DELAY)을 두지 않을 화면인지 */
   leads?: (id: string) => boolean
+  /** 글을 읽는 화면인지. 움직임을 줄여도 기다리는 시간은 줄이지 않는다 */
+  reads?: (id: string) => boolean
+  /** 연결이 가리키는 화면 대신 갈 화면. 아직 갈 수 없으면 null이고 지금 화면에 머문다. tapped는 눌러서 가는지 */
+  reroute?: (to: string, from: string | null, tapped: boolean) => string | null
   /** 움직임 줄이기: 기다리는 시간도 줄인다 */
   calm?: boolean
 }
@@ -85,7 +89,7 @@ export const initialGuideState = (flow: Flow): GuideState => ({
 /** 손가락이 닿은 자리(무대 좌표). 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
-export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, hides = () => false, leads = () => false, calm = false }: GuideOptions) {
+export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, hides = () => false, leads = () => false, reads = () => false, reroute = (to) => to, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누른 것을 따라가기까지 기다리는 중이다(TAP_DELAY) */
   let following = false
@@ -102,6 +106,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   let waitId = 0
   /** 눌러서 다른 장면으로 옮기려고 그림을 기다리는 이동의 차례. 없으면 0 */
   let promised = 0
+  /** 눌렀지만 아직 갈 수 없어 머문 곳(HotSpot.index). 나중에 옮길 때 방금 누른 자리로 친다 */
+  let owed: number | undefined
 
   const now = () => performance.now()
   const cur = () => store.get().cur
@@ -123,7 +129,9 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
         const branch = a.if.find(({ c }) => c === null || evaluate(c, vars))
         if (branch && exec(branch.a, pushed)) return true
       } else if ('go' in a) {
-        go(a.go, a.tr, pushed)
+        const to = reroute(a.go, cur(), pushed !== undefined)
+        if (to) go(to, a.tr, pushed)
+        else owed = pushed ?? owed
         return true
       } else if ('toast' in a) {
         host.toast(a.toast)
@@ -188,7 +196,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       for (const { t, a } of hotsOf(id).flatMap((hot) => hot.on)) {
         if (t.type !== 'AFTER_DELAY') continue
         const ms = (t.delay ?? 0) * 1000 + wait
-        timers.after(calm ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
+        timers.after(calm && !reads(id) ? Math.min(ms, 60) : ms, () => { if (cur() === id) exec(a) })
       }
     }
     const next = hotsOf(id).flatMap((hot) => hot.on).flatMap((on) => destinations(on.a))
@@ -206,7 +214,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     settle(id)
   }
 
-  const go = (id: string, tr?: Transition, pushed?: number) => {
+  const go = (id: string, tr?: Transition, pushed = owed) => {
+    owed = undefined
     if (disposed) return
     if (!has(id)) return host.toast()
     const from = cur()
@@ -271,6 +280,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
 
   return {
     go,
+    /** 누르지 않고 연결을 따라간다 (구름을 다 걷었을 때, 강을 다 건넜을 때) */
+    follow: (id: string, tr?: Transition) => void exec([{ go: id, tr }]),
     arrive,
     tap,
     resting,

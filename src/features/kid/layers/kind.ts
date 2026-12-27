@@ -1,3 +1,4 @@
+import { MATE } from '../data/live'
 import { MIC } from '../data/talk'
 import type { Layer, ScreenDef } from '../data/types'
 import { H, W } from './motion'
@@ -19,7 +20,7 @@ export function kindOf(L: Layer): Kind {
   if (/(볼|그릴|말할|지울|나갈)래!( 버튼)?$/.test(L.n)) return 'answer'
   if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'
   if (/내레이션( 말풍선)?$/.test(L.n)) return 'bubble'
-  if (L.n === '안내 친구' || L.n.startsWith('주인공 / ')) return 'char'
+  if (L.n === '안내 친구' || L.n === MATE || L.n.startsWith('주인공 / ')) return 'char'
   if (/^(손가락|문지르기|터치|누르기) 안내/.test(L.n)) return 'hint'
   return 'fade'
 }

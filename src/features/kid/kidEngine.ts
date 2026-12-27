@@ -5,9 +5,10 @@ import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
+import { isLive, withLive } from './data/live'
 import { heroOf, isReading } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
-import { freshKidState, useKid } from './kidStore'
+import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
 import { createGuestArt } from './layers/guestArt'
 import { browserIo, createImageCache } from './layers/images'
@@ -18,6 +19,7 @@ import { createPlayer } from './layers/player'
 import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
+import { createLiveStory } from './liveStory'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -25,6 +27,8 @@ const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 const TOAST_MS = 1800
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
 const REFIT_DELAY = 100
+/** 누르지 않고 화면이 넘어갈 때 */
+const GLIDE = { type: 'SMART_ANIMATE', d: 0.3 }
 
 export type KidEngineOptions = {
   /** 1194×834 무대. 창에 맞춰 줄이는 일은 PaperShell이 한다 */
@@ -59,9 +63,17 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  const live = createLiveStory({
+    child: childId,
+    cur: () => useKid.getState().cur,
+    go: (id) => guide.go(id, GLIDE),
+    toast,
+    drawing: art.png,
+    begin: () => void art.take(null),
+  })
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
-    if (cur && story.sails(cur)) guide.go(cloudNext(cur), { type: 'SMART_ANIMATE', d: 0.3 })
+    if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
   })
   const mic = createMicrophone()
   const player = createPlayer(views, {
@@ -70,8 +82,9 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home,
     friend,
     hero: () => heroOf(useKid.getState().vars),
+    tell: (def) => withLive(def, live.now(), art.art(), friend().key),
     art,
-    draw: (id) => guide.go(id, { type: 'SMART_ANIMATE', d: 0.3 }),
+    draw: (id) => guide.go(id, GLIDE),
     draws: () => drawAfterTalk(useKid.getState().vars),
     mic,
     noMic: () => toast(TOAST_NO_MIC),
@@ -81,7 +94,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
     resting: (index, at, when) => guide.resting(index, at, when),
-    go: (next) => guide.go(next, { type: 'SMART_ANIMATE', d: 0.3 }),
+    go: (next) => guide.follow(next, GLIDE),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({
@@ -90,6 +103,11 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     store: { get: useKid.getState, set: useKid.setState },
     host: {
       ...player,
+      show(id, from, duration) {
+        live.entered(id, from)
+        return player.show(id, from, duration)
+      },
+      settled: (id, around) => player.settled(id, live.ahead(around)),
       toast,
       toggle() {
         const music = !useKid.getState().music
@@ -103,10 +121,12 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
-    holds: (id) => isReading(id) || (!!screens[id] && story.keeps(screens[id])),
+    holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
     hides: player.hides,
     leads: story.sails,
+    reads: () => !!live.now(),
+    reroute: live.route,
     calm,
   })
 
@@ -145,6 +165,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       window.removeEventListener('orientationchange', refit)
       clearTimeout(refitTimer)
       clearTimeout(toastTimer)
+      live.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

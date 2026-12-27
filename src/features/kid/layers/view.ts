@@ -4,6 +4,7 @@ import type { Layer, ScreenDef } from '../data/types'
 import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
+import { writeOn } from './say'
 import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './screens/heroPick'
 
 /** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
@@ -33,9 +34,14 @@ export class View {
     const g = document.createElement('div')
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
     Object.assign(g.style, rect(L))
-    const i = L.k ? this.pic(L.k) : g
+    const i = L.k ? this.face(L.k, L.say) : g
     if (i !== g) g.append(i)
     return { g, i, L, m: new Motion(), wait: 0 }
+  }
+
+  /** 층의 그림. 서버의 글이 있으면 그 위에 쓴다 */
+  private face(key: string, text?: string) {
+    return text ? writeOn(this.pic(key), key, text) : this.pic(key)
   }
 
   find(id: string) {
@@ -93,8 +99,8 @@ export class View {
     if (o.change) return o.change(L)
     // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르면 제자리로 줄어든다
     if (L.k && L.n.startsWith('고르기 / ') && L.w !== was.w) return picked && !calm && isPicked(was, L) ? this.hop(o, was, L.k) : this.blend(o, was, L.k, duration)
-    if (L.k && L.k !== was.k) {
-      if (L.n === '안내 띠' || L.n === '내레이션 말풍선') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
+    if (L.k && (L.k !== was.k || L.say !== was.say)) {
+      if (L.say || was.say || L.n === '안내 띠' || L.n === '내레이션 말풍선') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
       if (picked && !calm) return this.light(o, L.k)
       return this.blend(o, was, L.k, duration)
     }
@@ -107,7 +113,7 @@ export class View {
   private swap(o: Item, was: Layer, key: string, duration: number, delay: number) {
     const { L, i: old } = o
     o.m.quiet()
-    o.i = this.pic(key)
+    o.i = this.face(key, L.say)
     Object.assign(o.g.style, rect(L))
     if (duration && !calm) {
       const timing = { duration: Math.max(duration, 320), delay, fill: 'backwards' as const }
