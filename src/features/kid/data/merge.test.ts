@@ -77,6 +77,16 @@ test('보호자 확인 자물쇠는 홈과 시작 화면이 같은 그림과 크
   }
 })
 
+test('시작 화면의 "보호자 확인" 팻말은 자물쇠 아래에 사이를 두고 가운데를 맞춰 놓이고, 팻말까지 눌린다', () => {
+  const label = kidData.screens['685:17234'].layers.find((L) => L.n === '이름표')!
+  expect(label).toMatchObject({ k: 'parent-lock-label', txt: '보호자 확인' })
+  expect(label.x + label.w / 2).toBe(1098)
+  // 그림자를 뺀 자물쇠 판은 y 142에서 끝나고, 팻말은 그림의 2px 아래부터 45.5px 아래까지다
+  expect(label.y + 2 - 142).toBe(2)
+  const [, by, , bh] = kidData.flow.screens['685:17234'].hots.find((hot) => hot.n === '부모 모드')!.box!
+  expect(by + bh).toBeGreaterThanOrEqual(label.y + 45.5)
+})
+
 test('보호자 확인 자물쇠는 로딩 중에는 없고, 로딩이 끝난 시작 화면부터 있다', () => {
   const locks = (id: string) => kidData.screens[id].layers.filter((L) => L.n === '부모 모드' || L.n === '이름표').map((L) => L.n)
   expect(locks('685:17003')).toEqual([])
