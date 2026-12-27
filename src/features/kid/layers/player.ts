@@ -99,7 +99,15 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const starts = (screenId: string) => !!cloudStepOf(screenId) && !cloudStepOf(sceneOf(id))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
   const lastLine = () => board.drawn()?.at(-1) ?? null
-  let handed: ReturnType<typeof lastLine> | undefined
+  let handing: { line: ReturnType<typeof lastLine>; done: boolean; wait: Promise<void> } | undefined
+  /** 도화지의 그림을 넘겨받는다. 기다리는 사이에 또 눌러도 처음부터 다시 오리지 않는다 */
+  const hand = () => {
+    const line = lastLine()
+    if (handing && handing.line === line) return handing.wait
+    const mine = { line, done: false, wait: art.take(board.drawn()).then(() => { mine.done = true }) }
+    handing = mine
+    return mine.wait
+  }
   /** 로딩 막대를 끝까지 채운다 */
   let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
@@ -231,7 +239,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       const before = view
       id = next
       if (!turnBefore(next)) mic.close()
-      handed = undefined
+      handing = undefined
       shownAt = performance.now()
       const step = cloudStepOf(next)
       if (step) story.river()?.enter(step)
@@ -424,14 +432,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),
     /** 그리기와 그 확인 화면인지 */
     drawing: board.active,
-    ready: (one) => (!turnBefore(one) || mic.on()) && (!starts(one) || handed === lastLine()) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
+    ready: (one) => (!turnBefore(one) || mic.on()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
     async prepare(one) {
       const at = id
-      if (starts(one)) {
-        const line = lastLine()
-        await art.take(board.drawn())
-        handed = line
-      }
+      if (starts(one)) await hand()
       // 로딩 중에는 화면에 보일 그림이 먼저다
       if (one === loadedScreen) await images.ensure(needs(one))
       if (usesHome(one)) await home.prepare()

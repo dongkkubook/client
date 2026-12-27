@@ -262,6 +262,19 @@ test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STO
   expect(taken.at(-1)).toBe(word === '다 했어요!' ? 3 : undefined)
 })
 
+test('그림을 넘겨받는 사이에 "다 했어요!"를 계속 눌러도 한 번만 오리고, 다 오리면 바로 간다', async () => {
+  const tap = await open(DRAW.blank)
+  await stroke()
+  await wait(1000)
+  const take = art.take
+  const slow = vi.spyOn(art, 'take').mockImplementation(async (commands) => { await new Promise((done) => setTimeout(done, 1000)); return take(commands) })
+  for (let i = 0; i < 4; i++) await tap('다 했어요!', 200)
+  expect(state.cur).toBe(DRAW.drawn)
+  await wait(1000)
+  await settle()
+  expect([state.cur, slow.mock.calls.length]).toEqual([cloudOf(STORIES[0][1], 'cloud'), 1])
+})
+
 test('"다 했어요!"는 손을 떼고 쉰 뒤에 나오고, 확인에 다녀와도 그대로 있고, 다 되돌리면 숨는다', async () => {
   const has = () => state.hots.some((hot) => hot.name === '다 했어요!')
   const tap = await open(DRAW.blank)
