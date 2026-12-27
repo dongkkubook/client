@@ -63,8 +63,18 @@ test('음악은 그림도 누르는 자리도 그리기 말고는 어느 화면�
     expect(Math.hypot(layer[0] - hot[0], layer[1] - hot[1]), id).toBeLessThan(10)
   }
   const lock = kidData.flow.screens['685:17038'].hots.find((h) => h.n === '부모 모드')!
-  const { x, y, w, h } = kidData.screens['685:17038'].layers.find((L) => L.n === '부모 모드')!
-  expect([lock.box, [x, y, w, h]]).toEqual([[910, 26, 120, 120], [910, 26, 120, 120]])
+  expect(lock.box).toEqual([910, 26, 120, 120])
+  expect(kidData.screens['685:17038'].layers.find((L) => L.n === '부모 모드')!.b).toEqual(lock.box)
+})
+
+test('보호자 확인 자물쇠는 홈과 시작 화면이 같은 그림과 크기를 쓰고, 누르는 자리의 가운데에 놓인다', () => {
+  for (const [id, middle] of [['685:17038', 970], ['685:17234', 1098]] as const) {
+    const { k, x, y, w, h } = kidData.screens[id].layers.find((L) => L.n === '부모 모드')!
+    expect({ k, y, w, h }, id).toEqual({ k: 'parent-lock', y: 26, w: 123, h: 126 })
+    expect(Math.abs(x + w / 2 - middle), id).toBeLessThan(1)
+    const [bx, , bw] = kidData.flow.screens[id].hots.find((hot) => hot.n === '부모 모드')!.box!
+    expect(bx + bw / 2, id).toBe(middle)
+  }
 })
 
 test('보호자 확인 자물쇠는 로딩 중에는 없고, 로딩이 끝난 시작 화면부터 있다', () => {
