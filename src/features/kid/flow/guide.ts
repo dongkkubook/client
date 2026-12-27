@@ -62,6 +62,8 @@ export type GuideOptions = {
   holds?: (id: string) => boolean
   /** 지금은 받지 않을 버튼인지 (그림을 긋는 동안 화면을 떠나는 버튼) */
   shuts?: (hot: Hot) => boolean
+  /** 지금은 보이지 않아 누를 곳을 두지 않을 버튼인지. 바뀌면 refresh를 부른다 */
+  hides?: (hot: Hot) => boolean
   /** 움직임 줄이기: 기다리는 시간도 줄인다 */
   calm?: boolean
 }
@@ -81,7 +83,7 @@ export const initialGuideState = (flow: Flow): GuideState => ({
 /** 손가락이 닿은 자리(무대 좌표). 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
-export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, calm = false }: GuideOptions) {
+export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, hides = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누른 것을 따라가기까지 기다리는 중이다(TAP_DELAY) */
   let following = false
@@ -135,7 +137,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
   const hotSpots = (id: string): HotSpot[] =>
     custom[id]?.busy(id)
       ? []
-      : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
+      : hotsOf(id).flatMap((hot, index) => (hot.box && trigger(hot, 'ON_CLICK') && !hides(hot) ? [{ index, name: hot.n, box: hot.box, layer: hot.layer }] : []))
 
   // 새로 나타난 누를 곳은 보이기 시작한 때부터 rest 동안 눌리지 않는다. 앞 화면에서도 그 자리에 있던 것은 그대로 이어 쓰고,
   // 그림은 줄곧 보였는데 누를 곳만 돌아온 것(방금 내려놓은 책)은 바로 눌린다.
@@ -270,6 +272,11 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     arrive,
     tap,
     resting,
+    /** 숨기는 버튼이 달라졌다. 새로 나온 버튼은 바로 눌린다 */
+    refresh() {
+      const id = cur()
+      if (id) store.set({ hots: hotSpots(id) })
+    },
     /** 화면을 보고 있지 않은 동안(true) 저절로 넘어가는 시간을 멈춘다 */
     hold(on: boolean) {
       away = on
