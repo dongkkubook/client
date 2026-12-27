@@ -7,8 +7,8 @@ export type Recognizer = (art: HTMLCanvasElement) => Promise<boolean>
 
 /** 손을 떼고 이만큼(ms) 쉬면 판단한다. 이어서 긋는 선마다 AI를 부르지 않게 한다 */
 export const REST_MS = 700
-/** 버튼이 숨은 채 이만큼(ms) 지나면 알아보지 못했어도 보여 준다. 다 그린 아이가 갇히지 않게 한다. 임시 값이라 팀과 정한다 */
-export const GIVE_UP_MS = 20_000
+/** 버튼이 숨은 채 이만큼(ms) 지나면 알아보지 못했어도 보여 준다. 다 그린 아이가 갇히지 않게 한다. 태블릿에서 보고 조절한다 */
+export const GIVE_UP_MS = 8_000
 /** AI가 붙기 전까지의 임시 기준: 도화지에서 자국이 차지하는 넓이. 보통 굵기로 도화지 폭의 12%쯤 그은 양이다 */
 export const ENOUGH = 0.0025
 const enoughInk: Recognizer = async (art) => {
