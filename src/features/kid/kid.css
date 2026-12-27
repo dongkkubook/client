@@ -2,6 +2,12 @@
 .kid-view { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .kid-item { position: absolute; }
 .kid-item > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+/* 서버의 글(layers/say.ts): 글이 없는 종이 그림 위에 쓴다 */
+.kid-say, .kid-say > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.kid-say > p { position: absolute; display: grid; align-content: center; margin: 0; color: var(--text-primary); font-weight: 800; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
+.kid-say[class*='say-bubble'] > p { inset: 86px 252px 26px 92px; }
+.say-book > p { inset: 42px 70px 24px 92px; }
+.say-strip > p { inset: 12px 24px 22px; text-align: center; }
 /* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
 .kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 /* 멈춘 화면의 커튼(screens/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */

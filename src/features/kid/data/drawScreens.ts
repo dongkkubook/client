@@ -1,5 +1,6 @@
 // 이야기 속 그리기(SCR-36, 04, 68, 37). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
 import { go, leaveAskOf, linkTo } from './leaveAsk'
+import { askOf } from './live'
 import { TALE } from './storyBook'
 import { talkingOf, turnOf } from './talk'
 import type { Action, Expr, Flow, Hot, Layer, Reaction, ScreenDef } from './types'
@@ -33,8 +34,10 @@ const FRIEND: Partial<Layer> = { k: 'draw-friend', x: 333, y: 577, w: 230, h: 21
 
 /** 고른 동화의 질문. 맨 앞은 빨간 모자이고, 동화를 고르지 않고 주소로 바로 열었을 때도 쓴다 */
 const QUESTIONS = ['685:20009', '1054:17440', '1054:18026']
+/** 강가와 마을의 질문 화면 */
+const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf)]
 /** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
-export const TALK_IDS = QUESTIONS.flatMap((id) => [turnOf(id), talkingOf(id)])
+export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id)])
 /** "말할래!"를 누른 그리기 화면(1부터). 질문에서 바로 갔으면 0이다. 말하기의 뒤로가 이것을 보고 돌아갈 곳을 정한다 */
 const CAME_FROM = 'drawTalk'
 /** 도화지의 쪽지에 고른 동화의 장면을 보여 준다 */
@@ -118,7 +121,7 @@ export const drawAfterTalk = (vars: Record<string, unknown>) => CAN_DRAW[Number(
 export function linkTalks(flow: Flow) {
   flow.vars[CAME_FROM] = { name: '말하기를 연 그리기 화면', type: 'FLOAT', def: 0 }
   const back = CAN_DRAW.map((id, i) => ({ c: ['EQUALS', `$${CAME_FROM}`, i + 1] as Expr, a: go(id) }))
-  for (const question of QUESTIONS) {
+  for (const question of ASKS) {
     linkTo(flow.screens[question].hots, turnOf(question))!.a.unshift({ set: CAME_FROM, v: 0 })
     for (const id of [turnOf(question), talkingOf(question)]) linkTo(flow.screens[id].hots, question)!.a = [{ if: [...back, { c: null, a: go(question) }] }]
   }

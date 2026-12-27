@@ -1,0 +1,63 @@
+import { childPath, uuid } from './profileClient'
+import { ApiError, apiRequest } from './request'
+import type { components } from './schema'
+
+type Schemas = components['schemas']
+export type Scene = Pick<Schemas['Scene'], 'id' | 'scene_no' | 'status' | 'question' | 'lines' | 'background'>
+export type Story = Pick<Schemas['Story'], 'id' | 'status' | 'outline' | 'current_scene'>
+export type ClassicKey = Schemas['ClassicKey']
+/** 그림(PNG)이나 낱말 중 하나 */
+export type Answer = { drawing: Blob } | { keyword: string }
+
+export interface StoryClient {
+  /** id는 앱이 만든 UUID. 같은 id로 다시 보내면 이미 만든 동화가 온다 */
+  start(childId: string, id: string, classic: ClassicKey, signal: AbortSignal): Promise<Story>
+  scene(id: string, signal: AbortSignal): Promise<Scene>
+  /** retry면 같은 질문에 다시 답해야 한다 */
+  answer(sceneId: string, answer: Answer, signal: AbortSignal): Promise<Schemas['CheckResult']>
+  /** 같은 장면에서 두 번 보내도 한 장만 넘어간다 */
+  next(storyId: string, fromSceneNo: number, signal: AbortSignal): Promise<Story>
+}
+
+const isId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value)
+const segment = (id: string) => {
+  if (!isId(id)) throw new ApiError('INVALID_REQUEST')
+  return id
+}
+
+function toStory(value: unknown): Story {
+  const story = value as Story | null
+  if (!isId(story?.id) || !Array.isArray(story.outline)) throw new ApiError('INVALID_RESPONSE')
+  if (story.status !== 'completed' && !isId(story.current_scene?.id)) throw new ApiError('INVALID_RESPONSE')
+  return story
+}
+
+function toScene(value: unknown): Scene {
+  const scene = value as Scene | null
+  if (!isId(scene?.id) || !Number.isInteger(scene.scene_no) || !Array.isArray(scene.lines) ||
+      !['waiting_input', 'generating', 'ready'].includes(scene.status) ||
+      (scene.status === 'waiting_input' && !scene.question?.text)) throw new ApiError('INVALID_RESPONSE')
+  return scene
+}
+
+export const storyClient: StoryClient = {
+  async start(childId, id, classic, signal) {
+    const body = { id: segment(id), kind: 'classic', classic_key: classic, with_mascot: false } satisfies Schemas['StoryCreate']
+    return toStory(await apiRequest(`${childPath(childId)}/stories`, { method: 'POST', body, signal }))
+  },
+  async scene(id, signal) {
+    return toScene(await apiRequest(`/v1/scenes/${segment(id)}`, { signal }))
+  },
+  async answer(sceneId, answer, signal) {
+    const body = new FormData()
+    if ('drawing' in answer) body.set('drawing', answer.drawing, 'drawing.png')
+    else body.set('keyword', answer.keyword)
+    const data = await apiRequest(`/v1/scenes/${segment(sceneId)}/answer`, { method: 'POST', body, signal }) as Schemas['AnswerResult'] | null
+    if (data?.result !== 'accepted' && data?.result !== 'retry') throw new ApiError('INVALID_RESPONSE')
+    return data.result
+  },
+  async next(storyId, fromSceneNo, signal) {
+    const body = { from_scene_no: fromSceneNo } satisfies Schemas['NextRequest']
+    return toStory(await apiRequest(`/v1/stories/${segment(storyId)}/next`, { method: 'POST', body, signal }))
+  },
+}

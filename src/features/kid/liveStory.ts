@@ -1,0 +1,248 @@
+// 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
+// 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
+import { ApiError } from '../../api/request'
+import { storyClient, type Scene } from '../../api/storyClient'
+import { createId } from '../parent/createId'
+import { cloudStepOf } from './data/clouds'
+import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './data/live'
+import { BOOK_COVER } from './data/storyBook'
+import { HOME } from './layers/screens/home'
+import { isOver, sceneOf } from './layers/screens/storyStageControl'
+
+/** 만드는 중인 장면을 다시 물어보는 간격과, 인터넷이 끊겼을 때 다시 해 보는 간격(ms) */
+const POLL_MS = 1000
+const RETRY_MS = 3000
+/** 이만큼(ms) 기다리면 만드는 중이라고 알린다 */
+const LATE_MS = 800
+
+const WAITING = '이야기를 만들고 있어요!'
+/** docs의 W-27 */
+const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
+const NO_CONSENT = '어른에게 먼저 물어봐 주세요'
+const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
+
+export type LiveHost = {
+  child(): string
+  cur(): string | null
+  go(id: string): void
+  toast(text: string): void
+  /** 방금 그린 그림(PNG). 말로 답했으면 null */
+  drawing(): Promise<Blob | null>
+  /** 새 이야기를 시작한다 */
+  begin(): void
+}
+
+type Run = {
+  tale: Tale
+  /** 이야기를 고른 화면 */
+  from: string | null
+  id: string
+  /** 떠나면 하던 요청을 그만둔다 */
+  left: AbortController
+  outline: string[]
+  /** 서버의 지금 장면. 다 만들었으면 null */
+  scene?: Scene | null
+  /** 화면에 보이는 장면과, 몇째 글인지 */
+  shown?: Scene
+  page: number
+  again: boolean
+  book: string[]
+  busy: boolean
+  /** 서버를 기다리느라 아직 못 간 화면 */
+  wanted: string | null
+}
+
+/** 다시 하면 될 수도 있는 실패 */
+const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
+const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
+
+export function createLiveStory(host: LiveHost, client = storyClient) {
+  let run: Run | null = null
+
+  const stop = () => {
+    run?.left.abort()
+    run = null
+  }
+  const wait = (ms: number, { signal }: AbortController) =>
+    new Promise<void>((done, fail) => {
+      const timer = setTimeout(done, ms)
+      signal.addEventListener('abort', () => { clearTimeout(timer); fail(signal.reason) }, { once: true })
+    })
+
+  /** 인터넷이 끊기면 알리고, 될 때까지 다시 한다. 홈 버튼은 그동안에도 눌린다 */
+  const keep = async <T>(mine: Run, ask: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      try {
+        return await ask()
+      } catch (error) {
+        mine.left.signal.throwIfAborted()
+        if (!passing(error)) throw error
+        host.toast(OFFLINE)
+        await wait(RETRY_MS, mine.left)
+      }
+    }
+  }
+  /** 장면이 다 만들어질 때까지 본다 */
+  const watch = async (mine: Run, id: string) => {
+    for (;;) {
+      const scene = await keep(mine, () => client.scene(id, mine.left.signal))
+      mine.scene = scene
+      if (scene.status !== 'generating') return
+      if (mine.wanted) host.toast(WAITING)
+      await wait(POLL_MS, mine.left)
+    }
+  }
+
+  /** 서버의 일을 하고, 그 사이에 못 간 화면이 있으면 간다 */
+  const work = (mine: Run, job: () => Promise<void>) => {
+    mine.busy = true
+    const late = setTimeout(() => { if (run === mine && mine.wanted) host.toast(WAITING) }, LATE_MS)
+    job()
+      .then(
+        () => {
+          mine.busy = false
+          if (run === mine) land(mine)
+        },
+        (error: unknown) => {
+          if (run !== mine) return
+          stop()
+          host.toast(messageOf(error))
+          if (mine.shown) host.go(HOME)
+        },
+      )
+      .finally(() => clearTimeout(late))
+  }
+  const land = (mine: Run) => {
+    const at = host.cur()
+    // 나가기 확인이나 커튼 뒤에 있으면, 이야기로 돌아올 때 간다
+    if (!mine.wanted || !at || isOver(at)) return
+    // 기다리는 사이에 다른 주인공을 골랐다
+    if (!mine.shown && at !== mine.from) return stop()
+    const next = decide(mine, mine.wanted)
+    if (next) host.go(next)
+  }
+
+  const start = (tale: Tale, from: string | null) => {
+    stop()
+    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, book: [], busy: false, wanted: null }
+    run = mine
+    host.begin()
+    work(mine, async () => {
+      const { signal } = mine.left
+      const story = await client.start(host.child(), mine.id, tale.classic, signal)
+      mine.outline = story.outline
+      await watch(mine, story.current_scene!.id)
+    })
+    return mine
+  }
+  /** 아이의 답을 보내고 다음 장면을 기다린다 */
+  const send = (mine: Run, asked: Scene) =>
+    work(mine, async () => {
+      const { signal } = mine.left
+      const drawing = await host.drawing()
+      // shortcut: 아직 녹음을 보내지 않아 말로 답하면 첫 힌트의 낱말을 보낸다. 말 알아듣기(#129)를 붙이면 알아들은 낱말로 바꾼다
+      const answer = drawing ? { drawing } : { keyword: asked.question?.hints[0]?.keyword ?? '친구' }
+      let sent = false
+      const result = await keep(mine, async () => {
+        // 답은 닿았는데 응답만 끊겼을 수 있다. 서버가 아직 기다릴 때만 다시 보낸다
+        if (sent && (await client.scene(asked.id, signal)).status !== 'waiting_input') return 'accepted'
+        sent = true
+        return client.answer(asked.id, answer, signal).catch((error: unknown) => {
+          if (error instanceof ApiError && error.code === 'SCENE_NOT_WAITING') return 'accepted' as const
+          throw error
+        })
+      })
+      if (result === 'accepted') return watch(mine, asked.id)
+      mine.again = true
+      mine.wanted = mine.tale.question
+    })
+
+  const questionOf = ({ tale }: Run, scene: Scene) => (isRiver(scene) ? tale.question : askOf(tale.question))
+  /** 서버의 지금 장면을 화면에 올린다 */
+  const reveal = (mine: Run): string => {
+    const { scene, tale } = mine
+    if (!scene) return BOOK_COVER
+    Object.assign(mine, { shown: scene, page: 0, again: false })
+    if (scene.status === 'waiting_input') return questionOf(mine, scene)
+    const text = scene.lines.join(' ')
+    mine.book[0] ??= text
+    if (scene.question) mine.book[1] = text
+    return tellOf(tale.question)
+  }
+  /** 다음 글이나 다음 장면. 아직이면 null */
+  const advance = (mine: Run): string | null => {
+    const { shown, scene, tale } = mine
+    if (shown?.status === 'ready') {
+      if (mine.page + 1 < shown.lines.length) {
+        mine.page++
+        return tellOf(tale.question)
+      }
+      if (scene === shown && !mine.busy) {
+        work(mine, async () => {
+          const story = await keep(mine, () => client.next(mine.id, shown.scene_no, mine.left.signal))
+          if (story.current_scene) await watch(mine, story.current_scene.id)
+          else mine.scene = null
+        })
+      }
+    }
+    return mine.busy ? null : reveal(mine)
+  }
+
+  /** 이야기의 연결이 가리키는 화면을 서버의 장면에 맞는 화면으로 바꾼다. 아직 갈 수 없으면 null */
+  const decide = (mine: Run, to: string): string | null => {
+    const { tale, shown } = mine
+    const step = cloudStepOf(to)
+    let next: string | null = to
+    if (to === tale.start) {
+      if (mine.busy) next = null
+      else reveal(mine)
+    } else if (to === tale.event || to === BOOK_COVER) next = advance(mine)
+    else if (step === 'open') {
+      if (mine.busy) next = null
+      else reveal(mine)
+    } else if (step === 'play') next = shown && isRiver(shown) ? to : tellOf(tale.question)
+    else if (!step && shown && to.startsWith(tale.question) && !to.startsWith(askOf(tale.question))) next = to.replace(tale.question, questionOf(mine, shown))
+    mine.wanted = next ? null : to
+    return next
+  }
+
+  return {
+    /** 길잡이가 화면을 옮기기 전에 묻는다 (flow/guide.ts의 reroute) */
+    route(to: string, from: string | null, tapped: boolean): string | null {
+      if (to === HOME) stop()
+      const tale = TALES.find(({ start: first }) => first === to)
+      const over = !!from && isOver(from)
+      if (tale && !over && host.child() && (run?.tale !== tale || run.shown)) start(tale, from)
+      // 나가기 확인이나 커튼을 여는 동안에도 가려던 화면은 잊지 않는다
+      if (!run || isOver(to)) return to
+      // 나가기 확인이나 커튼에서 이야기로 돌아왔다. 그동안 준비된 화면이 있으면 바로 그리 간다
+      if (over && to === sceneOf(from)) return (run.wanted && decide(run, run.wanted)) || to
+      const waiting = !!run.wanted
+      const next = decide(run, to)
+      if (!next && ((tapped && waiting) || cloudStepOf(to))) host.toast(WAITING)
+      return next
+    },
+    /** 화면이 바뀐다. 구름에 막 들어왔으면 그림이나 말로 답한 것이다 */
+    entered(id: string, from: string | null) {
+      if (!run || cloudStepOf(id) !== 'cloud' || (from && cloudStepOf(sceneOf(from)))) return
+      if (run.shown?.status === 'waiting_input' && !run.busy) send(run, run.shown)
+    },
+    /** 다음에 갈 수 있는 화면들. 그림을 미리 받는 데 쓴다 */
+    ahead(ids: string[]): string[] {
+      if (!run?.shown) return ids
+      const { tale, shown, outline } = run
+      return [...new Set(ids.flatMap((id) => {
+        if (id === tale.event || id === BOOK_COVER) return shown.scene_no < outline.length ? [askOf(tale.question), tellOf(tale.question)] : [BOOK_COVER]
+        return cloudStepOf(id) === 'play' && !isRiver(shown) ? [tellOf(tale.question)] : [id]
+      }))]
+    },
+    /** 화면에 담을 장면. 정해진 이야기면 null */
+    now(): Telling | null {
+      if (!run?.shown) return null
+      const { shown: scene, page, again, book, outline } = run
+      const stars = outline.slice(0, scene.scene_no - (scene.status === 'ready' ? 0 : 1)).filter((kind) => kind === 'participate').length
+      return { scene, page, again, stars, book }
+    },
+    dispose: stop,
+  }
+}

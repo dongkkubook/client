@@ -19,7 +19,8 @@ export type KidState = GuideState & {
 
 const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null })
 
-const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''
+/** 고른 아이. 고르기 전이면 빈 글 */
+export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''
 
 /** 아이 모드에 들어올 때마다 새로 시작하는 값. 음악은 그대로 두고, 친구는 지금 아이가 정한 친구를 꺼낸다 */
 export const freshKidState = () => {

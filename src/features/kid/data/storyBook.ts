@@ -14,6 +14,8 @@ const PAGES = ['685:18773', '685:18808', '685:18842']
 export const BOOK_SLOT = '685:18876'
 /** 다 읽은 화면 id → 그 장을 읽어 주는 중인 화면 id */
 export const readingOf = (page: string) => (page === PAGES[0] ? FIRST : `${page}-reading`)
+/** 몇째 장을 읽는 화면인지. 책을 읽는 화면이 아니면 -1 */
+export const pageOf = (id: string) => PAGES.findIndex((page) => id === page || id === readingOf(page))
 /** 책장 귀퉁이와 그것을 가리키는 손가락 */
 export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */

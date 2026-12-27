@@ -5,6 +5,7 @@ import { DRAW_IDS, withNote } from '../data/drawScreens'
 import { isEaselLocked } from '../data/easelLock'
 import { withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
+import { isLive } from '../data/live'
 import { restOf } from '../data/rest'
 import { withTale } from '../data/storyBook'
 import { turnBefore } from '../data/talk'
@@ -43,6 +44,8 @@ export type PlayerOptions = {
   friend: () => HomeFriend
   /** 고른 동화의 주인공 */
   hero: () => string
+  /** 화면에 서버의 글을 담는다. 서버와 만드는 이야기가 아니면 그대로다 */
+  tell?: (def: ScreenDef) => ScreenDef
   /** 아이 그림을 이야기와 책에 넘겨주는 곳 */
   art: GuestArtMaker
   /** 그림에 맞는 그리기 화면으로 간다 */
@@ -84,7 +87,7 @@ const RUB_EMPTY = 110
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, art, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -96,7 +99,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const chat = createFriendTalk()
   const guest = (): Guest => ({ art: art.art(), pink: friend().key === 'whale' })
   /** 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴 화면 */
-  const defOf = (screenId: string) => withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest())
+  const defOf = (screenId: string) => tell(withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest()))
   /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
   const starts = (screenId: string) => !!cloudStepOf(screenId) && !cloudStepOf(sceneOf(id))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
@@ -357,7 +360,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       id = next
     },
     settled(now, around) {
-      const inStory = story.keeps(screens[now]) && !isOver(now)
+      const inStory = (story.keeps(screens[now]) || isLive(now)) && !isOver(now)
       const near = [now, ...around]
       // 이야기 밖에서는 준비하지 않는다. 그리기의 뒤로는 동화마다 다른 질문으로 가서 어느 무대가 필요할지 모른다
       const soon = story.keeps(screens[now]) && near.find((one) => screens[one] && story.isStaged(screens[one]))

@@ -37,7 +37,7 @@ const art: GuestArtMaker = {
     taken.push(commands && commands.length)
     guest = commands ? { n: taken.length, box: [190, 240, 300, 300] } : undefined
   },
-  urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
+  png: async () => null, urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
 }
 
 /** 길잡이와 이어 붙여 연다 */
