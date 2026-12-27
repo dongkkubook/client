@@ -5,7 +5,7 @@ import type { ParentLoginClient } from './login/loginClient'
 import { ParentOnboarding } from './login/ParentOnboarding'
 import { ParentGateLoginFlow } from './ParentGateLoginFlow'
 import { ParentMain } from './ParentMain'
-import type { ChildProfile } from './profile/ChildProfiles'
+import type { ChildProfile } from '../../api/profileClient'
 import type { SettingsClient } from './settings/settings'
 
 export interface ParentModeProps {

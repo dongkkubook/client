@@ -1,27 +1,9 @@
-import { profileClient } from './profileClient'
-import { profileRequest } from '../profileRequest'
+import { profileClient, type ChildProfile, type Fields, type ProfileClient } from '../../../api/profileClient'
 import { createId as createProfileId } from '../createId'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperShell } from '../../../components/paper'
-import { setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession, type SafetyLevel } from '../../../stores/session'
+import { setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../../stores/session'
 import { ProfileEditor, ProfileList } from './ProfileViews'
-
-/** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
-export interface ChildProfile {
-  readonly id: string
-  readonly nickname: string
-  readonly age: 5 | 6 | 7
-  readonly avatar?: 'rabbit' | 'dino'
-  readonly filterLevel: SafetyLevel
-}
-type Fields = Pick<ChildProfile, 'nickname' | 'age'>
-export interface ProfileClient {
-  list(signal: AbortSignal): Promise<readonly ChildProfile[]>
-  create(input: Fields & { id: string }, signal: AbortSignal): Promise<ChildProfile>
-  update(id: string, input: Fields & { applyAgeDefault?: true }, signal: AbortSignal): Promise<ChildProfile>
-  /** 전송 전 오류와 명확한 거절은 failed로 반환하고, 처리 결과가 불확실하면 예외를 던진다. */
-  remove(id: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
-}
 
 interface Props {
   profiles: readonly ChildProfile[]
@@ -108,7 +90,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
 
   // 조회가 삭제보다 먼저 끝날 수 있으므로 목록에서 사라진 아이만 정리한다.
   async function refreshProfiles(signal: AbortSignal, leaving = false) {
-    const latest = await profileRequest(signal, s => client.list(s)).catch(() => null)
+    const latest = await client.list(signal).catch(() => null)
     if (signal.aborted) return null
     setListed(!!latest)
     if (!latest) return null
@@ -144,7 +126,7 @@ export function ChildProfiles({ profiles, listState, initialScreen, client = pro
       const current = retry ? await refreshProfiles(signal) : profiles
       if (signal.aborted || !current?.some(p => p.id === id)) return
       if (!retry) setPendingProfileDelete(id, true)
-      const result = await profileRequest(signal, s => client.remove(id, s)).catch(() => 'unknown' as const)
+      const result = await client.remove(id, signal).catch(() => 'unknown' as const)
       if (signal.aborted) return
       if (result === 'deleted') {
         finishDeletion(id)

@@ -1,4 +1,4 @@
-import type { ChildProfile } from '../profile/ChildProfiles'
+import type { ChildProfile } from '../../../api/profileClient'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'

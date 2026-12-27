@@ -1,14 +1,8 @@
-import type { ChildProfile } from '../profile/ChildProfiles'
-import { onboardingClient } from './onboardingClient'
+import type { ChildProfile } from '../../../api/profileClient'
+import { onboardingClient, type OnboardingClient } from './onboardingClient'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperButton, PaperShell } from '../../../components/paper'
 import { ParentLoginPanel } from './ParentLoginPanel'
-
-export interface OnboardingClient {
-  readConsent(signal: AbortSignal): Promise<boolean>
-  grantConsent(signal: AbortSignal): Promise<void>
-  listChildren(signal: AbortSignal): Promise<readonly ChildProfile[]>
-}
 
 type Destination = { screen: 'W-20' | 'W-20A' } | { screen: 'W-21'; childId: string }
 

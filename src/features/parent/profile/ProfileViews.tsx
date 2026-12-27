@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PaperModal, PaperPanel } from '../../../components/paper'
-import type { ChildProfile } from './ChildProfiles'
+import type { ChildProfile } from '../../../api/profileClient'
 import { ParentLoginPanel } from '../login/ParentLoginPanel'
 import { StageBackdrop } from '../ParentSurface'
 

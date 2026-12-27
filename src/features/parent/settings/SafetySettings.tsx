@@ -1,8 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { setPendingSafety } from '../../../stores/session'
-import { profileRequest } from '../profileRequest'
-import type { ChildProfile, ProfileClient } from '../profile/ChildProfiles'
-import { SafetySummary, type SafetyClient } from '../ParentPanels'
+import type { ChildProfile, ProfileClient, SafetyClient } from '../../../api/profileClient'
+import { SafetySummary } from '../ParentPanels'
 
 type Level = ChildProfile['filterLevel']
 type Feedback = { kind: 'saving' | 'failed' | 'unknown' | 'saved'; level: Level }
@@ -49,14 +48,14 @@ export function SafetySettings({ child, overview, client, unconfirmed, onBusy, o
     if (!verifyOnly) {
       setPendingSafety(child.id, level)
       try {
-        const result = await profileRequest(signal, s => overview.saveLevel(child.id, level, s))
+        const result = await overview.saveLevel(child.id, level, signal)
         return result === 'failed' ? child.filterLevel : level
       } catch {
         if (signal.aborted) return
       }
     }
 
-    const profiles = await profileRequest(signal, s => client.list(s)).catch(() => null)
+    const profiles = await client.list(signal).catch(() => null)
     const stored = profiles?.find(p => p.id === child.id)?.filterLevel
     // 응답이 끊긴 직후의 조회는 늦게 끝나는 저장보다 먼저 도착할 수 있다 (#53).
     // 마지막 자동 조회부터는 해당 아이의 실제 단계로 복원하고 재저장은 보호자에게 맡긴다.

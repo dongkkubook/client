@@ -1,13 +1,35 @@
-import { ApiError, apiRequest } from '../../../api/request'
-import type { paths } from '../../../api/schema'
-import type { ChildProfile, ProfileClient } from './ChildProfiles'
-import type { SafetyClient } from '../ParentPanels'
+import type { SafetyLevel } from '../stores/session'
+import { ApiError, apiRequest } from './request'
+import type { paths } from './schema'
 
 type ChildList = paths['/v1/children']['get']['responses'][200]['content']['application/json']
 
 type CreateBody = paths['/v1/children']['post']['requestBody']['content']['application/json']
 type UpdateBody = paths['/v1/children/{child_id}']['patch']['requestBody']['content']['application/json']
-type Summary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
+export type Summary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
+
+/** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
+export interface ChildProfile {
+  readonly id: string
+  readonly nickname: string
+  readonly age: 5 | 6 | 7
+  readonly avatar?: 'rabbit' | 'dino'
+  readonly filterLevel: SafetyLevel
+}
+export type Fields = Pick<ChildProfile, 'nickname' | 'age'>
+export interface ProfileClient {
+  list(signal: AbortSignal): Promise<readonly ChildProfile[]>
+  create(input: Fields & { id: string }, signal: AbortSignal): Promise<ChildProfile>
+  update(id: string, input: Fields & { applyAgeDefault?: true }, signal: AbortSignal): Promise<ChildProfile>
+  /** 전송 전 오류와 명확한 거절은 failed로 반환하고, 처리 결과가 불확실하면 예외를 던진다. */
+  remove(id: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
+}
+
+export interface SafetyClient {
+  /** 명확한 거절만 failed로 반환한다. 응답 유실 시에는 예외를 던져 저장 여부를 다시 확인한다. */
+  saveLevel(id: string, level: ChildProfile['filterLevel'], signal: AbortSignal): Promise<void | 'failed'>
+  summary(id: string, signal: AbortSignal): Promise<Summary>
+}
 
 export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 

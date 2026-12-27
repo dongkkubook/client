@@ -1,9 +1,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { startSession } from '../../../api/access'
 import { ApiError } from '../../../api/request'
 import { useSession } from '../../../stores/session'
-import { ChildProfiles, type ChildProfile, type ProfileClient } from './ChildProfiles'
+import { profileClient, type ChildProfile, type ProfileClient } from '../../../api/profileClient'
+import { ChildProfiles } from './ChildProfiles'
 
 const child: ChildProfile = { id: 'a', nickname: '토끼', age: 5, avatar: 'rabbit', filterLevel: 'respect_imagination' }
 let root: Root
@@ -219,15 +221,11 @@ test('다시 삭제 전 목록 조회에 실패하거나 이미 삭제됐으면 
 test('삭제와 조회가 멈춰도 각 9초 뒤 풀리고 화면에 재진입해도 조회만 보낸다', async () => {
   const props = setup()
   const { client, onDeleted } = props
-  client.remove.mockReturnValueOnce(new Promise(() => {}))
-  client.list.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce([])
+  client.remove.mockRejectedValueOnce(new ApiError('TIMEOUT'))
+  client.list.mockRejectedValueOnce(new ApiError('TIMEOUT')).mockResolvedValueOnce([])
   vi.useFakeTimers()
   try {
     await confirmDelete()
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.remove.mock.calls[0][1].aborted).toBe(true)
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.list.mock.calls[0][0].aborted).toBe(true)
     expect(node.textContent).toContain('삭제 여부를 확인할 수 없어요')
     act(() => root.render(null))
     act(() => root.render(<ChildProfiles {...props} />))
@@ -391,16 +389,24 @@ test.each(['나중에 하기', '‹ 돌아가기'])('첫 등록 후 조회가 �
 })
 
 test('첫 등록 뒤 목록 조회가 응답하지 않으면 조회를 중단하고 나간다', async () => {
+  // 화면에는 따로 시간 제한이 없으므로 실제 요청의 9초 제한으로 풀리는지 본다.
+  vi.stubEnv('VITE_API_BASE_URL', 'http://127.0.0.1:8000')
+  vi.stubGlobal('fetch', vi.fn((_: URL, init: RequestInit) => new Promise((_, reject) => {
+    init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+  })))
+  startSession('synthetic', '테스트')
   const { client, onSkipLater } = await loseResponse()
-  client.list.mockReturnValue(new Promise(() => {}))
+  client.list.mockImplementation(profileClient.list)
   vi.useFakeTimers()
   try {
     await click('나중에 하기')
-    await act(async () => vi.advanceTimersByTimeAsync(9000))
-    expect(client.list.mock.calls[0][0].aborted).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(8999))
+    expect(onSkipLater).not.toHaveBeenCalled()
+    await act(async () => vi.advanceTimersByTimeAsync(1))
     expect(onSkipLater).toHaveBeenCalledTimes(1)
   } finally {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   }
 })
 

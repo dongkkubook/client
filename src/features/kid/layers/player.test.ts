@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ShelfBook } from '../../parent'
+import type { ShelfBook } from '../../../api/booksClient'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
