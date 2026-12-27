@@ -10,8 +10,9 @@ const DRAWN = '685:17053'
 /** 그리기 전, 그린 뒤, 새 종이 확인, 뒤로 확인(Figma에 없음), 새 종이를 누른 직후 */
 export const DRAW = { blank: '685:19448', drawn: DRAWN, confirm: '1078:18712', leave: leaveAskOf(DRAWN), wiped: '685:19597' }
 export const DRAW_IDS = Object.values(DRAW)
+const CAN_DRAW = [DRAW.blank, DRAW.drawn, DRAW.wiped]
 /** 선을 긋는 화면인지. 확인 화면에서는 그림이 어두운 층 아래에 보이기만 한다 */
-export const canDraw = (id: string) => [DRAW.blank, DRAW.drawn, DRAW.wiped].includes(id)
+export const canDraw = (id: string) => CAN_DRAW.includes(id)
 
 /** 누르는 조각의 id는 draw:<종류>:<값>이다 */
 const part = (kind: string, value: string, n: string, x: number, y: number, w = 64, h = 64): Layer => ({ id: `draw:${kind}:${value}`, n, x, y, w, h })
@@ -82,7 +83,7 @@ export function addDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
   const say = hotOf(DRAWN, /^말할래!/)
   /** 말하기는 고른 동화의 장면에서 한다 */
   const toTalk: Action = { if: QUESTIONS.map((id, i) => ({ c: i ? ['EQUALS', `$${TALE}`, i + 1] as Expr : null, a: go(turnOf(id)) })).reverse() }
-  DRAW_IDS.filter(canDraw).forEach((id, i) => {
+  CAN_DRAW.forEach((id, i) => {
     screens[id] = { ...screens[id], layers: [...redraw(screens[id].layers), INPUT] }
     // 도화지를 누르면 넘어가던 연결은 뺀다. 되돌리기는 그림이 받고, 화면은 그림을 따라간다 (layers/screens/drawBoard.ts)
     const hots = flow.screens[id].hots.filter((hot) => !/^(배경|그리기 안내|되돌리기|말할래!.*)$/.test(hot.n)).map((hot) => (hot.n === '새 종이' ? { ...hot, box: wide(hot.box!) } : hot))
@@ -110,10 +111,13 @@ export function addDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
   back.on = click([{ go: DRAW.leave, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }])
 }
 
+/** 마이크를 못 쓸 때 갈 그리기 화면. 그리다가 왔으면 그리던 화면, 아니면 빈 도화지 */
+export const drawAfterTalk = (vars: Record<string, unknown>) => CAN_DRAW[Number(vars[CAME_FROM]) - 1] ?? DRAW.blank
+
 /** 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다. 말하기의 뒤로를 고치므로 addTalks 다음에 부른다 */
 export function linkTalks(flow: Flow) {
   flow.vars[CAME_FROM] = { name: '말하기를 연 그리기 화면', type: 'FLOAT', def: 0 }
-  const back = DRAW_IDS.filter(canDraw).map((id, i) => ({ c: ['EQUALS', `$${CAME_FROM}`, i + 1] as Expr, a: go(id) }))
+  const back = CAN_DRAW.map((id, i) => ({ c: ['EQUALS', `$${CAME_FROM}`, i + 1] as Expr, a: go(id) }))
   for (const question of QUESTIONS) {
     linkTo(flow.screens[question].hots, turnOf(question))!.a.unshift({ set: CAME_FROM, v: 0 })
     for (const id of [turnOf(question), talkingOf(question)]) linkTo(flow.screens[id].hots, question)!.a = [{ if: [...back, { c: null, a: go(question) }] }]

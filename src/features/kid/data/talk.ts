@@ -5,9 +5,12 @@ import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
 /** Figma의 화면. "말할래!"의 연결이 내 차례를 가리키는 장면에 붙인다 */
 const TURN = '685:18232'
 const TALKING = '685:18257'
+const TALKING_END = '-talking'
 /** 장면 id → 그 장면의 내 차례, 말하는 중 화면 id */
 export const turnOf = (scene: string) => `${scene}-turn`
-export const talkingOf = (scene: string) => `${scene}-talking`
+export const talkingOf = (scene: string) => `${scene}${TALKING_END}`
+/** 말하는 중 화면이면 그 앞의 내 차례 화면 id */
+export const turnBefore = (id: string) => (id.endsWith(TALKING_END) ? turnOf(id.slice(0, -TALKING_END.length)) : undefined)
 
 export const MIC = '큰 마이크'
 const isScene = (L: Layer) => L.p === '배경' || L.p === '장면'

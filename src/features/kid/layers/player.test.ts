@@ -2,12 +2,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../../api/booksClient'
 import { kidData } from '../data'
 import { cloudOf } from '../data/clouds'
+import { DRAW, drawAfterTalk } from '../data/drawScreens'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import type { ShelfEntry } from '../data/myBooks'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
 import type { ImageCache } from './images'
+import { createMicrophone, type Microphone } from './microphone'
 import type { StageProps } from '../../../stages/story/StoryStage'
 import { createPlayer } from './player'
 import { createGuide, initialGuideState } from '../flow/guide'
@@ -32,8 +34,13 @@ let shelf: ShelfEntry[]
 let stage: StageProps | null
 const arrived = vi.fn()
 const go = vi.fn()
+const noMic = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
 const releaseHome = vi.fn()
+const fakeMic = (): Microphone => {
+  let on = false
+  return { open: async () => ((on = true), 'on'), on: () => on, level: () => 0, close: () => { on = false } }
+}
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
 const arrive = async (keys: string[]) => {
@@ -41,7 +48,7 @@ const arrive = async (keys: string[]) => {
   waiting = waiting.filter((w) => (w.keys.every((key) => came.has(key)) ? w.done() : true))
   await vi.advanceTimersByTimeAsync(0)
 }
-const make = () => {
+const make = (mic: Microphone = fakeMic()) => {
   const ready = (keys: string[]) => keys.every((key) => came.has(key))
   const images = {
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
@@ -51,7 +58,7 @@ const make = () => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), draws: () => DRAW.blank, mic, noMic, story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -67,6 +74,7 @@ beforeEach(() => {
   shelf = []
   stage = null
   go.mockClear()
+  noMic.mockClear()
   prepareHome.mockClear()
   releaseHome.mockClear()
 })
@@ -452,7 +460,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', draw: vi.fn(), draws: () => DRAW.blank, mic: fakeMic(), noMic, story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))
@@ -645,4 +653,103 @@ test('책장 화면이 떠 있을 때 ID나 제목이 바뀔 때만 다시 그�
   player.syncShelf()
   expect(go).toHaveBeenCalledExactlyOnceWith(HOME)
   player.dispose()
+})
+
+/** 진짜 길잡이와 플레이어에 마이크를 붙인다. blocked에 있는 그림 키만 늦게 온다 */
+function playTalk(mic: Microphone, blocked = new Set<string>()) {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  let state = initialGuideState(kidData.flow)
+  const pending: { keys: string[]; done: () => void }[] = []
+  const ready = (keys: string[]) => keys.every((k) => !blocked.has(k))
+  const images = {
+    take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
+    ready, ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else pending.push({ keys, done }) }),
+    keep: vi.fn(), clear: vi.fn(),
+  } as unknown as ImageCache
+  const home = { ids: [], images: () => [], ready: () => true, prepare: async () => {}, release() {}, hold() {}, hover() {}, mount() {} } as unknown as HomeScreen
+  const player = createPlayer(root, {
+    screens, images, home, friend: () => friend, hero: () => 'hood', draw: (id) => guide.go(id),
+    draws: () => drawAfterTalk(state.vars), mic, noMic, story: createStoryStageControl((next) => { stage = next }),
+    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
+  })
+  const guide = createGuide({ ...kidData, shuts: player.shuts, host: { ...player, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const tap = async (word: string) => { guide.tap(state.hots.find((h) => h.name.includes(word))!.index); await vi.advanceTimersByTimeAsync(1000) }
+  const unblock = async () => { blocked.clear(); pending.splice(0).forEach((w) => w.done()); await vi.advanceTimersByTimeAsync(0) }
+  return { state: () => state, player, guide, tap, unblock, end: () => { guide.dispose(); player.dispose() } }
+}
+
+test('마이크가 켜지기 전에는 말하는 중을 띄우지 않고, 거절되면 도화지로 가되 되묻지 않는다', async () => {
+  let on = false
+  let allow!: (v: 'on' | 'refused' | 'closed') => void
+  const open = vi.fn(() => new Promise<'on' | 'refused' | 'closed'>((r) => { allow = r }))
+  const app = playTalk({ open, on: () => on, level: () => 0, close: () => { on = false } }, new Set(keysOf(DRAW.blank)))
+  const q = '685:20009'
+  app.guide.go(q); await vi.advanceTimersByTimeAsync(0); stage!.onEnd!(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('말할래!')
+  await app.tap('큰 마이크')
+  expect([app.state().cur, root.querySelectorAll('.kid-mic-bar').length]).toEqual([turnOf(q), 0])
+  // 거절됐는데 도화지 그림이 아직 없어도 루프 없이 한 번만 묻고, 그림이 오면 도화지로 간다
+  allow('refused'); await vi.advanceTimersByTimeAsync(500)
+  expect([noMic.mock.calls.length, open.mock.calls.length, app.state().cur]).toEqual([1, 1, turnOf(q)])
+  await app.unblock()
+  expect([app.state().cur, open.mock.calls.length]).toEqual([DRAW.blank, 1])
+
+  // 그리던 그림이 있으면 거절돼도 같은 그리기 화면으로 돌아오며 그림이 남는다
+  const input = root.querySelector<HTMLElement>('.kid-draw-input')!
+  for (const [type, x] of [['pointerdown', 0.2], ['pointermove', 0.6], ['pointerup', 0.6]] as const) {
+    input.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: x }), { pointerId: 1, isPrimary: true, pointerType: 'touch' }))
+  }
+  await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('말할래!'); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('큰 마이크')
+  allow('refused'); await vi.advanceTimersByTimeAsync(500)
+  expect([app.state().cur, open.mock.calls.length, noMic.mock.calls.length, root.querySelector('.kid-undo[data-off]')]).toEqual([DRAW.drawn, 2, 2, null])
+  // 기다리는 중 closed가 와도 루프 없이 내 차례에 머물고, 켜지면 말하는 중이 열린다
+  await app.tap('말할래!'); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('큰 마이크')
+  allow('closed'); await vi.advanceTimersByTimeAsync(200)
+  expect([app.state().cur, open.mock.calls.length]).toEqual([turnOf(q), 3])
+  await app.tap('큰 마이크')
+  on = true; allow('on'); await vi.advanceTimersByTimeAsync(100)
+  expect(app.state().cur).toBe(talkingOf(q))
+  app.end(); vi.restoreAllMocks()
+})
+
+test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼지고, hold(true) 뒤에는 내 차례에 머물며 다시 묻지 않는다', async () => {
+  const listeners = new Set<() => void>()
+  const stop = vi.fn()
+  const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop, addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) }] }))
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+  vi.stubGlobal('AudioContext', class {
+    state = 'running'; close = vi.fn(async () => {})
+    createMediaStreamSource = () => ({ connect: vi.fn() })
+    createAnalyser = () => ({ fftSize: 8, getFloatTimeDomainData: (b: Float32Array) => b.fill(0) })
+  })
+  const mic = createMicrophone()
+  const app = playTalk(mic)
+  const q = '685:20009'
+  const enterTalking = async () => {
+    app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+    await app.tap('큰 마이크')
+    expect([app.state().cur, mic.on()]).toEqual([talkingOf(q), true])
+  }
+  await enterTalking(); await app.tap('뒤로'); expect([app.state().cur, mic.on()]).toEqual([q, false])
+  await enterTalking(); await app.tap('다 했어요!'); stage?.onReady?.(); await vi.advanceTimersByTimeAsync(1000); expect([app.state().cur, mic.on()]).toEqual([cloudOf(q, 'cloud'), false])
+  await enterTalking()
+  const calls = getUserMedia.mock.calls.length
+  app.player.hold(true); await vi.advanceTimersByTimeAsync(200)
+  expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
+  app.player.hold(false); await vi.advanceTimersByTimeAsync(500)
+  expect([app.state().cur, getUserMedia.mock.calls.length]).toEqual([turnOf(q), calls])
+  // 권한을 묻는 동안 앱을 나갔으면, 뒤늦게 허락해도 켜지 않는다
+  let allow!: () => void
+  const once = getUserMedia.getMockImplementation()!
+  getUserMedia.mockImplementationOnce(() => new Promise((done) => { allow = () => void once().then(done) }))
+  await app.tap('큰 마이크'); app.player.hold(true); app.player.hold(false); allow(); await vi.advanceTimersByTimeAsync(1000)
+  expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
+  await enterTalking(); for (const fn of [...listeners]) fn(); await vi.advanceTimersByTimeAsync(200)
+  expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
+  await enterTalking(); app.end()
+  expect([mic.on(), stop.mock.calls.length]).toEqual([false, 6])
+  vi.unstubAllGlobals(); vi.restoreAllMocks()
 })

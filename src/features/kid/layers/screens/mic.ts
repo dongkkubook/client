@@ -4,7 +4,7 @@ import { MIC } from '../../data/talk'
 import type { Layer } from '../../data/types'
 import { BEAT, OUT } from '../motion'
 import type { Item, View } from '../view'
-import { BAR_MIN, BARS, barHeight, barLevel, createVoice, EDGE, follow, levelAt, type Bar, type Spring } from './fakeVoice'
+import { BAR_MIN, BARS, barHeight, barLevel, EDGE, follow, levelAt, type Bar, type Spring, type Voice } from './micBars'
 
 /** 말하는 중(SCR-05B)의 마이크 그림 */
 const TALKING_ART = 'p354f06250a'
@@ -102,7 +102,7 @@ function makeBar(box: HTMLElement, bar: Bar, level: number) {
 }
 
 /** 말하는 중: 막대가 오르내리고 고리와 원반이 소리에 맞춰 살짝 커진다. dots는 내 차례에서 튀고 있던 점의 자리 */
-function talk({ box, disc, ring }: Face, dots: { x: number; y: number }[]) {
+function talk({ box, disc, ring }: Face, dots: { x: number; y: number }[], voice: Voice) {
   const bars = BARS.map((bar) => makeBar(box, bar, dots.length ? 0 : levelAt(bar, bar.rest)))
   if (dots.length) {
     ring.animate([{ opacity: 0 }, { opacity: 1 }], FADE)
@@ -113,7 +113,6 @@ function talk({ box, disc, ring }: Face, dots: { x: number; y: number }[]) {
       el.animate([{ transform: from }, { transform: 'none' }], { duration: GROW, easing: OUT })
     }
   }
-  const voice = createVoice()
   const loud: Spring = { at: 0, v: 0 }
   let last = 0
   let clock = -BAR_START
@@ -137,7 +136,7 @@ function talk({ box, disc, ring }: Face, dots: { x: number; y: number }[]) {
 }
 
 /** 화면에 큰 마이크가 있으면 움직이는 마이크로 만든다. 이미 만든 것은 그대로 둔다 */
-export function makeMic(view: View) {
+export function makeMic(view: View, voice: Voice) {
   const o = view.named(MIC)
   if (!o || o.change) return
   let now: Face | null = null
@@ -150,7 +149,7 @@ export function makeMic(view: View) {
       return { x: parseFloat(el.style.left) + 10, y }
     })
     now = face(o, L, disc, view.pic(L.k!), talking ? RING_EDGE.talking : RING_EDGE.turn)
-    if (talking) talk(now, dots)
+    if (talking) talk(now, dots, voice)
     else wait(now, o.wait + DOT_START)
     // 원반은 두 모습이 같으므로 새 모습을 바로 얹고, 그 아래에서 앞의 모습만 사라지게 한다
     const gone = () => before?.box.remove()
