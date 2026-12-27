@@ -376,8 +376,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         if (disposed || id !== now) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
-        // 이야기 화면에서는 홈을 다시 짓지 않고, 그 밖의 화면(나가기 확인·커튼 포함)에서만 뒤에서 준비한다
-        if (!inStory) images.ensure(needs(now)).then(() => { if (!disposed && id === now) void home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
+        // 이야기 화면에서는 홈을 다시 짓지 않고, 그 밖의 화면(나가기 확인 포함)에서만 뒤에서 준비한다. 멈춤 커튼(SCR-67)은 나가기 확인을 거쳐야 홈에 가므로 뺀다
+        if (!inStory && screens[now].code !== 'SCR-67') images.ensure(needs(now)).then(() => { if (!disposed && id === now) void home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
       }, 0)
     },
     pressed(hot: Hot) {
