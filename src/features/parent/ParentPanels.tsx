@@ -1,21 +1,6 @@
-import { profileRequest } from './profileRequest'
 import { useEffect, useState } from 'react'
-import type { ChildProfile } from './profile/ChildProfiles'
-import type { ShelfBook } from './books/BookShelf'
-
-interface Summary { softened: number; blocked: number }
-export interface BooksClient {
-  /** 현재 아이의 완성된 동화 전체 목록 */
-  books(id: string, signal: AbortSignal): Promise<readonly ShelfBook[]>
-  /** 결과가 불확실하면 예외를 던지고, 확정된 실패만 failed로 반환한다. */
-  deleteBook(childId: string, bookId: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
-}
-
-export interface SafetyClient {
-  /** 명확한 거절만 failed로 반환한다. 응답 유실 시에는 예외를 던져 저장 여부를 다시 확인한다. */
-  saveLevel(id: string, level: ChildProfile['filterLevel'], signal: AbortSignal): Promise<void | 'failed'>
-  summary(id: string, signal: AbortSignal): Promise<Summary>
-}
+import type { BooksClient } from '../../api/booksClient'
+import type { ChildProfile, SafetyClient, Summary } from '../../api/profileClient'
 
 export type OverviewClient = BooksClient & SafetyClient
 
@@ -25,7 +10,7 @@ export function SafetySummary({ child, client }: { child: ChildProfile; client: 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    profileRequest(signal, s => client.summary(child.id, s)).then(
+    client.summary(child.id, signal).then(
       result => { if (!signal.aborted) setData(result) },
       () => { if (!signal.aborted) setData('error') },
     )

@@ -1,5 +1,5 @@
 // 내 책: 책장에 꽂힌 책과 홈 "내 책"의 모습. 아이를 고르지 않으면 예시 책을 쓰고, 고르면 서버의 완성 동화를 쓴다.
-import type { ShelfBook } from '../../parent'
+import type { ShelfBook } from '../../../api/booksClient'
 
 export const COVERS = {
   whale: '공룡과 파란 고래',

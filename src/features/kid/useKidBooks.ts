@@ -1,7 +1,6 @@
 // 고른 아이의 완성한 책. 아이가 바뀔 때, 부모 팝업이 닫힐 때, 홈을 드나들 때, 인터넷이 다시 연결될 때 서버에서 다시 읽는다.
 import { useEffect, useState } from 'react'
-import { booksClient } from '../parent/books/booksClient'
-import { profileRequest } from '../parent/profileRequest'
+import { booksClient } from '../../api/booksClient'
 import { demoBooks, type ShelfEntry } from './data/myBooks'
 
 const NONE: readonly ShelfEntry[] = []
@@ -16,7 +15,7 @@ export function useKidBooks(child: string | undefined, covered: boolean, atHome:
     const read = () => {
       request?.abort()
       const { signal } = (request = new AbortController())
-      profileRequest(signal, (s) => booksClient.books(child, s)).then(
+      booksClient.books(child, signal).then(
         (books) => { if (!signal.aborted) setSaved({ child, books }) },
         // 읽지 못하면 마지막 목록을 그대로 둔다
         () => {},

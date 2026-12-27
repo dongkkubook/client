@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { PaperModal } from '../../../components/paper'
-import { profileRequest } from '../profileRequest'
 import { isUncertainSettingsError, type SettingsClient } from './settings'
 
 type ModalStatus = 'idle' | 'pending' | 'checking' | 'error' | 'unknown'
@@ -34,7 +33,7 @@ export function ParentSettingsModal({ kind, guardianName, provider, client, with
     request.current = controller
     setStatus(next)
     try {
-      const value = await profileRequest(controller.signal, task)
+      const value = await task(controller.signal)
       return controller.signal.aborted ? null : { ok: true as const, value }
     } catch (error) {
       return controller.signal.aborted ? null : { ok: false as const, error }

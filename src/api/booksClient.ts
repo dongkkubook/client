@@ -1,8 +1,22 @@
-import { ApiError, apiRequest } from '../../../api/request'
-import type { paths } from '../../../api/schema'
-import type { ShelfBook } from './BookShelf'
-import type { BooksClient } from '../ParentPanels'
-import { childPath, uuid } from '../profile/profileClient'
+import { ApiError, apiRequest } from './request'
+import type { paths } from './schema'
+import { childPath, uuid } from './profileClient'
+
+export interface ShelfBook {
+  id: string
+  title: string
+  date: string
+  cover: string | null
+  cutout?: string | null
+  voiceId: string | null
+}
+
+export interface BooksClient {
+  /** 현재 아이의 완성된 동화 전체 목록 */
+  books(id: string, signal: AbortSignal): Promise<readonly ShelfBook[]>
+  /** 결과가 불확실하면 예외를 던지고, 확정된 실패만 failed로 반환한다. */
+  deleteBook(childId: string, bookId: string, signal: AbortSignal): Promise<'deleted' | 'failed'>
+}
 
 type ListStories = paths['/v1/children/{child_id}/stories']['get']
 type StoryList = ListStories['responses'][200]['content']['application/json']

@@ -1,15 +1,14 @@
-import { profileClient, safetyClient } from './profile/profileClient'
+import { profileClient, safetyClient, type ChildProfile, type ProfileClient } from '../../api/profileClient'
 import { useClearContents, type createContentSession } from './settings/useClearContents'
 import { useEffect, useEffectEvent, useState, type ComponentType } from 'react'
 import { PaperModal, PaperPanel, PaperShell } from '../../components/paper'
 import { clearPendingBookDelete, setPendingSafety, useSession } from '../../stores/session'
-import { booksClient } from './books/booksClient'
-import { profileRequest } from './profileRequest'
-import { ChildProfiles, type ChildProfile, type ProfileClient } from './profile/ChildProfiles'
+import { booksClient, type BooksClient } from '../../api/booksClient'
+import { ChildProfiles } from './profile/ChildProfiles'
 import { ChildAvatar } from './profile/ProfileViews'
 import { StageBackdrop } from './ParentSurface'
 import { BookShelf, type ReaderProps } from './books/BookShelf'
-import type { BooksClient, OverviewClient } from './ParentPanels'
+import type { OverviewClient } from './ParentPanels'
 import { ParentSettings } from './settings/ParentSettings'
 import { SafetySettings } from './settings/SafetySettings'
 import type { SettingsClient } from './settings/settings'
@@ -89,7 +88,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
   async function verifyDeletion(childId: string, signal: AbortSignal) {
     const pending = useSession.getState().pendingBookDeletes.get(childId)
     if (!pending) return
-    const books = await profileRequest(signal, s => overview.books(childId, s)).catch(() => null)
+    const books = await overview.books(childId, signal).catch(() => null)
     if (!books || signal.aborted) return
     for (const [bookId, token] of pending) {
       if (books.some(book => book.id === bookId)) continue

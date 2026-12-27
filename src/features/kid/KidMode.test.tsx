@@ -14,8 +14,7 @@ import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
 import { SHELF } from './layers/screens/shelf'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
-import type { ShelfBook } from '../parent'
-import { booksClient } from '../parent/books/booksClient'
+import { booksClient, type ShelfBook } from '../../api/booksClient'
 
 vi.mock('./kidEngine')
 
