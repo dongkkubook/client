@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { createImageCache, type ImageIo } from './images'
+import { browserIo, createImageCache, type ImageIo } from './images'
 
 type Fake = { url: string; ready: boolean }
 
@@ -104,4 +104,21 @@ test('쥐고 있을 그림만 남기고 나머지는 놓는다. 오는 중에 �
 
   cache.clear()
   expect(fetched[1].release).toHaveBeenCalledOnce()
+})
+
+test('"~"가 붙은 그림은 앞의 파일을 받아 고쳐서 쓰고, 다 못 받으면 파일을 그대로 쓴다', async () => {
+  const { cache, fetched } = setup()
+  const waiting = cache.ensure(['book-boat~2'])
+  expect(fetched[0].fileUrl).toBe('/assets/kid/layers/book-boat.webp')
+  fetched[0].reject(new Error())
+  await waiting
+  expect(cache.take('book-boat~2').url).toBe('/assets/kid/layers/book-boat.webp')
+
+  vi.stubGlobal('fetch', async () => new Response('파일'))
+  const made: Blob[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => `blob:${made.push(blob as Blob)}`)
+  await browserIo(async (key, load) => new Blob([key, await (await load()).text()])).fetch('/a.webp', 'a~1')
+  expect(await made[0].text()).toBe('a~1파일')
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })

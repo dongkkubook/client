@@ -5,7 +5,7 @@
 /** 그림 요소를 만드는 방법. 시험에서는 가짜로 바꾼다 */
 export type ImageIo<E> = {
   /** 파일을 받아 메모리 안의 주소를 만든다 */
-  fetch(fileUrl: string): Promise<{ url: string; release(): void }>
+  fetch(fileUrl: string, key: string): Promise<{ url: string; release(): void }>
   /** 그림 요소를 만들고 다 불러질 때까지 기다린다 */
   spawn(url: string): Promise<E>
   /** 기다리지 않고 바로 만든다 (미리 만들어 둔 것이 없을 때) */
@@ -24,11 +24,17 @@ const element = (url: string) => {
   return image
 }
 
-const browserIo: ImageIo<HTMLImageElement> = {
-  async fetch(fileUrl) {
-    const response = await fetch(fileUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
-    if (!response.ok) throw new Error(`그림을 불러오지 못함: ${fileUrl}`)
-    const url = URL.createObjectURL(await response.blob())
+/** 받은 파일을 화면에 쓰기 전에 고칠 수 있다 (완성 책에 아이 그림을 얹을 때) */
+export type Dress = (key: string, load: () => Promise<Blob>) => Promise<Blob>
+
+export const browserIo = (dress: Dress = (_, load) => load()): ImageIo<HTMLImageElement> => ({
+  async fetch(fileUrl, key) {
+    const blob = await dress(key, async () => {
+      const response = await fetch(fileUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
+      if (!response.ok) throw new Error(`그림을 불러오지 못함: ${fileUrl}`)
+      return response.blob()
+    })
+    const url = URL.createObjectURL(blob)
     return { url, release: () => URL.revokeObjectURL(url) }
   },
   spawn: (url) =>
@@ -41,7 +47,7 @@ const browserIo: ImageIo<HTMLImageElement> = {
       }
     }),
   now: element,
-}
+})
 
 type Held<E> = {
   source: { url: string; release(): void } | null
@@ -62,9 +68,10 @@ const count = (keys: string[]) => {
   return n
 }
 
-export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo<E> = browserIo as unknown as ImageIo<E>) {
+export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo<E> = browserIo() as unknown as ImageIo<E>) {
   const held = new Map<string, Held<E>>()
-  const fileUrl = (key: string) => `${base}${key}.webp`
+  /** "~" 뒤는 파일에 얹을 것이라 파일 이름이 아니다 */
+  const fileUrl = (key: string) => `${base}${key.split('~')[0]}.webp`
 
   /** 모자란 만큼 그림 요소를 더 만든다 */
   const fill = async (entry: Held<E>) => {
@@ -93,7 +100,7 @@ export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo
     }
     const entry: Held<E> = { source: null, spares: [], want, making: 0, dropped: false, failed: false, full: Promise.resolve() }
     held.set(key, entry)
-    entry.full = io.fetch(fileUrl(key)).then(
+    entry.full = io.fetch(fileUrl(key), key).then(
       (source) => {
         if (entry.dropped) return source.release()
         entry.source = source

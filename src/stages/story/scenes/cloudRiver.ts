@@ -1,4 +1,4 @@
-// 이야기의 구름과 장면 꾸미기(SCR-06A·B·C, SCR-07A): 구름을 문질러 걷으면 새 친구를 탄 주인공이 나타나고, 만지면 움직인다.
+// 이야기의 구름과 장면 꾸미기(SCR-06A·B·C, SCR-07A): 구름을 문질러 걷으면 새 친구를 탄 주인공이 나타나고, 만지면 움직인다. 아이가 그린 친구는 주인공과 나란히 배를 탄다.
 // 네 화면이 한 장면을 이어 쓴다. 손길에 따라 달라지므로 끝나는 때가 없고(duration: Infinity), 프레임마다 지금 모습을 셈한다. 좌표는 1194×834 기준이다.
 import type { LayerPose, StageLayer, StageScene } from '../stage'
 
@@ -59,8 +59,9 @@ type Touch = { at: number; count: number }
 const HOP = 0.7
 const DANCE = 1.1
 
-/** rider는 고른 동화의 주인공, friend는 도와주러 온 새 친구(지금은 파란 고래, 나중에는 아이가 그린 그림). first는 처음 보여 줄 단계 */
-export function cloudRiver({ rider, friend, first }: { rider: Actor; friend: Actor; first: RiverStep }) {
+/** rider는 고른 동화의 주인공, friend는 도와주러 온 새 친구(고래나 아이가 그린 그림). boat가 있으면 둘이 나란히 타고, shift만큼 옮겨 선 주인공을 꾸밈이 따라간다. first는 처음 보여 줄 단계 */
+export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 0], first }: { rider: Actor; friend: Actor; boat?: Actor; shift?: number[]; first: RiverStep }) {
+  const beside = ([key, x, y, w, h]: Art): Art => [key, x + shiftX, y + shiftY, w, h]
   let now = 0
   /** 단계마다 들어온 때. 지나온 단계는 오래전에 끝난 것으로 본다 */
   const entered = new Map(STEPS.slice(0, STEPS.indexOf(first) + 1).map((step) => [step, -99]))
@@ -71,16 +72,17 @@ export function cloudRiver({ rider, friend, first }: { rider: Actor; friend: Act
 
   const layers: StageLayer[] = [
     place('back', ['p8f862a23ec', 0, 0, 1194, 834]),
+    ...(boat ? [stand('boat', boat)] : []),
     stand('rider', rider),
     stand('friend', friend),
     ...WAVES.map((art, i) => place(`wave-${i}`, art)),
-    place('mark', MARK),
+    place('mark', beside(MARK)),
     place('string', STRING, HOOK),
     place('last', LAST, HOOK),
     ...CLOUDS.map((art, i) => place(`cloud-${i}`, art)),
     place('puff', PUFF),
-    place('word', WORD),
-    ...SPARKS.map((art, i) => place(`spark-${i}`, art)),
+    place('word', beside(WORD)),
+    ...SPARKS.map((art, i) => place(`spark-${i}`, beside(art))),
   ]
   const home = Object.fromEntries(layers.map(({ name, position }) => [name, position]))
 
@@ -93,14 +95,23 @@ export function cloudRiver({ rider, friend, first }: { rider: Actor; friend: Act
     // 물결은 아래와 옆이 잘린 그림이라 위아래로만 출렁인다. 테두리(0)와 하늘 물결(1)은 한 장처럼 움직인다
     WAVES.forEach((_, i) => put(`wave-${i}`, 0, 4 * Math.sin(now * 1.6 + Math.max(0, i - 1) * 1.1)))
 
-    // 새 친구는 물 위에서 살랑이고, 위에 앉은 주인공이 함께 움직인다
+    // 새 친구나 배는 물 위에서 살랑이고, 위에 탄 이가 함께 움직인다. 친구를 만지면 고래는 주인공을 태운 채, 배에 탄 그림은 혼자 폴짝 뛴다
     const nod = part(now, touched.friend.at, HOP)
-    const tilt = 1.4 * Math.sin(now * 1.3) + 5 * Math.sin(nod * TURN)
-    const lift = 5 * Math.sin(now * 1.7) - 22 * arc(nod) - 16 * arc(part(open, 0.25, 0.5))
-    put('friend', 0, lift, tilt)
+    const [nodTilt, nodLift] = [5 * Math.sin(nod * TURN), -arc(nod)]
+    const tilt = 1.4 * Math.sin(now * 1.3) + (boat ? 0 : nodTilt)
+    const lift = 5 * Math.sin(now * 1.7) + (boat ? 0 : 22 * nodLift) - 16 * arc(part(open, 0.25, 0.5))
+    const float = boat ? 'boat' : 'friend'
+    put(float, 0, lift, tilt)
     const turn = (tilt * TURN) / 360
-    const [sx, sy] = [home.rider[0] - home.friend[0], home.rider[1] - home.friend[1]]
-    const [seatX, seatY] = [sx * Math.cos(turn) - sy * Math.sin(turn) - sx, sx * Math.sin(turn) + sy * Math.cos(turn) - sy + lift]
+    const seatOf = (name: string) => {
+      const [sx, sy] = [home[name][0] - home[float][0], home[name][1] - home[float][1]]
+      return [sx * Math.cos(turn) - sy * Math.sin(turn) - sx, sx * Math.sin(turn) + sy * Math.cos(turn) - sy + lift]
+    }
+    if (boat) {
+      const [x, y] = seatOf('friend')
+      put('friend', x, y + 46 * nodLift, tilt + nodTilt)
+    }
+    const [seatX, seatY] = seatOf('rider')
 
     // 주인공을 만지면 폴짝, 다시 만지면 춤을 춘다
     const { at, count } = touched.rider
@@ -138,7 +149,8 @@ export function cloudRiver({ rider, friend, first }: { rider: Actor; friend: Act
       const side = Math.sign(toX - fromX) * 260 * out
       put(name, mix(fromX, toX, spread) + side, mix(fromY, toY, spread) + 4 * Math.sin(now * 1.2 + x), 0, mix(0.4, 0.95, spread), part(open, 0, 0.15) * (1 - out))
     }
-    scatter('puff', home.puff)
+    // 배에 선 그림은 고래보다 키가 커서, 얼굴을 가리지 않게 더 위로 간다
+    scatter('puff', [home.puff[0], home.puff[1] - (boat ? 100 : 0)])
     if (open >= 0) for (const [i, to] of Object.entries(PUFFS)) scatter(`cloud-${i}`, to)
     return poses
   }

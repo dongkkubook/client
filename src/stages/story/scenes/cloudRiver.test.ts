@@ -57,3 +57,21 @@ test('새 친구가 움직이면 위에 앉은 주인공도 함께 움직인다'
   const after = at(1.35)
   for (const who of ['friend', 'rider']) expect(after[who].position[1]).toBeLessThan(before[who].position[1] - 15)
 })
+
+test('배를 타면 배와 주인공과 그림이 함께 흔들리고, 그림을 만지면 그림만 폴짝 뛴다. 고래일 때는 배가 없다', () => {
+  expect(open('play').scene.layers.some(({ name }) => name === 'boat')).toBe(false)
+  river = cloudRiver({ rider: actor, friend: actor, boat: { ...actor, x: 152, w: 640 }, shift: [-54, 122], first: 'play' })
+  const y = (t: number) => ['boat', 'rider', 'friend'].map((who) => at(t)[who].position[1])
+  const [low, high] = [y(0.92), y(2.77)]
+  low.forEach((one, i) => expect(one - high[i]).toBeGreaterThan(5))
+  at(3)
+  const still = y(3.35)
+  at(3)
+  river.touch('friend')
+  const hopping = y(3.35)
+  expect(hopping.slice(0, 2)).toEqual(still.slice(0, 2))
+  expect(hopping[2]).toBeLessThan(still[2] - 40)
+  // 소리말과 반짝임도 옮겨 선 주인공을 따라간다
+  const word = (one: CloudRiver) => one.scene.motion!.poseAt(1).word.position
+  expect(word(river).map((v, i) => v - word(open('play'))[i])).toEqual([-54, 122])
+})

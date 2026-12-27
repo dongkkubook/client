@@ -1,0 +1,56 @@
+// 이야기에 도와주러 온 새 친구: 아이가 그린 그림, 그린 것이 없으면 파란 고래(내 친구가 퐁이면 분홍 고래).
+// 그림이 있으면 주인공과 나란히 배를 타고, 고래면 주인공이 고래를 탄다.
+import type { Hot, Layer, ScreenDef } from './types'
+
+/** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이) */
+export type GuestArt = { n: number; box: number[] }
+/** pink는 고래가 나올 때 분홍으로 바꿀지 */
+export type Guest = { art?: GuestArt; pink?: boolean }
+
+/** 아이 그림의 그림 키. "~<번호>"가 붙은 그림은 파일 위에 아이 그림을 얹어 만든다 (layers/guestArt.ts) */
+export const ART_KEY = 'story-art'
+/** 배 위에서 아이 그림이 서는 자리: 가운데 x, 가운데 y, 너비, 높이. 바닥이 배의 바닥이다 */
+export const DECK: Spot['box'] = [340, 390, 300, 300]
+const BOAT: Layer = { n: '배', id: 'story-boat', k: 'story-boat', p: '장면', x: 152, y: 505, w: 640, h: 110 }
+/** 고래 위에 앉았던 주인공이 배에 설 때 옮겨 가는 거리 */
+export const BOARD = [-54, 122]
+const board = (L: Layer): Layer => ({ ...L, x: L.x + BOARD[0], y: L.y + BOARD[1], ...(L.b && { b: [L.b[0] + BOARD[0], L.b[1] + BOARD[1], L.b[2], L.b[3]] }) })
+
+/** 책 그림(px)에서 아이 그림이 놓이는 곳. turn은 시계 방향으로 기운 정도(도), flat은 오리지 않고 종이에 그린 그대로 */
+export type Spot = { box: [x: number, y: number, w: number, h: number]; turn?: number; flat?: boolean }
+/** 표지, 뒤의 장면 카드, 둘째 장, "내가 그린 친구", 책장에 꽂는 책 둘 */
+export const SPOTS: Record<string, Spot[]> = {
+  pb63f6666e8: [{ box: [299, 389, 206, 217] }],
+  pc4b4b8f8aa: [{ box: [345, 232, 336, 262], turn: 7, flat: true }],
+  p5c7f6b3fce: [{ box: [382, 469, 420, 356] }],
+  p30cf561ad0: [{ box: [830, 482, 280, 336] }, { box: [360, 377, 430, 270], turn: -2, flat: true }],
+  pd2fe5c42f9: [{ box: [272, 358, 169, 178], turn: -5 }],
+  p8e7280480d: [{ box: [190, 246, 131, 138] }],
+}
+export const spotsOf = (key: string) => SPOTS[key.split('-')[0]]
+/** 그림이 없으면 건너뛰는 장 */
+const MINE = 'p30cf561ad0'
+
+/** 화면에 새 친구를 넣는다. 고른 동화의 그림으로 바꾼(withTale) 다음에 부른다 */
+export function withGuest(def: ScreenDef, { art, pink }: Guest): ScreenDef {
+  const rides = def.layers.some((L) => L.n.startsWith('아이 그림 / '))
+  return {
+    ...def,
+    layers: def.layers.flatMap((L) => {
+      if (L.k && spotsOf(L.k)) return [art ? { ...L, k: `${L.k}-boat~${art.n}` } : pink && !L.k.startsWith(MINE) ? { ...L, k: `${L.k}-pink` } : L]
+      // "우리가 그렸어요" 장을 건너뛰면 쪽이 둘뿐이다
+      if (!art && /^book-page-[12]$/.test(L.k ?? '')) return [{ ...L, k: L.k!.replace('page', 'half') }]
+      if (!rides) return [L]
+      if (L.n.startsWith('아이 그림 / ')) {
+        if (!art) return [pink ? { ...L, k: 'story-whale-pink' } : L]
+        const [x, y, w, h] = art.box
+        return [{ ...L, k: `${ART_KEY}~${art.n}`, x, y, w, h, b: undefined }]
+      }
+      if (art && L.n.startsWith('주인공 / ')) return [BOAT, board(L)]
+      return [art && L.n.startsWith('누르기 안내') ? board(L) : L]
+    }),
+  }
+}
+
+/** 새 친구에 따라 자리나 가는 곳이 다른 버튼. 지금 친구에 맞지 않는 것은 숨긴다 */
+export const isFor = ({ guest }: Hot, { art }: Guest) => !guest || (guest === 'art') === !!art
