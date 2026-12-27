@@ -104,10 +104,9 @@ test('앱이 바쁠 때 세 번 넘게 눌러 막은 누르기의 click이 한�
   // 쉬는 시간이 끝난 뒤에 닿은 손가락만 듣는다. 막은 click이 그 뒤에 와도 마찬가지다
   guide.resting.mockReturnValue(false)
   press('pointerdown', 5)
+  expect(guide.tap).not.toHaveBeenCalled()
   press('pointerup', 5)
   for (const id of [2, 3, 4]) click(id)
-  expect(guide.tap).not.toHaveBeenCalled()
-  click(5)
   expect(guide.tap).toHaveBeenCalledOnce()
 })
 
@@ -122,7 +121,7 @@ test('앱이 바빠 늦게 온 누르기는 손가락이 닿은 때로 보고, �
   }
 })
 
-describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보내지 않으므로', () => {
+describe('브라우저가 click을 보내지 않을 때가 있으므로', () => {
   const touch = (target: EventTarget, type: string, pointerId: number, x = 0) =>
     target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 }), { pointerType: 'touch', pointerId, isPrimary: pointerId === 1 }))
 
@@ -143,33 +142,38 @@ describe('손가락이 둘 이상 닿아 있으면 브라우저가 click을 보�
     expect(host.clickStage).not.toHaveBeenCalled()
   })
 
-  test('두 손가락으로 한 버튼을 함께 눌러도 한 번만, 한 손가락으로 누르면 브라우저의 click만 전한다', () => {
+  test('두 손가락으로 한 버튼을 함께 눌러도 한 번만 전한다', () => {
     touch(button, 'pointerdown', 1)
     touch(button, 'pointerdown', 2)
     touch(button, 'pointerup', 1)
     touch(button, 'pointerup', 2)
     expect(guide.tap).toHaveBeenCalledOnce()
-
-    touch(button, 'pointerdown', 1)
-    touch(button, 'pointerup', 1)
-    expect(guide.tap).toHaveBeenCalledOnce()
   })
 
-  test('선을 긋는 화면에서는 한 손가락으로 눌러도 떼는 순간 눌러 주고, 버튼이 아닌 자리는 대신 누르지 않는다', () => {
-    unbind()
-    unbind = bindInput(stage, guide, { ...host, early: () => true })
-    for (const target of [button, stage.querySelector('.rest')!]) {
+  test('한 손가락으로 누른 버튼은 손이 조금 밀려도 떼는 순간 눌러 주고, 멀리 밀렸거나 버튼이 아닌 자리는 대신 누르지 않는다', () => {
+    const press = (target: Element, slip: number) => {
       touch(target, 'pointerdown', 1)
-      touch(target, 'pointerup', 1)
+      touch(target, 'pointermove', 1, slip)
+      touch(target, 'pointerup', 1, slip)
     }
+    press(button, 36)
+    expect(guide.tap).toHaveBeenCalledExactlyOnceWith(3, [0, 50])
+    press(button, 46)
+    press(stage.querySelector('.rest')!, 0)
     expect(guide.tap).toHaveBeenCalledOnce()
     expect(host.clickStage).not.toHaveBeenCalled()
+
+    // 책장의 책처럼 길잡이를 거치지 않는 버튼도 같다
+    const book = stage.appendChild(document.createElement('button'))
+    book.onclick = vi.fn()
+    press(book, 36)
+    expect(book.onclick).toHaveBeenCalledOnce()
   })
 
   test('대신 눌러 준 손가락의 click은 다음 손가락이 닿은 뒤에 늦게 와도 버리고, 다른 손가락의 click은 듣는다', () => {
     unbind()
     const listen = vi.spyOn(stage, 'addEventListener')
-    unbind = bindInput(stage, guide, { ...host, early: () => true })
+    unbind = bindInput(stage, guide, host)
     // 시험에서는 브라우저가 보낸 click(isTrusted)을 만들 수 없어, 그것을 거르는 함수를 바로 부른다
     const sift = listen.mock.calls.find(([type, , first]) => type === 'click' && first)![1] as (e: unknown) => void
     const dropped = (pointerId?: number) => {

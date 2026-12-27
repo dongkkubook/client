@@ -25,8 +25,6 @@ let root: HTMLElement
 let stage: StageProps | null
 let end = () => {}
 let visit: (id: string) => void = () => {}
-/** 손을 떼는 순간 누르는 화면인지 */
-let early = () => false
 const toast = vi.fn()
 const toggle = vi.fn()
 const refreshed = vi.fn()
@@ -56,7 +54,6 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[1]) {
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
   const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
-  early = player.drawing
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
   guide.go(first)
@@ -140,7 +137,7 @@ test('새 종이는 먼저 묻고, "지울래!"로 지운 그림은 되돌리기
   await wait(1000)
   await tap('새 종이')
   await wait(500)
-  expect([state.cur, early()]).toEqual([DRAW.confirm, true])
+  expect(state.cur).toBe(DRAW.confirm)
   await tap('더 그릴래!')
   expect(state.cur).toBe(DRAW.drawn)
   await wait(1000)
@@ -191,7 +188,7 @@ test.each(STORIES)('동화 %i의 그림을 그리고 "다 했어요!"를 누르�
   stage!.onReady?.()
   stage!.onEnd?.()
   await wait(1000)
-  expect([state.cur, early(), root.querySelectorAll('canvas').length]).toEqual([cloudOf(question, 'cloud'), false, 0])
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([cloudOf(question, 'cloud'), 0])
   visit(question)
   await wait()
   stage!.onEnd!()
@@ -210,12 +207,12 @@ test.each(STORIES)('동화 %i을(를) 그리다가 "말할래!"로 그 동화의
   await tap('말할래!')
   stage!.onEnd!()
   await wait(1000)
-  expect([state.cur, early(), root.querySelectorAll('canvas').length]).toEqual([turnOf(question), false, 0])
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([turnOf(question), 0])
   await tap('마이크')
   await wait(1000)
   await tap('뒤로')
   await wait(1000)
-  expect([state.cur, early()]).toEqual([DRAW.drawn, true])
+  expect(state.cur).toBe(DRAW.drawn)
   expect([...root.querySelectorAll('.kid-size')].map((el) => el.matches('[data-on]'))).toEqual([false, false, true])
   // 다녀온 뒤에 그은 것도 다녀오기 전에 그은 것도 하나씩 되돌아간다
   await stroke()

@@ -194,7 +194,8 @@ export function bindBookDrag(stage: HTMLElement, named: (name: string) => Item |
     // 꽂히지 않았으면 있던 자리로 돌아온다
     if (named(SLOT) && named(MINE) === book) putBack(book)
   }
-  const onClick = (e: MouseEvent) => { if (swallow && e.isTrusted) e.stopPropagation() }
+  // 브라우저가 보낸 click과 input.ts가 대신 누른 click(detail 1)을 함께 막는다. 여기서 부른 button.click()은 detail이 0이다
+  const onClick = (e: MouseEvent) => { if (swallow && (e.isTrusted || e.detail)) e.stopPropagation() }
 
   stage.addEventListener('pointerdown', onDown)
   stage.addEventListener('click', onClick, true)

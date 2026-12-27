@@ -430,8 +430,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     shuts: board.shuts,
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),
-    /** 그리기와 그 확인 화면인지 */
-    drawing: board.active,
     ready: (one) => (!turnBefore(one) || mic.on()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
     async prepare(one) {
       const at = id
@@ -478,5 +476,5 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       root.replaceChildren()
       images.clear()
     },
-  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & Pick<GuideOptions, 'shuts' | 'hides'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; drawing(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; syncShelf(): void; dispose(): void }
+  } satisfies Omit<GuideHost, 'toast' | 'toggle' | 'open'> & Pick<GuideOptions, 'shuts' | 'hides'> & { isTop(layer?: string): boolean; rub(x: number, y: number, start: boolean): number; rubs(): boolean; opening(): boolean; hurry(): void; hold(on: boolean): void; setMusic(on: boolean): void; syncShelf(): void; dispose(): void }
 }

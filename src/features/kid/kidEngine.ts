@@ -114,7 +114,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other), early: player.drawing })
+  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
   const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
