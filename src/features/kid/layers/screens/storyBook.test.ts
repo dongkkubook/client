@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
 import { BOOK_COVER, BOOK_SLOT, readingOf } from '../../data/storyBook'
+import { bindInput } from '../input'
 import { View } from '../view'
 import { bindBook, bindBookDrag } from './storyBook'
 
@@ -93,6 +94,24 @@ test('누르기로 보지 않을 만큼만 귀퉁이를 살짝 밀어도 넘어�
   point(button('다음 장 (귀퉁이)'), 'pointerdown', 800, 500)
   point(window, 'pointermove', 785, 500)
   expect(clicked.mock.calls).toEqual([['다음 장 (귀퉁이)']])
+})
+
+test('귀퉁이를 조금 끌다 떼면, 끌어 넘기기와 누르기가 겹쳐도 한 번만 넘어간다', async () => {
+  show(SECOND)
+  const tap = vi.fn()
+  const off = bindInput(stage, { tap, resting: () => false }, { clickStage() {}, look() {}, wins: () => false })
+  const corner = button('앞 장 (귀퉁이)')
+  const touch = (type: string, x: number) =>
+    corner.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 700 }), { pointerId: 1, pointerType: 'touch', isPrimary: true }))
+  for (const far of [5, 20, 35, 60]) {
+    tap.mockClear()
+    touch('pointerdown', 100)
+    touch('pointermove', 100 + far)
+    touch('pointerup', 100 + far)
+    expect(tap).toHaveBeenCalledOnce()
+    await new Promise((done) => setTimeout(done))
+  }
+  off()
 })
 
 test('책을 빈자리까지 끌면 꽂히고, 못 미치면 있던 자리로 돌아온다', () => {

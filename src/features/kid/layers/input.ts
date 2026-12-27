@@ -2,8 +2,8 @@
 import type { Guide, Point } from '../flow/guide'
 import { W } from './motion'
 
-/** 누른 채 이만큼(px) 움직이면 놓은 것으로 본다 */
-const SLIP_DISTANCE = 28
+/** 누른 채 이만큼(px) 움직이면 놓은 것으로 본다. 갤럭시 탭에서 8mm쯤이다 */
+const SLIP_DISTANCE = 40
 
 /** 이보다 오래(ms) 댄 손가락은 누른 것으로 보지 않는다. 화면에 얹어 둔 손바닥을 떼어도 아무 일이 없다 */
 const HOLD_MS = 700
@@ -38,8 +38,6 @@ export type InputHost = {
   look(x: number, y: number): void
   /** 두 버튼을 함께 눌렀을 때 layer를 other보다 먼저 듣는지 */
   wins(layer?: string, other?: string): boolean
-  /** 손을 떼는 순간 바로 누르는 화면인지. 선을 휙 그은 다음에 톡 누르면 브라우저가 click을 보내지 않을 때가 있다 */
-  early?(): boolean
 }
 
 /** 누르기를 길잡이에 전한다 */
@@ -76,12 +74,12 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     fingers.set(e.pointerId, finger)
     if (fingers.size > 1) for (const each of fingers.values()) each.shared = true
   }
-  // 손가락이 둘 이상 닿아 있으면 브라우저가 click을 보내지 않는다. 짧게 누른 손가락은 여기서 대신 눌러 준다
+  // 손가락이 둘 이상 닿아 있거나, 2mm쯤 밀렸거나, 선을 휙 그은 바로 뒤에는 브라우저가 click을 보내지 않는다. 짧게 누른 손가락은 여기서 대신 눌러 준다
   const fill = (e: PointerEvent) => {
     const finger = fingers.get(e.pointerId)
     fingers.delete(e.pointerId)
-    const early = finger && host.early?.() && hotOf(finger.target) !== null
-    if (!finger || !(finger.shared || early) || finger.spent || slipped(finger, e) || performance.now() - finger.since > HOLD_MS) return
+    const onButton = finger?.target instanceof Element && finger.target.closest('button')
+    if (!finger || !(finger.shared || onButton) || finger.spent || slipped(finger, e) || performance.now() - finger.since > HOLD_MS) return
     const { target, x, y } = finger.as ?? finger
     if (!(target instanceof Element) || !stage.contains(target)) return
     blocked = finger.blocked
