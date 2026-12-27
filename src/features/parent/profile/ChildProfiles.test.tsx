@@ -88,7 +88,7 @@ test('수정과 삭제 취소는 자녀를 선택하지 않고 기존 안전 단
 test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이를 해제한다', async () => {
   useSession.setState({ profile: child, voiceId: 'voice', safetyMode: child.filterLevel,
     pendingSafety: new Map([[child.id, child.filterLevel]]), pendingBookDeletes: new Map([[child.id, new Map([['book', {}]])]]),
-    friendPicks: new Map([[child.id, 'kong'], ['b', 'toto']]) })
+    friendPicks: new Map([[child.id, 'kong'], ['b', 'toto']]), friendLists: new Map([[child.id, { ids: [], drawings: new Map() }]]) })
   const { client, onProfilesChange, onDeleted } = setup()
   client.remove.mockResolvedValueOnce('failed').mockResolvedValueOnce('deleted')
   await click('수정')
@@ -102,7 +102,7 @@ test('삭제 실패 시 세션을 유지하고 성공한 뒤에만 활성 아이
   expect(onProfilesChange).toHaveBeenCalledWith([])
   expect(onDeleted).toHaveBeenCalledWith('a')
   expect(useSession.getState()).toEqual({ profile: null, safetyMode: null, voiceId: 'voice',
-    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map(), friendPicks: new Map([['b', 'toto']]) })
+    pendingProfileDeletes: new Set(), pendingSafety: new Map(), pendingBookDeletes: new Map(), friendPicks: new Map([['b', 'toto']]), friendLists: new Map() })
 })
 
 async function confirmDelete() {

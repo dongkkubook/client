@@ -1,5 +1,6 @@
 // 그림 층 위에 얹는 React UI: 누를 수 있는 곳, 준비 글, 알림
 import { isEaselLocked } from './data/easelLock'
+import { labelOf } from './data/friendPicks'
 import { useKid } from './kidStore'
 import { calm } from './layers/calm'
 import { readingOrder } from './layers/input'
@@ -9,6 +10,7 @@ import { isHomeLocked } from './layers/screens/home'
 export function HotSpots() {
   const hots = useKid((s) => s.hots)
   const music = useKid((s) => s.music)
+  const vars = useKid((s) => s.vars)
   return (
     <div className="pointer-events-none absolute inset-0 isolate">
       {readingOrder(hots).map(({ index, name, box: [left, top, width, height], layer }) => {
@@ -19,7 +21,7 @@ export function HotSpots() {
             type="button"
             data-hot={index}
             data-layer={layer}
-            aria-label={name}
+            aria-label={labelOf(name, vars)}
             aria-pressed={name === '음악' ? music : undefined}
             className={`kid-hot ${calm && !locked ? 'kid-hot-calm' : ''} ${locked ? 'cursor-default' : 'cursor-pointer'} pointer-events-auto absolute rounded-[var(--paper-radius-btn)]`}
             // 겹친 곳은 Figma 순서대로 나중 것이 위에 온다

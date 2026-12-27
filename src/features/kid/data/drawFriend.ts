@@ -1,8 +1,9 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(drawScreens.ts)와 같은 것을 쓴다.
 import { addAsks, boxOf, click, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots, wide } from './drawScreens'
-import { friendsLink } from './friendPicks'
+import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND } from './friendPicks'
 import { go } from './leaveAsk'
-import type { Flow, Hot, Layer, ScreenDef } from './types'
+import { SWAP } from './swapFriend'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
 export const CUT = '685:17901'
@@ -33,6 +34,19 @@ const PIECES: Layer[] = [
 ]
 
 /** 이야기 속 그리기를 고친(addDrawing) 다음에 부른다 */
+/** 그림(px)에서 아이 그림이 놓이는 자리: 가운데 x, 가운데 y, 너비, 높이. size가 있으면 파일 없이 빈 바탕에 그린다. flat이면 바닥이 아니라 가운데에 맞춘다 */
+export type DrawnSpot = { box: [x: number, y: number, w: number, h: number]; size?: [w: number, h: number]; flat?: boolean }
+export const DRAWN_SPOTS: Record<string, DrawnSpot> = {
+  [FACE]: { size: [480, 480], box: [240, 240, 440, 440], flat: true },
+  'friend-stand': { size: [540, 616], box: [270, 300, 490, 560] },
+  'pebdf4a0a86-mine': { size: [504, 594], box: [252, 290, 440, 530] },
+  'draw-friend-mine': { size: [460, 428], box: [230, 207, 410, 380] },
+  // 글자 없는 대화창 판의 오른쪽
+  'say-bubble-mine': { box: [1226, 230, 410, 416] },
+  'frame-mine': { box: [218, 221, 256, 256], flat: true },
+  'home-frame-mine': { box: [74, 72, 112, 112], flat: true },
+}
+
 export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
   const { blank, drawn, wiped, confirm, leave } = FRIEND_DRAW
   const hotOf = (id: string, name: RegExp) => flow.screens[id].hots.find((hot) => name.test(hot.n))!
@@ -60,7 +74,8 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   screens[HELLO] = { ...screens[HELLO], layers: screens[HELLO].layers.map((L) => (isMade(L) ? made : L.n === '종이 빛줄기' ? { ...L, k: undefined } : L.n === '친구의 말풍선' ? { ...L, n: '안녕!' } : L)) }
   const music = screens[HELLO].layers.find((L) => L.n === '음악')!
   const done = hotOf(HELLO, /^다 그렸어!/)
-  // 이름 말하기(SCR-60). 아직 없어 알림이 뜬다
-  done.on = click(go('685:18337'))
+  // 새 친구는 빈 액자에 들어가고 바로 정한 친구가 된다. 셋이 다 찼으면 바꿀 친구를 고른다
+  const join = (slot: number): Action[] => [{ set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_COUNT, v: slot + 1 }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, ...go(friendScreen(slot + 1, slot))]
+  done.on = click([{ if: [...[1, 2].map((count) => ({ c: ['EQUALS', `$${FRIEND_COUNT}`, count] as Expr, a: join(count) })), { c: null, a: go(SWAP) }] }])
   flow.screens[HELLO] = { hots: [{ ...back(HELLO), on: click(go(leave)) }, { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, hotOf(HELLO, /^더 그릴래!/), done] }
 }

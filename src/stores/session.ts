@@ -1,6 +1,10 @@
 import { create } from 'zustand'
+import type { Command } from '../drawing-engine'
 
 export type SafetyLevel = 'respect_imagination' | 'balanced_protection' | 'active_protection'
+
+/** 한 아이의 내 친구: 액자에 왼쪽부터 걸린 친구의 고유 번호와, 그중 직접 그린 친구의 그림(그리기 명령) */
+export type FriendList = { ids: readonly string[]; drawings: ReadonlyMap<string, readonly Command[]> }
 
 type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
   pendingProfileDeletes: ReadonlySet<string>
@@ -8,6 +12,8 @@ type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
   pendingBookDeletes: ReadonlyMap<string, ReadonlyMap<string, object>>
   /** 아이 ID별로 정한 친구의 고유 번호. 고른 아이가 없으면 ID 대신 빈 글자를 쓴다 */
   friendPicks: ReadonlyMap<string, string>
+  /** 아이 ID별 내 친구. 그린 친구가 없으면 비어 있다 */
+  friendLists: ReadonlyMap<string, FriendList>
 }
 
 // 프로필 API가 확정되면 생성된 타입으로 연결한다.
@@ -19,6 +25,7 @@ export const useSession = create<Session>(() => ({
   pendingSafety: new Map(),
   pendingBookDeletes: new Map(),
   friendPicks: new Map(),
+  friendLists: new Map(),
 }))
 
 export function setPendingBookDelete(childId: string, bookId: string | null) {
@@ -58,12 +65,19 @@ export function clearPendingBookDelete(childId: string, bookId: string, expected
   return cleared
 }
 
+export function setFriendList(childId: string, list: FriendList) {
+  useSession.setState(state => ({ friendLists: new Map(state.friendLists).set(childId, list) }))
+}
+
+/** 정한 친구를 기억한다. null이면 그 아이의 친구를 모두 지운다 */
 export function setFriendPick(childId: string, friendId: string | null) {
   useSession.setState(state => {
     const friendPicks = new Map(state.friendPicks)
-    if (friendId === null) friendPicks.delete(childId)
-    else friendPicks.set(childId, friendId)
-    return { friendPicks }
+    if (friendId !== null) return { friendPicks: friendPicks.set(childId, friendId) }
+    const friendLists = new Map(state.friendLists)
+    friendPicks.delete(childId)
+    friendLists.delete(childId)
+    return { friendPicks, friendLists }
   })
 }
 

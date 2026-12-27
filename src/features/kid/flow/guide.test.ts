@@ -465,7 +465,10 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
 })
 
 test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 뒤로를 막지 않는다', () => {
-  const guide = make()
+  // 갈 화면이 없는 버튼을 하나 만든다
+  const { '819:21784': friends } = kidData.flow.screens
+  const missing = friends.hots.map((hot) => (hot.n.includes('친구 그릴래!') ? { ...hot, on: [{ t: { type: 'ON_CLICK' }, a: [{ go: '없는 화면' }] }] } : hot))
+  const guide = make({ flow: { ...kidData.flow, screens: { ...kidData.flow.screens, '819:21784': { hots: missing } } } })
   guide.go('819:21784')
   vi.advanceTimersByTime(FRESH_MS)
   guide.tap(spot('친구 그릴래!'))

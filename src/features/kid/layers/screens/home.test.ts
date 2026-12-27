@@ -26,7 +26,7 @@ const makeStage = (init: () => Promise<void> = async () => {}, initiallyDone = t
 const open = async (id: string, init: () => Promise<void> = async () => {}, wait = 0, books = 12, friend = HOME_FRIENDS[0]) => {
   const stage = makeStage(init, false)
   const arrive = vi.fn()
-  const home = createHomeScreen({ def, friend: () => friend, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
+  const home = createHomeScreen({ def, friend: () => friend, friends: () => HOME_FRIENDS, load: async () => stage as unknown as HomeStage, arrive, scale: () => 0.5, base: '/home/' })
   home.setBooks(books)
   const prepared = home.prepare()
   await vi.advanceTimersByTimeAsync(wait)
@@ -203,6 +203,7 @@ test('release는 홈이 떠 있을 때는 건드리지 않고, 떠난 뒤 치우
   const home = createHomeScreen({
     def,
     friend: () => HOME_FRIENDS[0],
+    friends: () => HOME_FRIENDS,
     load: () => queue.shift()!(),
     arrive: vi.fn(),
     scale: () => 0.5,
@@ -296,7 +297,7 @@ test('setBooks는 입체 홈 준비 중·준비 후·다시 짓기·그림 홈 �
   let finishInit = () => {}
   const [first, second] = [makeStage(() => new Promise<void>((ok) => { finishInit = ok })), makeStage()]
   const queue = [first, second]
-  const home = createHomeScreen({ def, friend: () => HOME_FRIENDS[0], load: async () => queue.shift()! as unknown as HomeStage, arrive: vi.fn(), scale: () => 1, base: '/home/' })
+  const home = createHomeScreen({ def, friend: () => HOME_FRIENDS[0], friends: () => HOME_FRIENDS, load: async () => queue.shift()! as unknown as HomeStage, arrive: vi.fn(), scale: () => 1, base: '/home/' })
 
   const preparing = home.prepare()
   await vi.advanceTimersByTimeAsync(0)

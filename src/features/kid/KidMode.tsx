@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell, useIsPortrait } from '../../components/paper'
 import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
-import { homeFriend } from './data/friendPicks'
+import { friendOf, homeFriend } from './data/friendPicks'
+import { standUrl } from './layers/friendArt'
 import { KidDev } from './KidDev'
 import { createKidEngine } from './kidEngine'
 import { HotSpots, Toast, Waiting } from './KidOverlay'
@@ -33,10 +34,12 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   const appRef = useRef<ReturnType<typeof createKidEngine> | null>(null)
   const openGateRef = useRef(onOpenParentGate)
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
-  const { name: friend, key } = useKid((s) => homeFriend(s.vars))
+  const { id, name: friend, key } = friendOf(useKid((s) => homeFriend(s.vars).id))
+  const drawing = useKid((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
-  const away = useIsPortrait() || hidden
+  const portrait = useIsPortrait()
+  const away = portrait || hidden
   const name = useParams()['*']
   const { search } = useLocation()
   const dev = import.meta.env.DEV && new URLSearchParams(search).get('dev') === '1'
@@ -77,9 +80,12 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   useEffect(() => appRef.current?.hold(away), [away, screen, child, changes])
   useEffect(() => appRef.current?.setBooks(books), [books, screen, child, changes])
 
+  const file = `${HOME_BASE}friend${key ? `-${key}` : ''}.webp`
+  const image = useMemo(() => (drawing ? portrait ? standUrl(drawing) : '' : file), [drawing, portrait, file])
+
   return (
     <div aria-hidden={covered || undefined} inert={covered}>
-      <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
+      <PaperShell friend={image ? { name: friend, image } : undefined}>
         <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
           {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
           <div ref={viewsRef} className="absolute inset-0" />

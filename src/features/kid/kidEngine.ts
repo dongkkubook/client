@@ -1,10 +1,11 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { cloudNext } from './data/clouds'
-import { CUT, FRIEND_ART } from './data/drawFriend'
+import { CUT } from './data/drawFriend'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
-import { homeFriend } from './data/friendPicks'
+import { withFriends } from './data/swapFriend'
+import { friendIds, friendOf, homeFriend, NEW_FRIEND } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, withLive } from './data/live'
 import { heroOf, isReading, TALE } from './data/storyBook'
@@ -54,14 +55,19 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   }
 
   const art = createGuestArt()
-  const made = createFriendArt()
-  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith(FRIEND_ART) ? made : art).dress(key, load)))
+  const made = createFriendArt({
+    drawings: () => useKid.getState().drawings,
+    // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다
+    keep: (id, commands) => useKid.setState(({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+  })
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (/^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
   const friend = () => homeFriend(useKid.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
     friend,
+    friends: () => friendIds(useKid.getState().vars).map(friendOf),
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
-    load: async () => (await import('../../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm }),
+    load: async () => (await import('../../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm, dress: made.dress, piece: made.piece }),
     arrive: (hurried) => guide.arrive(HOME, hurried),
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
@@ -88,6 +94,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     tell: (def) => withLive(def, live.now(), art.art(), friend().key),
     art,
     made,
+    faces: (def) => withFriends(kidData.screens, def, useKid.getState().vars),
     draw: (id) => guide.go(id, GLIDE),
     draws: () => drawAfterTalk(useKid.getState().vars),
     mic,

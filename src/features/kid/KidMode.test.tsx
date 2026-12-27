@@ -4,8 +4,8 @@ import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
-import { useSession } from '../../stores/session'
-import { FRIEND_LIST, FRIEND_PICK, homeFriend } from './data/friendPicks'
+import { setFriendList, useSession } from '../../stores/session'
+import { FRIEND_COUNT, FRIEND_PICK, homeFriend } from './data/friendPicks'
 import { BOOKS } from './data/myBooks'
 import { createKidEngine } from './kidEngine'
 import { resolveKidScreen } from './kidScreen'
@@ -216,8 +216,8 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
   const change = (id: string) => act(() => useSession.setState({ profile: { id } }))
   change('a')
   visit('/')
-  act(() => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 'toto' } })))
-  expect(friend()).toBe('토토')
+  act(() => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 'pung' } })))
+  expect(friend()).toBe('퐁이')
   // 같은 아이의 정보만 고치면 다시 열지 않는다
   const opened = apps.length
   change('a')
@@ -225,28 +225,28 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
   change('b')
   expect(friend()).toBe('콩이')
   change('a')
-  expect(friend()).toBe('토토')
+  expect(friend()).toBe('퐁이')
   expect(apps.filter((app) => !app.dispose.mock.calls.length)).toHaveLength(1)
   act(() => useSession.setState(useSession.getInitialState()))
   expect(friend()).toBe('콩이')
 })
 
 test('개발용 버튼은 주소에 ?dev=1이 있을 때만 나오고, 누르면 홈부터 다시 연다', () => {
-  const button = () => [...container.querySelectorAll('button')].find((one) => one.textContent === '자리 바뀜')
+  const button = () => [...container.querySelectorAll('button')].find((one) => one.textContent === '3명')
   visit('/')
   expect(button()).toBeUndefined()
   act(() => root.render(null))
   visit('/?dev=1')
   act(() => button()!.click())
-  expect(useKid.getState().demoList).toBe(4)
+  expect(freshKidState().vars).toMatchObject({ [FRIEND_COUNT]: 3 })
   expect(apps.at(-2)!.dispose).toHaveBeenCalledOnce()
   expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(HOME)
-  useKid.setState({ demoList: undefined })
+  useSession.setState(useSession.getInitialState())
 })
 
 test('개발용 버튼은 ?dev=0에서는 나오지 않는다', () => {
   visit('/?dev=0')
-  expect([...container.querySelectorAll('button')].some((one) => one.textContent === '자리 바뀜')).toBe(false)
+  expect([...container.querySelectorAll('button')].some((one) => one.textContent === '3명')).toBe(false)
 })
 
 test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그 화면을 열고, 미리보기를 벗어나면 고른 목록을 비운다', () => {
@@ -264,9 +264,9 @@ test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그
     window.history.replaceState(null, '', path)
     go(path)
   })
-  const press = () => act(() => [...container.querySelectorAll('button')].find((one) => one.textContent === '자리 바뀜')!.click())
+  const press = () => act(() => [...container.querySelectorAll('button')].find((one) => one.textContent === '3명')!.click())
   const opened = () => apps.at(-1)!.open.mock.lastCall![0]
-  const list = () => useKid.getState().vars[FRIEND_LIST]
+  const list = () => useKid.getState().vars[FRIEND_COUNT]
   act(() => root.render(<MemoryRouter initialEntries={['/SCR-11B?dev=1']}><App /><Go /></MemoryRouter>))
   press()
   expect(opened()).toBe(HOME)
@@ -274,20 +274,25 @@ test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그
   act(() => useSession.setState({ profile: { id: 'a' } }))
   expect(opened()).toBe(HOME)
 
-  // 미리보기 안에서는 고른 목록이 이어진다
+  // 고른 목록은 아이마다 따로이고, 미리보기 안에서는 이어진다
+  press()
   move(`/${SHELF}?dev=1`)
   expect(opened()).toBe(SHELF)
-  expect(list()).toBe(4)
+  expect(list()).toBe(3)
   // 버튼을 눌렀던 주소로 돌아와도 홈이 아니라 그 화면이 열린다
   move('/SCR-11B?dev=1')
   expect(opened()).toBe('685:17234')
 
   // 화면은 그대로 두고 미리보기만 벗어나도 새로 열어 주소의 설정을 따른다
   press()
+  const drawn = { ids: ['kong', 'mine~1'], drawings: new Map() }
+  act(() => setFriendList('b', drawn))
   move('/SCR-11B?friends=1')
   expect(opened()).toBe('685:17234')
   expect(list()).toBe(1)
-  expect(useKid.getState().demoList).toBeUndefined()
+  // 그린 친구가 있는 목록은 지우지 않는다
+  expect(useSession.getState().friendLists).toEqual(new Map([['b', drawn]]))
+  useSession.setState(useSession.getInitialState())
   window.history.replaceState(null, '', '/')
 })
 

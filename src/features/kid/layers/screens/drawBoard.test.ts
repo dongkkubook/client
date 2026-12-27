@@ -5,7 +5,7 @@ import { cloudOf } from '../../data/clouds'
 import { CUT, FRIEND_ART, HELLO } from '../../data/drawFriend'
 import { ART_KEY, type GuestArt } from '../../data/guest'
 import { DRAW, DRAW_IDS, drawAfterTalk, FRIEND_DRAW, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
-import { FRIENDS, friendScreen, friendVars, HOME_FRIENDS } from '../../data/friendPicks'
+import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS } from '../../data/friendPicks'
 import { heroOf, TALE } from '../../data/storyBook'
 import { turnOf } from '../../data/talk'
 import type { Layer } from '../../data/types'
@@ -52,13 +52,12 @@ const friendArt: FriendArtMaker = {
     const image = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
     cut = commands ? { n: taken.length, box: [400, 220, 400, 400], light: 'friend-light-green', commands, cut: { image, w: 80, h: 80, scale: 1, pad: 10, joined: { x: 300, y: 200, paper: image, edge } } } : undefined
   },
-  dress: (_, load) => load(),
 }
 
 /** 길잡이와 이어 붙여 연다 */
 async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   state = initialGuideState(flow)
-  Object.assign(state.vars, friendVars(FRIENDS), { [TALE]: story })
+  Object.assign(state.vars, friendVars(firstFriends(FRIENDS)), { [TALE]: story })
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
   const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
@@ -488,11 +487,10 @@ test('친구를 그리고 "다 했어요!"를 누르면 오린 뒤 "안녕!" 하
   await tap('다 했어요!')
   await wait(6000)
   expect([state.cur, taken]).toEqual([HELLO, [1, 2]])
+  // 내 친구로 나가면 그리던 도화지를 버린다
   await tap('다 그렸어!')
-  expect(toast).toHaveBeenCalledOnce()
-  // 내 친구로 나가면 그림을 버린다
-  await tap('뒤로', 1500)
-  await tap('나갈래!', 800)
+  await wait(500)
+  expect(state.cur).toBe(friendScreen(FRIENDS + 1, FRIENDS))
   visit(FRIEND_DRAW.blank)
   await wait(500)
   expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([FRIEND_DRAW.blank, false])
