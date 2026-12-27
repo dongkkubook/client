@@ -111,6 +111,10 @@ export function cutOut(commands: Command[], rim = RIM, whole = false): Cutout | 
   if (!art || !paper || !out) return null
   const { width, height } = art.canvas
   art.pen.translate(pad - x * scale, pad - y * scale)
+  // 도화지 밖까지 그은 선은 도화지 끝에서 자른다. 그래야 그쪽에도 테두리가 둘린다
+  art.pen.beginPath()
+  art.pen.rect(0, 0, W * scale, H * scale)
+  art.pen.clip()
   replay(art.pen, commands, W * scale, H * scale)
   if (!rim) return { image: art.canvas, w, h, scale, pad }
 

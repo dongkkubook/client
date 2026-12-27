@@ -201,7 +201,8 @@ export function openCut(view: View, def: ScreenDef, made: MadeFriend, done: () =
     cancelAnimationFrame(frameId)
     clearTimeout(timer)
   })
-  return () => { rate = HURRY }
+  // "다 했어요!"를 두 번 톡톡 누른 것에 빨라지지 않게, 가위가 들어온 뒤부터 듣는다
+  return () => { if (t >= TIME.come[0]) rate = HURRY }
 }
 
 /** 오려 낸 뒤: 빛줄기가 돌고, 색종이 조각이 친구 뒤에서 흩어져 나와 살랑거린다 */

@@ -27,6 +27,7 @@ let root: HTMLElement
 let stage: StageProps | null
 let end = () => {}
 let visit: (id: string) => void = () => {}
+let hurry = () => {}
 const toast = vi.fn()
 const toggle = vi.fn()
 const refreshed = vi.fn()
@@ -65,8 +66,9 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
     screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
-    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
+    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id, hurried) => guide.follow(id, undefined, hurried), arrive() {},
   })
+  hurry = player.hurry
   const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, leads: (id) => id === CUT, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
@@ -494,6 +496,25 @@ test('친구를 그리고 "다 했어요!"를 누르면 오린 뒤 "안녕!" 하
   visit(FRIEND_DRAW.blank)
   await wait(500)
   expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([FRIEND_DRAW.blank, false])
+})
+
+test('오리는 동안 화면을 누르면 빨라지고, 그 누름이 "안녕!"의 버튼까지 이어지지 않는다', async () => {
+  const tap = await open(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!')
+  // 두 번 톡톡 누른 것에는 빨라지지 않는다
+  hurry()
+  await wait(2500)
+  expect(state.cur).toBe(CUT)
+  hurry()
+  await wait(1700)
+  await tap('뒤로')
+  expect(state.cur).toBe(HELLO)
+  await wait(1000)
+  await tap('뒤로')
+  await wait(500)
+  expect(state.cur).toBe(FRIENDS_SCREEN)
 })
 
 test('친구 그리기에서도 새 종이와 뒤로는 먼저 묻고, 나가면 내 친구로 간다', async () => {

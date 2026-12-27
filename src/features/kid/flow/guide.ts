@@ -214,7 +214,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     settle(id)
   }
 
-  const go = (id: string, tr?: Transition, pushed = owed) => {
+  /** rest는 새 화면의 버튼이 쉬는 시간(ms) */
+  const go = (id: string, tr?: Transition, pushed = owed, rest = FRESH_MS) => {
     owed = undefined
     if (disposed) return
     if (!has(id)) return host.toast()
@@ -229,7 +230,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       if (pushed !== undefined && !host.joins(id)) promised = mine
       host.prepare(id).then(() => {
         if (promised === mine) promised = 0
-        if (!disposed && mine === waitId && still(from)) go(id, tr, pushed)
+        if (!disposed && mine === waitId && still(from)) go(id, tr, pushed, rest)
       })
       return
     }
@@ -239,7 +240,7 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const duration = !tr || tr.type === 'INSTANT' ? 0 : Math.round((tr.d ?? 0.3) * 1000)
     lockFor(host.show(id, from, duration))
     // 앞 화면이 없으면 누르던 손가락도 없다
-    if (from) freshen(id, pushed, FRESH_MS, stays)
+    if (from) freshen(id, pushed, rest, stays)
     settle(id, duration)
   }
 
@@ -280,8 +281,11 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
 
   return {
     go,
-    /** 누르지 않고 연결을 따라간다 (구름을 다 걷었을 때, 강을 다 건넜을 때) */
-    follow: (id: string, tr?: Transition) => void exec([{ go: id, tr }]),
+    /** 누르지 않고 연결을 따라간다 (구름을 다 걷었을 때, 강을 다 건넜을 때, 다 오렸을 때). hurried는 화면을 눌러 서둘러 끝냈다는 뜻 */
+    follow(id: string, tr?: Transition, hurried = false) {
+      const to = reroute(id, cur(), false)
+      if (to) go(to, tr, undefined, hurried ? MASH_MS : FRESH_MS)
+    },
     arrive,
     tap,
     resting,

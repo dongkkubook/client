@@ -102,7 +102,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     resting: (index, at, when) => guide.resting(index, at, when),
-    go: (next) => guide.follow(next, GLIDE),
+    go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({

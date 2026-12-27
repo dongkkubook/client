@@ -71,7 +71,7 @@ export type PlayerOptions = {
   music: () => boolean
   resting: Guide['resting']
   /** 누르지 않고 다음 화면으로 간다 (구름을 다 걷었을 때) */
-  go: (id: string) => void
+  go: (id: string, hurried?: boolean) => void
   /** 책장의 책을 눌렀다 */
   openBook: (book: ShelfEntry) => void
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
@@ -329,9 +329,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           arrive(next, hurried)
         })
       } else if (next === CUT) {
+        hurried = false
         hurry = openCut(fresh, def, made.art()!, () => {
           hurry = null
-          go(HELLO)
+          go(HELLO, hurried)
         })
       } else fresh.fill(def)
       if (next === SHELF) putBooks(fresh)
