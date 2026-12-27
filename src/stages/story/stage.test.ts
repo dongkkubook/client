@@ -130,6 +130,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+test('브라우저의 가장자리 다듬기를 끄고 연다', () => {
+  const getContext = vi.spyOn(canvas, 'getContext')
+  createStage(canvas)
+  expect(getContext).toHaveBeenCalledWith('webgl2', { antialias: false })
+})
+
 test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 뒤에서 앞 순서로 그려진다', async () => {
   const stage = createStage(canvas)
   const size: Size = [1194, 834]

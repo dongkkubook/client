@@ -56,15 +56,21 @@ varying vec2 vPaperUv;
 
 void main() {
   vec4 paper = uHasMap ? texture2D(uMap, vPaperUv) : vec4(uColor, 1.0);
+#ifndef SOLID
   if (paper.a < 0.04) discard;
+#endif
   vec3 color = mix(paper.rgb, uShadowTint, uDark);
+#ifndef NO_SHADOW
   color = mix(color, uShadowTint, uShadow * (1.0 - getShadowMask()));
+#endif
   gl_FragColor = vec4(mix(color, uWash, uFade), paper.a);
 }
 `
 
 export function createPaperMaterial(map: Texture | null, o: PaperOptions = {}) {
   const material = new ShaderMaterial({
+    // 필요 없는 면에서는 투명 검사와 그림자 계산을 뺀다. 투명 검사가 있으면 GPU가 가려진 곳을 미리 건너뛰지 못한다
+    defines: { SOLID: !!o.solid, NO_SHADOW: o.sh === 0 },
     vertexShader,
     fragmentShader,
     uniforms: {
