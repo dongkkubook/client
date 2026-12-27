@@ -18,7 +18,7 @@ import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
-const TOAST_NO_MIC = '마이크를 쓸 수 없어요. 그림으로 알려 줄래?'
+const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 /** 알림이 떠 있는 시간(ms) */
 const TOAST_MS = 1800
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
