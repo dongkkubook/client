@@ -84,6 +84,14 @@ test('아직 눌리지 않는 버튼에서 누르기 시작하면, 앱이 바빠
   expect(guide.tap).toHaveBeenLastCalledWith(3, [0, 0])
 })
 
+test('아직 눌리지 않는 버튼을 누르다 취소되어도 다음 키보드 누르기를 막지 않는다', () => {
+  guide.resting.mockReturnValue(true)
+  send(button, 'pointerdown', 'touch')
+  send(window, 'pointercancel', 'touch')
+  button.click()
+  expect(guide.tap).toHaveBeenCalledExactlyOnceWith(3, undefined)
+})
+
 test('앱이 바쁠 때 세 번 넘게 눌러 막은 누르기의 click이 한꺼번에 와도 하나도 듣지 않는다', () => {
   const press = (type: string, pointerId: number, init = {}) =>
     button.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, ...init }), { pointerId, pointerType: 'touch', isPrimary: true }))
