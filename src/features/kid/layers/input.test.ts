@@ -60,19 +60,65 @@ test('초점 테두리는 Tab으로 다닐 때만 보이고, 손으로 누른 �
   expect(stage.dataset.keys).toBeUndefined()
 })
 
-test('아직 눌리지 않는 버튼에서 누르기 시작하면, 떼기 전에 눌리게 되어도 아무 일도 하지 않는다', () => {
-  guide.resting.mockReturnValue(true)
-  send(button, 'pointerdown')
-  guide.resting.mockReturnValue(false)
-  send(window, 'pointerup')
+test('아직 눌리지 않는 버튼에서 누르기 시작하면, 앱이 바빠 click이 늦게 와도 아무 일도 하지 않는다', () => {
+  const click = () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+  const press = (resting: boolean) => {
+    guide.resting.mockReturnValue(resting)
+    send(button, 'pointerdown')
+    guide.resting.mockReturnValue(false)
+    send(window, 'pointerup')
+    vi.advanceTimersByTime(1000)
+  }
+  press(true)
+  // 그 사이에 키보드로 누른 것은 듣는다
   button.click()
-  expect(guide.tap).not.toHaveBeenCalled()
+  expect(guide.tap).toHaveBeenCalledExactlyOnceWith(3, undefined)
+  click()
+  expect(guide.tap).toHaveBeenCalledOnce()
   expect(host.clickStage).not.toHaveBeenCalled()
 
-  vi.advanceTimersByTime(0)
-  send(button, 'pointerdown')
+  // click이 오지 않은 누르기가 다음 누르기를 막지 않는다
+  press(true)
+  press(false)
+  click()
+  expect(guide.tap).toHaveBeenLastCalledWith(3, [0, 0])
+})
+
+test('아직 눌리지 않는 버튼을 누르다 취소되어도 다음 키보드 누르기를 막지 않는다', () => {
+  guide.resting.mockReturnValue(true)
+  send(button, 'pointerdown', 'touch')
+  send(window, 'pointercancel', 'touch')
   button.click()
-  expect(guide.tap).toHaveBeenCalledWith(3, undefined)
+  expect(guide.tap).toHaveBeenCalledExactlyOnceWith(3, undefined)
+})
+
+test('앱이 바쁠 때 세 번 넘게 눌러 막은 누르기의 click이 한꺼번에 와도 하나도 듣지 않는다', () => {
+  const press = (type: string, pointerId: number, init = {}) =>
+    button.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, ...init }), { pointerId, pointerType: 'touch', isPrimary: true }))
+  const click = (pointerId: number) => press('click', pointerId, { detail: 1 })
+  guide.resting.mockReturnValue(true)
+  for (const id of [2, 3, 4]) {
+    press('pointerdown', id)
+    press('pointerup', id)
+  }
+  // 쉬는 시간이 끝난 뒤에 닿은 손가락만 듣는다. 막은 click이 그 뒤에 와도 마찬가지다
+  guide.resting.mockReturnValue(false)
+  press('pointerdown', 5)
+  expect(guide.tap).not.toHaveBeenCalled()
+  press('pointerup', 5)
+  for (const id of [2, 3, 4]) click(id)
+  expect(guide.tap).toHaveBeenCalledOnce()
+})
+
+test('앱이 바빠 늦게 온 누르기는 손가락이 닿은 때로 보고, 시계가 어긋날 만큼 늦으면 지금으로 본다', () => {
+  vi.advanceTimersByTime(10000)
+  const now = performance.now()
+  for (const [at, when] of [[now - 2600, now - 2600], [now - 3000, now], [now + 500, now]]) {
+    const down = new MouseEvent('pointerdown', { bubbles: true })
+    Object.defineProperty(down, 'timeStamp', { value: at })
+    button.dispatchEvent(down)
+    expect(guide.resting).toHaveBeenLastCalledWith(3, [0, 0], when)
+  }
 })
 
 describe('브라우저가 click을 보내지 않을 때가 있으므로', () => {

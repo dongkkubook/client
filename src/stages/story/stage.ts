@@ -80,7 +80,8 @@ function disposeMeshes(meshes: LayerMesh[]) {
 }
 
 export function createStage(canvas: HTMLCanvasElement) {
-  const context = canvas.getContext('webgl2')
+  // 그림 가장자리가 이미 부드러워 다듬기가 필요 없고, 켜 두면 나중에 그림자 지도를 넣을 때 갤럭시 탭의 GPU 부담이 크게 뛴다
+  const context = canvas.getContext('webgl2', { antialias: false })
   if (!context) throw new Error('WebGL2 is unavailable')
 
   const renderer = new WebGLRenderer({ canvas, context })

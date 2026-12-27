@@ -397,7 +397,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       // 무대를 열지 못했으면 층이 움직인다
       const flat = view?.find(hot.layer)
       if (flat) respond(flat)
-      if (rider) dismiss(view?.items.find(({ L }) => isHint(L.n)))
+      dismiss(view?.items.find(({ L }) => isHint(L.n)))
     },
     /** 문지르기를 받지 않는 위쪽 버튼인지 */
     isTop: (layer?: string) => {

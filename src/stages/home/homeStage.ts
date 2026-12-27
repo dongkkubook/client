@@ -24,6 +24,7 @@ import {
 import { createPaperMaterial as paper, fadePaper, raw, WASH, WASH_MIX } from './paperMaterial'
 import { badgeFont, shelfLook } from './shelfLook'
 import { drawnTexture, readDrawing } from './drawnTexture'
+import { createSmoothing } from './smoothing'
 import { inviteAt, type InviteLook } from './invite'
 import { mix } from '../math'
 import piecesJson from './pieces.json'
@@ -194,13 +195,14 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;display:block`
   let renderer: WebGLRenderer | null
   try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+    renderer = new WebGLRenderer({ canvas, alpha: true, powerPreference: 'high-performance' })
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.shadowMap.enabled = true
     renderer.shadowMap.autoUpdate = false
   } catch {
     renderer = null
   }
+  const smoothing = renderer && createSmoothing(renderer)
   const scene = new Scene()
   scene.background = raw('#BFE3F1')
   const cam = new PerspectiveCamera((2 * Math.atan(H / 2 / D)) / R, W / H, 700, 9500)
@@ -419,13 +421,14 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   const wall = (g: number, t: number, y: number, m = 0): Xyz => [g * xE * t, y, zC + (zE - zC) * t + m]
 
   const build = () => {
-    sky = mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: T.sky, depthWrite: false }), cam, { order: 0, get: 0 })
+    // 책(2) → 책상(3) → 하늘(4) 순서로 그려, 앞에 가려지는 곳은 칠하지 않는다
+    sky = mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: T.sky, depthWrite: false }), cam, { order: 4, get: 0 })
     {
       const m = M.hills
       const f = mesh(new PlaneGeometry(m.w, m.h), new MeshBasicMaterial({ map: T.hills, transparent: true }), scene, { order: 1, get: 0 })
       f.position.set(m.x + m.w / 2, -60 + m.y - m.h / 2, -881)
     }
-    mesh(grid(1, 1, (s, t) => [-1450 + 2900 * s, -63, -880 + 1780 * t, s, 1 - t]), paper(T.desk, { solid: true, sh: 0.4 }), scene)
+    mesh(grid(1, 1, (s, t) => [-1450 + 2900 * s, -63, -880 + 1780 * t, s, 1 - t]), paper(T.desk, { solid: true, sh: 0.4 }), scene, { order: 3 })
     // 책: 오른쪽은 그대로, 왼쪽은 책등을 축으로 넘어온다
     const rim = (() => {
       const { g } = canvas2d(8, 32)
@@ -442,8 +445,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     const ed = paper(T.edge, { solid: true, sh: 0.25 })
     const out = paper(T.out, { solid: true, sh: 0.2 })
     for (const [G, d] of [[left, -1], [right, 1]] as [Group, number][]) {
-      mesh(grid(1, 1, (s, t) => [d * 536 * s, -46, -554 + 874 * t, 0.5 + (d * s) / 2, 1 - t]), cov, G, { cast: true })
-      mesh(grid(1, 1, (s, t) => [d * 536 * s, -62, -554 + 874 * t, s, 1 - t]), out, G, { cast: true })
+      mesh(grid(1, 1, (s, t) => [d * 536 * s, -46, -554 + 874 * t, 0.5 + (d * s) / 2, 1 - t]), cov, G, { cast: true, order: 2 })
+      mesh(grid(1, 1, (s, t) => [d * 536 * s, -62, -554 + 874 * t, s, 1 - t]), out, G, { cast: true, order: 2 })
       mesh(grid(1, 1, (s, t) => [d * 536 * s, -46 - 16 * t, 320, s, 1 - t]), rim, G)
       mesh(grid(1, 1, (s, t) => [d * 536, -46 - 16 * t, -554 + 874 * s, s, 1 - t]), rim, G)
       mesh(grid(26, 8, (s, t) => { const x = d * 512 * s * s; const z = -520 + 810 * t; return [x, gut(x) * t ** 12, z, (x + 512) / 1024, 1 - t] }), pg, G)
@@ -592,7 +595,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     renderer.shadowMap.needsUpdate = false
     scene.background = null
     cam.layers.set(BRIGHT)
-    renderer.render(scene, cam)
+    smoothing!.render(scene, cam)
     bright.g.clearRect(0, 0, canvas.width, canvas.height)
     bright.g.drawImage(canvas, 0, 0)
     cam.layers.set(0)
@@ -641,7 +644,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   const render = () => {
     if (!renderer) return
     renderer.shadowMap.needsUpdate = true
-    renderer.render(scene, cam)
+    smoothing!.render(scene, cam)
   }
   const draw = (now: number) => {
     if (!renderer) return
@@ -733,7 +736,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       if (t > invite.until + LINGER) invite = null
       drawBright()
     }
-    renderer.render(scene, cam)
+    smoothing!.render(scene, cam)
   }
 
   const api = {
@@ -862,6 +865,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
       for (const t of Object.values(T)) t.dispose()
       for (const b of bitmaps) b.close()
       bitmaps.clear()
+      smoothing!.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer = null

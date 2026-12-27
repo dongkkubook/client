@@ -14,7 +14,7 @@ test.each(STORIES)('%s 이야기는 구름을 걷고 강을 건넌 뒤 바로 �
   const ids = CLOUD_STEPS.map((step) => cloudOf(question, step))
   // Figma는 같은 이야기를 한 번 더 하고 나서야 책으로 간다. 여기서는 조건 없이 바로 책으로 간다
   expect(ids.map((id) => goes(id, '(화면)'))).toEqual([...ids.slice(1), '685:18700'].map((go) => [expect.objectContaining({ go })]))
-  expect(ids.slice(0, 3).map(cloudNext)).toEqual(ids.slice(1))
+  expect(ids.map(cloudNext)).toEqual([...ids.slice(1), '685:18700'])
   for (const id of ids) {
     expect(screens[id].layers.find((L) => L.n.startsWith('주인공 / '))!.k).toBe(hero)
     expect(goes(id, '홈')).toEqual([expect.objectContaining({ go: leaveAskOf(id) })])

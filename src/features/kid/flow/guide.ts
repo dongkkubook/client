@@ -64,6 +64,8 @@ export type GuideOptions = {
   shuts?: (hot: Hot) => boolean
   /** 지금은 보이지 않아 누를 곳을 두지 않을 버튼인지. 바뀌면 refresh를 부른다 */
   hides?: (hot: Hot) => boolean
+  /** 무대가 다음 화면으로 넘겨주므로 기다리는 시간(AFTER_DELAY)을 두지 않을 화면인지 */
+  leads?: (id: string) => boolean
   /** 움직임 줄이기: 기다리는 시간도 줄인다 */
   calm?: boolean
 }
@@ -83,7 +85,7 @@ export const initialGuideState = (flow: Flow): GuideState => ({
 /** 손가락이 닿은 자리(무대 좌표). 키보드로 눌렀으면 없다 */
 export type Point = [x: number, y: number]
 
-export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, hides = () => false, calm = false }: GuideOptions) {
+export function createGuide({ screens, flow, store, host, custom = {}, holds = () => false, shuts = () => false, hides = () => false, leads = () => false, calm = false }: GuideOptions) {
   let lockUntil = 0
   /** 누른 것을 따라가기까지 기다리는 중이다(TAP_DELAY) */
   let following = false
@@ -173,16 +175,16 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     const [left, top, width, height] = again.box ?? [0, 0, 0, 0]
     return Math.hypot(x - finger[0], y - finger[1]) < SAME_SPOT || (x >= left && x < left + width && y >= top && y < top + height)
   }
-  /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지 */
-  const resting = (index: number, at?: Point) =>
-    now() < (pressableFrom.get(index) ?? 0) ||
-    (!!at && now() < again.since + (again.rests.get(index) ?? 0) && sameSpot(at))
+  /** 새로 나타났거나 방금 누른 자리라 아직 눌리지 않는지. when은 손가락이 닿은 때 */
+  const resting = (index: number, at?: Point, when = now()) =>
+    when < (pressableFrom.get(index) ?? 0) ||
+    (!!at && when < again.since + (again.rests.get(index) ?? 0) && sameSpot(at))
 
   // 기다리는 시간(AFTER_DELAY)은 Figma처럼 화면이 다 바뀐 뒤(wait)부터 센다
   const settle = (id: string, wait = 0) => {
     store.set({ hots: hotSpots(id) })
     timers.hold(away && holds(id))
-    if (!custom[id]?.busy(id)) {
+    if (!custom[id]?.busy(id) && !leads(id)) {
       for (const { t, a } of hotsOf(id).flatMap((hot) => hot.on)) {
         if (t.type !== 'AFTER_DELAY') continue
         const ms = (t.delay ?? 0) * 1000 + wait

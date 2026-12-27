@@ -1,5 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
+import { cloudNext } from './data/clouds'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
@@ -58,7 +59,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
-  const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf)
+  const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
+    const { cur } = useKid.getState()
+    if (cur && story.sails(cur)) guide.go(cloudNext(cur), { type: 'SMART_ANIMATE', d: 0.3 })
+  })
   const mic = createMicrophone()
   const player = createPlayer(views, {
     screens,
@@ -76,7 +80,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     books: () => books,
     music: () => useKid.getState().music,
     openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
-    resting: (index, at) => guide.resting(index, at),
+    resting: (index, at, when) => guide.resting(index, at, when),
     go: (next) => guide.go(next, { type: 'SMART_ANIMATE', d: 0.3 }),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
@@ -102,6 +106,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     holds: (id) => isReading(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
     hides: player.hides,
+    leads: story.sails,
     calm,
   })
 

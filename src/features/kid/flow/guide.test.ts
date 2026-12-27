@@ -29,14 +29,14 @@ const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean } = {}) {
   state = initialGuideState(kidData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -394,6 +394,8 @@ test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 �
   expect(guide.resting(spot('큰 마이크'), [597, 384])).toBe(false)
   vi.advanceTimersByTime(SAME_SPOT_MS - FRESH_MS)
   expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
+  // 앱이 멈칫해 이제야 들어왔어도, 화면이 뜬 바로 뒤에 닿은 손가락이면 두 번째 누르기다
+  expect(guide.resting(spot('큰 마이크'), [640, 520], performance.now() - SAME_SPOT_MS + FRESH_MS)).toBe(true)
 })
 
 test('홈에 돌아오자마자 방금 누른 자리를 다시 눌러도 알림이나 보호자 확인이 뜨지 않는다', () => {
@@ -583,4 +585,12 @@ test('장면을 꾸미다가 홈을 누르면 나갈지 묻고, 책으로 넘어
   tap(guide, '홈')
   vi.advanceTimersByTime(20000)
   expect(state.cur).toBe(leaveAskOf(play))
+})
+
+test('무대가 강을 건네주는 동안에는 시간이 지나도 저절로 넘어가지 않는다', () => {
+  const play = '685:20009-play'
+  const guide = make({ leads: (id) => id === play })
+  guide.go(play)
+  vi.advanceTimersByTime(60000)
+  expect(state.cur).toBe(play)
 })

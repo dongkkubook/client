@@ -11,6 +11,16 @@ const HOLD_MS = 700
 /** 대신 눌러 준 뒤 이만큼(ms) 안에 브라우저가 보낸 click은 같은 누르기로 본다 */
 const REPEAT_MS = 50
 
+/** 앱이 바빠 이만큼(ms)까지 늦게 온 누르기는 손가락이 닿은 때를 믿는다. 더 늦으면 브라우저의 시계가 어긋난 것으로 본다 */
+const LATE_MAX = 3000
+
+/** 손가락이 실제로 닿은 때. 앱이 멈칫하면 누른 것이 한참 뒤에 온다 */
+const touchedWhen = (e: Event) => {
+  const now = performance.now()
+  const late = now - e.timeStamp
+  return late > 0 && late < LATE_MAX ? e.timeStamp : now
+}
+
 /** 화면에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 닿았다는 뜻, spent는 밀려났거나 함께 누른 손가락을 이미 눌러 줘서 더는 눌러 주지 않는다는 뜻. as는 함께 누른 버튼에 져서, 대신 누른 것으로 볼 손가락 */
 type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean; as?: Finger }
 const slipped = (finger: Finger, e: PointerEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
@@ -42,8 +52,10 @@ export type InputHost = {
 
 /** 누르기를 길잡이에 전한다 */
 export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'resting'>, host: InputHost) {
-  /** 아직 눌리지 않는 버튼 위에서 누르기 시작했다. 떼는 사이에 눌리게 되어도 아무 일도 하지 않는다 */
+  /** 아직 눌리지 않는 버튼 위에서 누르기 시작했다. 떼는 사이에 눌리게 되어도 아무 일도 하지 않는다. 앱이 바쁘면 click이 한참 뒤에 오므로 그 click이나 다음 손가락이 올 때까지 남겨 둔다 */
   let blocked = false
+  /** 손가락마다의 blocked. 앱이 바쁘면 여러 번 누른 것의 click이 다음 손가락들이 닿은 뒤에 한꺼번에 온다 */
+  const verdicts = new Map<number, boolean>()
   /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
   const fingers = new Map<number, Finger>()
   /** 대신 눌러 준 때와, 그 뒤로 새로 닿은 손가락이 없는지. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
@@ -54,7 +66,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
 
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
-    blocked = hot !== null && guide.resting(hot, pointOf(stage, e))
+    blocked = hot !== null && guide.resting(hot, pointOf(stage, e), touchedWhen(e))
+    verdicts.set(e.pointerId, blocked)
     const finger = fingers.get(e.pointerId)
     if (finger) finger.blocked = blocked
   }
@@ -90,10 +103,6 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     filled = true
     tapped.add(e.pointerId)
   }
-  const onUp = (e: PointerEvent) => {
-    fill(e)
-    setTimeout(() => { blocked = false }, 0)
-  }
   const onCancel = (e: PointerEvent) => { fingers.delete(e.pointerId) }
   const onRepeat = (e: MouseEvent) => {
     if (!e.isTrusted || !e.detail) return
@@ -112,7 +121,17 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     host.look(...onStage(stage, e))
   }
   const onClick = (e: MouseEvent) => {
-    if (blocked) return
+    // 키보드로 누른 click(detail 0)은 막아 둔 손가락과 상관없다
+    if (e.detail) {
+      const { pointerId } = e as PointerEvent
+      const verdict = verdicts.get(pointerId)
+      verdicts.delete(pointerId)
+      // 어느 손가락의 click인지 알려 주지 않는 브라우저에서는 마지막에 닿은 손가락의 것으로 본다
+      if (verdict ?? blocked) {
+        if (verdict === undefined) blocked = false
+        return
+      }
+    }
     const hot = hotOf(e.target)
     if (hot === null) host.clickStage()
     else guide.tap(hot, pointOf(stage, e))
@@ -124,7 +143,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   window.addEventListener('pointerdown', onFinger, true)
   window.addEventListener('pointercancel', onCancel)
   window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointerup', fill)
   window.addEventListener('keydown', onKey)
   window.addEventListener('pointerdown', onTouch, true)
   return () => {
@@ -137,7 +156,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     window.removeEventListener('pointerdown', onFinger, true)
     window.removeEventListener('pointercancel', onCancel)
     window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointerup', fill)
   }
 }
 
@@ -192,7 +211,7 @@ export type FeelHost = {
   hover(layer: string | null): void
   press(layer: string | null): void
   /** 아직 눌리지 않는 버튼은 눌린 모습도 보이지 않는다 */
-  resting(index: number, at?: Point): boolean
+  resting(index: number, at?: Point, when?: number): boolean
 }
 
 /** 누르는 동안과 마우스를 올린 동안의 느낌만 전한다. 손가락에는 호버가 없다 */
@@ -218,7 +237,7 @@ export function bindFeel(stage: HTMLElement, host: FeelHost) {
       host.hover(null)
     }
     const hot = hotOf(e.target)
-    if (e.button || hot === null || host.resting(hot, pointOf(stage, e))) return
+    if (e.button || hot === null || host.resting(hot, pointOf(stage, e), touchedWhen(e))) return
     const layer = layerAt(e.clientX, e.clientY, e.target)
     if (!layer) return
     down = { x: e.clientX, y: e.clientY, layer, pointer: e.pointerId }
