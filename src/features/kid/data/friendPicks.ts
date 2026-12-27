@@ -18,6 +18,8 @@ export const FRIEND_PICK = 'friendPick'
 export const FRIEND_AT = ['friend0', 'friend1', 'friend2']
 /** 방금 그려 오려 낸 친구의 고유 번호 */
 export const NEW_FRIEND = 'newFriend'
+/** 새 친구가 아직 액자에 걸리지 않았을 때만 한다. 그림이 늦게 오는 사이에 또 누른 것에 두 번 걸리거나 있던 친구가 지워지지 않게 한다 */
+export const whileNew = (a: Action[]): Action[] => [{ if: [{ c: ['EQUALS', `$${NEW_FRIEND}`, ''], a: [] }, { c: null, a }] }]
 const FIRST = 0
 
 export const friendVars = (ids: readonly string[]): Vars => ({ [FRIEND_COUNT]: ids.length, ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, ids[slot] ?? ''])) })

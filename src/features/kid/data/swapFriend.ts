@@ -1,7 +1,7 @@
 // 친구 바꾸기: 친구가 셋일 때 넷째를 그리면 누구랑 바꿀지 고른다(SCR-66E, F). 뒤로를 누르면 그대로 둘지 묻는다(SCR-66G). 액자와 이름표는 내 친구(SCR-66)의 것을 줄여 쓴다.
 import type { Vars } from '../flow/expr'
 import { click } from './drawScreens'
-import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, isFriend, NEW_FRIEND, OK, owner, slotOf, SLOTS, withFaces } from './friendPicks'
+import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, isFriend, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './friendPicks'
 import { go } from './leaveAsk'
 import type { Flow, Hot, Layer, ScreenDef } from './types'
 
@@ -58,7 +58,7 @@ export function addFriendSwap(screens: Record<string, ScreenDef>, flow: Flow) {
   const hotOf = (id: string, name: string) => flow.screens[id].hots.find((hot) => hot.n.startsWith(name))!
   const back = (to: string): Hot => ({ ...hotOf(three, '뒤로'), on: click(go(to)) })
   const music = hotOf(three, '음악')
-  const faces = EACH.map((slot) => ({ ...flow.screens[friendScreen(3, slot ? 0 : 1)].hots.find((hot) => hot.id === screens[three].layers.filter(isFriend).find((L) => slotOf(L) === slot)!.id)!, on: click(go(swapWith(slot))) }))
+  const faces = EACH.map((slot) => ({ ...flow.screens[friendScreen(3, slot ? 0 : 1)].hots.find((hot) => hot.id === screens[three].layers.filter(isFriend).find((L) => slotOf(L) === slot)!.id)!, on: click(whileNew(go(swapWith(slot)))) }))
 
   // 뒤로, 음악, 손가락은 내 친구의 것을 쓴다
   const shared = (L: Layer) => (/^(뒤로|음악|손가락 안내)$/.test(L.n) ? { ...screens[three].layers.find((one) => one.n === L.n)!, x: L.x, y: L.y } : L)
@@ -68,9 +68,9 @@ export function addFriendSwap(screens: Record<string, ScreenDef>, flow: Flow) {
 
   flow.screens[SWAP] = { hots: [back(KEEP), music, ...faces.map((hot, slot) => ({ ...hot, box: [ROW.at[slot][0], 178, 245, 308] }))] }
   // 그대로 두면 새 그림은 버린다
-  flow.screens[KEEP] = { hots: [music, { ...hotOf(KEEP, '그대로 둘래!'), on: click([{ set: NEW_FRIEND, v: '' }, ...friendsLink(flow)]) }, { ...hotOf(KEEP, '바꿀래!'), on: click(go(SWAP)) }] }
+  flow.screens[KEEP] = { hots: [music, { ...hotOf(KEEP, '그대로 둘래!'), on: click([{ set: NEW_FRIEND, v: '' }, ...friendsLink(flow)]) }, { ...hotOf(KEEP, '바꿀래!'), on: click(whileNew(go(SWAP))) }] }
   for (const slot of EACH) {
-    const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: click([{ set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, ...go(friendScreen(3, slot))]) }
-    flow.screens[swapWith(slot)] = { hots: [back(SWAP), music, ...faces.filter((_, one) => one !== slot), ok] }
+    const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: click(whileNew([{ set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, { set: NEW_FRIEND, v: '' }, ...go(friendScreen(3, slot))])) }
+    flow.screens[swapWith(slot)] = { hots: [{ ...back(SWAP), on: click(whileNew(go(SWAP))) }, music, ...faces.filter((_, one) => one !== slot), ok] }
   }
 }

@@ -5,7 +5,7 @@ import { cloudOf } from '../../data/clouds'
 import { CUT, FRIEND_ART, HELLO } from '../../data/drawFriend'
 import { ART_KEY, type GuestArt } from '../../data/guest'
 import { DRAW, DRAW_IDS, drawAfterTalk, FRIEND_DRAW, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
-import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS } from '../../data/friendPicks'
+import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, NEW_FRIEND } from '../../data/friendPicks'
 import { heroOf, TALE } from '../../data/storyBook'
 import { turnOf } from '../../data/talk'
 import type { Layer } from '../../data/types'
@@ -50,6 +50,7 @@ const friendArt: FriendArtMaker = {
     taken.push(commands && commands.length)
     const edge = [[10, 10], [90, 10], [90, 90], [10, 90]].flatMap(([x, y]) => Array.from({ length: 20 }, () => [x, y] as [number, number]))
     const image = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
+    if (commands) state.vars[NEW_FRIEND] = `mine~${taken.length}`
     cut = commands ? { n: taken.length, box: [400, 220, 400, 400], light: 'friend-light-green', commands, cut: { image, w: 80, h: 80, scale: 1, pad: 10, joined: { x: 300, y: 200, paper: image, edge } } } : undefined
   },
 }

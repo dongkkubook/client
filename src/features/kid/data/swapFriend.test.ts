@@ -10,13 +10,16 @@ const { screens, flow } = kidData
 const NEW = drawnId(8)
 let state: GuideState
 let tap: (name: string) => void
+/** 다음 화면의 그림이 아직 오지 않았다 */
+let late = false
 
 /** 친구가 셋인 아이가 넷째를 그려 "안녕!"까지 왔다 */
 const start = (ids: string[]) => {
   vi.useFakeTimers()
+  late = false
   state = initialGuideState(flow)
   Object.assign(state.vars, friendVars(ids), { [NEW_FRIEND]: NEW })
-  const host = { show: () => 0, joins: () => true, appears: () => null, arrive() {}, settled() {}, pressed() {}, ready: () => true, prepare: async () => {}, toast() {}, toggle() {}, open() {} }
+  const host = { show: () => 0, joins: () => true, appears: () => null, arrive() {}, settled() {}, pressed() {}, ready: () => !late, prepare: () => new Promise<void>(() => {}), toast() {}, toggle() {}, open() {} }
   const guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(HELLO)
   tap = (name) => {
@@ -57,6 +60,27 @@ test('뒤로는 고르기 전으로, 한 번 더 누르면 그대로 둘지 묻�
   tap('그대로 둘래!')
   expect(friendIds(state.vars)).toEqual(firstFriends(3))
   expect(state).toMatchObject({ cur: friendScreen(3, 1), vars: { [NEW_FRIEND]: '', [FRIEND_PICK]: 'pung' } })
+})
+
+test('그림이 늦게 오는 사이에 또 눌러도 새 친구가 두 번 걸리거나 있던 친구가 지워지지 않는다', () => {
+  start(firstFriends(2))
+  late = true
+  for (const name of ['다 그렸어!', '다 그렸어!', '더 그릴래!', '다 그렸어!']) tap(name)
+  expect([state.cur, friendIds(state.vars)]).toEqual([HELLO, ['kong', 'pung', NEW]])
+  start(firstFriends(3))
+  tap('다 그렸어!')
+  tap('친구 / 콩이')
+  late = true
+  for (const name of ['좋아!', '친구 / 퐁이', '뒤로', '좋아!']) tap(name)
+  expect([state.cur, friendIds(state.vars)]).toEqual([swapWith(0), [NEW, 'pung', 'toto']])
+  start(firstFriends(3))
+  tap('다 그렸어!')
+  tap('뒤로')
+  late = true
+  tap('그대로 둘래!')
+  late = false
+  tap('바꿀래!')
+  expect([state.cur, friendIds(state.vars)]).toEqual([KEEP, firstFriends(3)])
 })
 
 test('말은 모두 텍스트이고, 정한 친구가 말한다. 이름이 없는 그린 친구는 "이 친구"라고 부른다', () => {

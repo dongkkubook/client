@@ -11,11 +11,14 @@ const [SKY, YELLOW, APRICOT, GREEN] = ['p65664150fc', 'friend-light-yellow', 'fr
 const LIGHTS: Partial<Record<(typeof PEN_COLORS)[number][0], string>> = { '#E85A4F': SKY, '#F39237': SKY, '#F28FB0': SKY, '#F7C6A0': SKY, '#4DA151': APRICOT, '#F9CE56': GREEN, '#8A5A3C': GREEN }
 const PENS = PEN_COLORS.map(([hex]) => ({ light: LIGHTS[hex] ?? YELLOW, rgb: [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) }))
 
+/** 색으로 세는 가장 옅은 자국. 형광펜 한 겹(107)도 센다 */
+const SEEN = 64
+
 /** 그림에 가장 많은 색을 보고 크레파스 종이를 고른다 */
 export function lightOf(data: Uint8ClampedArray): string {
   const count = PENS.map(() => 0)
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue
+    if (data[i + 3] < SEEN) continue
     const far = PENS.map(({ rgb }) => rgb.reduce((sum, v, axis) => sum + (v - data[i + axis]) ** 2, 0))
     count[far.indexOf(Math.min(...far))]++
   }
@@ -74,8 +77,10 @@ export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMa
       replay(small.pen, commands, small.canvas.width, small.canvas.height)
       const light = lightOf(small.pen.getImageData(0, 0, small.canvas.width, small.canvas.height).data)
       made = { n: ++count, box: fitIn(cut, HELLO_SPOT, true), light, cut, commands: [...commands] }
-      cuts.set(drawnId(count), cut)
       keep(drawnId(count), made.commands)
+      // 액자에 걸리지 않고 버린 그림은 오린 것도 버린다
+      for (const id of cuts.keys()) if (!drawings().has(id)) cuts.delete(id)
+      cuts.set(drawnId(count), cut)
     },
     /** 그림 파일을 받을 때 끼어든다 (images.ts, 입체 홈) */
     async dress(key: string, load: () => Promise<Blob>) {

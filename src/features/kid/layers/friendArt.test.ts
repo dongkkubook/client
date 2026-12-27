@@ -18,6 +18,12 @@ test('가장 많은 색과 구별되는 크레파스 종이를 고른다. 고르
   expect([ink(red, red, blue), ink(green), ink(blue), ink(yellow, yellow, red), ink(black), ink('', '')].map(lightOf)).toEqual(['p65664150fc', 'friend-light-apricot', 'friend-light-yellow', 'friend-light-green', 'friend-light-yellow', 'friend-light-yellow'])
 })
 
+test('형광펜처럼 비치는 색도 센다', () => {
+  const pale = ink('#E85A4F')
+  pale[3] = 107
+  expect(lightOf(pale)).toBe('p65664150fc')
+})
+
 test('오려 낸 친구는 그림마다 번호가 다르고 그림을 적어 둔다. 빈 도화지면 비운다', async () => {
   const image = document.createElement('canvas')
   const drawImage = vi.fn()

@@ -385,7 +385,8 @@ export function createHomeStage({ base, books = 0, calm = false, dress = (_, loa
     }
     let b: Mesh | null = null
     if (o.foot && m.c) {
-      const v = m.c.flat().filter((p) => p[1] < 7).map((p) => p[0])
+      const low = Math.min(...m.c.flat().map((p) => p[1]))
+      const v = m.c.flat().filter((p) => p[1] < (low < 7 ? 7 : low + 7)).map((p) => p[0])
       const l = Math.min(...v)
       const w = Math.max(...v) - l
       b = new Mesh(new PlaneGeometry(w * 1.2 + 22, (t + 34) / s), blob)
