@@ -22,6 +22,8 @@ export type Move = { next: string; from: string | null; def: ScreenDef; duration
 
 export type ScreenPart = {
   // 준비해
+  /** 함께 받아 둘 화면들. 없으면 그 화면만 받는다 */
+  group?(id: string): string[] | undefined
   /** 층의 그림 말고 더 받아 둘 그림 */
   images?(layers: Layer[], id: string): string[]
   /** 지금은 미리 받지 않을 화면인지 */
@@ -38,8 +40,11 @@ export type ScreenPart = {
   /** 새 화면이 나타나는 법. whole이면 흐려지지 않고 처음부터 다 보인다 */
   appear?(id: string): { whole?: boolean } | undefined
   // 눌렸어
+  press?(hot: Hot): void
   /** 지금은 받지 않을 버튼인지 */
   shuts?(hot: Hot): boolean
+  /** 지금은 숨길 버튼인지 */
+  hides?(hot: Hot): boolean
   // 들어가
   dispose?(): void
 }
