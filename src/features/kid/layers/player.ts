@@ -30,7 +30,7 @@ import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
 import { bindBook, bindBookDrag, openPulled, spreadImages } from './screens/storyBook'
-import { BARE_SHELF, mountShelf, pulledCover, shelfImages } from './screens/shelf'
+import { BARE_SHELF, mountShelf, pulledCover, shelfImages, type ShelfSpot } from './screens/shelf'
 import { openStory, storyImages, STORY_STARTS } from './screens/storyOpen'
 import { isOver, isScenery, sceneOf, TALK_DELAY, uncover, type StoryStageControl } from './screens/storyStageControl'
 import { View, type Item } from './view'
@@ -95,6 +95,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 떠 있는 책장에 꽂힌 책과, 그 책장을 치우는 함수 */
   let shelved = ''
   let clearShelf = () => {}
+  const spot: ShelfSpot = { left: null }
   /** 책장에서 꺼내 읽고 있는 책의 표지. 꺼내는 동안부터 책장이나 홈으로 돌아갈 때까지 있다 */
   let pulled: Layer | undefined
   const isHome = () => home.ids.includes(id)
@@ -163,7 +164,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
 
   const putBooks = (at: View) => {
     shelved = shelfKey(books())
-    clearShelf = mountShelf(at, books(), (book) => {
+    clearShelf = mountShelf(at, books(), spot, (book) => {
       openBook(book)
       if (typeof book !== 'string' || !insideOf(book)) return
       pulled = pulledCover(book)

@@ -62,8 +62,8 @@ export const shelfImages = (books: readonly ShelfEntry[]) => [...books.filter(is
 
 /** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
 let swiped = false
-/** 책을 꺼낼 때 밀려 있던 자리. 돌아오면 그대로 보여 준다 */
-let kept: number | null = null
+/** 책을 꺼낼 때 밀려 있던 자리. 돌아오면 그대로 보여 준다. 다음 아이에게 남지 않게 플레이어가 갖고 있는다 */
+export type ShelfSpot = { left: number | null }
 
 const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, width, height]: number[]): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag)
@@ -73,15 +73,15 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
 }
 
 /** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다 */
-export function mountShelf(view: View, books: readonly ShelfEntry[], open: (book: ShelfEntry) => void, pulledOut: () => void) {
+export function mountShelf(view: View, books: readonly ShelfEntry[], spot: ShelfSpot, open: (book: ShelfEntry) => void, pulledOut: () => void) {
   // 책의 귀퉁이를 두 번 누르고 돌아왔을 때, 그 자리의 책이 바로 나오지 않게 한다
-  const pressableFrom = performance.now() + (kept === null ? FRESH_MS : SAME_SPOT_MS)
+  const pressableFrom = performance.now() + (spot.left === null ? FRESH_MS : SAME_SPOT_MS)
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
   const track = box('div', 'kid-item', [0, 0, shelfWidth(books.length), CLIP.h])
   shelf.append(track)
   view.root.append(shelf)
-  if (kept !== null) shelf.scrollLeft = kept
-  kept = null
+  if (spot.left !== null) shelf.scrollLeft = spot.left
+  spot.left = null
   const canSwipe = shelfWidth(books.length) > CLIP.w
   const slide = (left: number) => shelf.scrollTo({ left, behavior: calm ? 'auto' : 'smooth' })
   /** 직접 끌고 있는 동안. 민 뒤에 따라오는 click은 누르기로 치지 않는다 */
@@ -105,10 +105,12 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], open: (book
     const grown = (1 - 1.08 / GROW) / 2
     const outMs = Math.hypot(Math.abs(dx) + CENTER[2] * grown, Math.abs(dy - 18) + CENTER[3] * grown) / OUT_SPEED
     stopHint()
-    kept = shelf.scrollLeft
+    spot.left = shelf.scrollLeft
     button.classList.add('kid-hole')
     out.append(cover)
     view.root.append(dim, out)
+    // 빈자리에 초점이 남으면 키보드로 한 번 더 눌러도 펼쳐지지 않는다
+    out.focus({ preventScroll: true })
     out.style.transformOrigin = `${CENTER[0] + CENTER[2] / 2 - L.x}px ${CENTER[1] + CENTER[3] / 2 - L.y}px`
     // 누르고 있던 모습(kid.css의 .kid-book:active)에서 이어진다
     out.animate([{ transform: from(9, 1.045), easing: OUT }, { transform: from(18, 1.08), offset: PRESS_MS / (PRESS_MS + outMs), easing: GLIDE }, { transform: 'none' }], PRESS_MS + outMs)

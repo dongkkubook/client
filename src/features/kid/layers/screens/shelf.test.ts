@@ -3,14 +3,15 @@ import type { ShelfBook } from '../../../../api/booksClient'
 import { BOOKS, demoBooks } from '../../data/myBooks'
 import { FRESH_MS, SAME_SPOT_MS } from '../../flow/guide'
 import { View } from '../view'
-import { mountShelf, shelfImages, shelfWidth } from './shelf'
+import { mountShelf, shelfImages, shelfWidth, type ShelfSpot } from './shelf'
 
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 const opened = vi.fn()
 const pulledOut = vi.fn()
+let spot: ShelfSpot
 const mount = (count: number) => {
   const view = new View(document.body, pic)
-  mountShelf(view, BOOKS.slice(0, count), opened, pulledOut)
+  mountShelf(view, BOOKS.slice(0, count), spot, opened, pulledOut)
   const shelf = view.root.querySelector<HTMLElement>('.kid-shelf')!
   const slid = vi.fn()
   shelf.scrollTo = slid as never
@@ -19,13 +20,12 @@ const mount = (count: number) => {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  spot = { left: null }
   Element.prototype.animate = vi.fn() as unknown as Element['animate']
   opened.mockClear()
   pulledOut.mockClear()
 })
 afterEach(() => {
-  // 꺼낸 책이 밀려 있던 자리를 비운다
-  mount(1).view.destroy()
   document.body.replaceChildren()
   Reflect.deleteProperty(Element.prototype, 'animate')
   vi.useRealTimers()
@@ -142,7 +142,7 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
   expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger', 'shelf-sparkle', 'shelf-sparkle'])
   const selected = vi.fn()
   const view = new View(document.body, pic)
-  mountShelf(view, saved, selected, pulledOut)
+  mountShelf(view, saved, spot, selected, pulledOut)
   const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
   vi.advanceTimersByTime(FRESH_MS)
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(saved.map((b) => b.title))
@@ -189,6 +189,22 @@ test('제목을 보여 줄 때 한 번 더 누르면 바로 펼치고, 나오는
   vi.advanceTimersByTime(200)
   expect(pulledOut).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(5000)
+  expect(pulledOut).toHaveBeenCalledOnce()
+})
+
+test('키보드로 꺼내면 초점이 꺼낸 책으로 옮겨 가 Enter를 한 번 더 누르면 펼쳐진다. 책장은 밀리지 않는다', () => {
+  const { view, books } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS + 1)
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  books[0].focus()
+  books[0].click()
+  const out = view.root.querySelector('.kid-pulled')
+  expect(document.activeElement).toBe(out)
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+  focus.mockRestore()
+  vi.advanceTimersByTime(1000)
+  ;(document.activeElement as HTMLElement).click()
+  vi.advanceTimersByTime(200)
   expect(pulledOut).toHaveBeenCalledOnce()
 })
 
