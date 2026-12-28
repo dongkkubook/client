@@ -1,4 +1,3 @@
-import { readBook } from './booksClient'
 import { childPath, uuid } from './profileClient'
 import { ApiError, apiRequest } from './request'
 import type { components } from './schema'
@@ -15,8 +14,7 @@ export type Answer = { drawing: Blob; keyword?: string } | { keyword: string }
 
 export interface StoryClient {
   /** id는 앱이 만든 UUID. 같은 id로 다시 보내면 이미 만든 동화가 온다 */
-  start(childId: string, id: string, classic: ClassicKey, withMascot: boolean, signal: AbortSignal): Promise<Story>
-  book: typeof readBook
+  start(childId: string, id: string, classic: ClassicKey, signal: AbortSignal): Promise<Story>
   scene(id: string, signal: AbortSignal): Promise<Scene>
   /** retry면 같은 질문에 다시 답해야 한다 */
   answer(sceneId: string, answer: Answer, signal: AbortSignal): Promise<Schemas['CheckResult']>
@@ -46,9 +44,8 @@ function toScene(value: unknown): Scene {
 }
 
 export const storyClient: StoryClient = {
-  book: readBook,
-  async start(childId, id, classic, withMascot, signal) {
-    const body = { id: segment(id), kind: 'classic', classic_key: classic, with_mascot: withMascot } satisfies Schemas['StoryCreate']
+  async start(childId, id, classic, signal) {
+    const body = { id: segment(id), kind: 'classic', classic_key: classic, with_mascot: false } satisfies Schemas['StoryCreate']
     return toStory(await apiRequest(`${childPath(childId)}/stories`, { method: 'POST', body, signal }))
   },
   async scene(id, signal) {

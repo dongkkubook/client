@@ -106,6 +106,8 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
     ...splashes.map(([name, x]) => place(name, ['river-splash', x - 80, 500, 160, 120], [x, 610])),
     ...WAVES.slice(2).map((art, i) => place(`wave-${i + 2}`, art)),
     place('mark', beside(MARK)),
+    // 구름 6·7을 겹쳐 만든 불투명한 바탕. 문지르기 판정은 앞쪽 CLOUDS만 받는다.
+    place('cover', ['cloud-cover', 0, 0, 1194, 834]),
     place('string', STRING, HOOK),
     place('last', LAST, HOOK),
     ...CLOUDS.map((art, i) => place(`cloud-${i}`, art)),
@@ -198,6 +200,9 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
       const fly = gone * gone
       put(`cloud-${i}`, dx * fly + 4 * Math.sin(now * 0.9 + i * 1.7), dy * fly + 3 * Math.sin(now * 1.2 + i), 0, 1 + 0.08 * arc(gone), 1 - part(gone, 0.45, 0.55))
     })
+
+    // 서버와 화면 준비가 끝나 open에 들어갈 때만 강을 드러낸다.
+    put('cover', 0, 0, 0, 1, 1 - part(open, 0, 0.3))
 
     // 마지막 구름은 실에 매달려 내려오고, 누르면 퐁 사라지며 작은 구름으로 흩어진다
     const down = (settle(part(last, 0.05, 0.85)) - 1) * 760

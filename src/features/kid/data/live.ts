@@ -3,7 +3,7 @@ import type { ClassicKey, Scene } from '../../../api/storyClient'
 import { cloudOf, cloudStepOf } from './clouds'
 import { ART_KEY, DECK, type GuestArt } from './guest'
 import { go } from './leaveAsk'
-import { BOOK_COVER } from './storyBook'
+import { BOOK_COVER, pageOf } from './storyBook'
 import type { Flow, Layer, ScreenDef } from './types'
 
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
@@ -18,12 +18,14 @@ export const askOf = (question: string) => `${question}-ask`
 export const tellOf = (question: string) => `${question}-tell`
 export const isLive = (id: string) => /-(ask|tell)(-|$)/.test(id)
 
-/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수 */
-export type Telling = { scene: Scene; page: number; again: boolean; stars: number }
+/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, book은 완성 책의 첫 장과 둘째 장에 쓸 글 */
+export type Telling = { scene: Scene; page: number; again: boolean; stars: number; book: string[] }
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
 /** 낭독 파일이 없을 때 글 하나를 듣는 시간(초) */
 const READ = 7
+/** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
+const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 const BUBBLE = '안내 친구 내레이션'
 const STARS = ['p616e51697d', 'p66109b9866', 'stars-2', 'stars-3', 'stars-4']
 /** 새 친구가 서는 층. '아이 그림 / '으로 시작하면 강을 건너는 장면으로 본다 (data/guest.ts) */
@@ -72,12 +74,13 @@ export function liveFlow(flow: Flow, screens: Record<string, ScreenDef>): Flow {
 }
 
 /** 그 화면에 쓸 서버의 글. 없으면 그림에 든 글을 그대로 둔다 */
-const textOf = (id: string, { scene, page }: Telling) => {
+const textOf = (id: string, { scene, page, again, book }: Telling) => {
+  if (pageOf(id) >= 0) return book[pageOf(id)]
   const step = cloudStepOf(id)
   if (step === 'play' || TALES.some(({ start, question }) => id === start || id === tellOf(question))) return scene.lines[page]
   // 구름 놀이는 제 글이 있다
   if (step) return
-  return scene.question?.text
+  return again ? AGAIN : scene.question?.text
 }
 
 // 이미지 캐시가 ~ 앞의 Figma 그림을 대체 이미지로 보존한다.
@@ -109,6 +112,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt, ke
     layers: def.layers.flatMap((L) => {
       if (L.k && STARS.includes(L.k)) return [{ ...L, k: STARS[Math.min(now.stars, 4)] }]
       if (L.n === BUBBLE) return [write(L, key ? `say-bubble-${key}` : 'say-bubble')]
+      if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
       // 그리기 화면의 띠와 쪽지
       if (L.n === '안내 띠') return [write(L, 'say-strip')]
       if (L.n === '이야기 장면 쪽지') return [isRiver(now.scene) ? L : { ...L, k: `${L.k}-town` }]
