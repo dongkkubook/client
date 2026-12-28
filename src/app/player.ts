@@ -84,8 +84,18 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const chat = createFriendTalk()
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (pulled ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
+  /** 화면을 꾸미는 순서. 뒤의 것이 앞의 것이 꾸민 화면을 받는다 */
+  const dress: ((def: ScreenDef) => ScreenDef)[] = [
+    faces, // 액자
+    (def) => withFriend(def, friend()), // 정한 친구
+    (def) => withTale(def, hero()), // 완성 책의 동화
+    (def) => withNote(def, hero()), // 도화지의 쪽지
+    (def) => withGuest(def, guest()), // 이야기의 손님(아이 그림)
+    (def) => withFriendArt(def, made.art()), // 오린 친구
+    tell, // 서버 글
+  ]
   /** 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴 화면 */
-  const defOf = (screenId: string) => tell(withFriendArt(withGuest(withNote(withTale(withFriend(faces(screens[screenId]), friend()), hero()), hero()), guest()), made.art()))
+  const defOf = (screenId: string) => dress.reduce((def, step) => step(def), screens[screenId])
   /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
   const starts = (screenId: string) => !!cloudStepOf(screenId) && !cloudStepOf(sceneOf(id))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
