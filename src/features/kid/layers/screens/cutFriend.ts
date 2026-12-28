@@ -3,7 +3,6 @@
 import { PAPER, replay } from '../../../../drawing-engine'
 import { io as ease, mix, seg } from '../../../../stages/math'
 import type { ScreenDef } from '../../data/types'
-import { calm } from '../calm'
 import { sheet } from '../cutout'
 import type { MadeFriend } from '../friendArt'
 import { H, W } from '../motion'
@@ -169,7 +168,6 @@ export function openCut(view: View, def: ScreenDef, made: MadeFriend, done: () =
   let rate = 1
   let last = performance.now()
   let frameId = 0
-  let timer: ReturnType<typeof setTimeout> | undefined
   const finish = () => {
     // 다음 화면은 바탕과 친구를 그대로 이어 쓴다
     view.root.replaceChildren(back.g, friend.g)
@@ -188,19 +186,9 @@ export function openCut(view: View, def: ScreenDef, made: MadeFriend, done: () =
     draw(t)
     frameId = requestAnimationFrame(tick)
   }
-  if (calm) {
-    // 움직임 줄이기: 톡 나온 모습만 보여 주고 넘어간다
-    hole()
-    draw(DONE + TIME.drop[0])
-    timer = setTimeout(finish, TIME.end)
-  } else {
-    draw(t)
-    frameId = requestAnimationFrame(tick)
-  }
-  view.onDestroy.push(() => {
-    cancelAnimationFrame(frameId)
-    clearTimeout(timer)
-  })
+  draw(t)
+  frameId = requestAnimationFrame(tick)
+  view.onDestroy.push(() => cancelAnimationFrame(frameId))
   // "다 했어요!"를 두 번 톡톡 누른 것에 빨라지지 않게, 가위가 들어온 뒤부터 듣는다
   return () => { if (t >= TIME.come[0]) rate = HURRY }
 }

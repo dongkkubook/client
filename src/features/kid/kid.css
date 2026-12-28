@@ -98,7 +98,6 @@
 /* 오려 낸 친구 뒤의 빛줄기 열네 줄. 70초에 한 바퀴 돈다 */
 .kid-rays { overflow: hidden; }
 .kid-rays::before { content: ''; position: absolute; left: -321px; top: -570px; width: 1800px; height: 1800px; border-radius: 50%; background: repeating-conic-gradient(from 95.7deg, rgb(255 249 236 / .5) 0deg 12.7deg, transparent 12.86deg 25.56deg, rgb(255 249 236 / .5) 25.7143deg); animation: kid-rays 70s linear infinite; }
-.kid-calm .kid-rays::before { animation: none; }
 @keyframes kid-rays { to { transform: rotate(1turn); } }
 /* 오리는 선: 남은 선은 점선, 가위가 지나간 선은 진한 실선 */
 .kid-cut-line { position: absolute; inset: 0; width: 1194px; height: 834px; fill: none; stroke: #b69d78; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

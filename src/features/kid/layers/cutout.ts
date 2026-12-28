@@ -96,8 +96,8 @@ function join(pen: CanvasRenderingContext2D, rim: number): Spot[] {
   return edgesOf(spread.data, width).reduce((a, b) => (b.length > a.length ? b : a))
 }
 
-/** 그린 것을 오려 낸다. rim이 0이면 테두리와 그림자 없이 그린 그대로다. whole이면 떨어진 조각을 이어 한 장으로 오린다. 빈 도화지이거나 캔버스를 못 쓰면 null */
-export function cutOut(commands: Command[], rim = RIM, whole = false): Cutout | null {
+/** 그린 것을 오려 낸다. rim이 0이면 테두리와 그림자 없이 그린 그대로다. single이면 떨어진 조각을 이어 한 장으로 오린다. 빈 도화지이거나 캔버스를 못 쓰면 null */
+export function cutOut(commands: Command[], rim = RIM, single = false): Cutout | null {
   const [W, H] = [PAPER.w, PAPER.h]
   const peek = sheet(W * PEEK, H * PEEK)
   if (!peek) return null
@@ -107,8 +107,8 @@ export function cutOut(commands: Command[], rim = RIM, whole = false): Cutout | 
   const [x, y, w, h] = found.map((v) => v / PEEK)
   const scale = Math.min(LONG / Math.max(w, h), LIMIT)
   const pad = Math.ceil(rim * 2) + 2
-  const [art, paper, out] = [0, 1, 2].map(() => sheet(w * scale + pad * 2, h * scale + pad * 2))
-  if (!art || !paper || !out) return null
+  const [art, paper, whole] = [0, 1, 2].map(() => sheet(w * scale + pad * 2, h * scale + pad * 2))
+  if (!art || !paper || !whole) return null
   const { width, height } = art.canvas
   art.pen.translate(pad - x * scale, pad - y * scale)
   // 도화지 밖까지 그은 선은 도화지 끝에서 자른다. 그래야 그쪽에도 테두리가 둘린다
@@ -125,16 +125,16 @@ export function cutOut(commands: Command[], rim = RIM, whole = false): Cutout | 
   const spread = paper.pen.getImageData(0, 0, width, height)
   fillPaper(spread.data, width)
   paper.pen.putImageData(spread, 0, 0)
-  const joined = whole ? { x, y, paper: paper.canvas, edge: join(paper.pen, rim) } : undefined
+  const joined = single ? { x, y, paper: paper.canvas, edge: join(paper.pen, rim) } : undefined
 
-  out.pen.shadowColor = SHADOW
-  out.pen.shadowBlur = rim
-  out.pen.shadowOffsetX = rim * 0.15
-  out.pen.shadowOffsetY = rim * 0.35
-  out.pen.drawImage(paper.canvas, 0, 0)
-  out.pen.shadowColor = 'transparent'
-  out.pen.drawImage(art.canvas, 0, 0)
-  return { image: out.canvas, w, h, scale, pad, joined }
+  whole.pen.shadowColor = SHADOW
+  whole.pen.shadowBlur = rim
+  whole.pen.shadowOffsetX = rim * 0.15
+  whole.pen.shadowOffsetY = rim * 0.35
+  whole.pen.drawImage(paper.canvas, 0, 0)
+  whole.pen.shadowColor = 'transparent'
+  whole.pen.drawImage(art.canvas, 0, 0)
+  return { image: whole.canvas, w, h, scale, pad, joined }
 }
 
 /**

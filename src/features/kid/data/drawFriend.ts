@@ -47,12 +47,8 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   /** 뒤로는 내 친구로 간다. 그린 것이 있으면("안녕!"에서도) 먼저 묻는다 */
   const back = (id: string): Hot => ({ ...hotOf(id, /^뒤로/), on: click(friendsLink(flow)) })
   const fresh = screens[drawn].layers.find((L) => L.n === '새 종이')!
-  const only: Record<string, Hot[]> = {
-    [blank]: [],
-    [drawn]: [hotOf(drawn, /^다 했어요!/), { id: fresh.id, n: fresh.n, layer: fresh.id, box: wide(boxOf(fresh)), on: click(go(confirm)) }],
-    [wiped]: [],
-  }
-  for (const [id, hots] of Object.entries(only)) flow.screens[id] = { hots: [back(id === wiped ? drawn : id), ...hots, ...toolHots(screens[id])] }
+  const inked: Hot[] = [hotOf(drawn, /^다 했어요!/), { id: fresh.id, n: fresh.n, layer: fresh.id, box: wide(boxOf(fresh)), on: click(go(confirm)) }]
+  for (const id of [blank, wiped, drawn]) flow.screens[id] = { hots: [back(id === wiped ? drawn : id), ...(id === drawn ? inked : []), ...toolHots(screens[id])] }
   addAsks(screens, flow, FRIEND_DRAW)
 
   // 누를 것이 없고, 다 오리면 스스로 넘어간다 (layers/screens/cutFriend.ts)
