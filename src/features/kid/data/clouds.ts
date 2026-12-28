@@ -10,6 +10,7 @@ export type CloudStep = (typeof CLOUD_STEPS)[number]
 
 /** 구름 화면의 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 export const RIVER = 'p8f862a23ec'
+export const CLOUD_COVER = 'cloud-cover'
 const LAST_CLOUD = '마지막 구름 (누르는 곳)'
 /** 마지막 구름이 다 내려올 때까지(ms) */
 export const LAST_LANDS = 700
@@ -76,7 +77,7 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       // 무대를 열지 못해 정적 그림을 쓸 때도 강과 구름 사이를 가린다.
       if (step === 'cloud' || step === 'last') {
         const front = layers.findIndex((L) => L.n.startsWith('구름 '))
-        layers.splice(front, 0, { ...layers[0], id: 'cloud-cover', n: '대기 바탕', p: '장면', k: 'cloud-cover' })
+        layers.splice(front, 0, { ...layers[0], id: CLOUD_COVER, n: '대기 바탕', p: '장면', k: CLOUD_COVER })
       }
       // 멈춤 커튼이 안내를 덮도록 종이 틀 뒤에 둔다
       if (step === 'play') layers.splice(layers.findIndex((L) => L.n === '종이 틀'), 0, layers.pop()!)
@@ -120,4 +121,10 @@ export function linkClouds(flow: Flow) {
     })
   // 말하기 화면들은 누를 곳 하나를 함께 쓰므로 고치지 않고 새로 만든다
   for (const [id, screen] of Object.entries(flow.screens)) screen.hots = screen.hots.map((hot) => ({ ...hot, on: hot.on.map((on) => ({ ...on, a: relink(id, on.a) })) }))
+}
+
+/** 정적 대기 화면에는 가림 그림이 늦거나 빠져도 비칠 동화 층을 올리지 않는다. */
+export function staticLayers(layers: Layer[]) {
+  const cover = layers.findIndex((L) => L.k === CLOUD_COVER)
+  return cover < 0 ? layers : layers.slice(cover)
 }

@@ -1,6 +1,8 @@
 // 화면 한 장: 층을 절대 위치로 놓고 기본 움직임을 건다. 배경이 같은 화면으로 갈 때는 이름이 같은 층을 이어서 쓴다.
+import { CLOUD_COVER } from '../data/clouds'
 import { isFriend } from '../data/friendPicks'
 import type { Layer, ScreenDef } from '../data/types'
+import preview from './cloud-preview.webp?inline'
 import { calm } from './calm'
 import { kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
@@ -34,6 +36,8 @@ export class View {
     const g = document.createElement('div')
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
     Object.assign(g.style, rect(L))
+    // 원본을 기다리거나 받지 못한 동안에도 같은 구름이 보이도록 작은 그림을 번들에 넣는다.
+    if (L.k === CLOUD_COVER) g.style.background = `#fff9ec url("${preview}") center / cover`
     const i = L.k ? this.face(L.k, L.say) : g
     if (i !== g) g.append(i)
     return { g, i, L, m: new Motion(), wait: 0 }
