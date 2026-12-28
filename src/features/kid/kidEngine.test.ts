@@ -157,3 +157,90 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   await tap('다음 장 (귀퉁이)')
   expect(cur()).toBe(SHELF)
 })
+
+test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실패'])('말할래! 녹음 후 %s · 확인한 낱말만 보낸다', async (action) => {
+  const { useSession } = await import('../../stores/session')
+  const id = '00000000-0000-4000-8000-000000000001'
+  const scene = { id, scene_no: 1, status: 'waiting_input', lines: [], background: { prefab_key: 'forest' },
+    question: { text: '무엇을 담을까?', hints: [{ keyword: '빵' }] } }
+  let resolve!: (response: Response) => void
+  const speech = new Promise<Response>(done => { resolve = done })
+  const result = () => Response.json({ result: 'accepted', keyword: '포도', confirm: { text: '포도를 담을까?' } })
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ id, outline: ['participate'], current_scene: scene }))
+    .mockResolvedValueOnce(Response.json(scene))
+    .mockReturnValueOnce(speech)
+    .mockResolvedValueOnce(Response.json({ result: 'accepted' }))
+    .mockResolvedValueOnce(Response.json({ ...scene, status: 'generating' }))
+  vi.stubGlobal('fetch', send)
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  startSession('synthetic', '팀 테스트')
+  const stop = vi.fn()
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop, addEventListener() {}, removeEventListener() {} }] }) } })
+  vi.stubGlobal('AudioContext', class {
+    createMediaStreamSource() { return { connect() {} } }
+    createAnalyser() { return { fftSize: 8, getFloatTimeDomainData() {} } }
+    close() {}
+  })
+  vi.stubGlobal('MediaRecorder', class {
+    static isTypeSupported() { return true }
+    mimeType = 'audio/webm'
+    state = 'recording'
+    ondataavailable?: (event: { data: Blob }) => void
+    onstop?: () => void
+    start() {}
+    stop() { this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.() }
+  })
+  const { tap } = await openShelf([])
+  const guide = vi.mocked(bindInput).mock.lastCall![1] as import('./flow/guide').Guide
+  const profile = useSession.getState().profile
+  useSession.setState({ profile: { id } })
+  try {
+    guide.follow('685:19973')
+    await wait(1000)
+    guide.follow('685:19992')
+    await wait(1500)
+    await tap('말할래!')
+    await tap('큰 마이크')
+    await tap('다 했어요!')
+    expect(stop).toHaveBeenCalled()
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(String(send.mock.calls[2][0])).toContain(`/scenes/${id}/speech`)
+    expect((send.mock.calls[2][1]?.body as FormData).has('audio')).toBe(true)
+    if (action === '취소' || action === '종료') {
+      if (action === '취소') await tap('뒤로')
+      else { end(); end = () => {} }
+      expect(send.mock.calls[2][1]?.signal?.aborted).toBe(true)
+      resolve(result())
+      await wait(500)
+      expect(useKid.getState().toastOn).toBe(false)
+      expect(send).toHaveBeenCalledTimes(3)
+      return
+    }
+    if (action === '빈 결과' || action === '실패') {
+      resolve(action === '실패' ? new Response(null, { status: 503 }) : Response.json({ result: 'accepted', keyword: '  ' }))
+      await wait(800)
+      expect(useKid.getState().cur).toBe(action === '실패' ? DRAW.blank : '685:20009-ask-turn')
+      expect(send).toHaveBeenCalledTimes(3)
+      return
+    }
+    resolve(result())
+    await wait(100)
+    expect(useKid.getState().toast).toBe('포도를 담을까?')
+    if (action === '다시 말하기') {
+      await tap('뒤로')
+      await tap('큰 마이크')
+      expect(useKid.getState().cur).toBe('685:20009-ask-talking')
+      expect(useKid.getState().toastOn).toBe(false)
+      expect(send).toHaveBeenCalledTimes(3)
+      return
+    }
+    await wait(1000)
+    await tap('다 했어요!')
+    useKid.getState().stage?.onReady?.()
+    await wait(500)
+    expect((send.mock.calls[3][1]?.body as FormData).get('keyword')).toBe('포도')
+  } finally {
+    useSession.setState({ profile })
+  }
+})

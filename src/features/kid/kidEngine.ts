@@ -1,6 +1,9 @@
+import { ApiError } from '../../api/request'
+import { hearScene } from '../../api/storyClient'
+import { turnBefore } from './data/talk'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { cloudNext } from './data/clouds'
+import { cloudNext, cloudStepOf } from './data/clouds'
 import { CUT, FRIEND_ART } from './data/drawFriend'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
@@ -67,6 +70,9 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  let confirmAfter = 0
+  let hearing: AbortController | undefined
+  let heard: Awaited<ReturnType<typeof hearScene>> = null
   const live = createLiveStory({
     child: childId,
     cur: () => useKid.getState().cur,
@@ -80,7 +86,40 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     const { cur } = useKid.getState()
     if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
   })
-  const mic = createMicrophone()
+  const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
+  const listen = async (from: string, turn: string) => {
+    const now = live.now()
+    if (!now || hearing) return
+    const request = new AbortController()
+    hearing = request
+    const current = () => hearing === request && useKid.getState().cur === from && live.now()?.scene === now.scene
+    try {
+      const audio = await mic.finish()
+      if (!current()) return
+      const result = audio.size ? await hearScene(now.scene.id, audio, now.again, request.signal) : null
+      if (!current()) return
+      if (result) {
+        heard = result
+        // 두 번 연달아 누른 손길로 인식 결과가 바로 제출되지 않게 한다.
+        confirmAfter = Date.now() + 800
+        clearTimeout(toastTimer)
+        useKid.setState({ toast: result.text, toastOn: true })
+        return
+      }
+    } catch (error) {
+      if (!current()) return
+      if (!(error instanceof ApiError && error.code === 'NO_SPEECH')) {
+        toast(error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? '어른에게 먼저 물어봐 주세요' : TOAST_NO_MIC)
+        guide.go(drawAfterTalk(useKid.getState().vars), GLIDE)
+        return
+      }
+    }
+    guide.go(turn, GLIDE)
+  }
+  const cancelSpeech = () => {
+    hearing?.abort()
+    hearing = undefined
+  }
   const player = createPlayer(views, {
     screens,
     images,
@@ -118,7 +157,12 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     host: {
       ...player,
       show(id, from, duration) {
-        live.entered(id, from)
+        cancelSpeech()
+        if (heard) {
+          useKid.setState({ toastOn: false })
+        }
+        live.entered(id, from, heard?.keyword)
+        heard = null
         saved.entered(id)
         return player.show(id, from, duration)
       },
@@ -141,7 +185,17 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     hides: player.hides,
     leads: (id) => id === CUT || story.sails(id),
     reads: () => !!live.now() || !!saved.now(),
-    reroute: (to, from, tapped) => live.route(saved.route(to, from), from, tapped),
+    reroute(to, from, tapped) {
+      const turn = from && turnBefore(from)
+      if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
+        if (heard) return Date.now() >= confirmAfter ? live.route(to, from, tapped) : null
+        void listen(from, turn)
+        return null
+      }
+      cancelSpeech()
+      if (turn && heard && tapped) return turn
+      return live.route(saved.route(to, from), from, tapped)
+    },
     calm,
   })
 
@@ -180,6 +234,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       window.removeEventListener('orientationchange', refit)
       clearTimeout(refitTimer)
       clearTimeout(toastTimer)
+      cancelSpeech()
       live.dispose()
       saved.dispose()
       guide.dispose()

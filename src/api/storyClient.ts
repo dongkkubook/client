@@ -7,7 +7,7 @@ export type Scene = Pick<Schemas['Scene'], 'id' | 'scene_no' | 'status' | 'quest
 export type Story = Pick<Schemas['Story'], 'id' | 'status' | 'outline' | 'current_scene'>
 export type ClassicKey = Schemas['ClassicKey']
 /** 그림(PNG)이나 낱말 중 하나 */
-export type Answer = { drawing: Blob } | { keyword: string }
+export type Answer = { drawing: Blob; keyword?: string } | { keyword: string }
 
 export interface StoryClient {
   /** id는 앱이 만든 UUID. 같은 id로 다시 보내면 이미 만든 동화가 온다 */
@@ -51,7 +51,7 @@ export const storyClient: StoryClient = {
   async answer(sceneId, answer, signal) {
     const body = new FormData()
     if ('drawing' in answer) body.set('drawing', answer.drawing, 'drawing.png')
-    else body.set('keyword', answer.keyword)
+    if (answer.keyword) body.set('keyword', answer.keyword)
     const data = await apiRequest(`/v1/scenes/${segment(sceneId)}/answer`, { method: 'POST', body, signal }) as Schemas['AnswerResult'] | null
     if (data?.result !== 'accepted' && data?.result !== 'retry') throw new ApiError('INVALID_RESPONSE')
     return data.result
@@ -60,4 +60,16 @@ export const storyClient: StoryClient = {
     const body = { from_scene_no: fromSceneNo } satisfies Schemas['NextRequest']
     return toStory(await apiRequest(`/v1/stories/${segment(storyId)}/next`, { method: 'POST', body, signal }))
   },
+}
+
+export async function hearScene(id: string, audio: Blob, again: boolean, signal: AbortSignal) {
+  const body = new FormData()
+  const extension = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'
+  body.set('audio', audio, `speech.${extension}`)
+  body.set('again', String(again))
+  const data = await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }) as Schemas['SpeechResult'] | null
+  if (data?.result !== 'accepted' || typeof data.keyword !== 'string' || !data.keyword.trim()) return null
+  const keyword = data.keyword.trim()
+  const prompt = data.confirm?.text?.trim()
+  return { keyword, text: prompt?.includes(keyword) ? prompt : keyword }
 }

@@ -39,7 +39,7 @@ const story = () => ({ id: 'story', outline: [...outline], status: now ? 'in_pro
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetAllMocks()
-  ;[cur, drawing, now] = [PICK, null, scene(1)]
+  ;[cur, drawing, now] = [PICK, new Blob(['png']), scene(1)]
   client.start.mockImplementation(async () => story())
   client.next.mockImplementation(async () => story())
   client.scene.mockImplementation(async () => now)
@@ -168,4 +168,12 @@ test('첫 장면의 그림을 받는 사이에 "가자!"를 또 눌러도 이야
   cur = PICK
   await move(START)
   expect(client.start).toHaveBeenCalledTimes(2)
+})
+
+test('그림도 확인한 낱말도 없으면 첫 힌트를 보내지 않고 질문으로 돌아온다', async () => {
+  await toQuestion()
+  drawing = null
+  await move(CLOUD)
+  expect(client.answer).not.toHaveBeenCalled()
+  expect(cur).toBe(ASK)
 })
