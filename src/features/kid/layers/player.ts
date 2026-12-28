@@ -480,7 +480,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     shuts: (hot: Hot) => (id === SHELF && !!pulled) || board.shuts(hot),
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),
-    ready: (one) => (!turnBefore(one) || mic.on()) && (one !== CUT || isCut()) && (one !== HELLO || !!made.art()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
+    ready: (one) => (!turnBefore(one) || mic.on()) && (one !== CUT || isCut()) && (one !== HELLO || !!made.art()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every((keys) => images.ready(keys, cloudStepOf(one) === 'open')),
     async prepare(one) {
       const at = id
       if (starts(one)) await hand()
@@ -518,6 +518,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         return
       }
       await waitImages
+      // 장면이 열릴 때는 실패를 준비 완료로 보지 않는다. 길잡이가 아직 기다리는 경우에만 다시 준비한다.
+      if (cloudStepOf(one) === 'open' && !disposed && id === at) await images.retryFailed(needs(one))
     },
     dispose() {
       disposed = true
