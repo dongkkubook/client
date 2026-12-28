@@ -545,6 +545,15 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
   player.dispose()
 })
 
+// 7×7 종이에서 가장자리 한 칸은 투명하고 가운데 5×5만 불투명하다.
+function cloudPixels() {
+  const data = new Uint8ClampedArray(7 * 7 * 4)
+  for (let y = 1; y <= 5; y++) for (let x = 1; x <= 5; x++) data[(7 * y + x) * 4 + 3] = 255
+  return vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage() {}, getImageData: () => ({ data }),
+  } as unknown as CanvasRenderingContext2D)
+}
+
 test('구름으로 갈 때는 지금 장면을 그림으로 가려 두고 무대를 바꾸고, 구름을 다 걷으면 다음으로 간다', async () => {
   const [cloud, last] = [cloudOf(QUESTION, 'cloud'), cloudOf(QUESTION, 'last')]
   const player = make()
@@ -562,6 +571,12 @@ test('구름으로 갈 때는 지금 장면을 그림으로 가려 두고 무대
   expect(shown()).toEqual(expect.arrayContaining([BACK, 'pe10dd6cd51']))
   expect(stage!.scene).not.toBe(broken)
   expect(player.ready(cloud)).toBe(false)
+  const canvas = cloudPixels()
+  try {
+    for (const layer of stage!.scene.layers) layer.onBitmap?.({ width: 7, height: 7 } as ImageBitmap)
+  } finally {
+    canvas.mockRestore()
+  }
   stage!.onReady!()
   expect(player.ready(cloud)).toBe(true)
   player.show(cloud, QUESTION, 0)
@@ -578,22 +593,38 @@ test('구름으로 갈 때는 지금 장면을 그림으로 가려 두고 무대
   expect(animate).not.toHaveBeenCalled()
   player.show(cloud, leaveAskOf(cloud), 0)
   go.mockClear()
-  // 가운데만 문질러도 가까운 구름이 하나씩 걷혀 끝까지 간다.
-  let rubbed = 0
-  while (rubbed < 5000 && !go.mock.calls.length) rubbed += player.rub(600, 440, false)
-  expect(rubbed).toBeGreaterThan(1000)
+  const hint = root.querySelector<HTMLElement>('[style*="transform-origin: 169px"]')!
+  const bar = root.querySelector<HTMLElement>('[style*="clip-path: inset"]')!
+  const initial = bar.style.clipPath
+  animate.mockClear()
+  player.rub(597, 417, true)
+  expect(hint.hidden).toBe(false)
+  expect(animate.mock.contexts).toContain(hint.querySelector('img'))
+  expect(bar.style.clipPath).toBe(initial)
+  const points = [[990, 700], [195, 718], [528, 593], [1050, 600], [198, 588], [899, 484], [840, 258], [1002, 348], [204, 360], [990, 180], [672, 180], [246, 180]]
+  for (const [x, y] of points) {
+    expect(go).not.toHaveBeenCalled()
+    player.rub(x, y, true)
+  }
   expect(go.mock.calls).toEqual([[last]])
-  // 다음 그림을 기다리다 홈에 다녀왔으면, 구름이 없는 곳을 만져도 넘어간다
-  player.rub(600, 1, true)
-  expect(go.mock.calls).toEqual([[last], [last]])
+  expect(hint.hidden).toBe(true)
   // 마지막 구름은 다 내려온 뒤에 걷힌다. 내려오는 동안 문지르던 손을 떼지 않아도 된다
   player.show(last, cloud, 0)
   expect(player.rub(600, 400, true)).toBeGreaterThan(0)
   expect(player.rub(600, 400, false)).toBeGreaterThan(0)
-  expect(go).toHaveBeenCalledTimes(2)
-  await vi.advanceTimersByTimeAsync(800)
+  expect(go).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1000)
+  const pose = stage!.scene.motion!.poseAt
+  pose(1)
   player.rub(600, 400, false)
-  expect(go).toHaveBeenLastCalledWith(cloudOf(QUESTION, 'open'))
+  const open = cloudOf(QUESTION, 'open')
+  expect(go.mock.calls).toEqual([[last], [open]])
+  expect(player.ready(open)).toBe(false)
+  expect(pose(2).cover.opacity).toBe(1)
+  await arrive(keysOf(open))
+  expect(player.ready(open)).toBe(true)
+  player.show(open, last, 0)
+  expect(pose(3).cover.opacity).toBe(0)
   player.dispose()
 })
 
@@ -604,13 +635,23 @@ test('무대를 열지 못해도 구름은 그림으로 걷히고 주인공은 �
   await arrive([...keysOf(cloud), ...keysOf(play), 'music-off', 'music-off-cut'])
   stage!.onError!()
   player.show(cloud, null, 0)
-  expect(shown()).toEqual(expect.arrayContaining(['p8f862a23ec', 'story-pig']))
+  expect(shown()).toContain('cloud-cover')
+  expect(shown()).not.toContain('p8f862a23ec')
+  expect(shown()).not.toContain('story-pig')
   const animate = vi.mocked(Element.prototype.animate)
   animate.mockClear()
-  player.rub(800, 400, true)
+  const front = root.querySelector('img[alt="p41bca8bdcb"]')!
+  Object.defineProperties(front, { naturalWidth: { value: 7 }, naturalHeight: { value: 7 } })
+  const canvas = cloudPixels()
+  try {
+    player.rub(880, 360, true)
+  } finally {
+    canvas.mockRestore()
+  }
   const fading = animate.mock.contexts.map((el) => (el as Element).querySelector('img')?.alt)
   expect(fading).toContain(screens[cloud].layers.find((L) => L.n === '구름 7')!.k)
   player.show(play, cloud, 0)
+  expect(shown()).toEqual(expect.arrayContaining(['p8f862a23ec', 'story-pig']))
   animate.mockClear()
   player.pressed(kidData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
   expect(animate).toHaveBeenCalled()

@@ -1,4 +1,5 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
+import type { ShelfBook } from '../../../../api/booksClient'
 import { HOME_BASE } from '../../data'
 import { COVERS, insideOf, type Book, type ShelfEntry } from '../../data/myBooks'
 import type { Layer } from '../../data/types'
@@ -51,13 +52,13 @@ const GROW = CENTER[2] / BOOK.w
 const COVER = { x: -14, y: -8, w: 292, h: 286 }
 const SPARKLE = 'shelf-sparkle'
 const SPARKLES = [[753, 476, 55, 59], [444, 540, 41, 44]]
-/** 가운데로 꺼낸 책의 표지 */
-export const pulledCover = (book: Book): Layer => ({
-  n: '꺼낸 책', id: 'pulled-book', k: `shelf-cover-${book}`,
-  x: CENTER[0] + COVER.x * GROW, y: CENTER[1] + COVER.y * GROW, w: COVER.w * GROW, h: COVER.h * GROW, b: CENTER,
-})
-
 const isDemoBook = (book: ShelfEntry): book is Book => typeof book === 'string'
+/** 가운데로 꺼낸 책의 표지. 서버의 책은 그림자가 없어 책의 자리와 같다 */
+export const pulledCover = (book: ShelfEntry): Layer => {
+  const [x, y, w, h] = isDemoBook(book) ? [CENTER[0] + COVER.x * GROW, CENTER[1] + COVER.y * GROW, COVER.w * GROW, COVER.h * GROW] : CENTER
+  return { n: '꺼낸 책', id: 'pulled-book', k: isDemoBook(book) ? `shelf-cover-${book}` : undefined, x, y, w, h, b: CENTER }
+}
+
 export const shelfImages = (books: readonly ShelfEntry[]) => [...books.filter(isDemoBook).map((book) => `shelf-cover-${book}`), ...HINT, ...(books.some(insideOf) ? SPARKLES.map(() => SPARKLE) : [])]
 
 /** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
@@ -72,8 +73,8 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
   return el
 }
 
-/** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다 */
-export function mountShelf(view: View, books: readonly ShelfEntry[], spot: ShelfSpot, open: (book: ShelfEntry) => void, pulledOut: () => void) {
+/** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다. 서버의 책은 load로 속 장을 받은 다음에 연다 */
+export function mountShelf(view: View, books: readonly ShelfEntry[], spot: ShelfSpot, open: (book: ShelfEntry) => void, pulledOut: () => void, load: (book: ShelfBook) => Promise<boolean> = async () => false) {
   // 책의 귀퉁이를 두 번 누르고 돌아왔을 때, 그 자리의 책이 바로 나오지 않게 한다
   const pressableFrom = performance.now() + (spot.left === null ? FRESH_MS : SAME_SPOT_MS)
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
@@ -92,11 +93,11 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
   view.onDestroy.push(() => clearTimeout(pulling))
 
   /** 책을 가운데로 꺼낸다. 꽂혀 있던 자리는 비고 나머지는 어두워진다 */
-  const pull = (book: Book, button: HTMLElement, cover: HTMLElement, x: number, y: number) => {
+  const pull = (book: ShelfEntry, button: HTMLElement, x: number, y: number) => {
     const L = pulledCover(book)
-    const out = box('button', 'kid-item kid-hot kid-pulled', [L.x, L.y, L.w, L.h])
+    const out = box('button', `kid-item kid-hot kid-pulled${isDemoBook(book) ? '' : ' kid-saved-book'}`, [L.x, L.y, L.w, L.h])
     out.type = 'button'
-    out.setAttribute('aria-label', COVERS[book])
+    out.setAttribute('aria-label', button.getAttribute('aria-label')!)
     const dim = box('div', 'kid-item kid-dim', [0, 0, W, H])
     const dx = CLIP.x + x - shelf.scrollLeft + BOOK.w / 2 - CENTER[0] - CENTER[2] / 2
     const dy = CLIP.y + y + BOOK.h / 2 - CENTER[1] - CENTER[3] / 2
@@ -107,7 +108,7 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
     stopHint()
     spot.left = shelf.scrollLeft
     button.classList.add('kid-hole')
-    out.append(cover)
+    out.append(...button.childNodes)
     view.root.append(dim, out)
     // 빈자리에 초점이 남으면 키보드로 한 번 더 눌러도 펼쳐지지 않는다
     out.focus({ preventScroll: true })
@@ -167,8 +168,13 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
       if (x < shelf.scrollLeft - 1) slide(x - LEFT)
       else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
       else {
-        open(book)
-        if (isDemoBook(book) && insideOf(book)) pull(book, button, cover, x, ROWS[i % 2])
+        const take = () => {
+          open(book)
+          if (insideOf(book)) pull(book, button, x, ROWS[i % 2])
+        }
+        if (isDemoBook(book)) take()
+        // 기다리는 사이에 책장을 다시 그렸거나 떠났으면 꺼내지 않는다
+        else void load(book).then((ok) => { if (ok && !pulling && shelf.isConnected) take() })
       }
     }
     track.append(button)

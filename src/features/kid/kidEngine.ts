@@ -1,14 +1,18 @@
+import { ApiError } from '../../api/request'
+import { hearScene, type Scene } from '../../api/storyClient'
+import { turnBefore } from './data/talk'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { cloudNext } from './data/clouds'
+import { cloudNext, cloudStepOf, LAST_CLOUD } from './data/clouds'
 import { CUT } from './data/drawFriend'
-import { drawAfterTalk, keepsFirst } from './data/drawScreens'
+import { DRAW_IDS, TALK_IDS, drawAfterTalk, keepsFirst, previousDrawing } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { withFriends } from './data/swapFriend'
 import { friendIds, friendOf, homeFriend, NEW_FRIEND } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
-import { isLive, withLive } from './data/live'
-import { heroOf, isReading, TALE } from './data/storyBook'
+import { isLive, liveFlow, withLive } from './data/live'
+import { createNarration, lineSource } from './narration'
+import { BOOK_COVER, heroOf, isReading, TALE, withLeaf } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -23,11 +27,15 @@ import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
 import { createLiveStory } from './liveStory'
+import { readConfirmation } from './speechConfirmation'
+import { createSavedBook } from './savedBook'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 /** 알림이 떠 있는 시간(ms) */
 const TOAST_MS = 1800
+/** W-26 SAFE-03. 입력을 되풀이하지 않고 기존 마이크 화면으로 안내한다. */
+const SPEAK_AGAIN = '다른 말로 해볼래요'
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
 const REFIT_DELAY = 100
 /** 누르지 않고 화면이 넘어갈 때 */
@@ -72,6 +80,12 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  let confirmAfter = 0
+  let hearing: AbortController | undefined
+  let heard: string | null = null
+  let retryScene: Scene | undefined
+  let retryTurn: string | undefined
+  let drawingWord: { scene: Scene; keyword: string } | undefined
   const live = createLiveStory({
     child: childId,
     cur: () => useKid.getState().cur,
@@ -80,18 +94,64 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     drawing: art.png,
     begin: () => void art.take(null),
   })
+  const saved = createSavedBook(toast)
+  const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
-    if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
+    if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
-  const mic = createMicrophone()
+  const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
+  const listen = async (from: string, turn: string) => {
+    const now = live.now()
+    if (!now || hearing) return
+    const request = new AbortController()
+    hearing = request
+    const current = () => hearing === request && useKid.getState().cur === from && live.now()?.scene === now.scene
+    try {
+      const audio = await mic.finish()
+      if (!current()) return
+      const result = audio.size ? await hearScene(now.scene.id, audio, now.again || retryScene === now.scene, request.signal) : null
+      if (!current()) return
+      if (result === 'retry') {
+        retryScene = now.scene
+        retryTurn = turn
+      } else if (result) {
+        heard = result.keyword
+        // 두 번 연달아 누른 손길로 인식 결과가 바로 제출되지 않게 한다.
+        confirmAfter = Date.now() + 800
+        clearTimeout(toastTimer)
+        useKid.setState({ toast: result.text, toastOn: true })
+        readConfirmation(result.text, result.url, request.signal)
+        return
+      }
+    } catch (error) {
+      if (!current()) return
+      if (!(error instanceof ApiError && error.code === 'NO_SPEECH')) {
+        toast(error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? '어른에게 먼저 물어봐 주세요' : TOAST_NO_MIC)
+        guide.go(drawAfterTalk(useKid.getState().vars), GLIDE)
+        return
+      }
+    }
+    guide.go(turn, GLIDE)
+  }
+  const cancelSpeech = () => {
+    hearing?.abort()
+    hearing = undefined
+  }
   const player = createPlayer(views, {
     screens,
     images,
     home,
     friend,
     hero: () => heroOf(useKid.getState().vars),
-    tell: (def) => withLive(def, live.now(), art.art(), friend().key),
+    tell: (def) => {
+      const leaf = saved.now()
+      if (leaf) return withLeaf(def, leaf)
+      const now = live.now()
+      const shown = withLive(def, now, art.art(), friend().key)
+      if (def.id !== retryTurn || now?.scene !== retryScene) return shown
+      return { ...shown, layers: shown.layers.map(layer => layer.n === '안내 친구 내레이션' ? { ...layer, say: SPEAK_AGAIN, txt: SPEAK_AGAIN } : layer) }
+    },
     art,
     made,
     faces: (def) => withFriends(kidData.screens, def, useKid.getState().vars),
@@ -108,21 +168,45 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       if (tale) useKid.setState(({ vars }) => ({ vars: { ...vars, [TALE]: tale } }))
       else toast('이 책은 아직 펼칠 수 없어요')
     },
+    loadBook: saved.open,
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({
     screens,
-    flow,
+    flow: liveFlow(flow, screens),
     store: { get: useKid.getState, set: useKid.setState },
     host: {
       ...player,
       show(id, from, duration) {
-        live.entered(id, from)
+        cancelSpeech()
+        if (heard) {
+          useKid.setState({ toastOn: false })
+        }
+        const scene = live.now()?.scene
+        if (scene && heard && id === previousDrawing(useKid.getState().vars)) drawingWord = { scene, keyword: heard }
+        const word = drawingWord?.scene === scene ? drawingWord?.keyword : undefined
+        live.entered(id, from, heard ?? word)
+        if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
+        if (retryScene !== scene || cloudStepOf(id) === 'cloud') retryScene = undefined
+        if (id === retryTurn && retryScene) {
+          hearing = new AbortController()
+          readConfirmation(SPEAK_AGAIN, null, hearing.signal)
+        } else retryTurn = undefined
+        heard = null
+        narration.stop()
+        saved.entered(id)
         return player.show(id, from, duration)
       },
-      settled: (id, around) => player.settled(id, live.ahead(around)),
+      settled(id, around) {
+        player.settled(id, live.ahead(around))
+        if (!player.opening()) narration.read(id, live.now())
+      },
+      pressed(hot) {
+        if (hot.n === '다음 이야기') narration.stop()
+        player.pressed(hot)
+      },
       toast,
       toggle() {
         const music = !useKid.getState().music
@@ -138,10 +222,28 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: player.hides,
-    leads: (id) => id === CUT || story.sails(id),
-    reads: () => !!live.now(),
-    reroute: live.route,
+    hides: (hot) => player.hides(hot) || (hot.id === 'live-next' && !live.now()),
+    leads: (id) => id === CUT || story.sails(id) || !!lineSource(id, live.now()),
+    reads: () => !!live.now() || !!saved.now(),
+    reroute(to, from, tapped) {
+      const turn = from && turnBefore(from)
+      if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
+        if (heard) {
+          if (Date.now() < confirmAfter) return null
+          cancelSpeech()
+          return previousDrawing(useKid.getState().vars) ?? live.route(to, from, tapped)
+        }
+        void listen(from, turn)
+        return null
+      }
+      // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
+      if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.river()?.cleared() !== 1) {
+        return live.route(cloudNext(to), from, tapped)
+      }
+      cancelSpeech()
+      if (turn && heard && tapped) return turn
+      return live.route(saved.route(to, from), from, tapped)
+    },
     calm,
   })
 
@@ -149,7 +251,14 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
+  // 마지막 구름은 실제 종이 영역에서 bindRub이 처리한다. 키보드 활성화만 버튼으로 받는다.
+  const unbindInput = bindInput(stage, {
+    resting: guide.resting,
+    tap(index, point) {
+      if (point && useKid.getState().hots.some((hot) => hot.index === index && hot.name === LAST_CLOUD)) return
+      guide.tap(index, point)
+    },
+  }, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
   const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
@@ -163,6 +272,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     open: (id: string) => guide.go(id),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
+      narration.hold(on)
+      if (on && retryTurn) cancelSpeech()
       guide.hold(on)
       player.hold(on)
     },
@@ -180,7 +291,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       window.removeEventListener('orientationchange', refit)
       clearTimeout(refitTimer)
       clearTimeout(toastTimer)
+      cancelSpeech()
+      narration.stop()
       live.dispose()
+      saved.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

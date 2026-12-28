@@ -33,6 +33,7 @@ export function VoiceManagement({ client, library, onChange, recording, setRecor
   const selected = useSession(s => s.voiceId)
   const voices = library?.consented ? library.voices : []
   const revoke = dialog === 'revoke'
+  const closed = client.canRegister === false
 
   function apply(next: VoiceLibrary) {
     const available = next.consented ? next.voices : []
@@ -164,14 +165,14 @@ export function VoiceManagement({ client, library, onChange, recording, setRecor
   return <>
     <section inert={!!dialog} className="mt-6" data-screen={playback.playing ? 'W-21B' : 'W-21'}>
       <button className="parent-btn-green float-right h-16 rounded-2xl px-7 text-xl disabled:opacity-50"
-        disabled={!library.consented || pending} onClick={() => open('record')}>＋ 새 목소리 등록</button>
+        disabled={!library.consented || pending || closed} onClick={() => open('record')}>＋ 새 목소리 등록</button>
       <h2 className="text-[34px] font-black">동화를 읽어 줄 목소리</h2>
-      <p className={muted}>기본 성우 또는 등록한 가족의 목소리를 선택해 주세요.</p>
+      <p className={muted}>{closed ? '새 목소리 등록은 아직 준비 중이에요.' : '기본 성우 또는 등록한 가족의 목소리를 선택해 주세요.'}</p>
       <div className="mt-5 flex h-[62px] items-center justify-between rounded-2xl bg-[var(--parent-badge-sand)] px-6 text-xl">
         <span>기본 성우</span>
         <button className="min-h-[50px] px-5" aria-pressed={!selected} onClick={() => choose(null)}>{selected ? '선택하기' : '✓ 선택됨'}</button>
       </div>
-      {!library.consented ? <div className="mt-6 rounded-3xl border border-[var(--paper-stitch)] p-6 text-xl">
+      {!library.consented ? !closed && <div className="mt-6 rounded-3xl border border-[var(--paper-stitch)] p-6 text-xl">
         <h3 className="text-2xl">목소리 복제 동의</h3>
         <p className="my-5 max-h-32 overflow-auto whitespace-pre-line font-medium leading-8">{client.consentText}</p>
         <div className="flex items-center justify-between">

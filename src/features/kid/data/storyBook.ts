@@ -11,7 +11,7 @@ export const SHELF = '685:17483'
 /** 첫 장을 읽어 주는 중(SCR-08B) */
 export const FIRST = '685:18741'
 /** 다 읽은 뒤의 화면. 앞에서부터 차례로 첫 장, 둘째 장, 내가 그린 친구 */
-const PAGES = ['685:18773', '685:18808', '685:18842']
+export const PAGES = ['685:18773', '685:18808', '685:18842']
 /** 책장에 꽂기(SCR-08F) */
 export const BOOK_SLOT = '685:18876'
 /** 다 읽은 화면 id → 그 장을 읽어 주는 중인 화면 id */
@@ -34,6 +34,17 @@ export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3f
 export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle', 4: 'dino' })[Number(vars[TALE])] ?? 'hood'
 /** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다 */
 export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
+/** 서버의 책에서 지금 보이는 장. at은 0부터 센다 */
+export type Leaf = { at: number; text: string; river: boolean }
+/** 첫 장과 둘째 장의 화면에 서버의 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
+export const withLeaf = (def: ScreenDef, { at, text, river }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
+  ...def,
+  layers: def.layers.flatMap((L) => {
+    if (L.n === '쪽 표시') return []
+    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+/, river ? 'p5c7f6b3fce' : 'p807abc60ae') }]
+    return [L.n === '내레이션 말풍선' ? { ...L, k: 'say-book', say: text, txt: text } : L]
+  }),
+})
 /** 개발할 때만 주소에 ?tale=<1~3>을 붙여 다른 동화의 책을 본다 */
 export const demoTale = (search: string, allowAddress: boolean) => (allowAddress ? Number(new URLSearchParams(search).get('tale')) || 0 : 0)
 

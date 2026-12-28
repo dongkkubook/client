@@ -140,9 +140,8 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
     { id: 'book-b', title: '<img src=x onerror=alert(1)>', date: '', cover: null, cutout: null, voiceId: null },
   ]
   expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger', 'shelf-sparkle', 'shelf-sparkle'])
-  const selected = vi.fn()
   const view = new View(document.body, pic)
-  mountShelf(view, saved, spot, selected, pulledOut)
+  mountShelf(view, saved, spot, opened, pulledOut)
   const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
   vi.advanceTimersByTime(FRESH_MS)
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(saved.map((b) => b.title))
@@ -154,10 +153,37 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
   expect(buttons[1].querySelector('img')!.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
   firstImg.onerror?.(new Event('error'))
   expect(firstImg.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
-  buttons[1].click()
-  expect(selected).toHaveBeenCalledExactlyOnceWith(saved[1])
-  expect(view.root.querySelector('.kid-pulled')).toBeNull()
   view.destroy()
+})
+
+test('저장 책은 속 장을 받은 다음에 그 모습 그대로 꺼내고, 받지 못했거나 책장을 떠났으면 꺼내지 않는다', async () => {
+  const saved: ShelfBook = { id: 'book-a', title: '무지개 다리', date: '', cover: null, voiceId: null }
+  const load = vi.fn<(book: ShelfBook) => Promise<boolean>>()
+  const view = new View(document.body, pic)
+  mountShelf(view, [saved], spot, opened, pulledOut, load)
+  vi.advanceTimersByTime(FRESH_MS)
+  const button = view.root.querySelector<HTMLButtonElement>('.kid-book')!
+  const press = async (ok: boolean) => {
+    load.mockResolvedValueOnce(ok)
+    button.click()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const out = () => view.root.querySelector<HTMLElement>('.kid-pulled')
+  await press(false)
+  expect([opened.mock.calls.length, out()]).toEqual([0, null])
+  await press(true)
+  expect(opened).toHaveBeenCalledExactlyOnceWith(saved)
+  expect([out()!.textContent, out()!.getAttribute('aria-label'), button.childElementCount]).toEqual(['무지개 다리', '무지개 다리', 0])
+  view.destroy()
+
+  opened.mockClear()
+  const left = new View(document.body, pic)
+  mountShelf(left, [saved], spot, opened, pulledOut, async () => true)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  left.root.querySelector<HTMLButtonElement>('.kid-book')!.click()
+  left.destroy()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(opened).not.toHaveBeenCalled()
 })
 
 test('책을 누르면 그 자리가 비고 가운데로 나와, 제목을 보여 준 뒤 한 번만 펼친다. 꺼내는 동안 다른 책은 눌리지 않는다', () => {

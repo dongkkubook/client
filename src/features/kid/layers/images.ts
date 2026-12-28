@@ -29,7 +29,22 @@ export type Dress = (key: string, load: () => Promise<Blob>) => Promise<Blob>
 
 export const browserIo = (dress: Dress = (_, load) => load()): ImageIo<HTMLImageElement> => ({
   async fetch(fileUrl, key) {
+    const marker = '~scene:'
+    const at = key.indexOf(marker)
     const blob = await dress(key, async () => {
+      if (at >= 0) {
+        try {
+          const response = await fetch(key.slice(at + marker.length), { signal: AbortSignal.timeout(FETCH_TIMEOUT), credentials: 'omit' })
+          if (response.ok) {
+            const file = await response.blob()
+            const bitmap = await createImageBitmap(file)
+            bitmap.close()
+            return file
+          }
+        } catch {
+          // 만료된 주소나 읽지 못한 그림은 기존 Figma 그림으로 보여 준다.
+        }
+      }
       const response = await fetch(fileUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
       if (!response.ok) throw new Error(`그림을 불러오지 못함: ${fileUrl}`)
       return response.blob()
@@ -38,9 +53,10 @@ export const browserIo = (dress: Dress = (_, load) => load()): ImageIo<HTMLImage
     return { url, release: () => URL.revokeObjectURL(url) }
   },
   spawn: (url) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       const image = element(url)
-      image.onload = image.onerror = () => {
+      image.onerror = () => reject(new Error('그림을 열지 못함'))
+      image.onload = () => {
         // 미리 풀어 둔다. 가려진 창에서는 풀기가 멈추므로 기다리지는 않는다
         image.decode().catch(() => {})
         resolve(image)
@@ -76,7 +92,7 @@ export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo
   /** 모자란 만큼 그림 요소를 더 만든다 */
   const fill = async (entry: Held<E>) => {
     const { source } = entry
-    if (!source || entry.dropped) return
+    if (!source || entry.dropped || entry.failed) return
     const jobs: Promise<void>[] = []
     while (entry.spares.length + entry.making < entry.want) {
       entry.making++
@@ -84,6 +100,9 @@ export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo
         io.spawn(source.url).then((image) => {
           entry.making--
           if (!entry.dropped) entry.spares.push(image)
+        }, () => {
+          entry.making--
+          entry.failed = true
         }),
       )
     }
@@ -135,14 +154,29 @@ export function createImageCache<E = HTMLImageElement>(base: string, io: ImageIo
       return io.now(entry?.source?.url ?? fileUrl(key))
     },
     /** 그 화면이 쓰는 그림(같은 그림을 여러 번 쓰면 그만큼)이 모두 준비됐는지 */
-    ready: (keys: string[]) =>
+    ready: (keys: string[], required = false) =>
       [...count(keys)].every(([key, n]) => {
         const entry = held.get(key)
-        return !!entry && (entry.failed || entry.spares.length >= n)
+        return !!entry && (entry.failed ? !required : entry.spares.length >= n)
       }),
     /** 그림을 부르고 다 준비될 때까지 기다린다 */
     async ensure(keys: string[]) {
       await Promise.all([...count(keys)].map(([key, n]) => load(key, n)))
+    },
+    /** 실패한 요청만 비워 다음 준비 때 다시 받는다. 이미 떠난 화면의 그림은 다시 부르지 않는다. */
+    async retryFailed(keys: string[]) {
+      const failed = [...new Set(keys)].flatMap((key) => {
+        const entry = held.get(key)
+        return entry?.failed ? [{ key, entry }] : []
+      })
+      if (!failed.length) return
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      for (const { key, entry } of failed) {
+        if (held.get(key) !== entry) continue
+        entry.dropped = true
+        entry.source?.release()
+        held.delete(key)
+      }
     },
     /** 이 그림들만 쥐고 나머지는 놓는다 */
     keep,

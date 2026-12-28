@@ -1,17 +1,9 @@
 import type { ChildProfile } from '../../../api/profileClient'
-import { onboardingClient, type OnboardingClient } from './onboardingClient'
+import { onboardingClient, type OnboardingClient } from '../../../api/onboardingClient'
+import { childDestination, type Destination } from '../../../stores/childDestination'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperButton, PaperShell } from '../../../components/paper'
 import { ParentLoginPanel } from './ParentLoginPanel'
-
-type Destination = { screen: 'W-20' | 'W-20A' } | { screen: 'W-21'; childId: string }
-
-export function childDestination(ids: readonly string[], previous?: string): Destination {
-  if (!ids.length) return { screen: 'W-20' }
-  if (ids.length === 1) return { screen: 'W-21', childId: ids[0] }
-  if (previous && ids.includes(previous)) return { screen: 'W-21', childId: previous }
-  return { screen: 'W-20A' }
-}
 
 interface Props {
   client?: OnboardingClient

@@ -1,6 +1,6 @@
-import { ApiError, apiRequest } from '../../../api/request'
-import type { paths } from '../../../api/schema'
-import { profileClient, type ChildProfile } from '../../../api/profileClient'
+import { ApiError, apiRequest } from './request'
+import type { paths } from './schema'
+import { profileClient, type ChildProfile } from './profileClient'
 
 export interface OnboardingClient {
   readConsent(signal: AbortSignal): Promise<boolean>

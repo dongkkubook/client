@@ -14,7 +14,12 @@ import { HotSpots, Toast, Waiting } from './KidOverlay'
 import { resolveKidScreen } from './kidScreen'
 import { useKid } from './kidStore'
 import { HOME } from './layers/screens/home'
+import { loadedScreen, loadingScreen, startScreen } from './layers/screens/loading'
 import { useKidBooks } from './useKidBooks'
+import { useSavedChild } from './useSavedChild'
+
+/** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
+const IDLE = [null, loadingScreen, loadedScreen, startScreen, HOME]
 
 const watchHidden = (onChange: () => void) => {
   document.addEventListener('visibilitychange', onChange)
@@ -50,6 +55,15 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   /** 개발용 버튼으로 바꾼 횟수. 바꾸면 홈부터 다시 연다 */
   const [changes, setChanges] = useState(0)
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
+  const resumed = useKid((state) => state.resumed)
+  /** 아이가 바뀌어 화면을 새로 연 횟수 */
+  const [turn, setTurn] = useState(0)
+  const [lastChild, setLastChild] = useState(child)
+  if (child !== lastChild) {
+    setLastChild(child)
+    // 앱이 지난번 아이를 늦게 찾은 것이면 보던 화면을 그대로 둔다
+    if (lastChild || child !== resumed) setTurn((n) => n + 1)
+  }
   /** 세션이 비워진 횟수. 고른 아이가 없으면 아이 번호만으로는 로그아웃을 알 수 없다 */
   const [resets, setResets] = useState(0)
   const story = useKid((state) => state.stage)
@@ -62,6 +76,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     setChanges(0)
   }
   const books = useKidBooks(child, covered, useKid((state) => state.cur === HOME))
+  const idle = useKid((state) => IDLE.includes(state.cur))
+  useSavedChild(idle && !child && !covered)
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate
@@ -92,11 +108,11 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     app.open(changes ? HOME : screen)
     return app.dispose
     // 아이 화면을 연 채 아이가 바뀌거나 로그아웃하면 새로 열어, 앞 아이의 친구와 그림이 남지 않게 한다
-  }, [screen, child, resets, changes])
+  }, [screen, turn, resets, changes])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
-  useEffect(() => appRef.current?.hold(away), [away, screen, child, resets, changes])
-  useEffect(() => appRef.current?.setBooks(books), [books, screen, child, resets, changes])
+  useEffect(() => appRef.current?.hold(away), [away, screen, turn, resets, changes])
+  useEffect(() => appRef.current?.setBooks(books), [books, screen, turn, resets, changes])
 
   const file = `${HOME_BASE}friend${key ? `-${key}` : ''}.webp`
   const image = useMemo(() => (drawing ? portrait ? standUrl(drawing) : '' : file), [drawing, portrait, file])

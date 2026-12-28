@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { kidData } from '.'
 import { withGuest } from './guest'
 import { BOOKS, insideOf } from './myBooks'
-import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, readingOf, SHELF, TALE, TALE_ART, withTale } from './storyBook'
+import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, readingOf, SHELF, TALE, TALE_ART, withLeaf, withTale } from './storyBook'
 import type { Action } from './types'
 
 const { screens, flow } = kidData
@@ -101,4 +101,16 @@ test('책장에서 꺼낼 수 있는 책은 지나가는 장의 그림이 모두
     for (const { k } of layers) if (k) expect(existsSync(`public/assets/kid/layers/${k}.webp`), k).toBe(true)
     expect(layers.find((L) => L.n === '펼친 책')!.k).toMatch(new RegExp(`-${hero}$`))
   }
+})
+
+test('서버의 책은 장면의 배경에 맞는 그림과 서버의 글을 쓰고, 세 쪽까지만 있는 쪽 표시는 뺀다', () => {
+  for (const hero of ['dino', 'hood', 'pig', 'turtle']) for (const river of [true, false]) {
+    const { layers } = withLeaf(withTale(screens[SECOND], hero), { at: 4, text: '강을 건너요.', river })
+    const spread = layers.find((L) => L.n === '펼친 책')!
+    expect(spread).toMatchObject({ page: 5, k: `${river ? 'p5c7f6b3fce' : 'p807abc60ae'}-${hero}` })
+    expect(existsSync(`public/assets/kid/layers/${spread.k}.webp`)).toBe(true)
+    expect(layers.find((L) => L.n === '내레이션 말풍선')).toMatchObject({ k: 'say-book', say: '강을 건너요.' })
+    expect(layers.some((L) => L.n === '쪽 표시')).toBe(false)
+  }
+  expect(withLeaf(screens[SHELF], { at: 0, text: '글', river: false })).toBe(screens[SHELF])
 })

@@ -2,7 +2,8 @@ import type { ChildProfile } from '../../../api/profileClient'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { childDestination, ParentOnboarding } from './ParentOnboarding'
+import { childDestination } from '../../../stores/childDestination'
+import { ParentOnboarding } from './ParentOnboarding'
 import { createGateStorage, gateStorage } from '../gate/gateRules'
 
 let root: Root

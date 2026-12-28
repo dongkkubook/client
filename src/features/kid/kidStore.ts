@@ -18,9 +18,11 @@ export type KidState = GuideState & {
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
+  /** 앱이 스스로 이어 고른 아이 (useSavedChild.ts) */
+  resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null, drawings: new Map() })
+const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''

@@ -1,8 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { endSession, sessionRevision, startSession } from '../../api/access'
 import { kidData } from './data'
 import { cloudNext, cloudOf } from './data/clouds'
+import type { ShelfEntry } from './data/myBooks'
 import { DRAW } from './data/drawScreens'
-import { FIRST, SHELF } from './data/storyBook'
+import { FIRST, PAGES, readingOf, SHELF } from './data/storyBook'
 import { createKidEngine } from './kidEngine'
 import { useKid } from './kidStore'
 import { bindInput } from './layers/input'
@@ -18,8 +20,12 @@ let end = () => {}
 afterEach(() => {
   end()
   end = () => {}
+  document.body.replaceChildren()
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  endSession(sessionRevision())
   Reflect.deleteProperty(Element.prototype, 'animate')
 })
 
@@ -70,11 +76,12 @@ test('무대를 열지 못하면 강에 갇히지 않고 8초 뒤 책으로 간�
   expect(useKid.getState().cur).toBe(cloudNext(RIVER))
 })
 
-test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 꽂지 않고 책장으로 돌아온다', async () => {
+/** 책장을 연다 */
+async function openShelf(entries: readonly ShelfEntry[]) {
   vi.useFakeTimers()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
-  const stage = document.createElement('div')
+  const stage = document.body.appendChild(document.createElement('div'))
   const views = stage.appendChild(document.createElement('div'))
   const engine = createKidEngine({ stage, views, onOpenParentGate() {} })
   end = engine.dispose
@@ -86,10 +93,14 @@ test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 �
     guide.tap(spot[0].index)
     await wait(800)
   }
-  engine.setBooks(['whale', 'flower'])
+  engine.setBooks(entries)
   engine.open(SHELF)
   await wait(800)
-  const books = () => views.querySelectorAll<HTMLButtonElement>('.kid-book')
+  return { cur, tap, views, books: () => views.querySelectorAll<HTMLButtonElement>('.kid-book') }
+}
+
+test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 꽂지 않고 책장으로 돌아온다', async () => {
+  const { cur, tap, books } = await openShelf(['whale', 'flower'])
   books()[1].click()
   expect(useKid.getState().toast).toBe('이 책은 아직 펼칠 수 없어요')
   books()[0].click()
@@ -106,4 +117,43 @@ test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 �
   expect(books()).toHaveLength(2)
   await tap('뒤로')
   expect(cur()).not.toBe(SHELF)
+})
+
+test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고, 앞 장으로도 돌아간다. 받지 못하면 책장에 머문다', async () => {
+  const id = '00000000-0000-4000-8000-000000000001'
+  const send = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(Response.json({
+    id, title: '거북이의 강', my_drawings: [], credits: null,
+    pages: [['하나.', 'forest'], ['둘.', 'river'], ['', 'river'], ['셋.', 'forest']].map(([line, prefab_key]) => ({ lines: [line], background: { url: null, prefab_key } })),
+  }))
+  vi.stubGlobal('fetch', send)
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  startSession('synthetic', '팀 테스트')
+  const { cur, tap, views, books } = await openShelf([{ id, title: '거북이의 강', date: '', cover: null, voiceId: null, classic: 'tortoise_hare' }])
+  books()[0].click()
+  await wait(5000)
+  expect([cur(), useKid.getState().toast]).toEqual([SHELF, '인터넷 구름이 잠시 쉬고 있어요'])
+
+  books()[0].click()
+  await wait(5000)
+  expect(String(send.mock.lastCall![0])).toBe(`http://localhost:8000/v1/stories/${id}/book`)
+  const text = () => [...views.querySelectorAll('.say-book p')].at(-1)!.textContent
+  const [first, second] = PAGES
+  await wait(4000)
+  expect([cur(), text()]).toEqual([first, '하나.'])
+  await tap('다음 장 (귀퉁이)')
+  expect([cur(), text()]).toEqual([readingOf(second), '둘.'])
+  await wait(4000)
+  await tap('다음 장 (귀퉁이)')
+  expect([cur(), text()]).toEqual([readingOf(second), '셋.'])
+  await wait(4000)
+  await tap('앞 장 (귀퉁이)')
+  expect([cur(), text()]).toEqual([second, '둘.'])
+  await tap('앞 장 (귀퉁이)')
+  expect([cur(), text()]).toEqual([first, '하나.'])
+  await tap('다음 장 (귀퉁이)')
+  await wait(4000)
+  await tap('다음 장 (귀퉁이)')
+  await wait(4000)
+  await tap('다음 장 (귀퉁이)')
+  expect(cur()).toBe(SHELF)
 })

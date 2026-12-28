@@ -10,7 +10,7 @@ import { BOOKS } from './data/myBooks'
 import { createKidEngine } from './kidEngine'
 import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
-import { startScreen } from './layers/screens/loading'
+import { loadingScreen, startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
 import { SHELF } from './data/storyBook'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
@@ -453,4 +453,77 @@ test('앞 아이의 늦은 응답은 바뀐 아이의 목록을 덮어쓰지 않
   expect(apps[1].setBooks).toHaveBeenLastCalledWith([])
   await act(async () => { next.resolve([book('b9')]) })
   expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b9')])
+})
+
+const kids = ['1', '2'].map((n) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nickname: `별${n}`, age: 5, filter_level: 'active_protection' }))
+/** 로그인한 채 앱을 켠다 */
+async function launch({ agreed = true, children = kids, saved = '', cur = null as string | null } = {}) {
+  const send = vi.fn<typeof fetch>(async (url) => Response.json(String(url).includes('/consents/')
+    ? { agreed, version: agreed ? '2026-12' : null, latest_version: '2026-12' }
+    : String(url).endsWith('/children') ? { children } : { stories: [] }))
+  vi.stubGlobal('fetch', send)
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  startSession('synthetic', '팀 테스트')
+  if (saved) localStorage.setItem('dongkkubook.child', saved)
+  useKid.setState({ cur })
+  await act(async () => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+  return { send, id: () => (useSession.getState().profile as { id: string } | null)?.id }
+}
+
+test.each([
+  ['지난번에 고른 아이', { saved: kids[1].id }, kids[1].id],
+  ['하나뿐인 아이', { children: [kids[0]] }, kids[0].id],
+  ['여럿인데 고른 적이 없으면 아무도', {}, undefined],
+  ['지난번 아이가 지워졌으면 아무도', { saved: 'gone' }, undefined],
+  ['동의하지 않았으면 아무도', { agreed: false, saved: kids[1].id }, undefined],
+  ['이야기를 하는 중이면 아무도', { saved: kids[1].id, cur: SHELF }, undefined],
+])('앱을 켜면 이어서 고른다: %s', async (_, options, expected) => {
+  const { id } = await launch(options)
+  expect(id()).toBe(expected)
+  endSession(sessionRevision())
+  localStorage.clear()
+})
+
+test('켤 때 인터넷이 끊겨 있었으면 다시 연결될 때 아이를 고른다', async () => {
+  const { send, id } = await launch({ children: [] })
+  send.mockRejectedValueOnce(new TypeError('offline'))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(id()).toBeUndefined()
+  send.mockImplementation(async (url) => Response.json(String(url).includes('/consents/')
+    ? { agreed: true, version: '2026-12', latest_version: '2026-12' } : String(url).endsWith('/children') ? { children: [kids[0]] } : { stories: [] }))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(id()).toBe(kids[0].id)
+  endSession(sessionRevision())
+  localStorage.clear()
+})
+
+test.each([['로딩', loadingScreen], ['시작', startScreen], ['홈', HOME]])('아이를 늦게 찾아도 보던 %s 화면이 그대로 남고, 부모가 아이를 바꾸거나 로그아웃하면 새로 연다', async (_, cur) => {
+  const { send, id } = await launch({ children: [], cur })
+  expect(apps).toHaveLength(1)
+  send.mockImplementation(async (url) => Response.json(String(url).includes('/consents/')
+    ? { agreed: true, version: '2026-12', latest_version: '2026-12' } : String(url).endsWith('/children') ? { children: [kids[0]] } : { stories: [] }))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(id()).toBe(kids[0].id)
+  expect(apps).toHaveLength(1)
+  expect(apps[0].dispose).not.toHaveBeenCalled()
+  expect(useKid.getState().cur).toBe(cur)
+  // 책장은 찾은 아이의 것으로 바뀐다
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith([])
+
+  await act(async () => useSession.setState({ profile: { id: kids[1].id } }))
+  expect(apps).toHaveLength(2)
+  expect(apps[0].dispose).toHaveBeenCalledOnce()
+  act(() => { endSession(sessionRevision()) })
+  expect(id()).toBeUndefined()
+  expect(apps).toHaveLength(3)
+  localStorage.clear()
+})
+
+test('늦게 찾은 아이로 놀다가 로그아웃하면 새로 연다', async () => {
+  const { id } = await launch({ children: [kids[0]], cur: HOME })
+  expect(id()).toBe(kids[0].id)
+  expect(apps).toHaveLength(1)
+  act(() => { endSession(sessionRevision()) })
+  expect(apps).toHaveLength(2)
+  localStorage.clear()
 })

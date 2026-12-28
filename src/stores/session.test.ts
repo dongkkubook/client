@@ -1,5 +1,5 @@
-import { afterEach, expect, test } from 'vitest'
-import { clearPendingBookDelete, setPendingBookDelete, setPendingProfileDelete, useSession } from './session'
+import { afterEach, expect, test, vi } from 'vitest'
+import { clearPendingBookDelete, savedChildId, setPendingBookDelete, setPendingProfileDelete, useSession } from './session'
 
 afterEach(() => { useSession.setState(useSession.getInitialState()) })
 
@@ -36,4 +36,16 @@ test('자녀별 미확정 책을 누적하고 개별 확정하거나 기존 전�
   setPendingBookDelete('a', null)
   expect(useSession.getState().pendingBookDeletes.has('a')).toBe(false)
   expect(useSession.getState().pendingBookDeletes.get('b')?.has('three')).toBe(true)
+})
+
+test('고른 아이는 ID만 기기에 남기고 로그아웃하면 지운다. 저장소가 막혀도 멈추지 않는다', () => {
+  useSession.setState({ profile: { id: 'a', nickname: '별', age: 5 } })
+  expect(savedChildId()).toBe('a')
+  expect(JSON.stringify({ ...localStorage })).not.toContain('별')
+  useSession.setState(useSession.getInitialState())
+  expect(savedChildId()).toBeUndefined()
+
+  const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+  expect(() => useSession.setState({ profile: { id: 'b' } })).not.toThrow()
+  blocked.mockRestore()
 })

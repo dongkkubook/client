@@ -2,7 +2,7 @@
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
 import { storyClient, type Scene } from '../../api/storyClient'
-import { createId } from '../parent/createId'
+import { createId } from '../../api/createId'
 import { cloudStepOf } from './data/clouds'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './data/live'
 import { BOOK_COVER } from './data/storyBook'
@@ -17,7 +17,7 @@ const LATE_MS = 800
 
 const WAITING = '이야기를 만들고 있어요!'
 /** docs의 W-27 */
-const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
+export const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
 const NO_CONSENT = '어른에게 먼저 물어봐 주세요'
 const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
 
@@ -53,7 +53,7 @@ type Run = {
 }
 
 /** 다시 하면 될 수도 있는 실패 */
-const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
+export const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
 const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
@@ -136,12 +136,16 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     return mine
   }
   /** 아이의 답을 보내고 다음 장면을 기다린다 */
-  const send = (mine: Run, asked: Scene) =>
+  const send = (mine: Run, asked: Scene, keyword?: string) =>
     work(mine, async () => {
       const { signal } = mine.left
       const drawing = await host.drawing()
-      // shortcut: 아직 녹음을 보내지 않아 말로 답하면 첫 힌트의 낱말을 보낸다. 말 알아듣기(#129)를 붙이면 알아들은 낱말로 바꾼다
-      const answer = drawing ? { drawing } : { keyword: asked.question?.hints[0]?.keyword ?? '친구' }
+      signal.throwIfAborted()
+      if (!drawing && !keyword) {
+        mine.wanted = mine.tale.question
+        return
+      }
+      const answer = drawing ? { drawing, keyword } : { keyword: keyword! }
       let sent = false
       const result = await keep(mine, async () => {
         // 답은 닿았는데 응답만 끊겼을 수 있다. 서버가 아직 기다릴 때만 다시 보낸다
@@ -224,9 +228,9 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       return next
     },
     /** 화면이 바뀐다. 구름에 막 들어왔으면 그림이나 말로 답한 것이다 */
-    entered(id: string, from: string | null) {
+    entered(id: string, from: string | null, keyword?: string) {
       if (!run || cloudStepOf(id) !== 'cloud' || (from && cloudStepOf(sceneOf(from)))) return
-      if (run.shown?.status === 'waiting_input' && !run.busy) send(run, run.shown)
+      if (run.shown?.status === 'waiting_input' && !run.busy) send(run, run.shown, keyword)
     },
     /** 다음에 갈 수 있는 화면들. 그림을 미리 받는 데 쓴다 */
     ahead(ids: string[]): string[] {

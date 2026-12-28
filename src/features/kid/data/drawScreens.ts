@@ -134,7 +134,8 @@ export function addAsks(screens: Record<string, ScreenDef>, flow: Flow, set: typ
 }
 
 /** 마이크를 못 쓸 때 갈 그리기 화면. 그리다가 왔으면 그리던 화면, 아니면 빈 도화지 */
-export const drawAfterTalk = (vars: Record<string, unknown>) => CAN_DRAW[Number(vars[CAME_FROM]) - 1] ?? DRAW.blank
+export const previousDrawing = (vars: Record<string, unknown>): string | undefined => CAN_DRAW[Number(vars[CAME_FROM]) - 1]
+export const drawAfterTalk = (vars: Record<string, unknown>) => previousDrawing(vars) ?? DRAW.blank
 
 /** 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다. 말하기의 뒤로를 고치므로 addTalks 다음에 부른다 */
 export function linkTalks(flow: Flow) {
