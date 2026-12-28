@@ -48,7 +48,7 @@ export function createFriendsPart(desk: Desk, { made, drawn }: FriendsPartOption
       if (id === HELLO) greet(view)
     },
     // 오리기는 그리던 종이와 같은 자리에서 시작하므로, 줄어들기 전에 다 나타나게 한다
-    appear: (id) => (id === CUT ? { fade: CUT_FADE } : undefined),
+    appear: ({ next }) => (next === CUT ? { fade: CUT_FADE } : undefined),
     press(hot) {
       const view = desk.view()
       const friend = isChosenFriend(hot.n) && view?.find(hot.layer!)
