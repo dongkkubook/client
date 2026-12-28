@@ -1,4 +1,5 @@
-// 서버의 글을 쓰는 종이: 글이 없는 그림(말풍선, 책의 말풍선, 안내 띠) 위에 글자를 얹는다. 글자가 들어갈 자리는 kid.css에 있다.
+// 종이에 쓰는 말: 글이 없는 그림(말풍선, 책의 말풍선, 안내 띠) 위에 글자를 얹는다. 글자가 들어갈 자리는 kid.css에 있다.
+import type { Say } from '../data/types'
 
 /** 종이마다 [글자 수, 글자 크기(px)]. 글이 길수록 작게 써서 종이를 넘지 않는다 */
 const SIZES: [paper: string, sizes: [number, number][]][] = [
@@ -8,12 +9,20 @@ const SIZES: [paper: string, sizes: [number, number][]][] = [
 ]
 export const sizeOf = (key: string, text: string) => SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
 
-export function writeOn(pic: HTMLElement, key: string, text: string) {
+const add = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
+
+/** 서버의 글은 한 덩어리로 쓴다. 앱의 말은 여러 조각이고, 둘째 조각을 노란 테이프로 강조한다 */
+export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
+  const { name, lines, at }: Say = typeof say === 'string' ? { lines: [say] } : say
+  const [first, strong, ...rest] = lines
   const paper = document.createElement('div')
   paper.className = `kid-say ${key}`
-  const words = document.createElement('p')
-  words.textContent = text
-  words.style.fontSize = `${sizeOf(key, text)}px`
-  paper.append(pic, words)
+  const words = add('p', strong ? '' : first)
+  if (strong) {
+    words.className = at ? 'kid-row' : 'kid-lines'
+    if (at) words.style.left = `${at}px`
+    words.append(add('span', first), add('mark', strong), ...rest.map((line) => add('span', line)))
+  } else words.style.fontSize = `${sizeOf(key, first)}px`
+  paper.append(pic, ...(name ? [add('b', name)] : []), words)
   return paper
 }

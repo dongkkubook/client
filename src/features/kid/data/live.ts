@@ -98,7 +98,8 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt, ke
   const cutout = actor?.asset
   const portrait = cutout?.status === 'done' || cutout?.status === 'cutout_ready' ? cutout.cutout_url : null
   const text = textOf(def.id, now)
-  const write = (L: Layer, k: string): Layer => (text ? { ...L, k, say: text, txt: text } : L)
+  // 그린 친구의 이름은 이름표에 텍스트로 남긴다
+  const write = (L: Layer, k: string): Layer => (text ? { ...L, k, say: typeof L.say === 'object' ? { ...L.say, lines: [text] } : text, txt: text } : L)
   const walk = isLive(def.id) ? Math.min(now.scene.scene_no - 1, STEPS) * STEP : 0
   const mate = (hero: Layer): Layer[] => {
     if (!art || !isLive(def.id)) return []

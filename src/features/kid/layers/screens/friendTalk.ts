@@ -1,4 +1,5 @@
 // 내 친구의 말풍선: 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 그 친구가 묻는다. 고른 친구를 다시 누르면 말이 바뀐다. 말은 무작위로 고른다.
+import { isBubble } from '../../data/friendPicks'
 import type { Layer, ScreenDef } from '../../data/types'
 import { DANCE, HOP, type Gesture } from './friends'
 
@@ -17,7 +18,6 @@ export const ASKS = [
   { k: 'friend-say-book', txt: '나랑 책 만들까요?' },
 ]
 
-export const isBubble = (L: { n: string }) => L.n.startsWith('친구의 말풍선')
 const talks = (layers: Layer[]) => layers.some(isBubble)
 /** 어떤 말이 나올지 몰라 모두 받아 둔다 */
 export const talkImages = (layers: Layer[]) => (talks(layers) ? [...HELLOS, ...ASKS].map(({ k }) => k) : [])

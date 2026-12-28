@@ -1,5 +1,4 @@
 // Figma가 화면, 층, 변수에 붙인 번호. 번호는 이 파일에만 적고, 다른 코드는 이름으로 쓴다. Figma에서 화면을 새로 만들면 여기만 고친다.
-// 내 친구(friendPicks.ts)와 이름 말하기(drawFriend.ts)의 번호는 아직 그 파일에 있다.
 
 export const SCREEN = {
   /** 로딩 0%, 100%(SCR-11A), 시작(SCR-11B) */
@@ -19,6 +18,10 @@ export const SCREEN = {
   friendDrawn: '685:17749',
   friendCut: '685:17901',
   friendHello: '685:17988',
+  /** 친구 바꾸기: 누구랑 바꿀지(SCR-66E), 고른 뒤(SCR-66F), 그대로 둘지(SCR-66G) */
+  friendSwap: '819:21970',
+  friendSwapOne: '819:22063',
+  friendKeep: '837:21304',
   /** 내 차례(SCR-05A), 말하는 중(SCR-05B) */
   turn: '685:18232',
   talking: '685:18257',
@@ -54,8 +57,11 @@ export const TALE_SCREEN = {
   turtle: { start: '1054:17600', event: '1054:17918', question: '1054:18026' },
 }
 
-/** 화면 안의 층: 새 종이 확인의 두 버튼 */
-export const LAYER = { keepPaper: '1103:22250', wipePaper: '1102:22362' }
+/** 내 친구(SCR-66): 친구 1명, 2명, 3명 */
+export const FRIEND_SCREENS = ['827:21818', '819:21877', '819:21784']
 
-/** 변수 "고른 동화" */
-export const VARIABLE = { tale: 'VariableID:726:16679' }
+/** 화면 안의 층: 새 종이 확인의 두 버튼, 홈의 친구 액자 */
+export const LAYER = { keepPaper: '1103:22250', wipePaper: '1102:22362', homeFrame: '685:17040' }
+
+/** 변수 "고른 동화", "친구 수" */
+export const VARIABLE = { tale: 'VariableID:726:16679', friendCount: 'VariableID:828:21241' }

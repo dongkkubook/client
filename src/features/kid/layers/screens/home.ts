@@ -1,5 +1,5 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
-import { HOME_FRIENDS, type HomeFriend } from '../../data/friendPicks'
+import type { HomeFriend } from '../../data/friendPicks'
 import type { ScreenDef } from '../../data/types'
 import { OPENING_SCREENS, SCREEN } from '../../data/figma'
 import { MASH_MS } from '../../flow/guide'
@@ -44,6 +44,8 @@ export type HomeScreenOptions = {
   def: ScreenDef
   /** 정한 친구 */
   friend: () => HomeFriend
+  /** 액자에 걸린 친구들 */
+  friends: () => HomeFriend[]
   /** 입체 홈을 만든다. 처음 쓸 때 한 번만 부른다 */
   load: () => Promise<HomeStage>
   /** 다 펼쳐졌거나 안내가 끝났다. hurried는 화면을 눌러 서둘러 끝냈다는 뜻 */
@@ -67,7 +69,7 @@ function flip(front: HTMLElement, back: HTMLElement) {
   else front.animate([tilt(0), tilt(-90, 1.06)], { duration: 200, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished.then(turn, () => {})
 }
 
-export function createHomeScreen({ def: figma, friend, load, arrive, scale, base }: HomeScreenOptions) {
+export function createHomeScreen({ def: figma, friend, friends, load, arrive, scale, base }: HomeScreenOptions) {
   /** 완성한 책 수 */
   let books = 0
   const shelfKey = (count: number) => {
@@ -302,7 +304,7 @@ export function createHomeScreen({ def: figma, friend, load, arrive, scale, base
           flat = true
           console.warn('입체 홈 대신 그림으로 보여 줌', e)
         })
-      return loading.then(() => stage?.loadFriends((everyone ? HOME_FRIENDS : [friend()]).map(({ key }) => key)))
+      return loading.then(() => stage?.loadFriends((everyone ? friends() : [friend()]).map(({ key }) => key)))
     },
     /** 완성한 책 수를 바꾼다. 입체 홈은 그대로 두고 책장과 숫자만 고치며, 그림 홈도 자리에서 갈아 끼운다 */
     setBooks(count: number) {
