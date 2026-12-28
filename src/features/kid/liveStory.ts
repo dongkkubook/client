@@ -1,11 +1,12 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
+import { OFFLINE, passing } from '../../api/offline'
+import { SCREEN } from '../../figma/ids'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
 import { cloudStepOf } from './data/clouds'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './data/live'
-import { BOOK_COVER } from './data/storyBook'
 import { HOME } from './layers/screens/home'
 import { isOver, sceneOf } from './layers/screens/storyStageControl'
 
@@ -16,8 +17,6 @@ const RETRY_MS = 3000
 const LATE_MS = 800
 
 const WAITING = '이야기를 만들고 있어요!'
-/** docs의 W-27 */
-export const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
 const NO_CONSENT = '어른에게 먼저 물어봐 주세요'
 const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
 
@@ -52,8 +51,6 @@ type Run = {
   wanted: string | null
 }
 
-/** 다시 하면 될 수도 있는 실패 */
-export const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
 const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
@@ -165,7 +162,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   /** 서버의 지금 장면을 화면에 올린다 */
   const reveal = (mine: Run): string => {
     const { scene, tale } = mine
-    if (!scene) return BOOK_COVER
+    if (!scene) return SCREEN.bookCover
     Object.assign(mine, { shown: scene, page: 0, again: false })
     if (scene.status === 'waiting_input') return questionOf(mine, scene)
     const text = scene.lines.join(' ')
@@ -200,7 +197,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     if (to === tale.start) {
       if (mine.busy) next = null
       else reveal(mine)
-    } else if (to === tale.event || to === BOOK_COVER) next = advance(mine)
+    } else if (to === tale.event || to === SCREEN.bookCover) next = advance(mine)
     else if (step === 'open') {
       if (mine.busy) next = null
       else reveal(mine)
@@ -237,7 +234,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (!run?.shown) return ids
       const { tale, shown, outline } = run
       return [...new Set(ids.flatMap((id) => {
-        if (id === tale.event || id === BOOK_COVER) return shown.scene_no < outline.length ? [askOf(tale.question), tellOf(tale.question)] : [BOOK_COVER]
+        if (id === tale.event || id === SCREEN.bookCover) return shown.scene_no < outline.length ? [askOf(tale.question), tellOf(tale.question)] : [SCREEN.bookCover]
         return cloudStepOf(id) === 'play' && !isRiver(shown) ? [tellOf(tale.question)] : [id]
       }))]
     },

@@ -41,6 +41,7 @@ npm run dev
 | `src/features/drawing` | 이야기 속 그리기와 친구 그리기가 함께 쓰는 도화지, 도구, 화면입니다. | HTML 층과 2D 캔버스 |
 | `src/features/friends` | 내 친구 화면입니다. 친구 고르기, 그리기, 오리기, 바꾸기를 맡습니다. | HTML 층과 2D 캔버스 |
 | `src/features/minigames` | 로딩을 기다리며 하는 놀이를 놀이마다 폴더로 둡니다. 지금은 `clouds`(구름 걷어 내기)가 있습니다. | Three.js 층과 HTML 층 |
+| `src/features/shelf` | 내 책장과, 책을 꺼내 펼치고 넘기는 화면입니다. | HTML 층 |
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |
 | `src/api` | OpenAPI 타입, API 요청 래퍼, 책·자녀 프로필·동의 요청, 고유 번호 만들기, 개발용 테스트 토큰을 둡니다. | - |

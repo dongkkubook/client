@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../api/request'
 import type { Scene, StoryClient } from '../../api/storyClient'
-import { BOOK_COVER } from './data/storyBook'
+import { BOOK_COVER } from '../shelf/bookScreens'
 import { HOME } from './layers/screens/home'
 import { createLiveStory } from './liveStory'
 

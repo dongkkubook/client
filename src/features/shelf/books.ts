@@ -1,5 +1,6 @@
 // 내 책: 책장에 꽂힌 책과 홈 "내 책"의 모습. 아이를 고르지 않으면 예시 책을 쓰고, 고르면 서버의 완성 동화를 쓴다.
-import type { ShelfBook } from '../../../api/booksClient'
+import type { ShelfBook } from '../../api/booksClient'
+import { VARIABLE } from '../../figma/ids'
 
 export const COVERS = {
   whale: '공룡과 파란 고래',
@@ -14,7 +15,7 @@ export const COVERS = {
 export type Book = keyof typeof COVERS
 export type ShelfEntry = Book | ShelfBook
 
-/** 속 장이 있어 꺼내 읽을 수 있는 예시 책 → 변수 "고른 동화"의 값(data/storyBook.ts의 TALE). 나머지 예시 책은 속 장이 없다 */
+/** 속 장이 있어 꺼내 읽을 수 있는 예시 책 → 변수 "고른 동화"의 값(features/shelf/bookScreens.ts의 TALE). 나머지 예시 책은 속 장이 없다 */
 const INSIDE: Partial<Record<Book, number>> = { red: 1, pigs: 2, hare: 3, whale: 4 }
 const CLASSICS = { red_hood: 1, three_pigs: 2, tortoise_hare: 3 }
 /** 서버의 책은 모두 펼칠 수 있고, 자유 동화는 공룡 이야기의 그림을 쓴다 */
@@ -30,4 +31,4 @@ export const demoBooks = (search: string, allowAddress: boolean): Book[] => {
 }
 
 /** Figma 변수 "빈 책장". 참이면 홈의 책장이 빈 책장(SCR-17)으로 간다 */
-export const EMPTY_SHELF = 'VariableID:3b158a668bbc094b2ac2c568425649f2c1e9ad99/657:2'
+export const EMPTY_SHELF = VARIABLE.emptyShelf

@@ -1,7 +1,8 @@
 // 책장에서 꺼낸 서버의 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
-import { type Leaf, pageOf, PAGES, readingOf, SHELF } from './data/storyBook'
-import { OFFLINE, passing } from './liveStory'
+import { OFFLINE, passing } from '../../api/offline'
+import { pageOf, PAGES, readingOf } from '../../figma/pages'
+import { type Leaf, SHELF } from './bookScreens'
 
 /** 이만큼(ms) 기다리면 가져오는 중이라고 알린다 */
 const LATE_MS = 800
