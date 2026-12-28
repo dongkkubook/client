@@ -20,7 +20,7 @@ import { createPlayer, type PlayerOptions } from './player'
 import { createGuide, FRESH_MS, initialGuideState, SAME_SPOT_MS } from '../screen-player/guide'
 import { HOME, type HomeScreen } from '../features/home/home'
 import { loadedScreen, loadingScreen, startScreen } from '../features/home/loading'
-import { FIRST, SHELF } from '../features/shelf/bookScreens'
+import { BOOK_SLOT, FIRST, SHELF } from '../features/shelf/bookScreens'
 import { BARE_SHELF } from '../features/shelf/shelf'
 import { OPENING } from '../features/story/curtain'
 import { createStoryStageControl, TALK_DELAY } from '../features/story/stageControl'
@@ -40,6 +40,8 @@ let shelf: ShelfEntry[]
 /** 층 뒤에 깔린 무대 */
 let stage: StageProps | null
 const arrived = vi.fn()
+/** 쥐고 있으라고 한 그림 */
+const keep = vi.fn<(keys: string[]) => void>()
 const go = vi.fn()
 const noMic = vi.fn()
 const prepareHome = vi.fn(async () => { homeReady = true })
@@ -61,7 +63,7 @@ const make = (mic: Microphone = fakeMic(), over: Partial<PlayerOptions> = {}) =>
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
     ready,
     ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
-    keep: vi.fn(), clear: vi.fn(),
+    keep, clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
@@ -80,6 +82,7 @@ beforeEach(() => {
   friend = HOME_FRIENDS[0]
   shelf = []
   stage = null
+  keep.mockClear()
   go.mockClear()
   noMic.mockClear()
   prepareHome.mockClear()
@@ -697,6 +700,12 @@ test('책장에서 꺼낸 책은 배경이 같아도 이어 그리지 않고, �
   const say = root.querySelector(`img[alt^="${screens[FIRST].layers.find((L) => L.n.includes('내레이션'))!.k}"]`)!
   const open = last((el) => el.className === 'kid-leaf')
   expect(last((el) => el === say.parentElement).delay).toBeGreaterThanOrEqual(Number(open.duration))
+  // 책장 위에서 펼쳐지므로 새 화면이 흐려지며 나타나지 않는다
+  expect((calls[contexts.lastIndexOf(root.lastElementChild!)][0] as Keyframe[])[0].opacity).toBe(1)
+  // 꺼낸 책을 읽는 동안에는 새 이야기에만 있는 화면(책장에 꽂기)의 그림을 쥐지 않는다
+  const slot = keysOf(BOOK_SLOT).find((key) => key && !keysOf(FIRST).includes(key))!
+  player.settled(FIRST, [BOOK_SLOT])
+  expect(keep.mock.lastCall![0]).not.toContain(slot)
   player.dispose()
 })
 
