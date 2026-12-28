@@ -4,7 +4,7 @@ import { cloudNext } from './data/clouds'
 import { CUT, FRIEND_ART } from './data/drawFriend'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
-import { homeFriend } from './data/friendPicks'
+import { FRIEND_PICK, homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, withLive } from './data/live'
 import { heroOf, isReading, TALE, withLeaf } from './data/storyBook'
@@ -67,15 +67,17 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  const saved = createSavedBook(toast)
   const live = createLiveStory({
     child: childId,
+    withMascot: () => useKid.getState().vars[FRIEND_PICK] === friend().id,
+    completed: saved.completed,
     cur: () => useKid.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
     drawing: art.png,
     begin: () => void art.take(null),
   })
-  const saved = createSavedBook(toast)
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
     if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)

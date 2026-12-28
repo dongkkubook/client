@@ -32,8 +32,9 @@ const day = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle
 export async function readBook(id: string, signal: AbortSignal): Promise<BookPage[]> {
   if (!uuid.test(id)) throw new ApiError('INVALID_REQUEST')
   const data = await apiRequest(`/v1/stories/${id}/book`, { signal }) as components['schemas']['Book'] | null
-  if (!Array.isArray(data?.pages) || !data.pages.every(page => Array.isArray(page?.lines))) throw new ApiError('INVALID_RESPONSE')
+  if (!Array.isArray(data?.pages) || !data.pages.every(page => Number.isInteger(page?.scene_no) && Array.isArray(page.lines) && page.lines.every(line => typeof line === 'string'))) throw new ApiError('INVALID_RESPONSE')
   const pages = data.pages
+    .sort((a, b) => a.scene_no - b.scene_no)
     .map(({ lines, background }) => ({ text: lines.join(' ').trim(), river: background?.prefab_key === 'river' }))
     .filter(({ text }) => text)
   if (!pages.length) throw new ApiError('INVALID_RESPONSE')
