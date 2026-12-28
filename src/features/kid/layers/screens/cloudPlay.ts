@@ -59,12 +59,15 @@ const targets = [
   [204, 360], [198, 588], [195, 718], [528, 593], [1100, 612], [1120, 718],
 ]
 
-function pointToCloud(view: View, river: CloudRiver, delay: number) {
+function pointToCloud(view: View, river: CloudRiver, delay: number, tap?: [number, number]) {
   const hint = view.named('문지르기 안내')
   if (!hint) return
   const still = !!view.named('대기 바탕')
   const flat = (n: number) => view.named(`구름 ${n}`)?.g.querySelector('img') ?? undefined
-  const target = targets.find(([x, y]) => !onHud(view, x, y) && river.cloudAt(x, y, still, still ? flat : undefined))
+  // 빗나간 탭만 가까운 손끝부터 찾고, 첫 안내와 제거 뒤 순서는 유지한다.
+  const distance = ([x, y]: number[]) => tap ? Math.hypot(x - tap[0], y - tap[1]) : 0
+  const candidates = tap ? [...targets].sort((a, b) => distance(a) - distance(b)) : targets
+  const target = candidates.find(([x, y]) => !onHud(view, x, y) && river.cloudAt(x, y, still, still ? flat : undefined))
   hint.m.stop()
   hint.g.hidden = !target
   if (!target) return
@@ -100,7 +103,7 @@ export function rubCloud(view: View, river: CloudRiver, step: CloudStep, x: numb
   const still = !!view.named('대기 바탕')
   const cloud = river.sweep(x, y, still, still ? (n) => flat(`구름 ${n}`) : undefined)
   if (!cloud) {
-    if (start) pointToCloud(view, river, 0)
+    if (start) pointToCloud(view, river, 0, [x, y])
     return RUB_NEAR
   }
   dismiss(view.named(`구름 ${cloud}`))
