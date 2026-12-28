@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { staysFirst } from '../features/kid/data/leaveAsk'
+import { staysFirst } from '../features/story/leaveAsk'
 import { bindFeel, bindInput, bindRub, readingOrder } from './input'
 
 let stage: HTMLDivElement

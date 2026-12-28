@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../../api/access'
 import { kidData } from './data'
-import { cloudNext, cloudOf } from './data/clouds'
+import { cloudNext, cloudOf } from '../story/cloudScreens'
 import type { ShelfEntry } from '../shelf/books'
 import { DRAW } from '../drawing/screens'
 import { FIRST, SHELF } from '../shelf/bookScreens'

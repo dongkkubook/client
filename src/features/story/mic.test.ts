@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { kidData } from '../../data'
-import { MIC, talkingOf, turnOf } from '../../data/talk'
-import { View } from '../../../../screen-player/view'
+import { kidData } from '../kid/data'
+import { MIC, talkingOf, turnOf } from './talk'
+import { View } from '../../screen-player/view'
 import { DOTS, makeMic } from './mic'
 import { BAR_MIN, BARS } from './micBars'
 

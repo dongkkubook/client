@@ -12,7 +12,7 @@
 | `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 43 | `src/stages/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
-- `story-*`는 책이 열리는 장면과 이야기 첫 장면의 조각입니다. 마을의 소품을 하나씩 일으키려고 한 장이던 그림을 나누어 뽑았고, `src/features/kid/layers/screens/village.ts`와 `storyOpen.ts`가 이름으로 가리킵니다.
+- `story-*`는 책이 열리는 장면과 이야기 첫 장면의 조각입니다. 마을의 소품을 하나씩 일으키려고 한 장이던 그림을 나누어 뽑았고, `src/features/story/village.ts`와 `storyOpen.ts`가 이름으로 가리킵니다.
 - 이야기의 사건에서 다리가 무너지는 그림 여섯 장은 위의 마을 조각과 Figma의 사건 배경(`p8c63801ab7`)을 자르고 이은 것입니다. `story-crossing`은 마을에서 다리를 빼고 빈 곳을 메운 것, `story-bridge-1`~`4`는 떼어 낸 다리를 네 조각으로 나눈 것, `story-broken`은 사건 배경에서 무너진 강만 오린 것입니다. `src/stages/story/scenes/brokenBridge.ts`가 씁니다.
 - 로딩 막대 두 장(`xbar0`, `xbar100n`)은 Figma에서 내보낸 그림을 고친 것입니다. 글자를 "조금만 기다려요!"로 바꿔 막대 아래로 옮겼고, 별은 지우고 `xstar`를 따로 움직입니다. 글자는 `xbar0`에만 있습니다.
 - 부모 모드로 들어가는 자물쇠(`parent-lock`)는 뒤로, 음악 버튼과 같은 모양으로 새로 그린 것입니다. 홈과 시작 화면이 함께 씁니다. 시작 화면에서 그 아래에 붙는 "보호자 확인" 팻말(`parent-lock-label`)도 같은 모양으로 새로 그렸습니다.

@@ -1,6 +1,6 @@
 import { storyClient } from '../../api/storyClient'
-import { cloudStepOf } from './data/clouds'
-import { TALES, tellOf, type Telling } from './data/live'
+import { cloudStepOf } from './cloudScreens'
+import { TALES, tellOf, type Telling } from './live'
 
 const POLL_MS = 1000
 const LIMIT_MS = 15000

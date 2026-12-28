@@ -20,7 +20,7 @@
 .kid-say .kid-row mark { margin: 0; }
 /* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
 .kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-/* 멈춘 화면의 커튼(screens/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */
+/* 멈춘 화면의 커튼(features/story/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */
 .kid-rest { transition: background .84s; }
 .kid-rest.on { background: rgb(0 0 0 / .3); }
 .kid-rest > * { position: absolute; }
@@ -51,7 +51,7 @@
 [data-keys] .kid-hot:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
 /* 움직임 줄이기: 눌러도 움직이지 않는 대신 테두리가 잠깐 밝아진다 */
 .kid-hot-calm:active { box-shadow: 0 0 0 5px var(--paper-cushion); }
-/* 큰 마이크(layers/screens/mic.ts). 원반의 가운데는 (--cx, 193.5), 원반은 반지름 141 안쪽, 고리는 141부터 --edge까지 */
+/* 큰 마이크(features/story/mic.ts). 원반의 가운데는 (--cx, 193.5), 원반은 반지름 141 안쪽, 고리는 141부터 --edge까지 */
 .kid-mic { position: absolute; left: 0; top: 0; width: 644px; height: 386px; }
 .kid-mic > img { position: absolute; top: 0; max-width: none; transform-origin: var(--cx) 193.5px; will-change: transform; }
 .kid-mic-disc { clip-path: circle(141.5px at var(--cx) 193.5px); }

@@ -1,10 +1,10 @@
 // 구름 문지르기(SCR-06A·B·C)와 장면 꾸미기(SCR-07A). Figma에는 공룡 이야기 한 벌뿐이라, 고른 동화의 주인공으로 바꾼 화면을 동화마다 만든다.
 // 친구를 만진 뒤(SCR-07B)는 따로 화면을 두지 않는다. 만지면 그 자리에서 움직이고 화면은 그대로다.
-import { go } from '../../../screen-player/actions'
-import { SCREEN, TALE_SCREEN, VARIABLE } from '../../../figma/ids'
-import { CLOUD_BAR, CLOUD_COVER, CLOUD_STAR, CLOUD_STEPS, CLOUD_UNDER, LAST_CLOUD, LAST_LANDS, type CloudStep } from '../../minigames/clouds'
+import { go } from '../../screen-player/actions'
+import { SCREEN, TALE_SCREEN, VARIABLE } from '../../figma/ids'
+import { CLOUD_BAR, CLOUD_COVER, CLOUD_STAR, CLOUD_STEPS, CLOUD_UNDER, LAST_CLOUD, LAST_LANDS, type CloudStep } from '../minigames/clouds'
 import { BOARD, DECK } from './guest'
-import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 구름 화면의 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 export const RIVER = 'p8f862a23ec'

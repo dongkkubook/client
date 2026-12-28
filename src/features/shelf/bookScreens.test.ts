@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { kidData } from '../kid/data'
-import { withGuest } from '../kid/data/guest'
+import { withGuest } from '../story/guest'
 import { BOOKS, insideOf } from './books'
 import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, SHELF, TALE, TALE_ART, withLeaf, withTale } from './bookScreens'
 import { readingOf } from '../../figma/pages'

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import { kidData } from './index'
-import { DRAW } from '../../drawing/screens'
+import { kidData } from '../kid/data/index'
+import { DRAW } from '../drawing/screens'
 import { talkingOf, turnBefore, turnOf } from './talk'
-import type { Action } from '../../../screen-player/types'
+import type { Action } from '../../screen-player/types'
 
 const { screens, flow } = kidData
 const QUESTIONS = { '빨간 모자': '685:20009', '막내 돼지': '1054:17440', '거북이': '1054:18026' }

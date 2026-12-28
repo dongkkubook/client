@@ -1,13 +1,13 @@
 // 이야기에 도와주러 온 새 친구: 아이가 그린 그림, 그린 것이 없으면 파란 고래(내 친구가 퐁이면 분홍 고래).
 // 그림이 있으면 주인공과 나란히 배를 타고, 고래면 주인공이 고래를 탄다.
-import type { Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import type { Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이) */
 export type GuestArt = { n: number; box: number[] }
 /** pink는 고래가 나올 때 분홍으로 바꿀지, pulled는 책장에서 꺼낸 책인지 */
 export type Guest = { art?: GuestArt; pink?: boolean; pulled?: boolean }
 
-/** 아이 그림의 그림 키. "~<번호>"가 붙은 그림은 파일 위에 아이 그림을 얹어 만든다 (layers/guestArt.ts) */
+/** 아이 그림의 그림 키. "~<번호>"가 붙은 그림은 파일 위에 아이 그림을 얹어 만든다 (guestArt.ts) */
 export const ART_KEY = 'story-art'
 /** 배 위에서 아이 그림이 서는 자리: 가운데 x, 가운데 y, 너비, 높이. 바닥이 배의 바닥이다 */
 export const DECK: Spot['box'] = [340, 390, 300, 300]

@@ -14,7 +14,7 @@ export type KidState = GuideState & {
   /** 알림 글과, 지금 보이는지 */
   toast: string
   toastOn: boolean
-  /** 화면 층 뒤에 까는 이야기 무대(stages/story). layers/screens/storyStageControl.ts가 정한다 */
+  /** 화면 층 뒤에 까는 이야기 무대(stages/story). features/story/stageControl.ts가 정한다 */
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
