@@ -76,3 +76,70 @@ test('초기 놀이판에는 별과 색종이가 여섯 개씩 있다', () => {
     expect(host.querySelectorAll('[aria-label="색종이 터뜨리기"]')).toHaveLength(6)
   })
 })
+
+const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+
+test('순차로 터진 별과 색종이가 놀이 시간 500ms마다 각자 다른 색으로 돌아온다', () => {
+  vi.useFakeTimers()
+  try {
+    withBoard((host, render) => {
+      render({})
+      const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.w14-target')]
+      const [star, paper] = buttons()
+      const first = star.parentElement!
+      const second = paper.parentElement!
+      act(() => star.click())
+      advance(100)
+      act(() => paper.click())
+      advance(150)
+      render({ paused: true })
+      advance(1000)
+      expect(buttons()).toHaveLength(10)
+      render({})
+      advance(249)
+      expect(first.querySelector('button')).toBeNull()
+      advance(1)
+      expect(first.querySelector('button img')?.getAttribute('src')).toContain('star-blue.webp')
+      advance(99)
+      expect(second.querySelector('button')).toBeNull()
+      advance(1)
+      expect(second.querySelector('button img')?.getAttribute('src')).toContain('paper-blue.webp')
+      expect(buttons()).toHaveLength(12)
+      for (const button of buttons()) act(() => button.click())
+      expect(buttons()).toHaveLength(0)
+      advance(500)
+      expect(buttons()).toHaveLength(12)
+      expect(first.querySelector('button img')?.getAttribute('src')).toContain('star-orange.webp')
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('같은 작업의 안내 변경은 예약을 유지하고 작업 교체와 제거는 취소한다', () => {
+  vi.useFakeTimers()
+  try {
+    withBoard((host, render) => {
+      const buttons = () => host.querySelectorAll<HTMLButtonElement>('.w14-target')
+      render({ runId: 'one' })
+      act(() => buttons()[0].click())
+      advance(200)
+      render({ runId: 'one', guideAudioUrl: '/late.ogg' })
+      advance(299)
+      render({ runId: 'one', guideAudioUrl: '/changed.ogg' })
+      expect(buttons()).toHaveLength(11)
+      advance(1)
+      expect(buttons()).toHaveLength(12)
+      act(() => buttons()[1].click())
+      advance(250)
+      render({ runId: 'two' })
+      expect(buttons()).toHaveLength(12)
+      act(() => buttons()[1].click())
+      advance(250)
+      expect(buttons()).toHaveLength(11)
+    })
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})

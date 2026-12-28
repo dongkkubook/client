@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { PaperShell, PaperSpeechBubble, useIsPortrait } from '../../components/paper'
 import { useStarConfettiGuide } from './useStarConfettiGuide'
 import './starConfetti.css'
@@ -78,11 +78,61 @@ const burstPieces = {
   ],
 } as const
 
-function Burst({ name, onEnd }: { name: typeof targets[number]; onEnd: () => void }) {
+type Target = typeof targets[number]
+const nextColor: Record<Target, Target> = {
+  'star-gold': 'star-blue', 'star-blue': 'star-orange', 'star-orange': 'star-gold',
+  'paper-red': 'paper-blue', 'paper-blue': 'paper-red',
+}
+
+type Wait = { remaining: number; cancel?: () => void }
+
+function useRespawns(stopped: boolean) {
+  const [slots, setSlots] = useState(() => targets.map(name => ({ name, waiting: false, played: false })))
+  const waits = useRef(new Map<number, Wait>())
+
+  const schedule = useCallback((index: number, wait: Wait) => {
+    const deadline = performance.now() + wait.remaining
+    const timer = window.setTimeout(() => {
+      if (wait.cancel !== cancel) return
+      waits.current.delete(index)
+      setSlots(previous => previous.map((slot, i) => i === index
+        ? { ...slot, name: nextColor[slot.name], waiting: false }
+        : slot))
+    }, wait.remaining)
+    function cancel() {
+      window.clearTimeout(timer)
+      wait.remaining = Math.max(0, deadline - performance.now())
+      wait.cancel = undefined
+    }
+    wait.cancel = cancel
+  }, [])
+
+  useLayoutEffect(() => {
+    if (stopped) return
+    const pending = waits.current
+    pending.forEach((wait, index) => schedule(index, wait))
+    return () => pending.forEach(wait => wait.cancel?.())
+  }, [schedule, stopped])
+
+  function start(index: number) {
+    if (stopped || waits.current.has(index)) return false
+    const wait = { remaining: 500 }
+    waits.current.set(index, wait)
+    schedule(index, wait)
+    setSlots(previous => previous.map((slot, i) => i === index
+      ? { ...slot, waiting: true, played: true }
+      : slot))
+    return true
+  }
+
+  return { slots, start }
+}
+
+function Burst({ name }: { name: Target }) {
   const kind = name.startsWith('star') ? 'star' : 'paper'
   return (
     <span aria-hidden="true" className={`w14-burst w14-${kind}`}>
-      <span className="w14-glow" onAnimationEnd={onEnd} />
+      <span className="w14-glow" />
       {burstPieces[kind].map(([piece, x, y, width, height, angle], index) => {
         const style = {
           left: 90 + x, top: 90 + y, width, height, rotate: angle ? `${angle}deg` : undefined,
@@ -103,12 +153,12 @@ export function StarConfetti(props: StarConfettiProps) {
 function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onHome, onToggleMusic }: StarConfettiProps) {
   const portrait = useIsPortrait()
   const [hidden, setHidden] = useState(document.hidden)
-  const [spent, setSpent] = useState<ReadonlySet<number>>(() => new Set())
-  const [bursts, setBursts] = useState<readonly number[]>([])
   const [hint, setHint] = useState<number>()
   const idle = useRef({ target: 0, remaining: 2000 })
   const contact = useRef<{ pointer: number; index: number; pen: boolean } | undefined>(undefined)
   const stopped = paused || portrait || hidden
+  const { slots, start } = useRespawns(stopped)
+  const played = slots.some(slot => slot.played)
   const retryGuide = useStarConfettiGuide(guideAudioUrl, music && !stopped)
 
   useEffect(() => {
@@ -118,12 +168,9 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
   }, [])
 
   useEffect(() => {
-    if (stopped) {
-      contact.current = undefined
-      setBursts([])
-    }
+    if (stopped) contact.current = undefined
     setHint(undefined)
-    if (stopped || spent.size > 0) return
+    if (stopped || played) return
 
     const timing = idle.current
     let hide: number
@@ -142,13 +189,11 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
       window.clearTimeout(hide)
       window.clearTimeout(next)
     }
-  }, [stopped, spent])
+  }, [stopped, played])
 
   const pop = (index: number) => {
-    if (stopped || spent.has(index)) return
+    if (!start(index)) return
     retryGuide.current?.()
-    setSpent(previous => new Set(previous).add(index))
-    setBursts(previous => [...previous, index])
     setHint(undefined)
   }
 
@@ -182,16 +227,16 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
             <img key={x} alt="" src={layer('shelf-sparkle')} className={`pointer-events-none absolute -translate-1/2 ${hint === hintTargets[0] && (index === 3 || index === 4) ? 'w14-hint' : ''}`}
               style={{ left: x, top: y, width: size }} />
           ))}
-          {targets.map((name, index) => (
+          {slots.map(({ name, waiting, played: returned }, index) => (
             <div key={index} className="absolute grid size-[180px] -translate-1/2 place-items-center"
               style={{ left: 117 + (index % columns) * 192, top: index < columns ? 118 : 352 }}>
-              {spent.has(index) ? !stopped && bursts.includes(index) && (
-                <Burst name={name} onEnd={() => setBursts(previous => previous.filter(value => value !== index))} />
+              {waiting ? (
+                <Burst name={name} />
               ) : (
                 <button type="button" aria-label={name.startsWith('star') ? '종이별 터뜨리기' : '색종이 터뜨리기'}
-                  className={`w14-target ${hint === index ? 'w14-hint' : ''}`} onPointerDown={event => {
+                  className={`w14-target ${hint === index ? 'w14-hint' : returned ? 'w14-return' : ''}`} onPointerDown={event => {
                     const pen = event.pointerType === 'pen'
-                    if (!stopped && !spent.has(index) && event.button === 0 && (pen || !contact.current?.pen)) {
+                    if (!stopped && event.button === 0 && (pen || !contact.current?.pen)) {
                       contact.current = { pointer: event.pointerId, index, pen }
                     }
                   }}
