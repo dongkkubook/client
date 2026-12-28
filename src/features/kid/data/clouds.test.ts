@@ -39,3 +39,12 @@ test('"다 했어요!"는 고른 동화의 구름으로 간다. 말하기는 질
   for (const question of ['685:20009', '1054:17440']) expect(inner(`${question}-talking`)).toEqual(to(question))
   expect(inner('drawing')).toEqual([{ if: [...STORIES.map(([question], i) => ({ c: ['EQUALS', `$${STORY}`, i + 1], a: to(question) })), { c: null, a: to('685:20009') }] }])
 })
+
+test.each(CLOUD_STEPS)('정적 대체 화면 %s에서도 대기 중에만 강과 구름 사이에 바탕을 둔다', (step) => {
+  const layers = screens[cloudOf('685:20009', step)].layers
+  const cover = layers.findIndex((L) => L.k === 'cloud-cover')
+  if (step === 'cloud' || step === 'last') {
+    expect(cover).toBeGreaterThan(layers.findIndex((L) => L.n === '앞 물결'))
+    expect(cover).toBeLessThan(layers.findIndex((L) => L.n.startsWith('구름 ')))
+  } else expect(cover).toBe(-1)
+})

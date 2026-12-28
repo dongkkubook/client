@@ -73,6 +73,11 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       const figma = screens[FIGMA[step]]
       const at = figma.layers.findIndex(isBar)
       const layers = figma.layers.flatMap((L, z) => (step === 'cloud' && isBar(L) ? (z === at ? bar : []) : [L]))
+      // 무대를 열지 못해 정적 그림을 쓸 때도 강과 구름 사이를 가린다.
+      if (step === 'cloud' || step === 'last') {
+        const front = layers.findIndex((L) => L.n.startsWith('구름 '))
+        layers.splice(front, 0, { ...layers[0], id: 'cloud-cover', n: '대기 바탕', p: '장면', k: 'cloud-cover' })
+      }
       // 멈춤 커튼이 안내를 덮도록 종이 틀 뒤에 둔다
       if (step === 'play') layers.splice(layers.findIndex((L) => L.n === '종이 틀'), 0, layers.pop()!)
       screens[id] = { ...figma, id, layers: layers.map((L) => dress(L, step, story)) }
