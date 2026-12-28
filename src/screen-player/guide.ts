@@ -30,7 +30,7 @@ export type GuideCustom = {
   busy: (id: string) => boolean
 }
 
-/** 길잡이가 화면 쪽에 시키는 일. 화면 그리기는 app/player.ts, 나머지는 app/engine.ts가 맡는다 */
+/** 길잡이가 화면 쪽에 시키는 일. 화면 그리기는 switcher.ts(기능이 할 일은 담당), 나머지는 app/engine.ts가 맡는다 */
 export type GuideHost = {
   /** 화면을 바꾼다. 누르기를 모두 막을 시간(ms)을 돌려준다 */
   show(id: string, from: string | null, duration: number): number
