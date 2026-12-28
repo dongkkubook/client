@@ -7,7 +7,7 @@ import { cloudNext, cloudStepOf } from './data/clouds'
 import { CUT, FRIEND_ART } from './data/drawFriend'
 import { DRAW_IDS, TALK_IDS, drawAfterTalk, keepsFirst, previousDrawing } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
-import { homeFriend } from './data/friendPicks'
+import { FRIEND_PICK, homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, liveFlow, withLive } from './data/live'
 import { createNarration, lineSource } from './narration'
@@ -80,15 +80,17 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   let retryScene: Scene | undefined
   let retryTurn: string | undefined
   let drawingWord: { scene: Scene; keyword: string } | undefined
+  const saved = createSavedBook(toast)
   const live = createLiveStory({
     child: childId,
+    withMascot: () => useKid.getState().vars[FRIEND_PICK] === friend().id,
+    completed: (pages) => saved.completed(pages, !!art.art()),
     cur: () => useKid.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
     drawing: art.png,
     begin: () => void art.take(null),
   })
-  const saved = createSavedBook(toast)
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
@@ -132,15 +134,16 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     hearing?.abort()
     hearing = undefined
   }
+  const hero = () => heroOf(useKid.getState().vars)
   const player = createPlayer(views, {
     screens,
     images,
     home,
     friend,
-    hero: () => heroOf(useKid.getState().vars),
+    hero,
     tell: (def) => {
       const leaf = saved.now()
-      if (leaf) return withLeaf(def, leaf)
+      if (leaf) return withLeaf(def, leaf, hero())
       const now = live.now()
       const shown = withLive(def, now, art.art(), friend().key)
       if (def.id !== retryTurn || now?.scene !== retryScene) return shown

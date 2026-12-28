@@ -1,7 +1,7 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { ShelfBook } from '../../../api/booksClient'
 import { insideOf, type ShelfEntry } from '../data/myBooks'
-import { cloudNext, cloudStepOf, LAST_LANDS, staticLayers } from '../data/clouds'
+import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
 import { CUT, HELLO, withFriendArt } from '../data/drawFriend'
 import { drawOf, FRIEND_DRAW, withNote } from '../data/drawScreens'
 import { isEaselLocked } from '../data/easelLock'
@@ -157,14 +157,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
   const drawn = (screenId: string): ScreenDef => {
     const def = defOf(screenId)
-    return { ...def, layers: story.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }
+    return story.draws(def) ? { ...def, layers: def.layers.filter((L) => !isScenery(L.p)) } : def
   }
 
   /** 무대가 다음 장면을 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둔다. 다음 화면이 뜨면 앞 화면과 함께 사라진다 */
   const cover = async () => {
     const at = view
     if (!at || !screens[id] || !story.draws(defOf(id))) return
-    const scene = staticLayers(defOf(id).layers).filter((L) => L.k && isScenery(L.p))
+    const scene = defOf(id).layers.filter((L) => L.k && isScenery(L.p))
     await images.ensure(scene.map((L) => L.k!))
     if (view !== at || at.root.querySelector(':scope > .kid-story-fill')) return
     const fill = document.createElement('div')
@@ -480,7 +480,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     shuts: (hot: Hot) => (id === SHELF && !!pulled) || board.shuts(hot),
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),
-    ready: (one) => (!turnBefore(one) || mic.on()) && (one !== CUT || isCut()) && (one !== HELLO || !!made.art()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every((keys) => images.ready(keys, cloudStepOf(one) === 'open')),
+    ready: (one) => (!turnBefore(one) || mic.on()) && (one !== CUT || isCut()) && (one !== HELLO || !!made.art()) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every(images.ready),
     async prepare(one) {
       const at = id
       if (starts(one)) await hand()
@@ -518,8 +518,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         return
       }
       await waitImages
-      // 장면이 열릴 때는 실패를 준비 완료로 보지 않는다. 길잡이가 아직 기다리는 경우에만 다시 준비한다.
-      if (cloudStepOf(one) === 'open' && !disposed && id === at) await images.retryFailed(needs(one))
     },
     dispose() {
       disposed = true
