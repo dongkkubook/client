@@ -138,7 +138,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
         const move: Move = { next, from, def, duration }
         const how: Appear = Object.assign({}, ...parts.map((part) => part.appear?.(move)))
         const same = !!before && !!from && !parts.some((part) => part.alone?.(next, from) || part.redraws?.(move, before)) && sameScene(screens[from], screens[next])
-        // 뒤에서 스스로 그리는 것(무대)은 이 바탕 뒤에 있다. 그것을 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
+        // 담당이 뒤에서 스스로 그리는 것은 이 바탕 뒤에 있다. 그것을 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
         const paint = () => {
           root.style.background = how.behind ? '' : (def.bg ?? '')
           for (const part of parts) part.painted?.(next)
@@ -151,7 +151,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
           for (const part of parts) part.attach?.(before, next, false)
           // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
           if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
-          // 이어 그리는 화면은 바뀌는 중에도 누를 수 있다. 책을 빠르게 바꿔 눌러도 놓치지 않는다
+          // 이어 그리는 화면은 바뀌는 중에도 누를 수 있다. 빠르게 바꿔 눌러도 놓치지 않는다
           return 0
         }
         // 다른 장면: 새 화면이 겹쳐 나타난 뒤에 앞 화면을 치운다
@@ -170,7 +170,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
         else done()
         return Math.min(fade, SHOW_LOCK)
       },
-      /** 스스로 움직이는 중인지(책이 열리는 동안). 그동안에는 누를 곳이 없다 */
+      /** 스스로 움직이는 중인지. 그동안에는 누를 곳이 없다 */
       opening: () => !!hurry,
       hurry() {
         hurried = true
@@ -185,7 +185,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
       },
       appears: (layer) => {
         const o = view?.find(layer)
-        // 담당이 스스로 그리는 것(마지막 구름)은 층이 없다
+        // 담당이 스스로 그리는 것은 층이 없다
         return o?.kept ? null : (o?.wait ?? screens[id]?.layers.find((L) => L.id === layer)?.after ?? 0)
       },
       arrive(next) {
