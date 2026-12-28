@@ -13,6 +13,7 @@ import { addRests } from './rest'
 import screensFile from './screens.json'
 import screensPatch from './screens.patch.json'
 import { addStoryBook } from './storyBook'
+import { addFriendSwap } from './swapFriend'
 import { addTalks } from './talk'
 import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
 
@@ -29,6 +30,7 @@ addClouds(kidData.screens, kidData.flow)
 addLive(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
+addFriendSwap(kidData.screens, kidData.flow)
 addDrawing(kidData.screens, kidData.flow)
 addFriendDrawing(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)

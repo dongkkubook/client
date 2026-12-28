@@ -14,13 +14,17 @@ export type Layer = {
   h: number
   b?: number[]
   txt?: string
-  /** 그림 위에 글자로 쓰는 서버의 글. Figma에는 없고 코드에서만 쓴다 (layers/say.ts) */
-  say?: string
+  /** 그림 위에 글자로 쓰는 말. 서버의 글은 글자 그대로, 앱의 말은 Say다. Figma에는 없고 코드에서만 쓴다 (layers/say.ts) */
+  say?: string | Say
   /** 기본보다 이만큼(ms) 늦게 나타난다. Figma에는 없고 코드에서만 쓴다 */
   after?: number
   /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */
   page?: number
+  /** 이 층에 붙어 함께 움직이는 그림. 자리는 이 층의 왼쪽 위부터 잰다. 코드에서만 쓴다 */
+  parts?: Layer[]
 }
+/** name은 이름표에 쓰는 이름. at이 있으면 그 자리(px)를 가운데로 한 줄에 쓴다 */
+export type Say = { name?: string; lines: string[]; at?: number }
 /** layers는 아래 → 위 순서 */
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }
 export type ScreensFile = { W: number; H: number; screens: Record<string, ScreenDef> }

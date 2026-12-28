@@ -98,6 +98,10 @@ export type HomeStageOptions = {
   books?: number
   /** 움직임 줄이기 */
   calm?: boolean
+  /** 받은 조각 그림을 고친다. 아이가 그린 친구를 그려 넣을 때 쓴다 */
+  dress?: (file: string, load: () => Promise<Blob>) => Promise<Blob>
+  /** 그림마다 모양이 다른 조각의 크기와 바깥 선 */
+  piece?: (name: string) => PieceMeta | undefined
 }
 
 const geo = (P: number[], U: number[], C?: number[]) => {
@@ -198,7 +202,7 @@ const nextFrame = () => new Promise<void>((ok) => {
   setTimeout(ok, 100)
 })
 
-export function createHomeStage({ base, books = 0, calm = false }: HomeStageOptions) {
+export function createHomeStage({ base, books = 0, calm = false, dress = (_, load) => load(), piece = () => undefined }: HomeStageOptions) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;display:block`
   let renderer: WebGLRenderer | null
@@ -305,9 +309,11 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   /** 지금 서 있는 책장 그림(shelf-N)의 N */
   let look = shelfLook(books)
   const loadBitmap = async (file: string, flipY: boolean) => {
-    const res = await fetch(`${base}${file}.webp`, { signal: abort.signal })
-    if (!res.ok) throw new Error(`홈 조각을 불러오지 못함: ${file}`)
-    const blob = await res.blob()
+    const blob = await dress(file, async () => {
+      const res = await fetch(`${base}${file.split('~')[0]}.webp`, { signal: abort.signal })
+      if (!res.ok) throw new Error(`홈 조각을 불러오지 못함: ${file}`)
+      return res.blob()
+    })
     if (abort.signal.aborted || !renderer) throw new Error(`홈 조각을 불러오지 못함: ${file}`)
     // badge는 2D 캔버스에 다시 그리므로 뒤집지 않고, 나머지는 texSubImage2D의 메인 스레드 디코딩을 피하려고 미리 뒤집어 푼다
     const options: ImageBitmapOptions = { ...(flipY && { imageOrientation: 'flipY' }), premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
@@ -354,7 +360,7 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
   // ---- 조각 세우기 ----
   const pieces: Piece[] = []
   const stand = (n: string, par: Object3D, x: number, y: number, z: number, s: number, yaw: number, t: number, o: StandOptions = {}): Piece => {
-    const m = M[n]
+    const m = piece(n) ?? M[n]
     const g = new Group()
     const q = new Group()
     g.position.set(x, y, z)
@@ -379,7 +385,8 @@ export function createHomeStage({ base, books = 0, calm = false }: HomeStageOpti
     }
     let b: Mesh | null = null
     if (o.foot && m.c) {
-      const v = m.c.flat().filter((p) => p[1] < 7).map((p) => p[0])
+      const low = Math.min(...m.c.flat().map((p) => p[1]))
+      const v = m.c.flat().filter((p) => p[1] < (low < 7 ? 7 : low + 7)).map((p) => p[0])
       const l = Math.min(...v)
       const w = Math.max(...v) - l
       b = new Mesh(new PlaneGeometry(w * 1.2 + 22, (t + 34) / s), blob)

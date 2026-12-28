@@ -5,7 +5,7 @@ import { cloudNext, cloudStepOf, staticLayers } from '../data/clouds'
 import { CUT, HELLO, withFriendArt } from '../data/drawFriend'
 import { drawOf, FRIEND_DRAW, withNote } from '../data/drawScreens'
 import { isEaselLocked } from '../data/easelLock'
-import { withFriend, type HomeFriend } from '../data/friendPicks'
+import { isBubble, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
 import { isLive } from '../data/live'
 import { restOf } from '../data/rest'
@@ -29,7 +29,7 @@ import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { CUT_FADE, greet, openCut } from './screens/cutFriend'
 import { createDrawBoard } from './screens/drawBoard'
 import { isChosenFriend, isMoving, respond } from './screens/friends'
-import { createFriendTalk, isBubble, talkImages } from './screens/friendTalk'
+import { createFriendTalk, talkImages } from './screens/friendTalk'
 import { HOME, type HomeScreen } from './screens/home'
 import { makeMic, micImages } from './screens/mic'
 import { barOnly, loadedScreen, loadingScreen, LOADING_IMAGES, playLoading, startScreen } from './screens/loading'
@@ -54,6 +54,8 @@ export type PlayerOptions = {
   art: GuestArtMaker
   /** 친구 그리기에서 오려 낸 친구 */
   made: FriendArtMaker
+  /** 액자에 지금 아이의 친구들을 건다 */
+  faces?: (def: ScreenDef) => ScreenDef
   /** 그림에 맞는 그리기 화면으로 간다 */
   draw: (id: string) => void
   /** 마이크를 못 쓸 때 갈 그리기 화면 */
@@ -89,7 +91,7 @@ const SHOW_LOCK = 100
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -105,7 +107,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (pulled ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
   /** 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴 화면 */
-  const defOf = (screenId: string) => tell(withFriendArt(withGuest(withNote(withTale(withFriend(screens[screenId], friend()), hero()), hero()), guest()), made.art()))
+  const defOf = (screenId: string) => tell(withFriendArt(withGuest(withNote(withTale(withFriend(faces(screens[screenId]), friend()), hero()), hero()), guest()), made.art()))
   /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
   const starts = (screenId: string) => !!cloudStepOf(screenId) && !cloudStepOf(sceneOf(id))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
@@ -179,7 +181,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
     // 그리는 도중에 화면이 바뀌어도 그림을 기다리지 않게 그리기 화면은 모두 함께 받는다
-    const layers = Object.values(drawOf(screenId) ?? [screenId]).flatMap((one) => drawn(one).layers)
+    const layers = Object.values(drawOf(screenId) ?? [screenId]).flatMap((one) => drawn(one).layers).flatMap((L) => [L, ...(L.parts ?? [])])
     return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...talkImages(layers), ...curtainImages(layers), ...spreadImages(layers), ...(screenId === SHELF ? shelfImages(books()) : []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
   }
 

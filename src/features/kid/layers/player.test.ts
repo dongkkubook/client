@@ -61,7 +61,7 @@ const make = (mic: Microphone = fakeMic()) => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt(), draw: vi.fn(), draws: () => DRAW.blank, mic, noMic, refresh: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt({ drawings: () => new Map(), keep() {} }), draw: vi.fn(), draws: () => DRAW.blank, mic, noMic, refresh: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -463,7 +463,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     if (next && !stage) order.push('prepareStory')
     stage = next
   })
-  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt(), draw: vi.fn(), draws: () => DRAW.blank, mic: fakeMic(), noMic, refresh: vi.fn(), story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  const player = createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt({ drawings: () => new Map(), keep() {} }), draw: vi.fn(), draws: () => DRAW.blank, mic: fakeMic(), noMic, refresh: vi.fn(), story, books: () => [], openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0)
     await arrive(waiting.flatMap(({ keys }) => keys))
@@ -763,7 +763,7 @@ function playTalk(mic: Microphone, blocked = new Set<string>()) {
   } as unknown as ImageCache
   const home = { ids: [], images: () => [], ready: () => true, prepare: async () => {}, release() {}, hold() {}, hover() {}, mount() {} } as unknown as HomeScreen
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => 'hood', art: createGuestArt(), made: createFriendArt(), draw: (id) => guide.go(id),
+    screens, images, home, friend: () => friend, hero: () => 'hood', art: createGuestArt(), made: createFriendArt({ drawings: () => new Map(), keep() {} }), draw: (id) => guide.go(id),
     draws: () => drawAfterTalk(state.vars), mic, noMic, refresh: () => guide.refresh(), story: createStoryStageControl((next) => { stage = next }),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })

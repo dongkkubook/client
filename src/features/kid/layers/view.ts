@@ -40,12 +40,13 @@ export class View {
     if (L.k === CLOUD_COVER) g.style.background = `#fff9ec url("${preview}") center / cover`
     const i = L.k ? this.face(L.k, L.say) : g
     if (i !== g) g.append(i)
+    g.append(...(L.parts ?? []).map((part) => this.make(part).g))
     return { g, i, L, m: new Motion(), wait: 0 }
   }
 
-  /** 층의 그림. 서버의 글이 있으면 그 위에 쓴다 */
-  private face(key: string, text?: string) {
-    return text ? writeOn(this.pic(key), key, text) : this.pic(key)
+  /** 층의 그림. 말이 있으면 그 위에 쓴다 */
+  private face(key: string, say?: Layer['say']) {
+    return say ? writeOn(this.pic(key), key, say) : this.pic(key)
   }
 
   find(id: string) {
@@ -103,7 +104,7 @@ export class View {
     if (o.change) return o.change(L)
     // 고르는 것(인형, 이젤): 고르면 뛰어나오고, 다른 것을 고르면 제자리로 줄어든다
     if (L.k && L.n.startsWith('고르기 / ') && L.w !== was.w) return picked && !calm && isPicked(was, L) ? this.hop(o, was, L.k) : this.blend(o, was, L.k, duration)
-    if (L.k && (L.k !== was.k || L.say !== was.say)) {
+    if (L.k && (L.k !== was.k || JSON.stringify(L.say) !== JSON.stringify(was.say))) {
       if (L.say || was.say || L.n === '안내 띠' || L.n === '내레이션 말풍선') return this.swap(o, was, L.k, duration, picked ? CUE.title : 0)
       if (picked && !calm) return this.light(o, L.k)
       return this.blend(o, was, L.k, duration)

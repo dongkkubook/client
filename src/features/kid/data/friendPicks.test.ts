@@ -1,28 +1,33 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { useSession } from '../../../stores/session'
+import { setFriendPick, useSession } from '../../../stores/session'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
-import { demoFriends, FRIEND_COUNT, FRIEND_PICK, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, isFriend, lineUp, TALKS, withFriend } from './friendPicks'
-import type { Layer } from './types'
+import { DRAWN_SPOTS, HELLO } from './drawFriend'
+import { FRIEND_DRAW } from './drawScreens'
+import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, isFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './friendPicks'
+import { withLive, type Telling } from './live'
+import type { Layer, Say } from './types'
 import { kidData } from './index'
 
 const { screens, flow } = kidData
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
 const layer = (id: string, name: string) => screens[id].layers.find((L) => L.n.startsWith(name))!
 const friends = (id: string) => screens[id].layers.filter(isFriend)
+const sayOf = (L: Layer) => L.say as Say
 const middleX = (L: Layer) => L.x + L.w / 2
 
 let state: GuideState
+let guide: ReturnType<typeof createGuide>
 let toast: ReturnType<typeof vi.fn<GuideHost['toast']>>
 let settled: ReturnType<typeof vi.fn<GuideHost['settled']>>
 function home(count: number) {
   state = initialGuideState(flow)
-  Object.assign(state.vars, friendVars(count))
+  Object.assign(state.vars, friendVars(firstFriends(count)))
   toast = vi.fn()
   settled = vi.fn()
   const host = { show: () => 0, joins: (id: string) => id !== HOME && state.cur !== HOME, appears: () => null, arrive() {}, settled, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} }
-  const guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(HOME)
   return (word: string) => {
     vi.advanceTimersByTime(1000)
@@ -35,7 +40,7 @@ const names = () => state.hots.map((hot) => hot.name)
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
-  useKid.setState({ vars: initialGuideState(flow).vars, demoList: undefined })
+  useKid.setState({ vars: initialGuideState(flow).vars })
   useSession.setState(useSession.getInitialState())
 })
 
@@ -105,16 +110,14 @@ test('뒤로 나가면 바꾼 것을 버리고, 들어올 때의 친구를 다�
   expect(names()).not.toContain('좋아!')
 })
 
-test('고른 친구를 누르면 화면이 그대로이고, 그리기는 아직 없어 알림만 뜬다', () => {
+test('고른 친구를 누르면 화면이 그대로이고, "친구 그릴래!"를 누르면 빈 도화지로 간다', () => {
   for (const count of [1, 2, 3]) {
     const tap = home(count)
     tap('액자')
     tap('콩이')
     expect(state.cur).toBe(friendScreen(count))
-    toast.mockClear()
     tap('친구 그릴래!')
-    expect(toast, `${count}명`).toHaveBeenCalledExactlyOnceWith()
-    expect(state.cur).toBe(friendScreen(count))
+    expect(state.cur, `${count}명`).toBe(FRIEND_DRAW.blank)
   }
 })
 
@@ -160,7 +163,22 @@ test('콩이가 말하는 화면은 모두, 다른 친구를 정했으면 그 �
       expect(keys).toEqual(talks(def).map((k) => (friend.key ? `${k}-${friend.key}` : k)))
       for (const k of keys) expect(files).toContain(`${k}.webp`)
     }
+    // 그린 친구의 대화창은 말마다 그림을 두지 않고, 판 한 장에 텍스트로 쓴다
+    for (const L of withFriend(def, friendOf(drawnId(3))).layers.filter((one) => one.k?.endsWith('~3'))) {
+      const file = L.k!.split('~')[0]
+      expect(DRAWN_SPOTS[file], file).toBeDefined()
+      if (!L.txt) continue
+      expect([L.k, L.w, L.h, sayOf(L).name]).toEqual(['say-bubble-mine~3', 756, 241, '내 친구'])
+      expect([...sayOf(L).lines, '콩이'].join(' / ')).toBe(L.txt.endsWith(' / 콩이') ? L.txt : `${L.txt} / 콩이`)
+    }
   }
+})
+
+test('서버가 만든 글도 그린 친구가 이름표를 달고 말한다', () => {
+  const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, book: [] } as unknown as Telling
+  const told = (id: string) => withLive(withFriend(screens['685:19973'], friendOf(id)), now, undefined, friendOf(id).key).layers.find((L) => L.say)!
+  expect(told(drawnId(3))).toMatchObject({ k: 'say-bubble-mine~3', say: { name: '내 친구', lines: ['숲에 왔어요'] } })
+  expect(told('toto')).toMatchObject({ k: 'say-bubble-turtle', say: '숲에 왔어요' })
 })
 
 test('개발할 때만 주소로 친구 수를 바꾸고, 정한 친구는 아이 모드를 나갔다 와도 남는다', () => {
@@ -183,43 +201,64 @@ test('정한 친구는 아이마다 따로 남고, 로그아웃이나 탈퇴로 
   expect(enter('a')).toBe('콩이')
   pick('pung')
   expect(enter('b')).toBe('콩이')
-  pick('toto')
+  pick('kong')
   expect(enter('a')).toBe('퐁이')
-  expect(enter('b')).toBe('토토')
+  expect(enter('b')).toBe('콩이')
 
   useSession.setState(useSession.getInitialState())
   expect(enter('a')).toBe('콩이')
   expect(enter('b')).toBe('콩이')
 })
 
-test('자리가 바뀌어도 정한 친구가 골라져 있고, 액자에서 빠지면 맨 왼쪽 친구가 나온다', () => {
-  let tap = home(4)
-  tap('액자')
-  expect(names()).toEqual(expect.arrayContaining(['고른 친구 / 토토', '친구 / 퐁이', '친구 / 콩이']))
-  tap('콩이')
-  tap('좋아!')
-  expect(state.vars[FRIEND_PICK]).toBe('kong')
-
-  for (const [list, slot, name] of [[3, RIGHT, '토토'], [4, LEFT, '토토'], [2, LEFT, '콩이']] as const) {
-    tap = home(list)
-    state.vars[FRIEND_PICK] = 'toto'
-    expect(homeFriend(state.vars).name).toBe(name)
+test('그린 친구는 빈 액자에 들어가 바로 정한 친구가 된다. 다른 친구를 골랐다가 다시 고를 수도 있다', () => {
+  for (const count of [1, 2]) {
+    const tap = home(count)
+    state.vars[NEW_FRIEND] = drawnId(7)
+    state.cur = HELLO
+    guide.go(HELLO)
+    tap('다 그렸어!')
+    expect(state).toMatchObject({ cur: friendScreen(count + 1, count), vars: { [FRIEND_PICK]: 'mine~7' } })
+    expect(friendIds(state.vars)).toEqual([...firstFriends(count), 'mine~7'])
+    expect(homeFriend(state.vars)).toMatchObject({ name: '내 친구', key: 'mine~7' })
+    tap('콩이')
+    tap('좋아!')
+    expect(homeFriend(state.vars).name).toBe('콩이')
     tap('액자')
-    expect(state.cur).toBe(friendScreen(list, slot))
-    expect(names()).toContain(`고른 친구 / ${name}`)
+    expect(state.cur).toBe(friendScreen(count + 1))
   }
 })
 
-test('자리가 바뀐 화면도 이름표와 그림이 함께 가고, 고른 친구만 크다', () => {
-  const width = (id: string, slot: number) => friends(id).find((L) => Math.abs(middleX(L) - (241 + 356 * slot)) < 30)!.w
-  for (const now of [LEFT, MIDDLE, RIGHT]) {
-    const id = friendScreen(4, LEFT, now)
-    const tags = screens[id].layers.filter((L) => L.n === '이름표').sort((a, b) => a.x - b.x)
-    expect(tags.map((L) => L.txt)).toEqual(['토토', '퐁이', '콩이'])
-    for (const slot of [LEFT, MIDDLE, RIGHT]) {
-      const small = width(friendScreen(4, LEFT, slot === LEFT ? RIGHT : LEFT), slot)
-      if (slot === now) expect(width(id, slot)).toBeGreaterThan(small)
-      else expect(width(id, slot)).toBeCloseTo(small)
-    }
+test('그린 친구의 액자에는 아이 그림이 걸리고 이름표가 없다. 고르면 커지고, 다른 친구의 액자는 그대로다', () => {
+  const vars = friendVars(['kong', drawnId(3), 'toto'])
+  const [chosen, other] = [friendScreen(3, MIDDLE), friendScreen(3)].map((id) => withFaces(screens[id], vars).layers)
+  const face = (layers: Layer[]) => layers.filter((L) => L.k === 'friend-face~3')
+  expect([face(chosen).length, face(other).length]).toEqual([1, 1])
+  expect(face(chosen)[0].w).toBeGreaterThan(face(other)[0].w)
+  expect(middleX(face(other)[0])).toBeCloseTo(middleX(screens[friendScreen(3)].layers.filter((L) => L.n === '나무 액자')[MIDDLE]), 0)
+  expect(other.filter((L) => L.n === '이름표').map((L) => L.txt)).toEqual(['콩이', '토토'])
+  expect(other.filter(isFriend)).toHaveLength(3)
+  expect([labelOf('고른 친구 / 퐁이', vars), labelOf('친구 / 토토', vars)]).toEqual(['고른 친구 / 가운데 내 친구', '친구 / 토토'])
+  const plain = screens[friendScreen(3)]
+  expect(withFaces(plain, friendVars(firstFriends(3)))).toBe(plain)
+})
+
+test('그린 친구의 그림은 아이마다 따로 남고, 액자에서 빠지거나 아이를 지우면 함께 사라진다', () => {
+  const enter = (id: string) => {
+    useSession.setState({ profile: { id } })
+    useKid.setState(freshKidState())
+    const { vars, drawings } = useKid.getState()
+    return [friendIds(vars), [...drawings.keys()]]
   }
+  const hang = (...ids: string[]) => useKid.setState(({ vars }) => ({ vars: { ...vars, ...friendVars(ids) }, drawings: new Map(['mine~1', 'mine~2'].map((one) => [one, [{ type: 'clear' }]])) }))
+  expect(enter('a')).toEqual([firstFriends(FRIENDS), []])
+  hang('kong', 'pung', 'mine~1')
+  expect(enter('b')).toEqual([firstFriends(FRIENDS), []])
+  expect(enter('a')).toEqual([['kong', 'pung', 'mine~1'], ['mine~1']])
+  hang('kong', 'pung', 'mine~2')
+  expect(enter('a')[1]).toEqual(['mine~2'])
+  setFriendPick('a', null)
+  expect(enter('a')).toEqual([firstFriends(FRIENDS), []])
+  hang('mine~1', 'pung', 'toto')
+  useSession.setState(useSession.getInitialState())
+  expect(enter('a')).toEqual([firstFriends(FRIENDS), []])
 })

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
+import { subscribeToSessionEnd } from '../../api/access'
 import { PaperShell, useIsPortrait } from '../../components/paper'
 import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
-import { homeFriend } from './data/friendPicks'
+import { friendOf, homeFriend } from './data/friendPicks'
+import { standUrl } from './layers/friendArt'
 import { KidDev } from './KidDev'
 import { createKidEngine } from './kidEngine'
 import { HotSpots, Toast, Waiting } from './KidOverlay'
@@ -24,6 +26,9 @@ const watchHidden = (onChange: () => void) => {
   return () => document.removeEventListener('visibilitychange', onChange)
 }
 
+/** 정한 친구가 없는 처음 상태. 로그아웃하거나 다른 계정으로 들어오면 세션이 이것으로 돌아간다 */
+const NO_PICKS = useSession.getInitialState().friendPicks
+
 export interface KidModeProps {
   /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때 */
   onOpenParentGate: () => void
@@ -38,10 +43,12 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   const appRef = useRef<ReturnType<typeof createKidEngine> | null>(null)
   const openGateRef = useRef(onOpenParentGate)
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
-  const { name: friend, key } = useKid((s) => homeFriend(s.vars))
+  const { id, name: friend, key } = friendOf(useKid((s) => homeFriend(s.vars).id))
+  const drawing = useKid((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
-  const away = useIsPortrait() || hidden
+  const portrait = useIsPortrait()
+  const away = portrait || hidden
   const name = useParams()['*']
   const { search } = useLocation()
   const dev = import.meta.env.DEV && new URLSearchParams(search).get('dev') === '1'
@@ -57,6 +64,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     // 앱이 지난번 아이를 늦게 찾은 것이면 보던 화면을 그대로 둔다
     if (lastChild || child !== resumed) setTurn((n) => n + 1)
   }
+  /** 세션이 비워진 횟수. 고른 아이가 없으면 아이 번호만으로는 로그아웃을 알 수 없다 */
+  const [resets, setResets] = useState(0)
   const story = useKid((state) => state.stage)
   const screen = resolveKidScreen(name, import.meta.env.DEV)
   // 버튼을 누른 뒤 주소의 화면이 바뀌거나 미리보기를 벗어나면, 홈이 아니라 주소의 화면을 연다
@@ -75,6 +84,18 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   }, [onOpenParentGate])
 
   useEffect(() => {
+    const reset = () => setResets((n) => n + 1)
+    const offEnd = subscribeToSessionEnd(reset)
+    const offClear = useSession.subscribe((now, before) => {
+      if (now.friendPicks === NO_PICKS && before.friendPicks !== NO_PICKS) reset()
+    })
+    return () => {
+      offEnd()
+      offClear()
+    }
+  }, [])
+
+  useEffect(() => {
     const stage = stageRef.current
     const views = viewsRef.current
     if (!stage || !views) return
@@ -86,16 +107,19 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     appRef.current = app
     app.open(changes ? HOME : screen)
     return app.dispose
-    // 아이 화면을 연 채 아이가 바뀌면 새로 열어, 앞 아이가 정한 친구가 남지 않게 한다
-  }, [screen, turn, changes])
+    // 아이 화면을 연 채 아이가 바뀌거나 로그아웃하면 새로 열어, 앞 아이의 친구와 그림이 남지 않게 한다
+  }, [screen, turn, resets, changes])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
-  useEffect(() => appRef.current?.hold(away), [away, screen, turn, changes])
-  useEffect(() => appRef.current?.setBooks(books), [books, screen, turn, changes])
+  useEffect(() => appRef.current?.hold(away), [away, screen, turn, resets, changes])
+  useEffect(() => appRef.current?.setBooks(books), [books, screen, turn, resets, changes])
+
+  const file = `${HOME_BASE}friend${key ? `-${key}` : ''}.webp`
+  const image = useMemo(() => (drawing ? portrait ? standUrl(drawing) : '' : file), [drawing, portrait, file])
 
   return (
     <div aria-hidden={covered || undefined} inert={covered}>
-      <PaperShell friend={{ name: friend, image: `${HOME_BASE}friend${key ? `-${key}` : ''}.webp` }}>
+      <PaperShell friend={image ? { name: friend, image } : undefined}>
         <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
           {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
           <div ref={viewsRef} className="absolute inset-0" />
