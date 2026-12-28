@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { BOOK_COVER, BOOK_SLOT } from './bookScreens'
 import { readingOf } from '../../figma/pages'
 import { bindInput } from '../../screen-player/input'
 import { View } from '../../screen-player/view'
 import { bindBook, bindBookDrag } from './pageTurn'
 
-const { screens } = kidData
+const { screens } = screenData
 const [FIRST, SECOND] = ['685:18773', '685:18808']
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 let stage: HTMLElement

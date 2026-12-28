@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { kidData } from '../features/kid/data'
+import { screenData } from '../app/screenData'
 import type { Layer } from './types'
 import { feelOf, kindOf, matchLayers } from './kind'
 import { spotsOf } from './pick'
@@ -9,9 +9,9 @@ import { View } from './view'
 // jsdom에는 움직임이 없다. 무엇에 어떤 움직임이 걸렸는지만 적어 둔다
 let played: { el: Element; frames: Keyframe[]; delay?: number }[] = []
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
-const screens = kidData.screens
+const screens = screenData.screens
 const LOADED = '685:16968'
-const START = kidData.flow.screens[LOADED].hots.flatMap((hot) => hot.on.flatMap(({ a }) => a.flatMap((x) => ('go' in x ? [x.go] : []))))[0]
+const START = screenData.flow.screens[LOADED].hots.flatMap((hot) => hot.on.flatMap(({ a }) => a.flatMap((x) => ('go' in x ? [x.go] : []))))[0]
 const layer = (n: string, o: Partial<Layer> = {}): Layer => ({ n, id: n, x: 100, y: 100, w: 200, h: 100, k: n, ...o })
 
 beforeEach(() => {

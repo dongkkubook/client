@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { friendScreen } from './picks'
 import type { ScreenDef } from '../../screen-player/types'
 import { ASKS, createFriendTalk, HELLOS, talkImages } from './talk'
 import { DANCE, HOP } from './gestures'
 import { HOME } from '../home/home'
 
-const { screens } = kidData
+const { screens } = screenData
 const home = screens[HOME]
 const mine = (now = 0) => screens[friendScreen(3, 0, now)]
 const said = (def: ScreenDef) => def.layers.find((L) => L.n.startsWith('친구의 말풍선'))!.txt!

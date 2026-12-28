@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { View } from '../../screen-player/view'
 import { bookImages, GROW, makeBooks, PICKED, PICKED_ART } from './storyPick'
 
-const { screens } = kidData
+const { screens } = screenData
 const NONE = '685:19325'
 /** 고른 화면 → 고른 책의 층 이름 */
 const BOOK: Record<string, string> = { '685:19350': '책 / 빨간 모자', '685:17269': '책 / 아기돼지 삼형제', '685:19375': '책 / 토끼와 거북이' }

@@ -1,5 +1,5 @@
 // 홈 물건의 손길 느낌: 마우스를 올리면 살짝 들리며 커지고, 누르는 동안 살짝 눌리고, 벗어나면 제자리로 돌아온다.
-// 세기와 시간은 다른 버튼(kid.css의 .kid-feel)과 같다. three.js를 모르는 순수한 셈이라 시험으로 지킨다.
+// 세기와 시간은 다른 버튼(app/play.css의 .kid-feel)과 같다. three.js를 모르는 순수한 셈이라 시험으로 지킨다.
 import { clamp01, spring } from '../math'
 
 export type TouchState = 'rest' | 'hover' | 'down'

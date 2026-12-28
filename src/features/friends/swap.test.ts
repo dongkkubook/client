@@ -2,11 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createGuide, initialGuideState, type GuideState } from '../../screen-player/guide'
 import { DRAWN_SPOTS, HELLO } from './draw'
 import { drawnId, firstFriends, FRIEND_PICK, friendIds, friendScreen, friendVars, NEW_FRIEND } from './picks'
-import { kidData } from '../kid/data/index'
+import { screenData } from '../../app/screenData'
 import { KEEP, SWAP, swapWith, withFriends } from './swap'
 import type { Layer, Say } from '../../screen-player/types'
 
-const { screens, flow } = kidData
+const { screens, flow } = screenData
 const NEW = drawnId(8)
 let state: GuideState
 let tap: (name: string) => void

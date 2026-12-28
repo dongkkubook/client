@@ -24,7 +24,7 @@ export class View {
   constructor(parent: HTMLElement, pic: (key: string) => HTMLImageElement) {
     this.pic = pic
     this.root.className = calm ? 'kid-view kid-calm' : 'kid-view'
-    // kid.css의 .kid-feel이 손을 뗀 버튼을 되돌릴 때 쓴다
+    // app/play.css의 .kid-feel이 손을 뗀 버튼을 되돌릴 때 쓴다
     this.root.style.setProperty('--kid-spring', SPRING)
     parent.append(this.root)
   }

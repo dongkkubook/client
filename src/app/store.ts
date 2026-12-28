@@ -1,14 +1,14 @@
 import { create } from 'zustand'
-import type { StageProps } from '../../stages/story/StoryStage'
-import type { Command } from '../../drawing-engine'
-import { setFriendList, setFriendPick, useSession } from '../../stores/session'
-import { kidData } from './data'
-import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from '../friends'
-import { demoTale, TALE } from '../shelf'
-import { initialGuideState, type GuideState } from '../../screen-player/guide'
+import type { StageProps } from '../stages/story/StoryStage'
+import type { Command } from '../drawing-engine'
+import { setFriendList, setFriendPick, useSession } from '../stores/session'
+import { screenData } from './screenData'
+import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from '../features/friends'
+import { demoTale, TALE } from '../features/shelf'
+import { initialGuideState, type GuideState } from '../screen-player/guide'
 
 /** 아이 화면만 쓰는 상태. 여러 모드가 함께 쓰는 값은 stores/session.ts에 있다 */
-export type KidState = GuideState & {
+export type PlayState = GuideState & {
   /** 음악을 켰는지. 소리는 아직 없고 버튼 모습만 바뀐다 */
   music: boolean
   /** 알림 글과, 지금 보이는지 */
@@ -18,17 +18,17 @@ export type KidState = GuideState & {
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
-  /** 앱이 스스로 이어 고른 아이 (useSavedChild.ts) */
+  /** 앱이 스스로 이어 고른 아이 (app/useSavedChild.ts) */
   resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), resumed: undefined })
+const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''
 
 /** 아이 모드에 들어올 때마다 새로 시작하는 값. 음악은 그대로 두고, 친구는 지금 아이의 것을 꺼낸다 */
-export const freshKidState = () => {
+export const freshState = () => {
   const fresh = first()
   const { friendPicks, friendLists } = useSession.getState()
   const list = friendLists.get(childId())
@@ -38,7 +38,7 @@ export const freshKidState = () => {
 }
 
 // 엔진은 getState·setState로 읽고 쓰고, React는 필요한 값만 골라 읽는다
-export const useKid = create<KidState>(() => ({ ...first(), music: true }))
+export const usePlay = create<PlayState>(() => ({ ...first(), music: true }))
 
 /** 개발용: 지금 아이의 친구를 처음부터 있던 count명으로 되돌린다 */
 export const resetFriends = (count: number) => setFriendList(childId(), { ids: firstFriends(count), drawings: new Map() })
@@ -46,7 +46,7 @@ export const resetFriends = (count: number) => setFriendList(childId(), { ids: f
 export const dropDemoFriends = () => useSession.setState(({ friendLists }) => ({ friendLists: new Map([...friendLists].filter(([, { ids }]) => ids.some(isDrawn))) }))
 
 // 친구를 정하거나 그리면 지금 아이의 것으로 기억한다. 로그아웃과 탈퇴 때 세션과 함께 비워진다
-useKid.subscribe(({ vars, drawings }, before) => {
+usePlay.subscribe(({ vars, drawings }, before) => {
   if (vars[FRIEND_PICK] !== before.vars[FRIEND_PICK]) setFriendPick(childId(), String(vars[FRIEND_PICK]))
   // 액자에서 빠진 친구의 그림은 남기지 않는다
   const ids = friendIds(vars)

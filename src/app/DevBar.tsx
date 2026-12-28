@@ -1,12 +1,12 @@
 // 개발할 때만 주소에 ?dev=1을 붙이면 나오는 버튼. 친구 수를 바꾼다.
 import { useEffect } from 'react'
-import { FRIEND_COUNT, homeFriend } from '../friends'
-import { dropDemoFriends, resetFriends, useKid } from './kidStore'
+import { FRIEND_COUNT, homeFriend } from '../features/friends'
+import { dropDemoFriends, resetFriends, usePlay } from './store'
 
 /** onChange는 바꾼 값으로 홈을 다시 연다 */
-export function KidDev({ onChange }: { onChange: () => void }) {
-  const now = useKid((s) => s.vars[FRIEND_COUNT])
-  const friend = useKid((s) => homeFriend(s.vars).name)
+export function DevBar({ onChange }: { onChange: () => void }) {
+  const now = usePlay((s) => s.vars[FRIEND_COUNT])
+  const friend = usePlay((s) => homeFriend(s.vars).name)
   // 미리보기를 벗어나면 고른 목록을 비워 주소의 ?friends=1을 따르게 한다
   useEffect(() => dropDemoFriends, [])
   return (

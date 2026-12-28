@@ -1,21 +1,21 @@
-import { ApiError } from '../../api/request'
-import { hearScene, type Scene } from '../../api/storyClient'
-import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALK_IDS, turnBefore, withLive } from '../story'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
-import { LAST_CLOUD } from '../minigames/clouds'
-import { kidData } from './data'
-import { HOME_BASE, LAYER_BASE } from '../../figma/assets'
-import { createFriendArt, CUT, friendIds, friendOf, homeFriend, NEW_FRIEND, withFriends } from '../friends'
-import { DRAW_IDS, keepsFirst } from '../drawing'
-import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../shelf'
-import { createGuide, type Guide } from '../../screen-player/guide'
-import { childId, freshKidState, useKid } from './kidStore'
-import { calm } from '../../screen-player/calm'
-import { browserIo, createImageCache } from '../../screen-player/images'
-import { bindInput, bindRub } from '../../screen-player/input'
-import { W } from '../../screen-player/motion'
-import { createPlayer } from './layers/player'
-import { createHomeScreen, HOME } from '../home'
+import { ApiError } from '../api/request'
+import { hearScene, type Scene } from '../api/storyClient'
+import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALK_IDS, turnBefore, withLive } from '../features/story'
+import { LAST_CLOUD } from '../features/minigames/clouds'
+import { screenData } from './screenData'
+import { HOME_BASE, LAYER_BASE } from '../figma/assets'
+import { createFriendArt, CUT, friendIds, friendOf, homeFriend, NEW_FRIEND, withFriends } from '../features/friends'
+import { DRAW_IDS, keepsFirst } from '../features/drawing'
+import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { createGuide, type Guide } from '../screen-player/guide'
+import { childId, freshState, usePlay } from './store'
+import { calm } from '../screen-player/calm'
+import { browserIo, createImageCache } from '../screen-player/images'
+import { bindInput, bindRub } from '../screen-player/input'
+import { W } from '../screen-player/motion'
+import { createPlayer } from './player'
+import { createHomeScreen, HOME } from '../features/home'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -28,7 +28,7 @@ const REFIT_DELAY = 100
 /** 누르지 않고 화면이 넘어갈 때 */
 const GLIDE = { type: 'SMART_ANIMATE', d: 0.3 }
 
-export type KidEngineOptions = {
+export type EngineOptions = {
   /** 1194×834 무대. 창에 맞춰 줄이는 일은 PaperShell이 한다 */
   stage: HTMLElement
   /** 화면을 그려 넣는 곳 (무대 안) */
@@ -36,33 +36,33 @@ export type KidEngineOptions = {
   onOpenParentGate: () => void
 }
 
-export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOptions) {
-  const { screens, flow } = kidData
+export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) {
+  const { screens, flow } = screenData
   let books: readonly ShelfEntry[] = []
-  const fresh = freshKidState()
-  useKid.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: true } })
+  const fresh = freshState()
+  usePlay.setState({ ...fresh, vars: { ...fresh.vars, [EMPTY_SHELF]: true } })
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined
   const toast = (text = TOAST_MISSING) => {
-    useKid.setState({ toast: text, toastOn: true })
+    usePlay.setState({ toast: text, toastOn: true })
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => useKid.setState({ toastOn: false }), TOAST_MS)
+    toastTimer = setTimeout(() => usePlay.setState({ toastOn: false }), TOAST_MS)
   }
 
   const art = createGuestArt()
   const made = createFriendArt({
-    drawings: () => useKid.getState().drawings,
+    drawings: () => usePlay.getState().drawings,
     // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다
-    keep: (id, commands) => useKid.setState(({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+    keep: (id, commands) => usePlay.setState(({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const images = createImageCache(LAYER_BASE, browserIo((key, load) => (/^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
-  const friend = () => homeFriend(useKid.getState().vars)
+  const friend = () => homeFriend(usePlay.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
     friend,
-    friends: () => friendIds(useKid.getState().vars).map(friendOf),
+    friends: () => friendIds(usePlay.getState().vars).map(friendOf),
     // three.js 장면은 홈을 준비할 때 따로 내려받는다
-    load: async () => (await import('../../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm, dress: made.dress, piece: made.piece }),
+    load: async () => (await import('../stages/home/homeStage')).createHomeStage({ base: HOME_BASE, books: books.length, calm, dress: made.dress, piece: made.piece }),
     arrive: (hurried) => guide.arrive(HOME, hurried),
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
@@ -75,7 +75,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   let drawingWord: { scene: Scene; keyword: string } | undefined
   const live = createLiveStory({
     child: childId,
-    cur: () => useKid.getState().cur,
+    cur: () => usePlay.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
     drawing: art.png,
@@ -83,8 +83,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   })
   const saved = createSavedBook(toast)
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
-  const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
-    const { cur } = useKid.getState()
+  const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
+    const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
   const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
@@ -93,7 +93,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     if (!now || hearing) return
     const request = new AbortController()
     hearing = request
-    const current = () => hearing === request && useKid.getState().cur === from && live.now()?.scene === now.scene
+    const current = () => hearing === request && usePlay.getState().cur === from && live.now()?.scene === now.scene
     try {
       const audio = await mic.finish()
       if (!current()) return
@@ -107,7 +107,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         // 두 번 연달아 누른 손길로 인식 결과가 바로 제출되지 않게 한다.
         confirmAfter = Date.now() + 800
         clearTimeout(toastTimer)
-        useKid.setState({ toast: result.text, toastOn: true })
+        usePlay.setState({ toast: result.text, toastOn: true })
         readConfirmation(result.text, result.url, request.signal)
         return
       }
@@ -115,7 +115,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       if (!current()) return
       if (!(error instanceof ApiError && error.code === 'NO_SPEECH')) {
         toast(error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? '어른에게 먼저 물어봐 주세요' : TOAST_NO_MIC)
-        guide.go(drawAfterTalk(useKid.getState().vars), GLIDE)
+        guide.go(drawAfterTalk(usePlay.getState().vars), GLIDE)
         return
       }
     }
@@ -130,7 +130,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     images,
     home,
     friend,
-    hero: () => heroOf(useKid.getState().vars),
+    hero: () => heroOf(usePlay.getState().vars),
     tell: (def) => {
       const leaf = saved.now()
       if (leaf) return withLeaf(def, leaf)
@@ -141,18 +141,18 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     },
     art,
     made,
-    faces: (def) => withFriends(kidData.screens, def, useKid.getState().vars),
+    faces: (def) => withFriends(screenData.screens, def, usePlay.getState().vars),
     draw: (id) => guide.go(id, GLIDE),
-    draws: () => drawAfterTalk(useKid.getState().vars),
+    draws: () => drawAfterTalk(usePlay.getState().vars),
     mic,
     noMic: () => toast(TOAST_NO_MIC),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
-    music: () => useKid.getState().music,
+    music: () => usePlay.getState().music,
     openBook(book) {
       const tale = insideOf(book)
-      if (tale) useKid.setState(({ vars }) => ({ vars: { ...vars, [TALE]: tale } }))
+      if (tale) usePlay.setState(({ vars }) => ({ vars: { ...vars, [TALE]: tale } }))
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     loadBook: saved.open,
@@ -163,16 +163,16 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   const guide: Guide = createGuide({
     screens,
     flow: liveFlow(flow, screens),
-    store: { get: useKid.getState, set: useKid.setState },
+    store: { get: usePlay.getState, set: usePlay.setState },
     host: {
       ...player,
       show(id, from, duration) {
         cancelSpeech()
         if (heard) {
-          useKid.setState({ toastOn: false })
+          usePlay.setState({ toastOn: false })
         }
         const scene = live.now()?.scene
-        if (scene && heard && id === previousDrawing(useKid.getState().vars)) drawingWord = { scene, keyword: heard }
+        if (scene && heard && id === previousDrawing(usePlay.getState().vars)) drawingWord = { scene, keyword: heard }
         const word = drawingWord?.scene === scene ? drawingWord?.keyword : undefined
         live.entered(id, from, heard ?? word)
         if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
@@ -196,8 +196,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       },
       toast,
       toggle() {
-        const music = !useKid.getState().music
-        useKid.setState({ music })
+        const music = !usePlay.getState().music
+        usePlay.setState({ music })
         player.setMusic(music)
       },
       open: onOpenParentGate,
@@ -218,7 +218,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         if (heard) {
           if (Date.now() < confirmAfter) return null
           cancelSpeech()
-          return previousDrawing(useKid.getState().vars) ?? live.route(to, from, tapped)
+          return previousDrawing(usePlay.getState().vars) ?? live.route(to, from, tapped)
         }
         void listen(from, turn)
         return null
@@ -242,7 +242,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   const unbindInput = bindInput(stage, {
     resting: guide.resting,
     tap(index, point) {
-      if (point && useKid.getState().hots.some((hot) => hot.index === index && hot.name === LAST_CLOUD)) return
+      if (point && usePlay.getState().hots.some((hot) => hot.index === index && hot.name === LAST_CLOUD)) return
       guide.tap(index, point)
     },
   }, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
@@ -267,7 +267,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     /** 완성한 책 목록을 바꾼다. 엔진과 홈 캔버스는 그대로 두고 책장 모습과 숫자만 고친다 */
     setBooks(next: readonly ShelfEntry[]) {
       books = next
-      useKid.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
+      usePlay.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
       home.setBooks(next.length)
       player.syncShelf()
     },

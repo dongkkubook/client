@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
-import { kidData } from '../kid/data/index'
+import { screenData } from '../../app/screenData'
 import { DRAW } from '../drawing/screens'
 import { talkingOf, turnBefore, turnOf } from './talk'
 import type { Action } from '../../screen-player/types'
 
-const { screens, flow } = kidData
+const { screens, flow } = screenData
 const QUESTIONS = { '빨간 모자': '685:20009', '막내 돼지': '1054:17440', '거북이': '1054:18026' }
 const heroes = (id: string) => screens[id].layers.filter((L) => L.n.startsWith('주인공 / ')).map((L) => [L.n, L.k])
 const goals = (a: Action[]): string[] => a.flatMap((x) => ('go' in x ? [x.go] : 'toggle' in x ? [x.toggle] : 'if' in x ? x.if.flatMap((branch) => goals(branch.a)) : []))

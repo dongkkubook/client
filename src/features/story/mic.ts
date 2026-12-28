@@ -1,5 +1,5 @@
 // 말하기의 큰 마이크. 내 차례에서는 양옆의 하얀 점이 통통 튀며 기다리고, 말하는 중에는 그 점이 색깔 막대로 자라 목소리를 듣는 것처럼 오르내린다.
-// 그림 한 장을 그대로 움직이면 점과 막대가 찌그러진다. 그래서 그림에서는 원반과 고리만 오려 쓰고, 점과 막대는 CSS로 그린다 (kid.css의 .kid-mic*).
+// 그림 한 장을 그대로 움직이면 점과 막대가 찌그러진다. 그래서 그림에서는 원반과 고리만 오려 쓰고, 점과 막대는 CSS로 그린다 (app/play.css의 .kid-mic*).
 import { MIC } from './talk'
 import type { Layer } from '../../screen-player/types'
 import { BEAT, OUT } from '../../screen-player/motion'

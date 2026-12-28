@@ -2,15 +2,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import App from '../../App'
-import { kidData } from '../kid/data'
-import { createKidEngine } from '../kid/kidEngine'
+import App from '../../app/App'
+import { screenData } from '../../app/screenData'
+import { createEngine } from '../../app/engine'
 import * as gate from './gate/gateRules'
 import { ParentGateLoginFlow, type ParentGateLoginFlowProps } from './index'
 import type { ParentLoginClient } from './login/loginClient'
 import { resolveInitialScreen } from './parentScreen'
 
-vi.mock('../kid/kidEngine')
+vi.mock('../../app/engine')
 
 const LOGIN_LABELS = ['카카오로 로그인', 'Google로 로그인', '네이버로 로그인']
 let container: HTMLDivElement
@@ -245,7 +245,7 @@ test('배포판은 주소의 state를 무시하고, 첫 문제는 무작위이�
 
 test('없는 주소는 아이 화면을 연다', () => {
   const open = vi.fn()
-  vi.mocked(createKidEngine).mockReturnValue({ open, hold: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() })
+  vi.mocked(createEngine).mockReturnValue({ open, hold: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() })
   resize(1194, 834)
   act(() =>
     root.render(
@@ -256,6 +256,6 @@ test('없는 주소는 아이 화면을 연다', () => {
   )
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
-  expect(open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
   expect(container.textContent).toContain('조금만 기다려요!')
 })

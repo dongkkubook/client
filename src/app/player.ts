@@ -1,20 +1,20 @@
 // 화면 바꾸기: 길잡이(screen-player/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
-import { dismiss, isHint, rubCloud, showCloudPlay } from '../../minigames/clouds'
-import type { ShelfBook } from '../../../api/booksClient'
-import { BARE_SHELF, bindBook, bindBookDrag, FIRST, insideOf, isNewOnly, mountShelf, openPulled, pulledCover, SHELF, shelfImages, spreadImages, withTale, type ShelfEntry, type ShelfSpot } from '../../shelf'
-import { bookImages, cloudNext, cloudStepOf, curtainImages, hangCurtain, isEaselLocked, isFor, isLive, isOver, isScenery, leaveAskOf, makeBooks, makeMic, micImages, OPENING, openStory, restOf, sceneOf, staticLayers, STORY_STARTS, storyImages, TALK_DELAY, TALK_IDS, turnBefore, uncover, withGuest, type Guest, type GuestArtMaker, type Microphone, type StoryStageControl } from '../../story'
-import { createFriendTalk, CUT, CUT_FADE, greet, HELLO, isBubble, isChosenFriend, isMoving, openCut, respond, talkImages, withFriend, withFriendArt, type FriendArtMaker, type HomeFriend } from '../../friends'
-import { createDrawBoard, drawOf, FRIEND_DRAW, withNote } from '../../drawing'
-import type { Hot, Layer, ScreenDef } from '../../../screen-player/types'
-import type { Guide, GuideHost, GuideOptions } from '../../../screen-player/guide'
-import { createTimers } from '../../../screen-player/timers'
-import { calm } from '../../../screen-player/calm'
-import type { ImageCache } from '../../../screen-player/images'
-import { bindFeel } from '../../../screen-player/input'
-import { feelOf, kindOf, sameScene } from '../../../screen-player/kind'
-import { dressMusic, musicOffImages } from '../../../screen-player/music'
-import { barOnly, HOME, loadedScreen, LOADING_IMAGES, loadingScreen, playLoading, startScreen, type HomeScreen } from '../../home'
-import { View, type Item } from '../../../screen-player/view'
+import { dismiss, isHint, rubCloud, showCloudPlay } from '../features/minigames/clouds'
+import type { ShelfBook } from '../api/booksClient'
+import { BARE_SHELF, bindBook, bindBookDrag, FIRST, insideOf, isNewOnly, mountShelf, openPulled, pulledCover, SHELF, shelfImages, spreadImages, withTale, type ShelfEntry, type ShelfSpot } from '../features/shelf'
+import { bookImages, cloudNext, cloudStepOf, curtainImages, hangCurtain, isEaselLocked, isFor, isLive, isOver, isScenery, leaveAskOf, makeBooks, makeMic, micImages, OPENING, openStory, restOf, sceneOf, staticLayers, STORY_STARTS, storyImages, TALK_DELAY, TALK_IDS, turnBefore, uncover, withGuest, type Guest, type GuestArtMaker, type Microphone, type StoryStageControl } from '../features/story'
+import { createFriendTalk, CUT, CUT_FADE, greet, HELLO, isBubble, isChosenFriend, isMoving, openCut, respond, talkImages, withFriend, withFriendArt, type FriendArtMaker, type HomeFriend } from '../features/friends'
+import { createDrawBoard, drawOf, FRIEND_DRAW, withNote } from '../features/drawing'
+import type { Hot, Layer, ScreenDef } from '../screen-player/types'
+import type { Guide, GuideHost, GuideOptions } from '../screen-player/guide'
+import { createTimers } from '../screen-player/timers'
+import { calm } from '../screen-player/calm'
+import type { ImageCache } from '../screen-player/images'
+import { bindFeel } from '../screen-player/input'
+import { feelOf, kindOf, sameScene } from '../screen-player/kind'
+import { dressMusic, musicOffImages } from '../screen-player/music'
+import { barOnly, HOME, loadedScreen, LOADING_IMAGES, loadingScreen, playLoading, startScreen, type HomeScreen } from '../features/home'
+import { View, type Item } from '../screen-player/view'
 
 export type PlayerOptions = {
   screens: Record<string, ScreenDef>
@@ -192,7 +192,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     })
   }
 
-  // 손길 느낌은 층의 겉에 scale·translate로 건다. transform은 등장 움직임이 쓰므로 서로 부딪히지 않는다 (kid.css의 .kid-feel)
+  // 손길 느낌은 층의 겉에 scale·translate로 건다. transform은 등장 움직임이 쓰므로 서로 부딪히지 않는다 (app/play.css의 .kid-feel)
   let hovered: Item | undefined
   let pressed: { layer: string; o?: Item; at: number } | null = null
   const feelable = (layer: string | null): Item | undefined => {

@@ -49,7 +49,7 @@ const TAP_MS = 160
 /** 가운데에 선 책의 자리(그림자 뺌)와, 꽂힌 책보다 커지는 배율 */
 const CENTER = [370, 151, 454, 445.8]
 const GROW = CENTER[2] / BOOK.w
-/** 꽂힌 표지 그림의 자리와 크기. 책보다 큰 만큼은 그림자다 (kid.css의 .kid-book > img) */
+/** 꽂힌 표지 그림의 자리와 크기. 책보다 큰 만큼은 그림자다 (app/play.css의 .kid-book > img) */
 const COVER = { x: -14, y: -8, w: 292, h: 286 }
 const SPARKLE = 'shelf-sparkle'
 const SPARKLES = [[753, 476, 55, 59], [444, 540, 41, 44]]
@@ -114,7 +114,7 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
     // 빈자리에 초점이 남으면 키보드로 한 번 더 눌러도 펼쳐지지 않는다
     out.focus({ preventScroll: true })
     out.style.transformOrigin = `${CENTER[0] + CENTER[2] / 2 - L.x}px ${CENTER[1] + CENTER[3] / 2 - L.y}px`
-    // 누르고 있던 모습(kid.css의 .kid-book:active)에서 이어진다
+    // 누르고 있던 모습(app/play.css의 .kid-book:active)에서 이어진다
     out.animate([{ transform: from(9, 1.045), easing: OUT }, { transform: from(18, 1.08), offset: PRESS_MS / (PRESS_MS + outMs), easing: GLIDE }, { transform: 'none' }], PRESS_MS + outMs)
     // 기다리는 동안 숨 쉬듯 살짝 커졌다가 돌아온다
     out.animate([1, 1.035, 1].map((scale) => ({ transform: `scale(${scale})`, easing: 'ease-in-out' })), { duration: TITLE_MS / BREATHS, iterations: BREATHS, delay: PRESS_MS + outMs })

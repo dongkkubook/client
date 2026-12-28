@@ -1,12 +1,12 @@
 import { CLOUD_STEPS } from '../minigames/clouds'
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { cloudOf } from './cloudScreens'
 import { isFor, SPOTS, withGuest, type Guest } from './guest'
 import { withTale } from '../shelf/bookScreens'
 
-const { screens, flow } = kidData
+const { screens, flow } = screenData
 const ART: Guest = { art: { n: 3, box: [190, 230, 300, 320] } }
 const RIVERS = ['685:20009', '1054:17440', '1054:18026'].flatMap((question) => CLOUD_STEPS.map((step) => cloudOf(question, step)))
 const BOOKS = ['685:18700', '685:18741', '685:18773', '685:18808', '685:18842', '685:18876', '685:18918']

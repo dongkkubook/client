@@ -1,0 +1,33 @@
+import { addClouds, addEaselPicks, addLeaveAsks, addLive, addRests, addTalks, linkClouds, linkTalks, lockEasels, talkFrom } from '../features/story'
+import { addFriendDrawing, addFriendPicks, addFriendSwap } from '../features/friends'
+import { addDrawing } from '../features/drawing'
+import { SCREEN } from '../figma/ids'
+import flowFile from '../figma/flow.json'
+import flowPatch from '../figma/flow.patch.json'
+import { mergeFlow, mergeScreens } from '../figma/merge'
+import screensFile from '../figma/screens.json'
+import screensPatch from '../figma/screens.patch.json'
+import { addStoryBook } from '../features/shelf'
+import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from '../screen-player/types'
+
+/** 화면별 층과 화면 사이의 연결. 층이 없거나 자료에 없는 화면은 아직 넣지 않은 화면이다 */
+export const screenData = {
+  screens: mergeScreens(screensFile as ScreensFile, screensPatch as ScreensPatch).screens,
+  flow: mergeFlow(flowFile as unknown as FlowFile, flowPatch as unknown as FlowPatch),
+}
+// 빈 책장에서 온 홈(SCR-01A)에서는 홈의 탁자만 누를 수 있다
+screenData.flow.screens[SCREEN.homeInvite].hots = screenData.flow.screens[SCREEN.home].hots.filter((hot) => hot.n.includes('탁자'))
+addEaselPicks(screenData.screens, screenData.flow)
+lockEasels(screenData.screens, screenData.flow)
+addClouds(screenData.screens, screenData.flow)
+addLive(screenData.screens, screenData.flow)
+addLeaveAsks(screenData.screens, screenData.flow)
+addFriendPicks(screenData.screens, screenData.flow)
+addFriendSwap(screenData.screens, screenData.flow)
+addDrawing(screenData.screens, screenData.flow, talkFrom)
+addFriendDrawing(screenData.screens, screenData.flow)
+addTalks(screenData.screens, screenData.flow)
+linkTalks(screenData.flow)
+addRests(screenData.screens, screenData.flow)
+addStoryBook(screenData.screens, screenData.flow)
+linkClouds(screenData.flow)
