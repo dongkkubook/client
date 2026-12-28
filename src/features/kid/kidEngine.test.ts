@@ -264,7 +264,9 @@ test('서버 장면의 장소와 주인공을 바꾸고 낭독이 끝난 줄만 
   })
   vi.spyOn(storyClient, 'start').mockResolvedValue(story(first))
   const next = vi.spyOn(storyClient, 'next').mockResolvedValue(story(second))
-  vi.spyOn(storyClient, 'scene').mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+  const pending = scene(1, 'forest', 'red_hood', [null, null])
+  pending.narration!.status = 'generating'
+  const get = vi.spyOn(storyClient, 'scene').mockResolvedValueOnce(pending).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
   const tracks: HTMLAudioElement[] = []
   vi.stubGlobal('Audio', class {
     constructor(src: string) {
@@ -280,7 +282,11 @@ test('서버 장면의 장소와 주인공을 바꾸고 낭독이 끝난 줄만 
   const { views, tap } = await openShelf([])
   const guide = vi.mocked(bindInput).mock.lastCall![1] as Guide
   guide.follow('685:19973')
-  await wait(12000)
+  await wait(900)
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(tracks).toHaveLength(0)
+  await wait(11100)
+  expect(get).toHaveBeenCalledTimes(2)
   const has = (key: string) => !!views.querySelector(`img[alt="${key}"]`)
   expect(has('story-hood') && has('p628366d644')).toBe(true)
   expect(tracks.map(t => t.getAttribute('src'))).toEqual(['a'])
@@ -290,6 +296,7 @@ test('서버 장면의 장소와 주인공을 바꾸고 낭독이 끝난 줄만 
   await wait(9000)
   expect(tracks[1].getAttribute('src')).toBe('b')
   expect(next).not.toHaveBeenCalled()
+  expect(get).toHaveBeenCalledTimes(2)
   const stale = tracks[1].onended!
   await wait(1500)
   await tap('다음 이야기')

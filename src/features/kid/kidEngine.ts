@@ -10,7 +10,7 @@ import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, liveFlow, withLive } from './data/live'
-import { createNarration, lineUrl } from './narration'
+import { createNarration, lineSource } from './narration'
 import { BOOK_COVER, heroOf, isReading, TALE, withLeaf } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
@@ -86,7 +86,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
-    if (cur && story.sails(cur) && !lineUrl(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
+    if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
   const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
   const listen = async (from: string, turn: string) => {
@@ -171,8 +171,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       },
       settled(id, around) {
         player.settled(id, live.ahead(around))
-        const url = lineUrl(id, live.now())
-        if (url && !player.opening()) narration.start(url)
+        if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
         if (hot.n === '다음 이야기') narration.stop()
@@ -194,7 +193,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || (hot.id === 'live-next' && !live.now()),
-    leads: (id) => id === CUT || story.sails(id) || !!lineUrl(id, live.now()),
+    leads: (id) => id === CUT || story.sails(id) || !!lineSource(id, live.now()),
     reads: () => !!live.now() || !!saved.now(),
     reroute(to, from, tapped) {
       const turn = from && turnBefore(from)
