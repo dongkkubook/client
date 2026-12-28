@@ -1,8 +1,8 @@
 // 내 친구(SCR-66)의 액자 줄과, 다른 친구를 고른 화면. Figma에는 첫 친구를 고른 모습만 있어, 고름 표시를 옮기고 그림 크기를 바꿔 만든다.
-import type { Vars } from '../../../screen-player/expr'
-import { FRIEND_SCREENS, LAYER, SCREEN, VARIABLE } from '../../../figma/ids'
-import { isFriend } from '../../../screen-player/kind'
-import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import type { Vars } from '../../screen-player/expr'
+import { FRIEND_SCREENS, LAYER, SCREEN, VARIABLE } from '../../figma/ids'
+import { isFriend } from '../../screen-player/kind'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 처음 보이는 친구 수(1~3) */
 export const FRIENDS = 2
@@ -41,7 +41,7 @@ export const HOME_FRIENDS: HomeFriend[] = [
 /** 처음부터 있는 친구 count명의 고유 번호 */
 export const firstFriends = (count: number) => HOME_FRIENDS.slice(0, count).map(({ id }) => id)
 
-/** 아이가 그린 친구의 고유 번호는 "mine~<그림 번호>"다. 그림 이름 뒤에 붙으면 친구를 뺀 그림(-mine)에 아이 그림을 얹는다 (layers/friendArt.ts) */
+/** 아이가 그린 친구의 고유 번호는 "mine~<그림 번호>"다. 그림 이름 뒤에 붙으면 친구를 뺀 그림(-mine)에 아이 그림을 얹는다 (art.ts) */
 export const drawnId = (n: number | string) => `mine~${n}`
 export const isDrawn = (id: string) => id.startsWith('mine~')
 /** 이름을 지어 주기(SCR-60)를 만들기 전이라 모두 "내 친구"다 */
@@ -203,7 +203,7 @@ export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
         const trial = now !== saved
         screens[id] = { ...def, id, code: trial ? (count === 3 ? 'SCR-66J' : 'SCR-66K') : def.code, layers: pick(def.layers, now, trial) }
         const faces = friends.map((L, slot): Hot => {
-          // 고른 친구를 누르면 화면은 그대로이고 친구가 움직인다 (layers/screens/friends.ts)
+          // 고른 친구를 누르면 화면은 그대로이고 친구가 움직인다 (gestures.ts)
           const a = slot === now ? [] : [go(friendScreen(count, saved, slot), 0.42)]
           return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${names[slot]}`, box: [frames[slot].x + 8, 207, 342, 416], layer: L.id, on: [{ t: { type: 'ON_CLICK' }, a }] }
         })

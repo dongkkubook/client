@@ -38,17 +38,17 @@
 
 ## 내 친구의 친구 수
 
-처음에는 누구에게나 예시 친구 2명(콩이, 퐁이)이 보임(`data/friendPicks.ts`의 `FRIENDS`). 개발 중에는 주소 뒤에 `?friends=1`처럼 붙여 1~3명을 볼 수 있음.
+처음에는 누구에게나 예시 친구 2명(콩이, 퐁이)이 보임(`features/friends/picks.ts`의 `FRIENDS`). 개발 중에는 주소 뒤에 `?friends=1`처럼 붙여 1~3명을 볼 수 있음.
 
-액자는 친구 수만큼만 걸고, 먼저 만든 친구부터 왼쪽에서 차례로 세움. "친구 그릴래!"는 늘 맨 오른쪽임(셋이 다 차면 왼쪽 아래 버튼). Figma는 아직 예전 순서라 `data/friendPicks.ts`의 `lineUp`이 자료를 읽을 때 자리를 옮김.
+액자는 친구 수만큼만 걸고, 먼저 만든 친구부터 왼쪽에서 차례로 세움. "친구 그릴래!"는 늘 맨 오른쪽임(셋이 다 차면 왼쪽 아래 버튼). Figma는 아직 예전 순서라 `features/friends/picks.ts`의 `lineUp`이 자료를 읽을 때 자리를 옮김.
 
-정한 친구는 액자 자리가 아니라 친구의 고유 번호로, 아이마다 따로 기억함(`stores/session.ts`의 `friendPicks`). 정한 친구가 액자에서 빠지면 맨 왼쪽 친구가 대신 나옴(`data/friendPicks.ts`의 `homeFriend`). 새로 고치면 모두 지워짐.
+정한 친구는 액자 자리가 아니라 친구의 고유 번호로, 아이마다 따로 기억함(`stores/session.ts`의 `friendPicks`). 정한 친구가 액자에서 빠지면 맨 왼쪽 친구가 대신 나옴(`features/friends/picks.ts`의 `homeFriend`). 새로 고치면 모두 지워짐.
 
-직접 그린 친구는 `mine~<그림 번호>`라는 고유 번호를 갖고, 지금 액자에 걸린 친구들과 그린 그림(그리기 명령)은 아이마다 `stores/session.ts`의 `friendLists`에 남음. 로그아웃하거나 아이를 지우거나 새로 고치면 사라짐. 액자, 홈, 대화창의 그림은 그때그때 명령에서 오려 만듦(`layers/friendArt.ts`, 자리는 `data/drawFriend.ts`의 `DRAWN_SPOTS`). 이름을 짓는 화면이 아직 없어 모두 "내 친구"라고 부름.
+직접 그린 친구는 `mine~<그림 번호>`라는 고유 번호를 갖고, 지금 액자에 걸린 친구들과 그린 그림(그리기 명령)은 아이마다 `stores/session.ts`의 `friendLists`에 남음. 로그아웃하거나 아이를 지우거나 새로 고치면 사라짐. 액자, 홈, 대화창의 그림은 그때그때 명령에서 오려 만듦(`features/friends/art.ts`, 자리는 `features/friends/draw.ts`의 `DRAWN_SPOTS`). 이름을 짓는 화면이 아직 없어 모두 "내 친구"라고 부름.
 
 개발 중에 주소 뒤에 `?dev=1`을 붙이면 친구 수(1~3명)를 바꾸는 버튼이 위에 나옴(`KidDev.tsx`). 배포한 앱에는 들어가지 않음.
 
-친구의 말은 무작위임(`layers/screens/friendTalk.ts`). 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 "좋아!"로 대답할 수 있는 말로 물음. 말풍선은 글자까지 그려진 그림(`friend-say-*.webp`)이라, 말을 더하려면 그림도 한 장 더해야 함.
+친구의 말은 무작위임(`features/friends/talk.ts`). 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 "좋아!"로 대답할 수 있는 말로 물음. 말풍선은 글자까지 그려진 그림(`friend-say-*.webp`)이라, 말을 더하려면 그림도 한 장 더해야 함.
 
 그린 친구의 대화창과 친구 바꾸기의 말풍선은 종이판(`say-bubble-mine`, `swap-say*`)만 그림이고 이름과 말은 텍스트임. 층의 `say`에 적으면 `screen-player/say.ts`가 씀. 콩이, 퐁이, 토토의 대화창은 아직 글자까지 그려진 그림임.
 
@@ -107,14 +107,14 @@
 
 ## 친구 그리기와 오리기
 
-내 친구의 "친구 그릴래!"로 갈 화면임(SCR-22 → 23 → 24 → 25). "다 그렸어!"를 누르면 빈 액자에 들어가 바로 정한 친구가 됨. 친구가 셋이면 바꿀 친구를 고르고(SCR-66E, F, `data/swapFriend.ts`), 거기서 뒤로를 누르면 그대로 둘지 물음(SCR-66G). 개발 중에는 `/SCR-22`로 바로 열 수 있음.
+내 친구의 "친구 그릴래!"로 갈 화면임(SCR-22 → 23 → 24 → 25). "다 그렸어!"를 누르면 빈 액자에 들어가 바로 정한 친구가 됨. 친구가 셋이면 바꿀 친구를 고르고(SCR-66E, F, `features/friends/swap.ts`), 거기서 뒤로를 누르면 그대로 둘지 물음(SCR-66G). 개발 중에는 `/SCR-22`로 바로 열 수 있음.
 
 | 하는 일 | 파일 |
 |---|---|
-| 화면과 연결. 도화지, 도구, 새 종이와 뒤로 확인은 이야기 속 그리기의 것을 함께 씀 | `data/drawFriend.ts`, `features/drawing/screens.ts`의 `FRIEND_DRAW` |
-| 그림을 오려 친구로 만들고, 그림과 색이 구별되는 크레파스 종이를 고름 | `layers/friendArt.ts` |
+| 화면과 연결. 도화지, 도구, 새 종이와 뒤로 확인은 이야기 속 그리기의 것을 함께 씀 | `features/friends/draw.ts`, `features/drawing/screens.ts`의 `FRIEND_DRAW` |
+| 그림을 오려 친구로 만들고, 그림과 색이 구별되는 크레파스 종이를 고름 | `features/friends/art.ts` |
 | 오린 종이의 바깥 선을 뽑아 가위의 길로 바꿈 | `features/drawing/outline.ts` |
-| 가위가 오리는 움직임과 "안녕!"의 빛줄기, 색종이 조각 | `layers/screens/cutFriend.ts` |
+| 가위가 오리는 움직임과 "안녕!"의 빛줄기, 색종이 조각 | `features/friends/cut.ts` |
 
 - 떨어진 조각은 크림색 종이 띠로 이어 한 장으로 오림(`features/drawing/cutout.ts`의 `join`). 도화지 끝까지 찬 그림은 종이 가장자리를 따라 오림.
 - 오리는 화면은 약 4.5초 뒤 스스로 넘어가고, 화면을 누르면 빨라짐. Figma의 세 장(SCR-24A~C)을 한 화면으로 이어 그림.

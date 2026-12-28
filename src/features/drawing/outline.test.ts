@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { headingOf } from '../kid/layers/screens/cutFriend'
+import { headingOf } from '../friends/cut'
 import { bridgesOf, edgesOf, evenly, type Spot } from './outline'
 
 const pixels = (...rows: string[]) => new Uint8ClampedArray(rows.flatMap((row) => [...row].flatMap((c) => [0, 0, 0, c === '#' ? 255 : 0])))

@@ -1,6 +1,6 @@
 // 개발할 때만 주소에 ?dev=1을 붙이면 나오는 버튼. 친구 수를 바꾼다.
 import { useEffect } from 'react'
-import { FRIEND_COUNT, homeFriend } from './data/friendPicks'
+import { FRIEND_COUNT, homeFriend } from '../friends'
 import { dropDemoFriends, resetFriends, useKid } from './kidStore'
 
 /** onChange는 바꾼 값으로 홈을 다시 연다 */

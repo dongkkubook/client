@@ -1,13 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Command } from '../../../drawing-engine'
-import { FRIEND_ART } from '../data/drawFriend'
-import { FACE } from '../data/friendPicks'
-import * as cutout from '../../drawing/cutout'
-import { createFriendArt, lightOf } from './friendArt'
+import type { Command } from '../../drawing-engine'
+import { FRIEND_ART } from './draw'
+import { FACE } from './picks'
+import * as cutout from '../drawing/cutout'
+import { createFriendArt, lightOf } from './art'
 
 // 화면에 적는 색 이름이 바뀌어도 고르는 종이는 그대로여야 한다
-vi.mock('../../drawing/screens', async (load) => {
-  const real = await load<typeof import('../../drawing/screens')>()
+vi.mock('../drawing/screens', async (load) => {
+  const real = await load<typeof import('../drawing/screens')>()
   return { ...real, PARTS: real.PARTS.map((one) => ({ ...one, n: '색 / 바꾼 이름' })), PEN_COLORS: real.PEN_COLORS.map(([hex]) => [hex, '바꾼 이름']) }
 })
 const ink = (...colors: string[]) => new Uint8ClampedArray(colors.flatMap((hex) => (hex ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(255) : [0, 0, 0, 0])))

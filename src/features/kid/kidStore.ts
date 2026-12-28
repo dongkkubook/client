@@ -3,7 +3,7 @@ import type { StageProps } from '../../stages/story/StoryStage'
 import type { Command } from '../../drawing-engine'
 import { setFriendList, setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
-import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from './data/friendPicks'
+import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from '../friends'
 import { demoTale, TALE } from './data/storyBook'
 import { initialGuideState, type GuideState } from '../../screen-player/guide'
 
