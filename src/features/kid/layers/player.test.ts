@@ -5,7 +5,7 @@ import { cloudOf } from '../data/clouds'
 import { DRAW, drawAfterTalk } from '../data/drawScreens'
 import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
-import type { ShelfEntry } from '../data/myBooks'
+import { BOOKS, type ShelfEntry } from '../data/myBooks'
 import { talkingOf, turnOf } from '../data/talk'
 import { restOf } from '../data/rest'
 import { createGuestArt } from './guestArt'
@@ -13,10 +13,11 @@ import type { ImageCache } from './images'
 import { createMicrophone, type Microphone } from './microphone'
 import type { StageProps } from '../../../stages/story/StoryStage'
 import { createPlayer } from './player'
-import { createGuide, initialGuideState } from '../flow/guide'
+import { createGuide, FRESH_MS, initialGuideState, SAME_SPOT_MS } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
-import { BARE_SHELF, SHELF } from './screens/shelf'
+import { FIRST, SHELF } from '../data/storyBook'
+import { BARE_SHELF } from './screens/shelf'
 import { OPENING } from './screens/curtain'
 import { createStoryStageControl, TALK_DELAY } from './screens/storyStageControl'
 import type { View } from './view'
@@ -629,6 +630,57 @@ test('빈 책장을 보고 있을 때 책이 도착하면 내 책장으로 가�
   // 책을 덮는 층 번호가 없다
   expect(root.querySelector('.kid-shelf')!.parentElement!.querySelector('[style*="z-index"]')).toBeNull()
   player.dispose()
+})
+
+test('책장에서 꺼낸 책은 배경이 같아도 이어 그리지 않고, 첫 장 위에서 표지가 넘어가며 펼쳐진다', () => {
+  shelf = ['red']
+  const player = make()
+  player.show(SHELF, null, 0)
+  expect(player.joins(FIRST)).toBe(true)
+  vi.advanceTimersByTime(1000)
+  root.querySelector<HTMLElement>('.kid-book')!.click()
+  expect(player.joins(FIRST)).toBe(false)
+  vi.advanceTimersByTime(4000)
+  expect(go).toHaveBeenCalledExactlyOnceWith(FIRST)
+  player.show(FIRST, SHELF, 300)
+  expect(root.querySelector('.kid-pulled')).toBeNull()
+  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('shelf-cover-red')
+  // 내레이션은 책이 다 펼쳐진 뒤에 올라온다
+  const { calls, contexts } = vi.mocked(Element.prototype.animate).mock
+  const last = (part: (el: Element) => boolean) => calls[contexts.map((el) => part(el as Element)).lastIndexOf(true)][1] as KeyframeAnimationOptions
+  const say = root.querySelector(`img[alt^="${screens[FIRST].layers.find((L) => L.n.includes('내레이션'))!.k}"]`)!
+  const open = last((el) => el.className === 'kid-leaf')
+  expect(last((el) => el === say.parentElement).delay).toBeGreaterThanOrEqual(Number(open.duration))
+  player.dispose()
+})
+
+test('읽고 돌아온 책장은 밀어 둔 자리 그대로이고, 꺼낸 채 아이가 바뀌면 다음 아이의 책장은 처음 자리에서 바로 눌린다', async () => {
+  shelf = [...BOOKS]
+  const place = () => root.querySelector('.kid-shelf')!
+  const pull = () => root.querySelectorAll<HTMLElement>('.kid-book')[4].click()
+  const player = make()
+  player.show(SHELF, null, 0)
+  vi.advanceTimersByTime(FRESH_MS + 1)
+  place().scrollLeft = 599.52
+  pull()
+  // 앞 화면이 치워지기를 기다린다
+  player.show(FIRST, SHELF, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  player.show(SHELF, FIRST, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(place().scrollLeft).toBe(599.52)
+  vi.advanceTimersByTime(SAME_SPOT_MS + 1)
+  pull()
+  expect(root.querySelector('.kid-pulled')).not.toBeNull()
+  // 아이가 바뀌면 플레이어를 새로 만든다 (KidMode)
+  player.dispose()
+  const next = make()
+  next.show(SHELF, null, 0)
+  expect(place().scrollLeft).toBe(0)
+  vi.advanceTimersByTime(FRESH_MS + 1)
+  root.querySelector<HTMLElement>('.kid-book')!.click()
+  expect(root.querySelector('.kid-pulled')).not.toBeNull()
+  next.dispose()
 })
 
 test('책장 화면이 떠 있을 때 ID나 제목이 바뀔 때만 다시 그리고, 비면 홈으로 돌아간다', () => {

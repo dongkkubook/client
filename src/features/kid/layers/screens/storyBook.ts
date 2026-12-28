@@ -2,6 +2,7 @@
 // 어느 화면으로 갈지는 길잡이가 정한다. 여기서는 끈 것을 누른 것으로 바꿔 주고, 바뀌는 모습만 그린다.
 import { isCorner } from '../../data/storyBook'
 import type { Layer } from '../../data/types'
+import { kindOf } from '../kind'
 import { H, OUT, SPRING, W } from '../motion'
 import type { Item, View } from '../view'
 
@@ -12,10 +13,14 @@ const SLOT = '책이 들어갈 자리'
 // 걸리는 시간(ms)
 const TURN_MS = 620
 const OPEN_MS = 760
+/** 책장에서 꺼낸 책이 펼쳐지는 시간 (SCR-48D·E). Figma의 0.55초는 넘어가는 표지가 잘 보이지 않아 늦췄다 */
+const PULLED_MS = 800
 const LAND_MS = 560
 /** 펼친 책 그림에서 책등(두 쪽 사이)의 x, 그리고 표지 테두리의 두께(px) */
 const SPINE = 320
 const EDGE = 16
+/** 표지 그림에서 종이가 실제로 있는 자리: 책 상자(b)에서 왼쪽, 위, 너비, 높이의 비율. 책장의 표지와 SCR-08A의 표지가 같다 */
+const PAPER = [0.02, 0.04, 0.97, 0.963]
 
 /** 넘어가는 종이와 바뀐 뒤의 책에 한 장씩 쓴다 */
 export const spreadImages = (layers: Layer[]) => layers.flatMap((L) => (L.n === SPREAD ? [L.k!, L.k!] : []))
@@ -54,19 +59,34 @@ function turnPage(o: Item, was: Layer, pic: View['pic']) {
 }
 
 /** 표지가 책등을 축으로 열리며, 책이 첫 장의 자리로 옮겨 간다 */
-function openCover(cover: Item, spread: Item, pic: View['pic']) {
-  const [x, y, w, h] = cover.L.b!
+function openCover(cover: Layer, spread: Item, pic: View['pic'], duration = OPEN_MS) {
+  const [bx, by, bw, bh] = cover.b!
+  // 상자에 맞추면 속 장이 표지의 왼쪽과 위로 삐져나온다
+  const [x, y, w, h] = [bx + bw * PAPER[0], by + bh * PAPER[1], bw * PAPER[2], bh * PAPER[3]]
   const { L, g, i } = spread
   // 표지가 오른쪽 쪽을 꼭 덮은 채 시작한다
   const [sx, sy] = [w / (L.w - SPINE), h / L.h]
-  const front = pic(cover.L.k!)
-  front.style.cssText = `left:${SPINE - (x - cover.L.x) / sx}px;top:${-(y - cover.L.y) / sy}px;width:${cover.L.w / sx}px;height:${cover.L.h / sy}px`
+  const front = pic(cover.k!)
+  front.style.cssText = `left:${SPINE - (x - cover.x) / sx}px;top:${-(y - cover.y) / sy}px;width:${cover.w / sx}px;height:${cover.h / sy}px`
   const back = pic(L.k!)
   back.style.clipPath = half(true)
   i.style.clipPath = half(false)
   spread.m.stop()
-  g.animate([{ transformOrigin: `${SPINE}px 0`, transform: `translate(${x - L.x - SPINE}px,${y - L.y}px) scale(${sx},${sy})` }, { transformOrigin: `${SPINE}px 0`, transform: 'none' }], { duration: OPEN_MS, easing: OUT })
-  void turnLeaf(g, front, back, true, OPEN_MS).then(() => { i.style.clipPath = '' })
+  g.animate([{ transformOrigin: `${SPINE}px 0`, transform: `translate(${x - L.x - SPINE}px,${y - L.y}px) scale(${sx},${sy})` }, { transformOrigin: `${SPINE}px 0`, transform: 'none' }], { duration, easing: OUT })
+  void turnLeaf(g, front, back, true, duration).then(() => { i.style.clipPath = '' })
+}
+
+/** 책장에서 꺼낸 책(cover)이 그 자리에서 펼쳐진다. 책은 비치지 않게 두고 배경만 책장 위에 나타난다. 내레이션은 다 펼쳐진 뒤에 올라온다 */
+export function openPulled(view: View, cover: Layer) {
+  openCover(cover, view.named(SPREAD)!, view.pic, PULLED_MS)
+  for (const o of view.items) {
+    const kind = kindOf(o.L)
+    if (kind === 'still') o.m.fade(o, 0)
+    else if (kind === 'bubble') {
+      o.m.stop()
+      o.m.rise(o, PULLED_MS)
+    }
+  }
 }
 
 /** 책이 빈자리로 쏙 들어가고, 옆 책이 통통 튄다 */
@@ -105,7 +125,7 @@ export function bindBook(view: View) {
     } else if (o.L.n === MINE && view.named('종이 빛줄기')) o.leave = () => {
       const spread = view.named(SPREAD)
       // 새 층이 나타나는 움직임이 걸린 다음에 책을 연다
-      if (spread) queueMicrotask(() => openCover(o, spread, view.pic))
+      if (spread) queueMicrotask(() => openCover(o.L, spread, view.pic))
       o.g.remove()
     }
   }

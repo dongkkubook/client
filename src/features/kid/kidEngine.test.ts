@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { kidData } from './data'
 import { cloudNext, cloudOf } from './data/clouds'
 import { DRAW } from './data/drawScreens'
+import { FIRST, SHELF } from './data/storyBook'
 import { createKidEngine } from './kidEngine'
 import { useKid } from './kidStore'
 import { bindInput } from './layers/input'
@@ -67,4 +68,42 @@ test('무대를 열지 못하면 강에 갇히지 않고 8초 뒤 책으로 간�
   expect(useKid.getState().cur).toBe(RIVER)
   await wait(2000)
   expect(useKid.getState().cur).toBe(cloudNext(RIVER))
+})
+
+test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 꽂지 않고 책장으로 돌아온다', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  const stage = document.createElement('div')
+  const views = stage.appendChild(document.createElement('div'))
+  const engine = createKidEngine({ stage, views, onOpenParentGate() {} })
+  end = engine.dispose
+  const guide = vi.mocked(bindInput).mock.lastCall![1]
+  const cur = () => useKid.getState().cur
+  const tap = async (name: string) => {
+    const spot = useKid.getState().hots.filter((hot) => hot.name === name)
+    expect(spot).toHaveLength(1)
+    guide.tap(spot[0].index)
+    await wait(800)
+  }
+  engine.setBooks(['whale', 'flower'])
+  engine.open(SHELF)
+  await wait(800)
+  const books = () => views.querySelectorAll<HTMLButtonElement>('.kid-book')
+  books()[1].click()
+  expect(useKid.getState().toast).toBe('이 책은 아직 펼칠 수 없어요')
+  books()[0].click()
+  // 꺼내는 동안에는 뒤로도 눌리지 않는다
+  await tap('뒤로')
+  expect(cur()).toBe(SHELF)
+  await wait(4000)
+  expect(cur()).toBe(FIRST)
+  await wait(4000)
+  await tap('다음 장 (귀퉁이)')
+  await wait(4000)
+  await tap('다음 장 (귀퉁이)')
+  expect(cur()).toBe(SHELF)
+  expect(books()).toHaveLength(2)
+  await tap('뒤로')
+  expect(cur()).not.toBe(SHELF)
 })

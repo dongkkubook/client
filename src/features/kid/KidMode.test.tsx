@@ -12,7 +12,7 @@ import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
 import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
-import { SHELF } from './layers/screens/shelf'
+import { SHELF } from './data/storyBook'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
 import { booksClient, type ShelfBook } from '../../api/booksClient'
 

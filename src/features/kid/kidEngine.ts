@@ -2,11 +2,11 @@
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { cloudNext } from './data/clouds'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
-import { EMPTY_SHELF, type ShelfEntry } from './data/myBooks'
+import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, withLive } from './data/live'
-import { heroOf, isReading } from './data/storyBook'
+import { heroOf, isReading, TALE } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -92,7 +92,11 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     story,
     books: () => books,
     music: () => useKid.getState().music,
-    openBook: () => toast('책 펼치기는 아직 넣지 않았어요'),
+    openBook(book) {
+      const tale = insideOf(book)
+      if (tale) useKid.setState(({ vars }) => ({ vars: { ...vars, [TALE]: tale } }))
+      else toast('이 책은 아직 펼칠 수 없어요')
+    },
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next) => guide.follow(next, GLIDE),
     arrive: (id, hurried) => guide.arrive(id, hurried),

@@ -6,8 +6,10 @@ import type { Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 책이 나왔어요(SCR-08A) */
 export const BOOK_COVER = '685:18700'
+/** 내 책장(SCR-14) */
+export const SHELF = '685:17483'
 /** 첫 장을 읽어 주는 중(SCR-08B) */
-const FIRST = '685:18741'
+export const FIRST = '685:18741'
 /** 다 읽은 뒤의 화면. 앞에서부터 차례로 첫 장, 둘째 장, 내가 그린 친구 */
 const PAGES = ['685:18773', '685:18808', '685:18842']
 /** 책장에 꽂기(SCR-08F) */
@@ -21,12 +23,15 @@ export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */
 export const isReading = (id: string) => PAGES.some((page) => readingOf(page) === id)
 
-/** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이) */
+/** 이야기를 막 끝낸 책에만 있는 화면: "우리가 그렸어요" 장과 책장에 꽂기. 책장에서 꺼낸 책은 거치지 않는다 */
+export const isNewOnly = (id: string) => id === readingOf(PAGES[2]) || id === BOOK_SLOT
+
+/** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이). 4는 책장의 "공룡과 파란 고래"를 꺼냈을 때만 쓴다 */
 export const TALE = 'VariableID:726:16679'
 /** 동화마다 주인공이 다른 그림: 표지, 뒤의 장면 카드, 펼친 책 세 장, 책장에 꽂는 책 둘, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
 export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'pd2fe5c42f9', 'p8e7280480d', 'p16174c3fe4', 'pfdbd8f2059']
 /** 고른 동화의 주인공. 동화를 고르지 않고 주소로 열면 빨간 모자다 */
-export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle' })[Number(vars[TALE])] ?? 'hood'
+export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle', 4: 'dino' })[Number(vars[TALE])] ?? 'hood'
 /** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다 */
 export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
 /** 개발할 때만 주소에 ?tale=<1~3>을 붙여 다른 동화의 책을 본다 */
@@ -57,9 +62,9 @@ export function addStoryBook(screens: Record<string, ScreenDef>, flow: Flow) {
     }
   })
 
-  // 그린 것이 없으면 "우리가 그렸어요" 장을 건너뛰고 둘째 장에서 바로 책장에 꽂으러 간다
+  // 그린 것이 없으면 "우리가 그렸어요" 장을 건너뛰고 둘째 장에서 바로 책장에 꽂으러 간다. 책장에서 꺼낸 책은 책장으로 돌아간다
   const next = ({ n }: Hot) => n.startsWith('다음 장')
   const [turn, last] = [PAGES[1], PAGES[2]].map((page) => flow.screens[page].hots.find(next)!)
   turn.guest = 'art'
-  flow.screens[PAGES[1]].hots.push({ ...turn, on: last.on, guest: 'whale' })
+  flow.screens[PAGES[1]].hots.push({ ...turn, on: last.on, guest: 'whale' }, { ...turn, on: [{ ...turn.on[0], a: go(SHELF) }], guest: 'pulled' })
 }
