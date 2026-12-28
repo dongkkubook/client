@@ -151,7 +151,7 @@ test('위아래 순서는 누구를 골라도 같다: 테두리는 모든 액자
 
 test('콩이가 말하는 화면은 모두, 다른 친구를 정했으면 그 친구가 말하는 그림으로 바뀐다', () => {
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
-  const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || L.k?.startsWith('draw-friend')).map((L) => L.k!)
+  const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || /^(draw-friend|pebdf4a0a86)/.test(L.k ?? '')).map((L) => L.k!)
   const telling = Object.values(screens).filter((def) => talks(def).length)
   expect(new Set(telling.flatMap(talks))).toEqual(new Set(TALKS))
   for (const def of telling) {

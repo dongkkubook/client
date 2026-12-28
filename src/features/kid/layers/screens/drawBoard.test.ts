@@ -2,13 +2,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StageProps } from '../../../../stages/story/StoryStage'
 import { kidData } from '../../data'
 import { cloudOf } from '../../data/clouds'
+import { CUT, FRIEND_ART, HELLO } from '../../data/drawFriend'
 import { ART_KEY, type GuestArt } from '../../data/guest'
-import { DRAW, DRAW_IDS, drawAfterTalk, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
-import { HOME_FRIENDS } from '../../data/friendPicks'
+import { DRAW, DRAW_IDS, drawAfterTalk, FRIEND_DRAW, keepsFirst, PAPER, PARTS } from '../../data/drawScreens'
+import { FRIENDS, friendScreen, friendVars, HOME_FRIENDS } from '../../data/friendPicks'
 import { heroOf, TALE } from '../../data/storyBook'
 import { turnOf } from '../../data/talk'
 import type { Layer } from '../../data/types'
 import { createGuide, initialGuideState, type GuideState } from '../../flow/guide'
+import type { FriendArtMaker } from '../friendArt'
 import type { GuestArtMaker } from '../guestArt'
 import type { ImageCache } from '../images'
 import type { Microphone } from '../microphone'
@@ -25,6 +27,7 @@ let root: HTMLElement
 let stage: StageProps | null
 let end = () => {}
 let visit: (id: string) => void = () => {}
+let hurry = () => {}
 const toast = vi.fn()
 const toggle = vi.fn()
 const refreshed = vi.fn()
@@ -39,21 +42,34 @@ const art: GuestArtMaker = {
   },
   png: async () => null, urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
 }
+/** 오려 낸 친구. 여기서도 몇 획인지만 적는다 */
+let cut: ReturnType<FriendArtMaker['art']>
+const friendArt: FriendArtMaker = {
+  art: () => cut,
+  take(commands) {
+    taken.push(commands && commands.length)
+    const edge = [[10, 10], [90, 10], [90, 90], [10, 90]].flatMap(([x, y]) => Array.from({ length: 20 }, () => [x, y] as [number, number]))
+    const image = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
+    cut = commands ? { n: taken.length, box: [400, 220, 400, 400], light: 'friend-light-green', commands, cut: { image, w: 80, h: 80, scale: 1, pad: 10, joined: { x: 300, y: 200, paper: image, edge } } } : undefined
+  },
+  dress: (_, load) => load(),
+}
 
 /** 길잡이와 이어 붙여 연다 */
 async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   state = initialGuideState(flow)
-  state.vars[TALE] = story
+  Object.assign(state.vars, friendVars(FRIENDS), { [TALE]: story })
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
   const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
   let micOn = false
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
-    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
+    books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id, hurried) => guide.follow(id, undefined, hurried), arrive() {},
   })
-  const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  hurry = player.hurry
+  const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, leads: (id) => id === CUT, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
   guide.go(first)
@@ -81,6 +97,7 @@ beforeEach(() => {
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   stage = null
   guest = undefined
+  cut = undefined
   taken.length = 0
   toast.mockClear()
   toggle.mockClear()
@@ -431,4 +448,102 @@ test('확인의 두 버튼을 함께 누르면 그림을 지키는 쪽을 듣는
   const [stay, wipe] = flow.screens[DRAW.confirm].hots.map((hot) => hot.layer)
   const out = flow.screens[DRAW.leave].hots[1].layer
   expect([keepsFirst(stay, wipe), keepsFirst(stay, out), keepsFirst(wipe, stay), keepsFirst(undefined, wipe)]).toEqual([true, true, false, false])
+})
+
+const FRIENDS_SCREEN = friendScreen(FRIENDS)
+
+test('친구 그리기는 빨강으로 시작하고, "말할래!"와 쪽지가 없고, 안내 친구는 정한 친구다', async () => {
+  const tap = await open(FRIEND_DRAW.blank, 1, HOME_FRIENDS[1])
+  expect(item('.kid-pen[data-on]').style.color).toBe('rgb(232, 90, 79)')
+  expect(state.hots.filter(({ name }) => /말할래|다 했어요|새 종이|되돌리기/.test(name))).toEqual([])
+  expect(shown()).toContain('pebdf4a0a86-whale')
+  expect(shown().filter((key) => key.startsWith('draw-note'))).toEqual([])
+  await tap('뒤로')
+  await wait(500)
+  expect(state.cur).toBe(FRIENDS_SCREEN)
+})
+
+test('친구를 그리고 "다 했어요!"를 누르면 오린 뒤 "안녕!" 하고, "더 그릴래!"로 돌아와 이어 그리면 다시 오린다', async () => {
+  const tap = await open(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  expect(state.cur).toBe(FRIEND_DRAW.drawn)
+  await tap('다 했어요!')
+  expect([state.cur, state.hots, taken]).toEqual([CUT, [], [1]])
+  await wait(3000)
+  expect(state.cur).toBe(CUT)
+  await wait(2000)
+  expect([state.cur, root.querySelectorAll('.kid-cut-line').length]).toEqual([HELLO, 0])
+  expect(shown()).toEqual(expect.arrayContaining([`${FRIEND_ART}~1`, 'friend-light-green']))
+  await tap('더 그릴래!')
+  await wait(1000)
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([FRIEND_DRAW.drawn, 2])
+  // 그대로면 다시 오리지 않는다
+  await tap('다 했어요!')
+  await wait(6000)
+  await tap('더 그릴래!')
+  await wait(1000)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!')
+  await wait(6000)
+  expect([state.cur, taken]).toEqual([HELLO, [1, 2]])
+  await tap('다 그렸어!')
+  expect(toast).toHaveBeenCalledOnce()
+  // 내 친구로 나가면 그림을 버린다
+  await tap('뒤로', 1500)
+  await tap('나갈래!', 800)
+  visit(FRIEND_DRAW.blank)
+  await wait(500)
+  expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([FRIEND_DRAW.blank, false])
+})
+
+test('오리는 동안 화면을 누르면 빨라지고, 그 누름이 "안녕!"의 버튼까지 이어지지 않는다. 뒤로는 먼저 묻는다', async () => {
+  const tap = await open(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!')
+  // 두 번 톡톡 누른 것에는 빨라지지 않는다
+  hurry()
+  await wait(2500)
+  expect(state.cur).toBe(CUT)
+  hurry()
+  await wait(1700)
+  await tap('뒤로')
+  expect(state.cur).toBe(HELLO)
+  await wait(1000)
+  await tap('뒤로', 1500)
+  expect([state.cur, state.hots.map(({ name }) => name)]).toEqual([FRIEND_DRAW.leave, ['더 그릴래!', '나갈래!']])
+  await tap('더 그릴래!', 1500)
+  expect([state.cur, state.hots.some(({ name }) => name === '되돌리기'), taken]).toEqual([FRIEND_DRAW.drawn, true, [1]])
+})
+
+test('친구 그리기에서도 새 종이와 뒤로는 먼저 묻고, 나가면 내 친구로 간다', async () => {
+  const tap = await open(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('새 종이')
+  await wait(500)
+  expect([state.cur, screens[state.cur!].code]).toEqual([FRIEND_DRAW.confirm, 'SCR-68B'])
+  await tap('지울래!')
+  expect(state.cur).toBe(FRIEND_DRAW.wiped)
+  expect(shown()).toContain('draw-undo-lines')
+  await tap('되돌리기')
+  expect(state.cur).toBe(FRIEND_DRAW.drawn)
+  await wait(1000)
+  await tap('뒤로')
+  await wait(500)
+  expect([state.cur, screens[state.cur!].code]).toEqual([FRIEND_DRAW.leave, 'SCR-68D'])
+  await tap('나갈래!')
+  await wait(500)
+  expect(state.cur).toBe(FRIENDS_SCREEN)
+})
+
+test('오릴 그림 없이 오리기나 "안녕!"을 열면 빈 도화지가 나온다', async () => {
+  for (const id of [CUT, HELLO]) {
+    await open(id)
+    expect(state.cur).toBe(FRIEND_DRAW.blank)
+    end()
+    document.body.replaceChildren()
+  }
 })

@@ -1,4 +1,5 @@
 import { addClouds, linkClouds } from './clouds'
+import { addFriendDrawing } from './drawFriend'
 import { addDrawing, linkTalks } from './drawScreens'
 import { lockEasels } from './easelLock'
 import { addEaselPicks } from './easelPick'
@@ -29,6 +30,7 @@ addLive(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
 addDrawing(kidData.screens, kidData.flow)
+addFriendDrawing(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)
 linkTalks(kidData.flow)
 addRests(kidData.screens, kidData.flow)
