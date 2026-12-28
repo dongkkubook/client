@@ -278,7 +278,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
       const opens = staged && !!from && STORY_STARTS.includes(from)
       // 내 책장은 빈 책장과 배경이 같아도 새로 띄운다. 이어 쓰면 배경의 층 번호가 책을 덮는다
-      const same = !!from && next !== SHELF && next !== CUT && !cover && sameScene(screens[from], screens[next])
+      // 첫 장면의 입체 마을은 층 밖에 있다. 서버 배경이 달라지면 새 화면으로 함께 교체한다.
+      const changedPlace = isLive(next) && before?.named('무대 배경')?.L.k !== def.layers.find(L => L.n === '무대 배경')?.k
+      const same = !changedPlace && !!from && next !== SHELF && next !== CUT && !cover && sameScene(screens[from], screens[next])
       // 커튼이 열린 뒤에 이어 간다. 커튼에 가려 못 보는 장면이 없게 한다
       shut = from === restOf(next)
       const late = shut ? OPENING : 0

@@ -9,8 +9,9 @@ import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
-import { isLive, withLive } from './data/live'
-import { heroOf, isReading, TALE, withLeaf } from './data/storyBook'
+import { isLive, liveFlow, withLive } from './data/live'
+import { createNarration, lineUrl } from './narration'
+import { BOOK_COVER, heroOf, isReading, TALE, withLeaf } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -82,9 +83,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     begin: () => void art.take(null),
   })
   const saved = createSavedBook(toast)
+  const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
-    if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
+    if (cur && story.sails(cur) && !lineUrl(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
   const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
   const listen = async (from: string, turn: string) => {
@@ -152,7 +154,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   })
   const guide: Guide = createGuide({
     screens,
-    flow,
+    flow: liveFlow(flow, screens),
     store: { get: useKid.getState, set: useKid.setState },
     host: {
       ...player,
@@ -163,10 +165,19 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         }
         live.entered(id, from, heard?.keyword)
         heard = null
+        narration.stop()
         saved.entered(id)
         return player.show(id, from, duration)
       },
-      settled: (id, around) => player.settled(id, live.ahead(around)),
+      settled(id, around) {
+        player.settled(id, live.ahead(around))
+        const url = lineUrl(id, live.now())
+        if (url && !player.opening()) narration.start(url)
+      },
+      pressed(hot) {
+        if (hot.n === '다음 이야기') narration.stop()
+        player.pressed(hot)
+      },
       toast,
       toggle() {
         const music = !useKid.getState().music
@@ -182,8 +193,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: player.hides,
-    leads: (id) => id === CUT || story.sails(id),
+    hides: (hot) => player.hides(hot) || (hot.id === 'live-next' && !live.now()),
+    leads: (id) => id === CUT || story.sails(id) || !!lineUrl(id, live.now()),
     reads: () => !!live.now() || !!saved.now(),
     reroute(to, from, tapped) {
       const turn = from && turnBefore(from)
@@ -217,6 +228,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     open: (id: string) => guide.go(id),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
+      narration.hold(on)
       guide.hold(on)
       player.hold(on)
     },
@@ -235,6 +247,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       clearTimeout(refitTimer)
       clearTimeout(toastTimer)
       cancelSpeech()
+      narration.stop()
       live.dispose()
       saved.dispose()
       guide.dispose()

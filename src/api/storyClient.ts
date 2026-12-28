@@ -3,7 +3,10 @@ import { ApiError, apiRequest } from './request'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
-export type Scene = Pick<Schemas['Scene'], 'id' | 'scene_no' | 'status' | 'question' | 'lines' | 'background'>
+export type Scene = Pick<Schemas['Scene'], 'id' | 'scene_no' | 'status' | 'question' | 'lines' | 'background'> & {
+  actors?: Schemas['Scene']['actors']
+  narration?: (Schemas['Narration'] & { line_urls?: (string | null)[] }) | null
+}
 export type Story = Pick<Schemas['Story'], 'id' | 'status' | 'outline' | 'current_scene'>
 export type ClassicKey = Schemas['ClassicKey']
 /** 그림(PNG)이나 낱말 중 하나 */

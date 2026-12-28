@@ -29,7 +29,22 @@ export type Dress = (key: string, load: () => Promise<Blob>) => Promise<Blob>
 
 export const browserIo = (dress: Dress = (_, load) => load()): ImageIo<HTMLImageElement> => ({
   async fetch(fileUrl, key) {
+    const marker = '~scene:'
+    const at = key.indexOf(marker)
     const blob = await dress(key, async () => {
+      if (at >= 0) {
+        try {
+          const response = await fetch(key.slice(at + marker.length), { signal: AbortSignal.timeout(FETCH_TIMEOUT), credentials: 'omit' })
+          if (response.ok) {
+            const file = await response.blob()
+            const bitmap = await createImageBitmap(file)
+            bitmap.close()
+            return file
+          }
+        } catch {
+          // 만료된 주소나 읽지 못한 그림은 기존 Figma 그림으로 보여 준다.
+        }
+      }
       const response = await fetch(fileUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
       if (!response.ok) throw new Error(`그림을 불러오지 못함: ${fileUrl}`)
       return response.blob()

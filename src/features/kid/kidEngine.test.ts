@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../../api/access'
+import { storyClient, type Scene, type Story } from '../../api/storyClient'
+import type { Guide } from './flow/guide'
+import * as kidStore from './kidStore'
 import { kidData } from './data'
 import { cloudNext, cloudOf } from './data/clouds'
 import type { ShelfEntry } from './data/myBooks'
@@ -13,7 +16,7 @@ vi.mock('./layers/input', async (original) => ({ ...(await original<typeof impor
 // 그림은 모두 받은 것으로 친다
 vi.mock('./layers/images', async (original) => ({
   ...(await original<typeof import('./layers/images')>()),
-  createImageCache: () => ({ take: () => document.createElement('img'), ready: () => true, ensure: async () => {}, keep() {}, clear() {} }),
+  createImageCache: () => ({ take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} }),
 }))
 
 let end = () => {}
@@ -243,4 +246,72 @@ test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실�
   } finally {
     useSession.setState({ profile })
   }
+})
+
+test('서버 장면의 장소와 주인공을 바꾸고 낭독이 끝난 줄만 한 번 넘긴다', async () => {
+  vi.spyOn(kidStore, 'childId').mockReturnValue('child')
+  const scene = (scene_no: number, prefab_key: string, bundled_key: string, line_urls: (string | null)[]): Scene => ({
+    id: String(scene_no), scene_no, status: 'ready', question: null,
+    lines: line_urls.map((_, i) => `장면${scene_no} 줄${i}`),
+    background: { prefab_key, url: null },
+    actors: [{ role: 'hero', bundled_key, asset: null }],
+    narration: { status: 'ready', url: null, voice_id: null, line_urls },
+  })
+  const first = scene(1, 'forest', 'red_hood', ['a', 'b'])
+  const second = scene(2, 'river', 'pig', ['c', 'd', null, 'e'])
+  const story = (current: Scene): Story => ({
+    id: 'story', outline: ['watch', 'watch'], status: 'in_progress', current_scene: { ...current, kind: 'watch' },
+  })
+  vi.spyOn(storyClient, 'start').mockResolvedValue(story(first))
+  const next = vi.spyOn(storyClient, 'next').mockResolvedValue(story(second))
+  vi.spyOn(storyClient, 'scene').mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+  const tracks: HTMLAudioElement[] = []
+  vi.stubGlobal('Audio', class {
+    constructor(src: string) {
+      const track = document.createElement('audio')
+      track.src = src
+      track.play = vi.fn(async () => { if (src === 'd') throw new DOMException('blocked', 'NotAllowedError') })
+      track.pause = vi.fn()
+      track.load = vi.fn()
+      tracks.push(track)
+      return track
+    }
+  })
+  const { views, tap } = await openShelf([])
+  const guide = vi.mocked(bindInput).mock.lastCall![1] as Guide
+  guide.follow('685:19973')
+  await wait(12000)
+  const has = (key: string) => !!views.querySelector(`img[alt="${key}"]`)
+  expect(has('story-hood') && has('p628366d644')).toBe(true)
+  expect(tracks.map(t => t.getAttribute('src'))).toEqual(['a'])
+  const finish = tracks[0].onended!
+  finish.call(tracks[0], new Event('ended'))
+  finish.call(tracks[0], new Event('ended'))
+  await wait(9000)
+  expect(tracks[1].getAttribute('src')).toBe('b')
+  expect(next).not.toHaveBeenCalled()
+  const stale = tracks[1].onended!
+  await wait(1500)
+  await tap('다음 이야기')
+  expect(next).toHaveBeenCalledOnce()
+  expect(tracks[1].pause).toHaveBeenCalledOnce()
+  expect(tracks[1].onended).toBeNull()
+  stale.call(tracks[1], new Event('ended'))
+  await wait(9000)
+  expect(has('story-pig') && has('p8c63801ab7~still')).toBe(true)
+  expect(views.querySelector('.kid-story-fill')).toBeNull()
+  expect(tracks[2].getAttribute('src')).toBe('c')
+  tracks[2].dispatchEvent(new Event('error'))
+  await wait(1500)
+  await tap('다음 이야기')
+  expect(tracks[3].play).toHaveBeenCalledOnce()
+  await wait(1500)
+  await tap('다음 이야기')
+  expect(tracks).toHaveLength(4)
+  await wait(1500)
+  await tap('다음 이야기')
+  expect(tracks[4].getAttribute('src')).toBe('e')
+  end()
+  end = () => {}
+  expect(tracks[4].onended).toBeNull()
 })
