@@ -6,15 +6,16 @@ import './starConfetti.css'
 const art = (name: string) => `/assets/minigames/w14/${name}.webp`
 const layer = (name: string) => `/assets/kid/layers/${name}.webp`
 const targets = [
-  'star-gold', 'paper-red', 'star-blue', 'paper-blue',
-  'paper-blue', 'star-orange', 'paper-red', 'star-gold',
+  'star-gold', 'paper-red', 'star-blue', 'paper-blue', 'star-orange', 'paper-red',
+  'paper-blue', 'star-orange', 'paper-red', 'star-blue', 'paper-blue', 'star-gold',
 ] as const
-const artWidths = [187, 164, 189, 171, 173, 187, 164, 178]
-const hintTargets = [7, 3]
-const sparkles = [[92, 57, 34], [118, 39, 18], [828, 161, 26], [1108, 288, 34], [1132, 320, 18]]
+const columns = 6
+const hintTargets = [targets.length - 1, 3]
+const sparkles = [[54, 47, 31], [80, 32, 16], [796, 174, 24], [1144, 285, 30], [1165, 310, 16]]
 
 export interface StarConfettiProps {
-  progress?: number
+  /** Observed preparation ratio from 0 to 1, or null while unknown. */
+  progress?: number | null
   /** URL of the approved narration for this prompt, when available. */
   guideAudioUrl?: string
   /** Change with the parent wait task to reset play and narration. */
@@ -27,14 +28,15 @@ export interface StarConfettiProps {
 
 function Preparation({ progress, stopped }: Pick<StarConfettiProps, 'progress'> & { stopped: boolean }) {
   // The last part of the paper strip stays empty while the wait is mounted.
-  const percent = progress !== undefined && Number.isFinite(progress)
-    ? Math.min(99, Math.max(0, progress))
+  const percent = progress != null && !Number.isNaN(progress)
+    ? Math.min(1, Math.max(0, progress)) * 100
     : undefined
   const fill = Math.min(90, percent ?? 0)
 
   return (
     <div className="absolute left-[330px] top-[50px] h-[72px] w-[534px]" role="progressbar"
-      aria-label="장면 준비 진행" aria-valuenow={percent}>
+      aria-label="장면 준비 진행" aria-valuenow={percent}
+      aria-valuetext={percent === 100 ? '준비 진행률 100%, 장면 공개 대기 중' : undefined}>
       <img alt="" src={layer('p2653f9ef9f')} className="absolute left-[5px] top-[5px] h-[66px] w-[532px]" />
       <img alt="" src={layer('pe0373d9bda')} className="absolute left-[5px] top-px h-[66px] w-[532px]" />
       <img alt="" src={layer('p3eac4d112f')} className="absolute left-[18px] top-[6px] h-[56px] w-[506px]" />
@@ -95,7 +97,7 @@ function Burst({ name, onEnd }: { name: typeof targets[number]; onEnd: () => voi
 }
 
 export function StarConfetti(props: StarConfettiProps) {
-  return <StarConfettiRound key={JSON.stringify([props.runId, props.guideAudioUrl])} {...props} />
+  return <StarConfettiRound key={props.runId} {...props} />
 }
 
 function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onHome, onToggleMusic }: StarConfettiProps) {
@@ -177,12 +179,12 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
         </button>
         <div className="absolute inset-x-0 top-[146px] h-[476px] overflow-hidden">
           {sparkles.map(([x, y, size], index) => (
-            <img key={x} alt="" src={layer('shelf-sparkle')} className={`pointer-events-none absolute -translate-1/2 ${hint === 7 && (index === 3 || index === 4) ? 'w14-hint' : ''}`}
+            <img key={x} alt="" src={layer('shelf-sparkle')} className={`pointer-events-none absolute -translate-1/2 ${hint === hintTargets[0] && (index === 3 || index === 4) ? 'w14-hint' : ''}`}
               style={{ left: x, top: y, width: size }} />
           ))}
           {targets.map((name, index) => (
             <div key={index} className="absolute grid size-[180px] -translate-1/2 place-items-center"
-              style={{ left: 165 + (index % 4) * 288, top: index < 4 ? 118 : 352 }}>
+              style={{ left: 117 + (index % columns) * 192, top: index < columns ? 118 : 352 }}>
               {spent.has(index) ? !stopped && bursts.includes(index) && (
                 <Burst name={name} onEnd={() => setBursts(previous => previous.filter(value => value !== index))} />
               ) : (
@@ -197,7 +199,7 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
                   onPointerCancel={cancel} onLostPointerCapture={cancel} onPointerLeave={cancel}
                   onClick={event => { if (event.detail === 0) pop(index) }}>
                   <img src={art(name)} alt="" draggable={false}
-                    style={{ width: artWidths[index], rotate: name === 'paper-red' ? '11deg' : index === 3 ? '-23deg' : index === 0 ? '-10deg' : index === 7 ? '9deg' : undefined }} />
+                    style={{ rotate: name === 'paper-red' ? '11deg' : name === 'paper-blue' && index < columns ? '-23deg' : index === 0 ? '-10deg' : index === hintTargets[0] ? '9deg' : undefined }} />
                 </button>
               )}
             </div>

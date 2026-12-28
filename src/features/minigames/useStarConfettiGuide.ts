@@ -1,15 +1,21 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-type GuideStatus = 'fresh' | 'blocked' | 'finished'
+type GuideStatus = 'fresh' | 'blocked' | 'failed' | 'finished'
 
 /** The caller supplies a cleared audio URL and mounts one guide per wait. */
 export function useStarConfettiGuide(url: string | undefined, enabled: boolean) {
+  const source = useRef(url)
   const status = useRef<GuideStatus>('fresh')
   const autoplay = useRef<(() => void) | undefined>(undefined)
   const retry = useRef<(() => void) | undefined>(undefined)
 
   useLayoutEffect(() => {
-    if (!enabled || !url || status.current === 'finished') return
+    if (source.current !== url) {
+      source.current = url
+      // A replacement can recover an unplayed guide, but can't replay a spent one.
+      if (status.current !== 'finished') status.current = 'fresh'
+    }
+    if (!enabled || !url || status.current === 'finished' || status.current === 'failed') return
 
     const audio = new Audio(url)
     let active = true
@@ -28,7 +34,7 @@ export function useStarConfettiGuide(url: string | undefined, enabled: boolean) 
           if (!active || status.current === 'finished') return
           status.current = error instanceof DOMException && error.name === 'NotAllowedError'
             ? 'blocked'
-            : 'finished'
+            : 'failed'
         },
       ).finally(() => { attempting = false })
     }
