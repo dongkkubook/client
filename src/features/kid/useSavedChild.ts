@@ -2,8 +2,8 @@
 import { useEffect } from 'react'
 import { currentAccess } from '../../api/access'
 import { savedChildId, useSession } from '../../stores/session'
-import { onboardingClient } from '../parent/login/onboardingClient'
-import { childDestination } from '../parent/login/ParentOnboarding'
+import { onboardingClient } from '../../api/onboardingClient'
+import { childDestination } from '../../stores/childDestination'
 import { useKid } from './kidStore'
 
 /** waiting은 아이를 아직 고르지 않았고, 골라도 하던 놀이가 끊기지 않는 때 */

@@ -168,7 +168,7 @@ it('연결 끊김과 JSON이 아닌 응답은 네트워크 장애로 구분한�
 })
 
 it('동의한 문구가 이전 판이면 미동의로 처리하고 현재 판만 전송한다', async () => {
-  const { onboardingClient } = await import('../features/parent/login/onboardingClient')
+  const { onboardingClient } = await import('./onboardingClient')
   const signal = new AbortController().signal
   send.mockResolvedValueOnce(Response.json({ agreed: true, version: 'old', latest_version: '2026-12' }))
   expect(await onboardingClient.readConsent(signal)).toBe(false)
@@ -185,7 +185,7 @@ it.each([
   { agreed: true, latest_version: '2026-12', version: null },
   { agreed: 'true', latest_version: '2026-12', version: '2026-12' },
 ])('확인할 수 없는 동의 응답으로 진행하지 않는다 %j', async consent => {
-  const { onboardingClient } = await import('../features/parent/login/onboardingClient')
+  const { onboardingClient } = await import('./onboardingClient')
   send.mockResolvedValueOnce(Response.json(consent))
   await expect(onboardingClient.readConsent(new AbortController().signal)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   expect(send).toHaveBeenCalledTimes(1)
