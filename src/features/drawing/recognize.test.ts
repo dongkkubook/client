@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { Drawing } from '../../../../drawing-engine'
+import { Drawing } from '../../drawing-engine'
 import { createJudge, GIVE_UP_MS, REST_MS } from './recognize'
 
 let doc: Drawing

@@ -3,10 +3,9 @@
 import { PAPER, replay } from '../../../../drawing-engine'
 import { io as ease, mix, seg } from '../../../../stages/math'
 import type { ScreenDef } from '../../../../screen-player/types'
-import { sheet } from '../cutout'
+import { evenly, sheet, type Spot } from '../../../drawing'
 import type { MadeFriend } from '../friendArt'
 import { H, W } from '../../../../screen-player/motion'
-import { evenly, type Spot } from '../outline'
 import type { View } from '../../../../screen-player/view'
 
 /** 그리던 화면 위에 나타나는 시간(ms) */

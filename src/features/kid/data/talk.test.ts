@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { kidData } from './index'
-import { DRAW } from './drawScreens'
+import { DRAW } from '../../drawing/screens'
 import { talkingOf, turnBefore, turnOf } from './talk'
 import type { Action } from '../../../screen-player/types'
 

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { DRAW_IDS } from '../features/kid/data/drawScreens'
+import { DRAW_IDS } from '../features/drawing/screens'
 import { mergeFlow, mergeScreens } from './merge'
 import type { FlowFile, Reaction, ScreensFile } from '../screen-player/types'
 import { kidData } from '../features/kid/data/index'

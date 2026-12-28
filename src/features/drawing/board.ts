@@ -1,10 +1,9 @@
 // 그리기의 그림 한 장. 이야기 속 그리기와 친구 그리기가 함께 쓴다. 도화지에 그리기 엔진(drawing-engine)을 붙이고, 도구를 받고, 그림에 맞는 화면으로 옮긴다.
-import { createSurface, Drawing, type Size, type Surface, type Tool } from '../../../../drawing-engine'
-import { CUT, HELLO } from '../../data/drawFriend'
-import { ART, canDraw, DRAW, DRAW_IDS, drawOf, INPUT, startColor, TALK_IDS } from '../../data/drawScreens'
-import type { Hot } from '../../../../screen-player/types'
-import type { View } from '../../../../screen-player/view'
-import { build, dress } from './drawTools'
+import { createSurface, Drawing, type Size, type Surface, type Tool } from '../../drawing-engine'
+import { ART, canDraw, DRAW, DRAW_IDS, drawOf, INPUT, startColor } from './screens'
+import type { Hot } from '../../screen-player/types'
+import type { View } from '../../screen-player/view'
+import { build, dress } from './tools'
 import { createJudge } from './recognize'
 
 /** 막 들어왔을 때 콕 찍은 것을 그림으로 치지 않는 시간(ms). "그릴래!"를 두 번 누른 손가락이 점을 찍지 않게 한다. 선은 바로 그어진다 */
@@ -13,11 +12,8 @@ const DONE = '다 했어요!'
 /** "다 했어요!"와 함께 숨기는 꾸밈 */
 const isDone = (name: string) => name === DONE || /^반짝$|^다 했으면 누르기 안내$/.test(name)
 
-/** 그리기를 떠나도 그림을 쥐고 있는 화면. 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다 */
-const KEEPS = [...TALK_IDS, CUT, HELLO]
-
-/** go는 그림에 맞는 화면으로 옮기고, refresh는 "다 했어요!"를 누를 곳을 다시 놓는다 */
-export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
+/** go는 그림에 맞는 화면으로 옮기고, refresh는 "다 했어요!"를 누를 곳을 다시 놓는다. keeps는 그리기를 떠나도 그림을 쥐고 있는 화면이다 */
+export function createDrawBoard(go: (id: string) => void, refresh: () => void, keeps: readonly string[]) {
   let doc: Drawing
   /** 이야기 속 그리기인지, 친구 그리기인지 */
   let set = DRAW
@@ -78,7 +74,7 @@ export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
         surface?.bind(null)
         unwatch()
         surface = view = null
-        if (!KEEPS.includes(id)) renew()
+        if (!keeps.includes(id)) renew()
         return
       }
       if (now !== set) {

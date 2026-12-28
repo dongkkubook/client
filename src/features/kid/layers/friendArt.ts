@@ -1,10 +1,8 @@
 // 아이가 그린 친구 한 명: 오려 낸 그림, 가위가 지나갈 길, 뒤에 둘 크레파스 종이의 색.
 import { PAPER, replay, type Command } from '../../../drawing-engine'
 import { DRAWN_SPOTS, FRIEND_ART, HELLO_SPOT, type DrawnSpot, type FriendArt } from '../data/drawFriend'
-import { PEN_COLORS } from '../data/drawScreens'
+import { cutOut, evenly, fitIn, PEN_COLORS, sheet, toBlob, type Cutout } from '../../drawing'
 import { drawnId } from '../data/friendPicks'
-import { cutOut, fitIn, sheet, toBlob, type Cutout } from './cutout'
-import { evenly } from './outline'
 
 const [SKY, YELLOW, APRICOT, GREEN] = ['p65664150fc', 'friend-light-yellow', 'friend-light-apricot', 'friend-light-green']
 /** 그림에 가장 많은 색과 잘 구별되는 크레파스 종이. 빨강·주황·분홍·살구에는 하늘, 초록에는 살구, 노랑·갈색에는 초록, 나머지와 고르기 어려울 때는 노랑 */

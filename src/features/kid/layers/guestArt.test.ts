@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Command } from '../../../drawing-engine'
 import { ART_KEY } from '../data/guest'
 import { createGuestArt } from './guestArt'
-import * as cutout from './cutout'
+import * as cutout from '../../drawing/cutout'
 
 const line: Command[] = [{ type: 'stroke', pen: 'crayon', color: '#000000', width: 0.02, points: [0.5, 0.5] }]
 const file = async () => new Blob(['파일'])

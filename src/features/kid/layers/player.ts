@@ -4,7 +4,8 @@ import type { ShelfBook } from '../../../api/booksClient'
 import { insideOf, type ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, staticLayers } from '../data/clouds'
 import { CUT, HELLO, withFriendArt } from '../data/drawFriend'
-import { drawOf, FRIEND_DRAW, withNote } from '../data/drawScreens'
+import { TALK_IDS } from '../data/drawTalk'
+import { createDrawBoard, drawOf, FRIEND_DRAW, withNote } from '../../drawing'
 import { isEaselLocked } from '../data/easelLock'
 import { isBubble, withFriend, type HomeFriend } from '../data/friendPicks'
 import { leaveAskOf } from '../data/leaveAsk'
@@ -27,7 +28,6 @@ import { dressMusic, musicOffImages } from '../../../screen-player/music'
 import { bookImages, makeBooks } from './screens/storyPick'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { CUT_FADE, greet, openCut } from './screens/cutFriend'
-import { createDrawBoard } from './screens/drawBoard'
 import { isChosenFriend, isMoving, respond } from './screens/friends'
 import { createFriendTalk, talkImages } from './screens/friendTalk'
 import { HOME, type HomeScreen } from './screens/home'
@@ -95,7 +95,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let view: View | null = null
   let id = ''
   let disposed = false
-  const board = createDrawBoard(draw, refresh)
+  // 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다
+  const board = createDrawBoard(draw, refresh, [...TALK_IDS, CUT, HELLO])
   /** 떠 있는 책장에 꽂힌 책과, 그 책장을 치우는 함수 */
   let shelved = ''
   let clearShelf = () => {}
