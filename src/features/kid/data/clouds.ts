@@ -11,7 +11,8 @@ export type CloudStep = (typeof CLOUD_STEPS)[number]
 
 /** 구름 화면의 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 export const RIVER = 'p8f862a23ec'
-const LAST_CLOUD = '마지막 구름 (누르는 곳)'
+export const CLOUD_COVER = 'cloud-cover'
+export const LAST_CLOUD = '마지막 구름 (누르는 곳)'
 /** 마지막 구름이 다 내려올 때까지(ms) */
 export const LAST_LANDS = 700
 /** 아이가 구름을 걷은 만큼 채우는 막대와, 그 끝을 따라가는 별 */
@@ -74,6 +75,11 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       const figma = screens[FIGMA[step]]
       const at = figma.layers.findIndex(isBar)
       const layers = figma.layers.flatMap((L, z) => (step === 'cloud' && isBar(L) ? (z === at ? bar : []) : [L]))
+      // 무대를 열지 못해 정적 그림을 쓸 때도 강과 구름 사이를 가린다.
+      if (step === 'cloud' || step === 'last') {
+        const front = layers.findIndex((L) => L.n.startsWith('구름 '))
+        layers.splice(front, 0, { ...layers[0], id: CLOUD_COVER, n: '대기 바탕', p: '장면', k: CLOUD_COVER })
+      }
       // 멈춤 커튼이 안내를 덮도록 종이 틀 뒤에 둔다
       if (step === 'play') layers.splice(layers.findIndex((L) => L.n === '종이 틀'), 0, layers.pop()!)
       screens[id] = { ...figma, id, layers: layers.map((L) => dress(L, step, story)) }
@@ -116,4 +122,10 @@ export function linkClouds(flow: Flow) {
     })
   // 말하기 화면들은 누를 곳 하나를 함께 쓰므로 고치지 않고 새로 만든다
   for (const [id, screen] of Object.entries(flow.screens)) screen.hots = screen.hots.map((hot) => ({ ...hot, on: hot.on.map((on) => ({ ...on, a: relink(id, on.a) })) }))
+}
+
+/** 정적 대기 화면에는 가림 그림이 늦거나 빠져도 비칠 동화 층을 올리지 않는다. */
+export function staticLayers(layers: Layer[]) {
+  const cover = layers.findIndex((L) => L.k === CLOUD_COVER)
+  return cover < 0 ? layers : layers.slice(cover)
 }

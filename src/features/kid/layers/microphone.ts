@@ -1,4 +1,3 @@
-// 아이의 진짜 마이크. 말하는 중 화면에서만 켜고 음량(0~1)만 읽는다. 녹음하거나 보내지는 않는다.
 import type { Voice } from './screens/micBars'
 
 export type MicState = 'on' | 'refused' | 'closed'
@@ -17,7 +16,9 @@ const KEEP = 800
 const stopTracks = (s: MediaStream | null) => { for (const track of s?.getTracks() ?? []) track.stop() }
 const closeContext = (ctx: AudioContext | null) => { try { void Promise.resolve(ctx?.close()).catch(() => {}) } catch { /* 이미 닫힘 */ } }
 
-export function createMicrophone(): Microphone {
+export function createMicrophone(record?: () => boolean) {
+  let recorder: MediaRecorder | null = null
+  let limit: ReturnType<typeof setTimeout> | undefined
   let stream: MediaStream | null = null
   let context: AudioContext | null = null
   let analyser: AnalyserNode | null = null
@@ -31,6 +32,9 @@ export function createMicrophone(): Microphone {
 
   const close = () => {
     gen++
+    clearTimeout(limit)
+    if (recorder?.state === 'recording') recorder.stop()
+    recorder = null
     live = false
     const abort = cancel
     cancel = pending = null
@@ -51,7 +55,18 @@ export function createMicrophone(): Microphone {
   }
 
   return {
-    open(lost) {
+    finish(): Promise<Blob> {
+      const current = recorder
+      return new Promise((resolve, reject) => {
+        if (!current || current.state !== 'recording') return reject(new Error('No recording'))
+        const chunks: Blob[] = []
+        current.ondataavailable = ({ data }) => chunks.push(data)
+        current.onerror = reject
+        current.onstop = () => resolve(new Blob(chunks, { type: current.mimeType }))
+        close()
+      })
+    },
+    open(lost: () => void): Promise<MicState> {
       if (pending) return pending
       samples = []
       const media = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices
@@ -79,17 +94,25 @@ export function createMicrophone(): Microphone {
             track.addEventListener('ended', onEnded)
             unlisten.push(() => track.removeEventListener('ended', onEnded))
           }
+          if (record?.()) {
+            const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type))
+            if (!mimeType) throw new Error('Unsupported audio')
+            recorder = new MediaRecorder(s, { mimeType })
+            recorder.onerror = onEnded
+            recorder.start()
+            limit = setTimeout(onEnded, 30000)
+          }
           finish('on')
         } catch {
           stopTracks(s); closeContext(ctx)
-          if (mine === gen) pending = cancel = null
+          if (mine === gen) { cancel = null; close() }
           finish('refused')
         }
       })()
       return pending
     },
     on: () => live,
-    level(t) {
+    level(t: number) {
       if (!live || t < 0) return 0
       const last = samples[samples.length - 1]
       if (!last || t > last.t) {
