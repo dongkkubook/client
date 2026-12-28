@@ -24,7 +24,7 @@ npm run dev
 - React Router는 History API를 사용합니다. 화면별 경로는 아직 지정하지 않았습니다.
 - 공용 Zustand 값은 profile, voiceId, safetyMode입니다. 상세 타입은 서버 계약 확정 후 연결합니다.
 - 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
-- Capacitor 8.7.2는 dist를 앱에 포함합니다. 네이티브 플랫폼과 실기기 검증은 아직 진행하지 않았습니다.
+- Capacitor 8.7.2는 dist를 앱에 포함합니다. Android 프로젝트는 `android/`에 있고, iOS는 아직 없습니다.
 
 ## 폴더 안내
 
@@ -64,6 +64,23 @@ npm run dev
 - `npm run build`로 만든 앱에는 토큰이 들어가지 않음. 팀 태블릿에서 확인할 때만 `npm run build:team`을 쓰고, 그 앱은 팀 밖에 주지 않음
 - 토큰을 푸시했다면 지워도 기록에 남으므로, 서버 담당에게 알려 새 토큰으로 바꿈
 
+## 태블릿에 설치
+
+JDK 21과 Android SDK(Android Studio에 포함)가 필요하고, `JAVA_HOME`과 `ANDROID_HOME`에 그 위치를 적어 둡니다. `.env.local`에는 배포 서버 주소를 적습니다. 태블릿의 `localhost`는 PC가 아니라 태블릿 자신입니다.
+
+1. 태블릿에서 개발자 옵션의 USB 디버깅을 켜고 PC에 연결합니다.
+2. 화면을 빌드해 Android 프로젝트에 넣습니다.
+
+   ```sh
+   npm run build:team
+   npx cap sync android
+   ```
+
+3. `npx cap run android`로 연결한 태블릿을 골라 설치하고 실행합니다.
+
+- 화면 코드를 고치면 2번부터 다시 함. `android/`에 복사된 화면은 커밋되지 않음
+- 이렇게 만든 앱에는 테스트 토큰이 들어 있으므로 팀 밖에 주지 않음
+
 ## 코드 검사
 
 PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서대로 실행합니다.
@@ -85,7 +102,7 @@ PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서
 - 브랜치 이름은 `머릿말 소문자/설명` 형식, 소문자·숫자·하이픈만 사용
   - 예: `feat/mascot-upload`, `fix/12-stt-timeout`
 - main에 직접 push하지 않고 PR로 올림. merge는 squash만 가능하며 PR 제목이 main의 커밋 제목이 됨
-- merge 전에 2명의 승인을 받음
+- merge 전에 1명의 승인을 받음
 - PR에서 추가한 줄이 400줄을 넘으면 경고, 800줄을 넘으면 검사 실패
   - `package-lock.json`, `src/api/schema.d.ts`, `public/assets/`, svg 파일은 세지 않음
   - 나누기 어려우면 본문에 이유를 적고 `large-pr` 라벨을 붙임
