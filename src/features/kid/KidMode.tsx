@@ -1,11 +1,12 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
 import { PaperShell, useIsPortrait } from '../../components/paper'
 import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
 import './kid.css'
 import { HOME_BASE } from './data'
 import { homeFriend } from './data/friendPicks'
+import { KidDev } from './KidDev'
 import { createKidEngine } from './kidEngine'
 import { HotSpots, Toast, Waiting } from './KidOverlay'
 import { resolveKidScreen } from './kidScreen'
@@ -37,9 +38,20 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
   const away = useIsPortrait() || hidden
   const name = useParams()['*']
+  const { search } = useLocation()
+  const dev = import.meta.env.DEV && new URLSearchParams(search).get('dev') === '1'
+  /** 개발용 버튼으로 바꾼 횟수. 바꾸면 홈부터 다시 연다 */
+  const [changes, setChanges] = useState(0)
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
   const story = useKid((state) => state.stage)
   const screen = resolveKidScreen(name, import.meta.env.DEV)
+  // 버튼을 누른 뒤 주소의 화면이 바뀌거나 미리보기를 벗어나면, 홈이 아니라 주소의 화면을 연다
+  const place = `${screen} ${dev}`
+  const [lastPlace, setLastPlace] = useState(place)
+  if (place !== lastPlace) {
+    setLastPlace(place)
+    setChanges(0)
+  }
   const books = useKidBooks(child, covered, useKid((state) => state.cur === HOME))
 
   useEffect(() => {
@@ -56,14 +68,14 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
       onOpenParentGate: () => openGateRef.current(),
     })
     appRef.current = app
-    app.open(screen)
+    app.open(changes ? HOME : screen)
     return app.dispose
     // 아이 화면을 연 채 아이가 바뀌면 새로 열어, 앞 아이가 정한 친구가 남지 않게 한다
-  }, [screen, child])
+  }, [screen, child, changes])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
-  useEffect(() => appRef.current?.hold(away), [away, screen, child])
-  useEffect(() => appRef.current?.setBooks(books), [books, screen, child])
+  useEffect(() => appRef.current?.hold(away), [away, screen, child, changes])
+  useEffect(() => appRef.current?.setBooks(books), [books, screen, child, changes])
 
   return (
     <div aria-hidden={covered || undefined} inert={covered}>
@@ -76,6 +88,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
           <Toast />
         </div>
       </PaperShell>
+      {dev && <KidDev onChange={() => setChanges((n) => n + 1)} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { StageProps } from '../../stages/story/StoryStage'
 import { setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
-import { demoFriends, FRIEND_COUNT, FRIEND_PICK } from './data/friendPicks'
+import { demoFriends, FRIEND_PICK, friendVars } from './data/friendPicks'
 import { demoTale, TALE } from './data/storyBook'
 import { initialGuideState, type GuideState } from './flow/guide'
 
@@ -15,6 +15,8 @@ export type KidState = GuideState & {
   toastOn: boolean
   /** 화면 층 뒤에 까는 이야기 무대(stages/story). layers/screens/storyStageControl.ts가 정한다 */
   stage: StageProps | null
+  /** 개발용 버튼으로 바꾼 친구 목록 */
+  demoList?: number
 }
 
 const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null })
@@ -26,7 +28,7 @@ export const childId = () => (useSession.getState().profile as { id: string } | 
 export const freshKidState = () => {
   const fresh = first()
   const pick = useSession.getState().friendPicks.get(childId()) ?? fresh.vars[FRIEND_PICK]
-  const friends = { [FRIEND_COUNT]: demoFriends(window.location.search, import.meta.env.DEV), [FRIEND_PICK]: pick }
+  const friends = { ...friendVars(useKid.getState().demoList ?? demoFriends(window.location.search, import.meta.env.DEV)), [FRIEND_PICK]: pick }
   return { ...fresh, vars: { ...fresh.vars, ...friends, [TALE]: demoTale(window.location.search, import.meta.env.DEV) } }
 }
 
@@ -35,7 +37,7 @@ export const useKid = create<KidState>(() => ({ ...first(), music: true }))
 
 // 친구를 정하면 지금 아이의 것으로 기억한다. 로그아웃과 탈퇴 때 세션과 함께 비워진다
 useKid.subscribe(({ vars }, before) => {
-  if (vars[FRIEND_PICK] !== before.vars[FRIEND_PICK]) setFriendPick(childId(), Number(vars[FRIEND_PICK]))
+  if (vars[FRIEND_PICK] !== before.vars[FRIEND_PICK]) setFriendPick(childId(), String(vars[FRIEND_PICK]))
 })
 
 // 개발 중에 자료나 상태 파일을 고치면 새 상태가 만들어져, 돌고 있던 엔진과 React가 서로 다른 상태를 본다. 그때는 화면을 새로 연다

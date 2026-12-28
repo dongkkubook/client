@@ -1,6 +1,6 @@
 // 내 친구(SCR-66)의 액자 줄과, 다른 친구를 고른 화면. Figma에는 첫 친구를 고른 모습만 있어, 고름 표시를 옮기고 그림 크기를 바꿔 만든다.
 import type { Vars } from '../flow/expr'
-import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 처음 보이는 친구 수(1~3). 저장 기능이 생기면 저장된 친구 수를 쓴다 */
 export const FRIENDS = 3
@@ -12,25 +12,41 @@ export const demoFriends = (search: string, allowAddress: boolean): number => {
 
 /** Figma 변수 "친구 수". 홈의 액자가 어느 화면으로 갈지 정한다 */
 export const FRIEND_COUNT = 'VariableID:828:21241'
-/** "좋아!"로 정한 친구의 액자 자리 (0부터 왼쪽에서 차례로) */
+/** "좋아!"로 정한 친구의 고유 번호(HOME_FRIENDS의 id). 정한 적이 없으면 비어 있다 */
 export const FRIEND_PICK = 'friendPick'
+/** 액자에 걸린 친구들(FRIEND_LISTS의 번호) */
+export const FRIEND_LIST = 'friendList'
 const FIRST = 0
+
+/** 액자에 왼쪽부터 걸린 친구. 1~3은 친구 수와 같고, 4는 새 친구가 와서 자리가 바뀐 때를 보는 개발용이다 */
+export const FRIEND_LISTS: Record<number, string[]> = {
+  1: ['kong'],
+  2: ['kong', 'pung'],
+  3: ['kong', 'pung', 'toto'],
+  4: ['toto', 'pung', 'kong'],
+}
+export const friendVars = (list: number): Vars => ({ [FRIEND_LIST]: list, [FRIEND_COUNT]: FRIEND_LISTS[list].length })
 
 const HOME = '685:17038'
 const HOME_FRAME = '685:17040'
 /** Figma 화면: 친구 1명, 2명, 3명 */
 const SCREENS = ['827:21818', '819:21877', '819:21784']
-/** 정한 친구가 saved이고 지금 고른 친구가 now인 화면 id. 둘이 다르면 "좋아!"가 있다 */
-export const friendScreen = (count: number, saved = FIRST, now = saved) => SCREENS[count - 1] + (saved === FIRST && now === FIRST ? '' : `-${saved}${now}`)
+/** 정한 친구의 자리가 saved이고 지금 고른 친구의 자리가 now인 화면 id. 둘이 다르면 "좋아!"가 있다 */
+export const friendScreen = (list: number, saved = FIRST, now = saved) => (SCREENS[list - 1] ?? `${SCREENS[2]}-${list}`) + (saved === FIRST && now === FIRST ? '' : `-${saved}${now}`)
 
 /** 홈의 액자와 바닥에 나오는 친구. 먼저 만든 순서이고 액자도 이 순서로 걸린다. key가 없으면 홈의 원래 그림이고, flat은 입체 홈을 못 쓸 때 바닥에 세우는 그림이다 */
-export type HomeFriend = { name: string; key?: string; flat?: Partial<Layer> }
+export type HomeFriend = { id: string; name: string; key?: string; flat?: Partial<Layer> }
 export const HOME_FRIENDS: HomeFriend[] = [
-  { name: '콩이' },
-  { name: '퐁이', key: 'whale', flat: { k: 'pfa546b0e4d', x: 383, y: 644, w: 134, h: 73 } },
-  { name: '토토', key: 'turtle', flat: { k: 'friend-turtle', x: 379, y: 652, w: 142, h: 73 } },
+  { id: 'kong', name: '콩이' },
+  { id: 'pung', name: '퐁이', key: 'whale', flat: { k: 'pfa546b0e4d', x: 383, y: 644, w: 134, h: 73 } },
+  { id: 'toto', name: '토토', key: 'turtle', flat: { k: 'friend-turtle', x: 379, y: 652, w: 142, h: 73 } },
 ]
-export const homeFriend = (vars: Vars) => HOME_FRIENDS[Number(vars[FRIEND_PICK])] ?? HOME_FRIENDS[FIRST]
+/** 정한 친구. 정한 적이 없거나 정한 친구가 액자에서 빠졌으면 맨 왼쪽 친구가 맡는다 */
+export const homeFriend = (vars: Vars): HomeFriend => {
+  const list = FRIEND_LISTS[Number(vars[FRIEND_LIST])]
+  const id = list.find((one) => one === vars[FRIEND_PICK]) ?? list[FIRST]
+  return HOME_FRIENDS.find((friend) => friend.id === id)!
+}
 
 /** 콩이가 나오는 그림: 대화창과, 그리기 전 도화지 옆에 선 안내 친구. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
 export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask', 'rest-ask', 'p9cd6d70569', 'p13ed3813ce', 'pa6a6256dea', 'p94b37d4ed8', 'pb2410ada3e', 'p84ce6ec751', 'p26043ce9a9', 'pe54e73f55b', 'p2af6d70e60', 'p9e3571d484', 'cloud-open', 'ride-hood', 'ride-pig', 'ride-turtle', 'draw-friend', 'p0e5702ec1f', 'draw-leave-ask']
@@ -88,7 +104,8 @@ export function lineUp(def: ScreenDef, hots: Hot[]): { def: ScreenDef; hots: Hot
 const GROW = 1.38
 const DROP = 24
 /** 공룡은 큰 그림과 작은 그림이 따로 있다 */
-const DINO_SMALL = { k: 'pc16a52a068', x: SLOTS[FIRST] + 79, y: 262, w: 200, h: 236 }
+const DINO_SMALL = { k: 'pc16a52a068', y: 262, w: 200, h: 236 }
+const DINO_X = 79
 
 const OK: Layer = { n: '좋아!', id: 'friend-ok', k: 'p61a8bc4da8', x: 826, y: 672, w: 328, h: 135, b: [830, 673.1, 320, 124.8] }
 const HAND_ON_OK = { x: 1057, y: 738, w: 99, h: 105 }
@@ -100,16 +117,27 @@ function grow(L: Layer): Layer {
   return { ...L, x: cx + (L.x - cx) * GROW, y: cy + DROP + (L.y - cy) * GROW, w: L.w * GROW, h: L.h * GROW }
 }
 
+/** 친구 수대로 선 친구의 그림과 이름표를 list의 자리로 옮긴다 */
+const arrange = (layers: Layer[], list: string[]): Layer[] =>
+  layers.map((L) => {
+    if (!isFriend(L) && L.n !== '이름표') return L
+    const was = slotOf(L)
+    return slide(L, SLOTS[list.indexOf(FRIEND_LISTS[list.length][was])] - SLOTS[was])
+  })
+
 /** 첫 친구를 고른 층에서 now 자리의 친구를 고른 층을 만든다 */
 function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
+  const alone = layers.filter(isFriend).length === 1
   // 이름이 달라지면 이어서 옮기지 않고, 있던 자리에서 사라지고 새 자리에 나타난다
   const mark = (L: Layer): Layer => ({ ...L, n: `${L.n} ${now}`, x: L.x + SLOTS[now] - SLOTS[FIRST] })
   const placed = layers.map((L) => {
     if (L.n === '초록 고름 테두리' || L.n === '고름 표시') return mark(L)
     if (L.n === '친구의 말풍선') return now === FIRST ? mark(L) : { ...mark(L), x: BUBBLE_X[now] }
     if (L.n === '손가락 안내') return trial ? { ...L, ...HAND_ON_OK } : { ...L, x: L.x + SLOTS[now] - SLOTS[FIRST] }
-    if (!isFriend(L) || now === FIRST) return L
-    return slotOf(L) === now ? grow(L) : slotOf(L) === FIRST ? { ...L, ...DINO_SMALL } : L
+    if (!isFriend(L) || alone) return L
+    const chosen = slotOf(L) === now
+    if (owner(L) === '공룡') return chosen ? L : { ...L, ...DINO_SMALL, x: SLOTS[slotOf(L)] + DINO_X }
+    return chosen ? grow(L) : L
   })
   // 어느 자리를 골라도 순서가 같게: 테두리는 모든 액자 아래, 체크는 모든 그림 위
   const height = (L: Layer) => {
@@ -124,35 +152,40 @@ function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
 }
 
 export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
-  flow.vars[FRIEND_PICK] = { name: '정한 친구', type: 'FLOAT', def: FIRST }
+  flow.vars[FRIEND_PICK] = { name: '정한 친구', type: 'STRING', def: '' }
+  flow.vars[FRIEND_LIST] = { name: '액자에 걸린 친구들', type: 'FLOAT', def: FRIENDS }
   const go = (id: string, d: number): Action => ({ go: id, tr: { type: 'SMART_ANIMATE', d, e: 'EASE_OUT' } })
-  const moved: { c: ['AND', ...['EQUALS', string, number][]]; a: Action[] }[] = []
+  const moved: { c: Expr; a: Action[] }[] = []
 
-  SCREENS.forEach((base, i) => {
-    const count = i + 1
-    const { def, hots } = lineUp(screens[base], flow.screens[base].hots)
-    // 왼쪽부터 차례로 있어서 몇 번째인지가 곧 자리다
-    const friends = def.layers.filter(isFriend)
+  const lined = SCREENS.map((id) => lineUp(screens[id], flow.screens[id].hots))
+  for (const [key, on] of Object.entries(FRIEND_LISTS)) {
+    const list = Number(key)
+    const { def: base, hots } = lined[on.length - 1]
+    const def = SCREENS[list - 1] ? base : { ...base, layers: arrange(base.layers, on) }
+    // 왼쪽부터 차례로 세우면 몇 번째인지가 곧 자리다
+    const friends = def.layers.filter(isFriend).sort((a, b) => a.x - b.x)
     const frames = def.layers.filter(isFrame)
-    const names = def.layers.filter((L) => L.n === '이름표').map((L) => L.txt)
+    const names = def.layers.filter((L) => L.n === '이름표').sort((a, b) => a.x - b.x).map((L) => L.txt)
     const slots = [...friends.keys()]
 
     for (const saved of slots) {
-      if (saved !== FIRST) moved.push({ c: ['AND', ['EQUALS', `$${FRIEND_COUNT}`, count], ['EQUALS', `$${FRIEND_PICK}`, saved]], a: [go(friendScreen(count, saved), 0.3)] })
+      if (saved !== FIRST) moved.push({ c: ['AND', ['EQUALS', `$${FRIEND_LIST}`, list], ['EQUALS', `$${FRIEND_PICK}`, on[saved]]], a: [go(friendScreen(list, saved), 0.3)] })
       for (const now of slots) {
-        const id = friendScreen(count, saved, now)
+        const id = friendScreen(list, saved, now)
         const trial = now !== saved
-        screens[id] = { ...def, id, code: trial ? (count === 3 ? 'SCR-66J' : 'SCR-66K') : def.code, layers: pick(def.layers, now, trial) }
+        screens[id] = { ...def, id, code: trial ? (on.length === 3 ? 'SCR-66J' : 'SCR-66K') : def.code, layers: pick(def.layers, now, trial) }
         const faces = friends.map((L, slot): Hot => {
           // 고른 친구를 누르면 화면은 그대로이고 친구가 움직인다 (layers/screens/friends.ts)
-          const a = slot === now ? [] : [go(friendScreen(count, saved, slot), 0.42)]
+          const a = slot === now ? [] : [go(friendScreen(list, saved, slot), 0.42)]
           return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${names[slot]}`, box: [frames[slot].x + 8, 207, 342, 416], layer: L.id, on: [{ t: { type: 'ON_CLICK' }, a }] }
         })
-        const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: [{ t: { type: 'ON_CLICK' }, a: [{ set: FRIEND_PICK, v: now }, go(HOME, 0.3)] }] }
+        const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: [{ t: { type: 'ON_CLICK' }, a: [{ set: FRIEND_PICK, v: on[now] }, go(HOME, 0.3)] }] }
         flow.screens[id] = { hots: [...hots, ...faces, ...(trial ? [ok] : [])] }
       }
     }
-  })
+    // Figma에 없는 자리는 첫 친구도 연결해 준다
+    if (!SCREENS[list - 1]) moved.push({ c: ['EQUALS', `$${FRIEND_LIST}`, list], a: [go(friendScreen(list), 0.3)] })
+  }
   // 첫 친구가 아닌 친구를 정했으면 그 친구가 골라진 화면으로 간다. 나머지는 Figma의 연결 그대로다
   const { hots } = flow.screens[HOME]
   const frame = hots.find((hot) => hot.id === HOME_FRAME)!
