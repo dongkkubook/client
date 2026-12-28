@@ -4,7 +4,7 @@ import { MASH_MS } from '../../../../screen-player/guide'
 import type { HomeStage } from '../../../../stages/home/homeStage'
 import { View } from '../../../../screen-player/view'
 import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
-import { HOME_FRIENDS } from '../../data/friendPicks'
+import { HOME_FRIENDS } from '../../../friends/picks'
 
 const def = kidData.screens[HOME]
 const layerOf = (word: string) => def.layers.find((L) => L.n.includes(word))!

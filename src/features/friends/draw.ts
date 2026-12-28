@@ -1,16 +1,16 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(features/drawing)와 같은 것을 쓴다.
-import { boxOf, click, go, wide } from '../../../screen-player/actions'
-import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from '../../drawing'
-import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './friendPicks'
-import { SCREEN } from '../../../figma/ids'
-import { SWAP } from './swapFriend'
-import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import { boxOf, click, go, wide } from '../../screen-player/actions'
+import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from '../drawing'
+import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './picks'
+import { SCREEN } from '../../figma/ids'
+import { SWAP } from './swap'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
 export const CUT = SCREEN.friendCut
 export const HELLO = SCREEN.friendHello
 
-/** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (layers/friendArt.ts) */
+/** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (art.ts) */
 export const FRIEND_ART = 'friend-art'
 /** "안녕!" 하는 친구가 서는 자리: 가운데 x, 가운데 y, 너비, 높이 */
 export const HELLO_SPOT: [number, number, number, number] = [597, 418, 408, 411]
@@ -66,12 +66,12 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   for (const id of [blank, wiped, drawn]) flow.screens[id] = { hots: [back(id === wiped ? drawn : id), ...(id === drawn ? inked : []), ...toolHots(screens[id])] }
   addAsks(screens, flow, FRIEND_DRAW)
 
-  // 누를 것이 없고, 다 오리면 스스로 넘어간다 (layers/screens/cutFriend.ts)
+  // 누를 것이 없고, 다 오리면 스스로 넘어간다 (cut.ts)
   const made = { ...screens[HELLO].layers.find(isMade)!, n: '살아난 그림', k: undefined }
   screens[CUT] = { ...screens[CUT], code: 'SCR-24', layers: [...screens[CUT].layers.filter((L) => /^(상자 바탕|안내 띠|배경)$/.test(L.n)), ...PIECES, made] }
   flow.screens[CUT] = { hots: [{ id: CUT, n: '(화면)', self: true, on: [{ t: { type: 'AFTER_DELAY', delay: 0 }, a: go(HELLO) }] }] }
 
-  // 내 친구의 말풍선(layers/screens/friendTalk.ts)처럼 말이 바뀌지 않게 이름을 달리한다
+  // 내 친구의 말풍선(talk.ts)처럼 말이 바뀌지 않게 이름을 달리한다
   screens[HELLO] = { ...screens[HELLO], layers: screens[HELLO].layers.map((L) => (isMade(L) ? made : L.n === '종이 빛줄기' ? { ...L, k: undefined } : L.n === '친구의 말풍선' ? { ...L, n: '안녕!' } : L)) }
   const music = screens[HELLO].layers.find((L) => L.n === '음악')!
   const done = hotOf(HELLO, /^다 그렸어!/)

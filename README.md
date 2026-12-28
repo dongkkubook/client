@@ -39,6 +39,7 @@ npm run dev
 | `src/screen-player` | 화면을 띄우고, 넘기고, 움직이는 도구입니다. 어떤 기능인지는 모릅니다. | HTML 층 |
 | `src/figma` | Figma에서 뽑은 화면 자료와 화면 번호입니다. 번호는 `ids.ts`에만 적습니다. | 없음 |
 | `src/features/drawing` | 이야기 속 그리기와 친구 그리기가 함께 쓰는 도화지, 도구, 화면입니다. | HTML 층과 2D 캔버스 |
+| `src/features/friends` | 내 친구 화면입니다. 친구 고르기, 그리기, 오리기, 바꾸기를 맡습니다. | HTML 층과 2D 캔버스 |
 | `src/features/minigames` | 로딩을 기다리며 하는 놀이를 놀이마다 폴더로 둡니다. 지금은 `clouds`(구름 걷어 내기)가 있습니다. | Three.js 층과 HTML 층 |
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |

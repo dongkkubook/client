@@ -22,7 +22,7 @@
 - `layers/shelf-cover-*`는 책장에 꽂힌 예시 책의 표지, `shelf-hint-*`는 옆으로 밀기 안내입니다.
 - 주인공 고르기의 무대 세 장(`xstage`, `xstage-doll`, `xstage-easel`)은 Figma 무대에서 커튼과 윗장식만 인형과 같은 종이 결의 그림으로 바꾼 것입니다. 커튼은 끈 쪽으로 모이게 접혀 있습니다.
 - 이젤을 고른 화면의 무대(`xstage-easel`)와 안내 띠(`xband-easel`)는 Figma에 없어 새로 만들었습니다. 무대는 Figma 무대의 조명을 이젤 쪽으로 옮긴 것이고, 안내 띠는 Figma 띠에서 글자를 바꾸고 폭을 줄인 것입니다.
-- `-whale`, `-turtle`이 붙은 그림은 내 친구에서 퐁이, 토토를 정했을 때 쓰는 것으로, Figma에 없어 새로 만들었습니다. 대화창 그림은 Figma 대화창에서 콩이와 이름표의 글자만 바꾼 것이고, `src/features/kid/data/friendPicks.ts`가 가리킵니다.
+- `-whale`, `-turtle`이 붙은 그림은 내 친구에서 퐁이, 토토를 정했을 때 쓰는 것으로, Figma에 없어 새로 만들었습니다. 대화창 그림은 Figma 대화창에서 콩이와 이름표의 글자만 바꾼 것이고, `src/features/friends/picks.ts`가 가리킵니다.
 - 홈의 "내 친구" 액자(`home/frame*`, `layers/home-frame-*`)는 Figma의 흰 종이를 내 친구 화면의 액자(`p0234c650a8`)와 같은 하늘과 언덕으로 바꾼 것입니다. 나무 테두리, 붓, 친구의 크기와 자리는 그대로입니다. 공룡의 그림은 `home/frame`과 `layers/home-frame-dino`입니다.
 - `-mine`이 붙은 그림은 아이가 그린 친구를 얹을 빈 액자와 대화창 판이고, `swap-*`는 친구 바꾸기의 말풍선 판과, 예시 친구를 지운 고르기 카드입니다. 판의 글자는 코드가 텍스트로 씁니다.
 - `draw-*`는 이야기 속 그리기의 그림입니다. 도화지의 쪽지 세 장(`draw-note-*`)은 Figma의 공룡 장면 쪽지를 동화마다 주인공이 무너진 다리 앞에 선 장면으로 바꾼 것이고, 뒤로 확인(`draw-leave`, `draw-leave-ask`)은 새 종이 확인의 버튼과 대화창에서 글자와 그림만 바꾼 것입니다. `draw-undo-lines`는 되돌리기 둘레의 선 열다섯 조각을 한 장으로 합친 것입니다. 도구와 색은 고른 색으로 물들어야 해서 그림이 아니라 `src/features/drawing/toolArt.ts`의 SVG로 그립니다.

@@ -1,12 +1,12 @@
 // 오리기(SCR-24): 가위가 아이 그림의 바깥 선을 따라 한 바퀴 돌며 오리고, 다 오리면 친구가 톡 하고 나와 다음 화면(SCR-25)의 자리로 간다.
-// Figma는 용 그림 하나로 그린 세 장이라, 길과 종이와 친구는 아이가 그린 것(friendArt.ts)으로 그린다.
-import { PAPER, replay } from '../../../../drawing-engine'
-import { io as ease, mix, seg } from '../../../../stages/math'
-import type { ScreenDef } from '../../../../screen-player/types'
-import { evenly, sheet, type Spot } from '../../../drawing'
-import type { MadeFriend } from '../friendArt'
-import { H, W } from '../../../../screen-player/motion'
-import type { View } from '../../../../screen-player/view'
+// Figma는 용 그림 하나로 그린 세 장이라, 길과 종이와 친구는 아이가 그린 것(art.ts)으로 그린다.
+import { PAPER, replay } from '../../drawing-engine'
+import { io as ease, mix, seg } from '../../stages/math'
+import type { ScreenDef } from '../../screen-player/types'
+import { evenly, sheet, type Spot } from '../drawing'
+import type { MadeFriend } from './art'
+import { H, W } from '../../screen-player/motion'
+import type { View } from '../../screen-player/view'
 
 /** 그리던 화면 위에 나타나는 시간(ms) */
 export const CUT_FADE = 120

@@ -1,6 +1,6 @@
 // 그림 층 위에 얹는 React UI: 누를 수 있는 곳, 준비 글, 알림
 import { isEaselLocked } from './data/easelLock'
-import { labelOf } from './data/friendPicks'
+import { labelOf } from '../friends'
 import { useKid } from './kidStore'
 import { calm } from '../../screen-player/calm'
 import { readingOrder } from '../../screen-player/input'

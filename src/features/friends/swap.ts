@@ -1,10 +1,10 @@
 // 친구 바꾸기: 친구가 셋일 때 넷째를 그리면 누구랑 바꿀지 고른다(SCR-66E, F). 뒤로를 누르면 그대로 둘지 묻는다(SCR-66G). 액자와 이름표는 내 친구(SCR-66)의 것을 줄여 쓴다.
-import { click, go } from '../../../screen-player/actions'
-import { isFriend } from '../../../screen-player/kind'
-import type { Vars } from '../../../screen-player/expr'
-import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './friendPicks'
-import { SCREEN } from '../../../figma/ids'
-import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import { click, go } from '../../screen-player/actions'
+import { isFriend } from '../../screen-player/kind'
+import type { Vars } from '../../screen-player/expr'
+import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './picks'
+import { SCREEN } from '../../figma/ids'
+import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 export const SWAP = SCREEN.friendSwap
 export const KEEP = SCREEN.friendKeep
