@@ -1,10 +1,10 @@
-import { CLOUD_STEPS } from '../../minigames/clouds'
+import { CLOUD_STEPS } from '../minigames/clouds'
 import { expect, test } from 'vitest'
-import { kidData } from '.'
-import { cloudNext, cloudOf, cloudStepOf, linkClouds } from './clouds'
+import { kidData } from '../kid/data'
+import { cloudNext, cloudOf, cloudStepOf, linkClouds } from './cloudScreens'
 import { leaveAskOf } from './leaveAsk'
 import { CURTAIN, restOf } from './rest'
-import type { Action, Flow } from '../../../screen-player/types'
+import type { Action, Flow } from '../../screen-player/types'
 
 const { screens, flow } = kidData
 const STORY = 'VariableID:726:16679'

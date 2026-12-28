@@ -1,4 +1,4 @@
-import type { Voice } from './screens/micBars'
+import type { Voice } from './micBars'
 
 export type MicState = 'on' | 'refused' | 'closed'
 export type Microphone = Voice & {

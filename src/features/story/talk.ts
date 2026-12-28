@@ -1,8 +1,8 @@
 // 이야기 속 말하기: 내 차례(SCR-05A) → 말하는 중(SCR-05B). Figma에는 공룡 이야기의 그림 한 벌뿐이다.
 // 그래서 "말할래!"가 있는 장면마다 그 장면의 배경과 주인공 위에 얹은 화면을 만든다. 뒤로를 누르면 들어온 장면으로 돌아간다.
-import { go } from '../../../screen-player/actions'
-import { SCREEN } from '../../../figma/ids'
-import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import { go } from '../../screen-player/actions'
+import { SCREEN } from '../../figma/ids'
+import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** Figma의 화면. "말할래!"의 연결이 내 차례를 가리키는 장면에 붙인다 */
 const TURN = SCREEN.turn

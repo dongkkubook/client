@@ -1,10 +1,10 @@
-import { CLOUD_STEPS } from '../../minigames/clouds'
+import { CLOUD_STEPS } from '../minigames/clouds'
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { kidData } from '.'
-import { cloudOf } from './clouds'
+import { kidData } from '../kid/data'
+import { cloudOf } from './cloudScreens'
 import { isFor, SPOTS, withGuest, type Guest } from './guest'
-import { withTale } from '../../shelf/bookScreens'
+import { withTale } from '../shelf/bookScreens'
 
 const { screens, flow } = kidData
 const ART: Guest = { art: { n: 3, box: [190, 230, 300, 320] } }

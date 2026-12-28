@@ -1,15 +1,15 @@
 // 이야기의 사건, 질문, 말하기(SCR-47, 46, 05), 구름과 장면 꾸미기(SCR-06, SCR-07): 배경과 주인공은 stages/story가 그리고, 그 위의 버튼과 글은 층으로 얹는다.
 // 첫 장면을 보는 동안 뒤에서 멈춘 채 준비해 두므로, 넘어갈 때 같은 그림에서 이어서 움직인다.
-import type { StageProps } from '../../../../stages/story/StoryStage'
-import { brokenBridge } from '../../../../stages/story/scenes/brokenBridge'
-import { createRiver, type River } from '../../../../stages/story/scenes/river'
-import { createClouds, type Clouds, type CloudStep } from '../../../minigames/clouds'
-import { cloudStepOf, RIVER } from '../../data/clouds'
-import { BOARD } from '../../data/guest'
-import { MIC } from '../../data/talk'
-import type { Layer, ScreenDef } from '../../../../screen-player/types'
-import { LAYER_BASE } from '../../../../figma/assets'
-import type { View } from '../../../../screen-player/view'
+import type { StageProps } from '../../stages/story/StoryStage'
+import { brokenBridge } from '../../stages/story/scenes/brokenBridge'
+import { createRiver, type River } from '../../stages/story/scenes/river'
+import { createClouds, type Clouds, type CloudStep } from '../minigames/clouds'
+import { cloudStepOf, RIVER } from './cloudScreens'
+import { BOARD } from './guest'
+import { MIC } from './talk'
+import type { Layer, ScreenDef } from '../../screen-player/types'
+import { LAYER_BASE } from '../../figma/assets'
+import type { View } from '../../screen-player/view'
 import { STORY_STARTS } from './storyOpen'
 
 /** 이 시간(ms) 안에 준비하지 못하면 Figma 그림으로 보여 준다 */

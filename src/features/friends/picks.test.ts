@@ -7,7 +7,7 @@ import { HOME } from '../home/home'
 import { DRAWN_SPOTS, HELLO } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
 import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './picks'
-import { withLive, type Telling } from '../kid/data/live'
+import { withLive, type Telling } from '../story/live'
 import type { Layer, Say } from '../../screen-player/types'
 import { kidData } from '../kid/data/index'
 

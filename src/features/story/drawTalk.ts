@@ -1,11 +1,11 @@
 // 이야기 속 그리기와 말하기를 오간다. 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다.
-import { go } from '../../../screen-player/actions'
-import { TALE_SCREEN, VARIABLE } from '../../../figma/ids'
-import { DRAW, STORY_DRAWS } from '../../drawing'
+import { go } from '../../screen-player/actions'
+import { TALE_SCREEN, VARIABLE } from '../../figma/ids'
+import { DRAW, STORY_DRAWS } from '../drawing'
 import { linkTo } from './leaveAsk'
 import { askOf } from './live'
 import { talkingOf, turnOf } from './talk'
-import type { Action, Expr, Flow } from '../../../screen-player/types'
+import type { Action, Expr, Flow } from '../../screen-player/types'
 
 /** 고른 동화의 질문. 맨 앞은 빨간 모자이고, 동화를 고르지 않고 주소로 바로 열었을 때도 쓴다 */
 const QUESTIONS = Object.values(TALE_SCREEN).map(({ question }) => question)
