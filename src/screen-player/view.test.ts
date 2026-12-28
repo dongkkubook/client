@@ -3,7 +3,7 @@ import { kidData } from '../features/kid/data'
 import type { Layer } from './types'
 import { feelOf, kindOf, matchLayers } from './kind'
 import { spotsOf } from './pick'
-import { loadingScreen, playLoading } from '../features/kid/layers/screens/loading'
+import { loadingScreen, playLoading } from '../features/home/loading'
 import { View } from './view'
 
 // jsdom에는 움직임이 없다. 무엇에 어떤 움직임이 걸렸는지만 적어 둔다

@@ -1,16 +1,15 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
-import type { HomeFriend } from '../../../friends'
-import type { ScreenDef } from '../../../../screen-player/types'
-import { OPENING_SCREENS, SCREEN } from '../../../../figma/ids'
-import { MASH_MS } from '../../../../screen-player/guide'
-import type { HomeStage, HomeTarget } from '../../../../stages/home/homeStage'
-import { INVITE_FADE, INVITE_MS } from '../../../../stages/home/invite'
-import { badgeFont, shelfLook } from '../../../../stages/home/shelfLook'
-import { calm } from '../../../../screen-player/calm'
-import { feelOf } from '../../../../screen-player/kind'
-import { H, W } from '../../../../screen-player/motion'
-import { musicOffImages } from '../../../../screen-player/music'
-import type { View } from '../../../../screen-player/view'
+import type { Layer, ScreenDef } from '../../screen-player/types'
+import { OPENING_SCREENS, SCREEN } from '../../figma/ids'
+import { MASH_MS } from '../../screen-player/guide'
+import type { HomeStage, HomeTarget } from '../../stages/home/homeStage'
+import { INVITE_FADE, INVITE_MS } from '../../stages/home/invite'
+import { badgeFont, shelfLook } from '../../stages/home/shelfLook'
+import { calm } from '../../screen-player/calm'
+import { feelOf } from '../../screen-player/kind'
+import { H, W } from '../../screen-player/motion'
+import { musicOffImages } from '../../screen-player/music'
+import type { View } from '../../screen-player/view'
 
 /** 책이 펼쳐지는 동안의 Figma 화면 */
 export const HOME_OPENING = OPENING_SCREENS
@@ -39,6 +38,9 @@ const TARGETS: Record<string, HomeTarget> = { 탁자: '이야기 고르기', 이
 const targetOf = (name: string): HomeTarget | undefined => TARGETS[name.match(/\((탁자|이젤|소파|책장|액자)\)/)?.[1] ?? '']
 
 export const isHomeLocked = (name: string) => HOME_LOCKED.some((target) => target === targetOf(name))
+
+/** 액자와 바닥에 놓을 친구의 그림. key가 없으면 홈의 원래 그림이고, flat은 입체 홈을 못 쓸 때 바닥에 세우는 그림이다 */
+type HomeFriend = { key?: string; flat?: Partial<Layer> }
 
 export type HomeScreenOptions = {
   def: ScreenDef

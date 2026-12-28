@@ -9,7 +9,7 @@ import { restOf } from '../features/kid/data/rest'
 import { BOOK_COVER } from '../features/shelf/bookScreens'
 import type { Expr, Flow } from './types'
 import { EMPTY_SHELF } from '../features/shelf/books'
-import { HOME, HOME_INVITE, HOME_OPENING } from '../features/kid/layers/screens/home'
+import { HOME, HOME_INVITE, HOME_OPENING } from '../features/home/home'
 import { evaluate } from './expr'
 import { createGuide, FRESH_MS, initialGuideState, MASH_MS, PLAY_MS, SAME_SPOT, SAME_SPOT_MS, SAME_SPOT_PICK_MS, type GuideCustom, type GuideHost, type GuideState } from './guide'
 

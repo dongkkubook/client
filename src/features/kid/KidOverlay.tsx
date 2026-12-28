@@ -4,7 +4,7 @@ import { labelOf } from '../friends'
 import { useKid } from './kidStore'
 import { calm } from '../../screen-player/calm'
 import { readingOrder } from '../../screen-player/input'
-import { isHomeLocked } from './layers/screens/home'
+import { isHomeLocked } from '../home'
 
 /** 누를 수 있는 곳. 누르기와 손길은 무대가 받아(screen-player/input.ts) data-hot·data-layer로 어디인지 안다 */
 export function HotSpots() {
