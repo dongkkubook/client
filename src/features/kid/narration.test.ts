@@ -10,7 +10,7 @@ const pending = (): Telling => ({
     background: { prefab_key: 'forest', url: null }, lines: ['첫 줄', '둘째 줄'],
     narration: { status: 'generating', url: null, voice_id: null, line_urls: [null, null] },
   },
-  page: 0, again: false, book: [], stars: 0,
+  page: 0, again: false, stars: 0,
 })
 
 afterEach(() => {

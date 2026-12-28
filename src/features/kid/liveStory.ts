@@ -1,5 +1,6 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
+import type { BookPage } from '../../api/booksClient'
 import { ApiError } from '../../api/request'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../parent/createId'
@@ -23,6 +24,8 @@ const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
 
 export type LiveHost = {
   child(): string
+  withMascot(): boolean
+  completed(pages: BookPage[]): void
   cur(): string | null
   go(id: string): void
   toast(text: string): void
@@ -42,11 +45,11 @@ type Run = {
   outline: string[]
   /** 서버의 지금 장면. 다 만들었으면 null */
   scene?: Scene | null
+  pages?: BookPage[]
   /** 화면에 보이는 장면과, 몇째 글인지 */
   shown?: Scene
   page: number
   again: boolean
-  book: string[]
   busy: boolean
   /** 서버를 기다리느라 아직 못 간 화면 */
   wanted: string | null
@@ -124,12 +127,12 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
 
   const start = (tale: Tale, from: string | null) => {
     stop()
-    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, book: [], busy: false, wanted: null }
+    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, busy: false, wanted: null }
     run = mine
     host.begin()
     work(mine, async () => {
       const { signal } = mine.left
-      const story = await client.start(host.child(), mine.id, tale.classic, signal)
+      const story = await client.start(host.child(), mine.id, tale.classic, host.withMascot(), signal)
       mine.outline = story.outline
       await watch(mine, story.current_scene!.id)
     })
@@ -165,12 +168,12 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   /** 서버의 지금 장면을 화면에 올린다 */
   const reveal = (mine: Run): string => {
     const { scene, tale } = mine
-    if (!scene) return BOOK_COVER
+    if (!scene) {
+      if (mine.pages) host.completed(mine.pages)
+      return BOOK_COVER
+    }
     Object.assign(mine, { shown: scene, page: 0, again: false })
     if (scene.status === 'waiting_input') return questionOf(mine, scene)
-    const text = scene.lines.join(' ')
-    mine.book[0] ??= text
-    if (scene.question) mine.book[1] = text
     return tellOf(tale.question)
   }
   /** 다음 글이나 다음 장면. 아직이면 null */
@@ -185,7 +188,11 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
         work(mine, async () => {
           const story = await keep(mine, () => client.next(mine.id, shown.scene_no, mine.left.signal))
           if (story.current_scene) await watch(mine, story.current_scene.id)
-          else mine.scene = null
+          else {
+            if (story.status !== 'completed') throw new ApiError('INVALID_RESPONSE')
+            mine.pages = await keep(mine, () => client.book(mine.id, mine.left.signal))
+            mine.scene = null
+          }
         })
       }
     }
@@ -244,9 +251,9 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     /** 화면에 담을 장면. 정해진 이야기면 null */
     now(): Telling | null {
       if (!run?.shown) return null
-      const { shown: scene, page, again, book, outline } = run
+      const { shown: scene, page, again, outline } = run
       const stars = outline.slice(0, scene.scene_no - (scene.status === 'ready' ? 0 : 1)).filter((kind) => kind === 'participate').length
-      return { scene, page, again, stars, book }
+      return { scene, page, again, stars }
     },
     dispose: stop,
   }

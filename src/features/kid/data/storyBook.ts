@@ -37,11 +37,12 @@ export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, 
 /** 서버의 책에서 지금 보이는 장. at은 0부터 센다 */
 export type Leaf = { at: number; text: string; river: boolean }
 /** 첫 장과 둘째 장의 화면에 서버의 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
-export const withLeaf = (def: ScreenDef, { at, text, river }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
+export const withLeaf = (def: ScreenDef, { at, text, river }: Leaf, hero: string): ScreenDef => (pageOf(def.id) < 0 ? def : {
   ...def,
   layers: def.layers.flatMap((L) => {
     if (L.n === '쪽 표시') return []
-    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+/, river ? 'p5c7f6b3fce' : 'p807abc60ae') }]
+    // 저장된 장면에는 이번 놀이의 분홍 고래나 배를 덧붙이지 않는다. 재열람과 같은 원본을 쓴다.
+    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: `${river ? 'p5c7f6b3fce' : 'p807abc60ae'}-${hero}` }]
     return [L.n === '내레이션 말풍선' ? { ...L, k: 'say-book', say: text, txt: text } : L]
   }),
 })
