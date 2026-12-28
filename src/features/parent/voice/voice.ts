@@ -18,6 +18,8 @@ export interface Recording {
 
 /** 계정 단위. read는 voice-clone 동의와 목록을 함께 확인한다. */
 export interface VoiceClient {
+  /** false면 새 목소리 등록과 동의 받기를 막고 준비 중이라고 알린다 */
+  canRegister?: boolean
   consentText: string
   reading: string
   read(signal: AbortSignal): Promise<VoiceLibrary>

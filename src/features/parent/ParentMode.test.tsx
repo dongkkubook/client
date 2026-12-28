@@ -130,16 +130,70 @@ test('요청이 모두 실패해도 로그아웃하면 W-19로 가고 탈퇴는 
   expect(send).toHaveBeenCalledTimes(3)
 })
 
-test('목소리 탭은 준비 중 안내를 보이고 책장의 다시 보기는 꺼져 있다', async () => {
+test('책장의 다시 보기는 꺼져 있다', async () => {
   json(answer)
   json({ children: [child] })
   json(summary)
   json({ stories: [story] })
   await show()
-  await click('목소리')
-  expect(node.textContent).toContain('목소리 기능은 준비 중이에요.')
   await click('책장')
   const readButton = [...node.querySelectorAll('button')].find(b => b.textContent.trim() === '준비 중')
   expect(readButton?.disabled).toBe(true)
   expect(node.textContent).not.toContain('다시 보기')
+})
+
+const mom = { id: '00000000-0000-4000-8000-00000000000a', label: '엄마', status: 'ready', preview_url: 'https://example.com/demo/mom.mp3' }
+/** 주소로 답하는 서버 */
+const serve = (consented: boolean, voices: object[]) => send.mockImplementation(async (url, init) => {
+  const path = String(url)
+  if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+  if (path.endsWith('voice-clone')) return Response.json({ agreed: consented, latest_version: '2026-12', version: null })
+  if (path.endsWith('/voices')) return Response.json({ voices })
+  if (path.endsWith('child-ai')) return Response.json(answer)
+  if (path.endsWith('/children')) return Response.json({ children: [child] })
+  return Response.json(path.includes('/stories') ? { stories: [] } : summary)
+})
+const inDialog = (name: string) => act(async () => [...node.querySelectorAll<HTMLButtonElement>('[role=dialog] button')]
+  .find(b => b.textContent === name)!.click())
+const deleted = () => send.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => new URL(String(url)).pathname)
+
+test('등록한 목소리를 보고 지울 수 있고, 새 목소리 등록은 준비 중으로 막는다', async () => {
+  serve(true, [mom])
+  await show()
+  await click('목소리')
+  expect(node.textContent).toContain('엄마 목소리')
+  expect(node.textContent).toContain('새 목소리 등록은 아직 준비 중이에요.')
+  expect([...node.querySelectorAll('button')].find(b => b.textContent.includes('새 목소리 등록'))!.disabled).toBe(true)
+  await click('▶ 미리 듣기')
+  expect(node.textContent).toContain('재생할 수 없어요.')
+  await click('삭제')
+  await inDialog('목소리 삭제')
+  expect(deleted()).toEqual([`/v1/voices/${mom.id}`])
+  expect(node.textContent).toContain('등록한 목소리가 없어요.')
+})
+
+test('목소리 동의 전에는 등록할 수 없으므로 동의도 받지 않는다', async () => {
+  serve(false, [])
+  await show()
+  await click('목소리')
+  expect(node.textContent).toContain('새 목소리 등록은 아직 준비 중이에요.')
+  expect(node.textContent).not.toContain('목소리 복제 동의')
+})
+
+test('설정에서 동화와 목소리를 모두 지우고, 결과를 모르면 팝업을 다시 열어도 확인이 이어진다', async () => {
+  serve(true, [])
+  await show()
+  await click('설정')
+  await click('동화·목소리 모두 삭제')
+  await inDialog('영구 삭제')
+  expect(deleted()).toEqual(['/v1/me/contents'])
+  expect(node.textContent).toContain('앱에서 모든 아이의 콘텐츠와 등록 목소리를 삭제했어요.')
+
+  send.mockRejectedValueOnce(new TypeError('offline'))
+  await click('동화·목소리 모두 삭제')
+  await inDialog('영구 삭제')
+  expect(node.textContent).toContain('삭제 결과를 확인하지 못했어요.')
+  await show('again')
+  await click('설정')
+  expect(node.textContent).toContain('삭제 결과를 확인하지 못했어요.')
 })

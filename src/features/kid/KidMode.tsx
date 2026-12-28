@@ -12,7 +12,12 @@ import { HotSpots, Toast, Waiting } from './KidOverlay'
 import { resolveKidScreen } from './kidScreen'
 import { useKid } from './kidStore'
 import { HOME } from './layers/screens/home'
+import { loadedScreen, loadingScreen, startScreen } from './layers/screens/loading'
 import { useKidBooks } from './useKidBooks'
+import { useSavedChild } from './useSavedChild'
+
+/** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
+const IDLE = [null, loadingScreen, loadedScreen, startScreen, HOME]
 
 const watchHidden = (onChange: () => void) => {
   document.addEventListener('visibilitychange', onChange)
@@ -53,6 +58,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     setChanges(0)
   }
   const books = useKidBooks(child, covered, useKid((state) => state.cur === HOME))
+  const idle = useKid((state) => IDLE.includes(state.cur))
+  useSavedChild(idle && !child && !covered)
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate

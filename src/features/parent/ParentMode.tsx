@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
+import { ApiError, apiRequest } from '../../api/request'
 import { currentProvider, endSession, sessionRevision, startSession, subscribeToSessionEnd } from '../../api/access'
-import { setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../stores/session'
+import { savedChildId, setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../stores/session'
 import type { ParentLoginClient } from './login/loginClient'
 import { ParentOnboarding } from './login/ParentOnboarding'
 import { ParentGateLoginFlow } from './ParentGateLoginFlow'
 import { ParentMain } from './ParentMain'
 import type { ChildProfile } from '../../api/profileClient'
 import type { SettingsClient } from './settings/settings'
+import { createContentSession } from './settings/useClearContents'
+import { voiceClient } from './voice/voiceClient'
 
 export interface ParentModeProps {
   onClose: () => void
@@ -18,7 +21,26 @@ type Entry = { screen: 'gate' | 'login' | 'onboarding' }
 
 const providerNames = { kakao: '카카오', google: 'Google', naver: '네이버' }
 // 매 렌더마다 새 객체를 만들면 설정 화면이 열린 확인창을 닫는다.
-const deviceSettingsClient: SettingsClient = { logout: async () => {} }
+const settingsClient: SettingsClient = {
+  logout: async () => {},
+  async clearContents(signal) {
+    const result = await apiRequest('/v1/me/contents', { method: 'DELETE', signal })
+    if (result !== undefined) throw new ApiError('INVALID_RESPONSE')
+  },
+}
+
+let content: { revision: number; session: ReturnType<typeof createContentSession> } | undefined
+/** 로그인 한 번에 하나. 팝업을 닫았다 열어도 모두 삭제의 결과 확인이 이어진다 */
+function contentSessionOf(revision: number) {
+  if (content?.revision === revision) return content.session
+  const ended = new AbortController()
+  const unsubscribe = subscribeToSessionEnd(() => {
+    ended.abort()
+    unsubscribe()
+  })
+  content = { revision, session: createContentSession(`login-${revision}`, ended.signal) }
+  return content.session
+}
 
 function forgetChild(id: string) {
   setPendingProfileDelete(id, false)
@@ -29,7 +51,7 @@ function forgetChild(id: string) {
 
 export function ParentMode({ onClose, loginClient }: ParentModeProps) {
   const [entry, setEntry] = useState<Entry>({ screen: 'gate' })
-  const previous = useSession(s => (s.profile as ChildProfile | null)?.id)
+  const previous = useSession(s => (s.profile as ChildProfile | null)?.id) ?? savedChildId()
   const gate = () => setEntry({ screen: 'gate' })
   const onboarding = () => setEntry({ screen: 'onboarding' })
 
@@ -59,7 +81,7 @@ export function ParentMode({ onClose, loginClient }: ParentModeProps) {
   const signOut = () => endSession(revision)
   if (entry.screen === 'main' && provider) {
     return <ParentMain profiles={entry.profiles} provider={provider} initialTab="W-23"
-      settingsClient={deviceSettingsClient} onLoggedOut={signOut} onAccountDeleted={signOut}
+      settingsClient={settingsClient} contentSession={contentSessionOf(revision)} voiceClient={voiceClient} onLoggedOut={signOut} onAccountDeleted={signOut}
       onProfilesChange={profiles => setEntry({ screen: 'main', profiles })}
       onExitToKidMode={onClose} />
   }
