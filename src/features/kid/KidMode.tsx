@@ -39,11 +39,19 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   const away = useIsPortrait() || hidden
   const name = useParams()['*']
   const { search } = useLocation()
+  const dev = import.meta.env.DEV && new URLSearchParams(search).get('dev') === '1'
   /** 개발용 버튼으로 바꾼 횟수. 바꾸면 홈부터 다시 연다 */
   const [changes, setChanges] = useState(0)
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
   const story = useKid((state) => state.stage)
   const screen = resolveKidScreen(name, import.meta.env.DEV)
+  // 버튼을 누른 뒤 주소의 화면이 바뀌거나 미리보기를 벗어나면, 홈이 아니라 주소의 화면을 연다
+  const place = `${screen} ${dev}`
+  const [lastPlace, setLastPlace] = useState(place)
+  if (place !== lastPlace) {
+    setLastPlace(place)
+    setChanges(0)
+  }
   const books = useKidBooks(child, covered, useKid((state) => state.cur === HOME))
 
   useEffect(() => {
@@ -80,7 +88,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
           <Toast />
         </div>
       </PaperShell>
-      {import.meta.env.DEV && new URLSearchParams(search).has('dev') && <KidDev onChange={() => setChanges((n) => n + 1)} />}
+      {dev && <KidDev onChange={() => setChanges((n) => n + 1)} />}
     </div>
   )
 }
