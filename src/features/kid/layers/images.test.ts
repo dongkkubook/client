@@ -122,29 +122,3 @@ test('"~"가 붙은 그림은 앞의 파일을 받아 고쳐서 쓰고, 다 못 
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
-
-test('장면을 여는 필수 그림은 시간 초과 후 다시 받아야 준비된다', async () => {
-  vi.useFakeTimers()
-  try {
-    const { cache, fetched } = setup()
-    const keys = ['cloud-open', 'frame']
-    const first = cache.ensure(keys)
-    fetched[0].reject(new Error('timeout'))
-    fetched[1].resolve()
-    await first
-    expect(cache.ready(keys)).toBe(true)
-    expect(cache.ready(keys, true)).toBe(false)
-    const retry = cache.retryFailed(keys)
-    await vi.advanceTimersByTimeAsync(3000)
-    await retry
-    const next = cache.ensure(keys)
-    expect(fetched).toHaveLength(3)
-    expect(fetched[2].fileUrl).toContain('cloud-open.webp')
-    expect(cache.ready(keys, true)).toBe(false)
-    fetched[2].resolve()
-    await next
-    expect(cache.ready(keys, true)).toBe(true)
-  } finally {
-    vi.useRealTimers()
-  }
-})

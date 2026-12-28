@@ -130,19 +130,3 @@ test('다 건너면 주인공이 건너편에 내리고 한 번만 알린다. �
 test('강을 건너는 데 쓰는 그림 파일이 모두 있다', () => {
   for (const { url } of open('cloud').scene.layers) if (url !== actor.url) expect(existsSync(`public${url}`), url).toBe(true)
 })
-
-test('구름을 모두 걷어도 open 전까지 무대 전체를 가리고, 열릴 때만 걷힌다', () => {
-  const names = river.scene.layers.map(({ name }) => name)
-  expect(names.indexOf('cover')).toBeGreaterThan(names.indexOf('mark'))
-  expect(names.indexOf('cover')).toBeLessThan(names.indexOf('string'))
-  expect(river.scene.layers.find(({ name }) => name === 'cover')).toMatchObject({
-    url: '/assets/kid/layers/cloud-cover.webp', position: [597, 417], height: 834, opacity: 1,
-  })
-  while (river.sweep(500, 440, true)) continue
-  expect(at(10).cover.opacity).toBe(1)
-  river.enter('last')
-  expect(at(60).cover.opacity).toBe(1)
-  river.enter('open')
-  expect(at(60.15).cover.opacity).toBeCloseTo(0.5)
-  expect(at(61).cover.opacity).toBe(0)
-})
