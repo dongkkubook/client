@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ShelfBook } from '../../../../api/booksClient'
-import { BOOKS, demoBooks } from '../../data/myBooks'
-import { FRESH_MS, SAME_SPOT_MS } from '../../../../screen-player/guide'
-import { View } from '../../../../screen-player/view'
+import type { ShelfBook } from '../../api/booksClient'
+import { BOOKS, demoBooks } from './books'
+import { FRESH_MS, SAME_SPOT_MS } from '../../screen-player/guide'
+import { View } from '../../screen-player/view'
 import { mountShelf, shelfImages, shelfWidth, type ShelfSpot } from './shelf'
 
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })

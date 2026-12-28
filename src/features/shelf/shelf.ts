@@ -1,13 +1,13 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
-import type { ShelfBook } from '../../../../api/booksClient'
-import { HOME_BASE } from '../../../../figma/assets'
-import { COVERS, insideOf, type Book, type ShelfEntry } from '../../data/myBooks'
-import type { Layer } from '../../../../screen-player/types'
-import { FRESH_MS, SAME_SPOT_MS } from '../../../../screen-player/guide'
-import { calm } from '../../../../screen-player/calm'
-import { SCREEN } from '../../../../figma/ids'
-import { H, OUT, SPRING, W } from '../../../../screen-player/motion'
-import type { View } from '../../../../screen-player/view'
+import type { ShelfBook } from '../../api/booksClient'
+import { HOME_BASE } from '../../figma/assets'
+import { COVERS, insideOf, type Book, type ShelfEntry } from './books'
+import type { Layer } from '../../screen-player/types'
+import { FRESH_MS, SAME_SPOT_MS } from '../../screen-player/guide'
+import { calm } from '../../screen-player/calm'
+import { SCREEN } from '../../figma/ids'
+import { H, OUT, SPRING, W } from '../../screen-player/motion'
+import type { View } from '../../screen-player/view'
 
 /** 빈 책장(SCR-17) */
 export const BARE_SHELF = SCREEN.bareShelf

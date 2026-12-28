@@ -3,8 +3,8 @@ import { go } from '../../../screen-player/actions'
 import type { ClassicKey, Scene } from '../../../api/storyClient'
 import { cloudOf, cloudStepOf } from './clouds'
 import { ART_KEY, DECK, type GuestArt } from './guest'
-import { TALE_SCREEN } from '../../../figma/ids'
-import { BOOK_COVER, pageOf } from './storyBook'
+import { SCREEN, TALE_SCREEN } from '../../../figma/ids'
+import { pageOf } from '../../../figma/pages'
 import type { Flow, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
@@ -49,7 +49,7 @@ export function addLive(screens: Record<string, ScreenDef>, flow: Flow) {
     screens[ask] = { ...screens[question], id: ask, layers: [...screens[start].layers.filter(isScenery), ...buttons] }
     screens[tell] = { ...screens[start], id: tell }
     const bubble = screens[tell].layers.find((L) => L.n === BUBBLE)!
-    const on = (t: { type: string; delay?: number }) => [{ t, a: go(BOOK_COVER) }]
+    const on = (t: { type: string; delay?: number }) => [{ t, a: go(SCREEN.bookCover) }]
     flow.screens[ask] = structuredClone(flow.screens[question])
     flow.screens[tell] = {
       hots: [
@@ -67,7 +67,7 @@ export function liveFlow(flow: Flow, screens: Record<string, ScreenDef>): Flow {
   for (const { start, question } of TALES) {
     for (const id of [start, cloudOf(question, 'play')]) {
       const layer = screens[id].layers.find(L => L.n === BUBBLE)!
-      const next = { id: 'live-next', n: '다음 이야기', layer: layer.id, box: [219, 622, 756, 188], on: [{ t: { type: 'ON_CLICK' }, a: go(BOOK_COVER) }] }
+      const next = { id: 'live-next', n: '다음 이야기', layer: layer.id, box: [219, 622, 756, 188], on: [{ t: { type: 'ON_CLICK' }, a: go(SCREEN.bookCover) }] }
       linked[id] = { hots: [...linked[id].hots, next] }
     }
   }

@@ -1,9 +1,10 @@
 // 완성 책(SCR-08): 표지를 누르면 책이 열리고, 다 읽은 장에서만 귀퉁이가 나온다.
 // Figma에는 읽어 주는 중인 화면이 첫 장에만 있어, 나머지 장은 다 읽은 화면에서 귀퉁이를 빼고 만든다.
-import { go } from '../../../screen-player/actions'
-import type { Vars } from '../../../screen-player/expr'
-import { PAGE_SCREENS, SCREEN, VARIABLE } from '../../../figma/ids'
-import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
+import { go } from '../../screen-player/actions'
+import type { Vars } from '../../screen-player/expr'
+import { SCREEN, VARIABLE } from '../../figma/ids'
+import { pageOf, PAGES, readingOf } from '../../figma/pages'
+import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 책이 나왔어요(SCR-08A) */
 export const BOOK_COVER = SCREEN.bookCover
@@ -11,14 +12,8 @@ export const BOOK_COVER = SCREEN.bookCover
 export const SHELF = SCREEN.shelf
 /** 첫 장을 읽어 주는 중(SCR-08B) */
 export const FIRST = SCREEN.bookFirst
-/** 다 읽은 뒤의 화면. 앞에서부터 차례로 첫 장, 둘째 장, 내가 그린 친구 */
-export const PAGES = PAGE_SCREENS
 /** 책장에 꽂기(SCR-08F) */
 export const BOOK_SLOT = SCREEN.bookSlot
-/** 다 읽은 화면 id → 그 장을 읽어 주는 중인 화면 id */
-export const readingOf = (page: string) => (page === PAGES[0] ? FIRST : `${page}-reading`)
-/** 몇째 장을 읽는 화면인지. 책을 읽는 화면이 아니면 -1 */
-export const pageOf = (id: string) => PAGES.findIndex((page) => id === page || id === readingOf(page))
 /** 책장 귀퉁이와 그것을 가리키는 손가락 */
 export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */

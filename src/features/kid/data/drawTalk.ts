@@ -1,10 +1,9 @@
 // 이야기 속 그리기와 말하기를 오간다. 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다.
 import { go } from '../../../screen-player/actions'
-import { TALE_SCREEN } from '../../../figma/ids'
+import { TALE_SCREEN, VARIABLE } from '../../../figma/ids'
 import { DRAW, STORY_DRAWS } from '../../drawing'
 import { linkTo } from './leaveAsk'
 import { askOf } from './live'
-import { TALE } from './storyBook'
 import { talkingOf, turnOf } from './talk'
 import type { Action, Expr, Flow } from '../../../screen-player/types'
 
@@ -18,7 +17,7 @@ export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id)])
 const CAME_FROM = 'drawTalk'
 
 /** 말하기는 고른 동화의 장면에서 한다 */
-const toTalk: Action = { if: QUESTIONS.map((id, i) => ({ c: i ? ['EQUALS', `$${TALE}`, i + 1] as Expr : null, a: go(turnOf(id)) })).reverse() }
+const toTalk: Action = { if: QUESTIONS.map((id, i) => ({ c: i ? ['EQUALS', `$${VARIABLE.tale}`, i + 1] as Expr : null, a: go(turnOf(id)) })).reverse() }
 /** "말할래!"를 누르면 하는 일. index는 몇 번째 그리기 화면인지 */
 export const talkFrom = (index: number): Action[] => [{ set: CAME_FROM, v: index + 1 }, toTalk]
 

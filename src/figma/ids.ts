@@ -64,4 +64,4 @@ export const FRIEND_SCREENS = ['827:21818', '819:21877', '819:21784']
 export const LAYER = { keepPaper: '1103:22250', wipePaper: '1102:22362', homeFrame: '685:17040' }
 
 /** 변수 "고른 동화", "친구 수" */
-export const VARIABLE = { tale: 'VariableID:726:16679', friendCount: 'VariableID:828:21241' }
+export const VARIABLE = { tale: 'VariableID:726:16679', friendCount: 'VariableID:828:21241', emptyShelf: 'VariableID:3b158a668bbc094b2ac2c568425649f2c1e9ad99/657:2' }

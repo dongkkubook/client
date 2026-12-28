@@ -4,7 +4,7 @@ import type { Command } from '../../drawing-engine'
 import { setFriendList, setFriendPick, useSession } from '../../stores/session'
 import { kidData } from './data'
 import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from '../friends'
-import { demoTale, TALE } from './data/storyBook'
+import { demoTale, TALE } from '../shelf'
 import { initialGuideState, type GuideState } from '../../screen-player/guide'
 
 /** 아이 화면만 쓰는 상태. 여러 모드가 함께 쓰는 값은 stores/session.ts에 있다 */

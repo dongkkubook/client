@@ -13,7 +13,7 @@ import { mergeFlow, mergeScreens } from '../../../figma/merge'
 import { addRests } from './rest'
 import screensFile from '../../../figma/screens.json'
 import screensPatch from '../../../figma/screens.patch.json'
-import { addStoryBook } from './storyBook'
+import { addStoryBook } from '../../shelf'
 import { addTalks } from './talk'
 import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from '../../../screen-player/types'
 
