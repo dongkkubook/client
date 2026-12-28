@@ -38,13 +38,14 @@ npm run dev
 | `src/features/kid` | 아이 모드 화면과 흐름을 실행합니다. | HTML 층 (무대는 뒤에 둠) |
 | `src/screen-player` | 화면을 띄우고, 넘기고, 움직이는 도구입니다. 어떤 기능인지는 모릅니다. | HTML 층 |
 | `src/figma` | Figma에서 뽑은 화면 자료와 화면 번호입니다. 번호는 `ids.ts`에만 적습니다. | 없음 |
+| `src/features/minigames` | 로딩을 기다리며 하는 놀이를 놀이마다 폴더로 둡니다. 지금은 `clouds`(구름 걷어 내기)가 있습니다. | Three.js 층과 HTML 층 |
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |
 | `src/api` | OpenAPI 타입, API 요청 래퍼, 책·자녀 프로필·동의 요청, 고유 번호 만들기, 개발용 테스트 토큰을 둡니다. | - |
 | `src/stores` | 공용 Zustand 세션 상태와 이어서 할 아이를 고르는 규칙을 둡니다. | - |
 | `src/styles` | Tailwind 진입점, 팝업 스타일, Figma 디자인 토큰을 둡니다. | - |
 
-`src/features` 안의 기능끼리는 서로 가져다 쓰지 않습니다. 함께 쓰는 코드는 `src/api`, `src/stores`, `src/components`, `src/screen-player`, `src/figma`에 둡니다. 어기면 `npm run lint`가 실패합니다.
+`src/features` 안의 기능끼리는 서로 가져다 쓰지 않습니다. 예외는 `eslint.config.js`의 `uses`에 적습니다. 함께 쓰는 코드는 `src/api`, `src/stores`, `src/components`, `src/screen-player`, `src/figma`에 둡니다. 어기면 `npm run lint`가 실패합니다.
 
 무대·화면 컴포넌트의 차이는 다음과 같습니다.
 
@@ -54,7 +55,6 @@ npm run dev
 
 아래 빈 폴더(`.gitkeep`)는 기능 추가 시 사용할 자리입니다.
 
-- `src/features/minigames`: 로딩 대기 미니 게임(별가루 터뜨리기, 구름 걷어 내기)을 둡니다.
 - `src/features/relay`: 로컬 릴레이 동화 화면과 기능을 둡니다.
 - `src/native`: Capacitor 네이티브 브릿지(OAuth, 음성 녹음 등)를 둡니다.
 

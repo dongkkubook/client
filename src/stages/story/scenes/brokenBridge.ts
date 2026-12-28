@@ -1,5 +1,6 @@
 // 이야기의 사건: 주인공이 강가로 걸어가는 동안 카메라가 다가가고, 다리가 흔들리다 무너져 강에 떠내려간다.
 // 처음 모습은 이야기 첫 장면(SCR-45)과, 끝 모습은 SCR-47과 자리·크기가 같다. 좌표는 첫 장면 마을(1194×834) 기준이다.
+import { mix, part, settle } from '../../math'
 import type { LayerPose, StageScene } from '../stage'
 
 const BASE = '/assets/kid/layers/'
@@ -15,11 +16,7 @@ const SWAY = 1.6
 const CALM = 2.4
 const END = CALM + SWAY * 3
 
-const part = (t: number, from: number, length: number) => Math.min(1, Math.max(0, (t - from) / length))
-const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const smooth = (k: number) => k * k * (3 - 2 * k)
-/** 조금 지나쳤다가 돌아온다 */
-const settle = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2
 
 type Piece = { x: number; y: number; pivot: [number, number]; h: number; to: [number, number]; turn: number; wait: number; floats?: boolean }
 /** 다리 네 조각. x·y는 기준점의 처음 자리, to는 무너진 뒤의 자리. 양끝은 기울고 가운데 둘(floats)은 강에 빠진다 */

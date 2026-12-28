@@ -2,7 +2,8 @@
 // 첫 장면을 보는 동안 뒤에서 멈춘 채 준비해 두므로, 넘어갈 때 같은 그림에서 이어서 움직인다.
 import type { StageProps } from '../../../../stages/story/StoryStage'
 import { brokenBridge } from '../../../../stages/story/scenes/brokenBridge'
-import { cloudRiver, type CloudRiver } from '../../../../stages/story/scenes/cloudRiver'
+import { createRiver, type River } from '../../../../stages/story/scenes/river'
+import { createClouds, type Clouds, type CloudStep } from '../../../minigames/clouds'
 import { cloudStepOf, RIVER } from '../../data/clouds'
 import { BOARD } from '../../data/guest'
 import { MIC } from '../../data/talk'
@@ -27,24 +28,31 @@ const isStaged = (def: ScreenDef) => def.layers[0]?.k === BROKEN || isRiver(def)
 /** 다리가 이미 무너진 뒤의 화면: 질문과 말하기 */
 const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
 
-/** 구름 장면의 주인공과 새 친구, 배를 층에서 읽는다 */
+const riverStep = (step: CloudStep) => (step === 'cloud' || step === 'last' ? 'covered' : step)
+
+/** 구름으로 덮은 강. 주인공과 새 친구, 배는 층에서 읽는다 */
 const riverOf = (def: ScreenDef, urlOf: (key: string) => string, onLand: () => void) => {
   const actor = (name: string, pixels: (L: Layer) => number, foot: number) => {
     const L = def.layers.find(({ n }) => n.startsWith(name))!
     return { url: urlOf(L.k!), x: L.x, y: L.y, w: L.w, h: L.h, pixels: pixels(L), foot }
   }
   const boat = def.layers.some(({ n }) => n === '배')
-  return cloudRiver({
+  const first = cloudStepOf(sceneOf(def.id))!
+  // 배에 선 그림은 고래보다 키가 커서, 흩어진 구름이 얼굴을 가리지 않게 더 위로 간다
+  const clouds = createClouds({ first, puffUp: boat ? 100 : 0 })
+  const river = createRiver({
     // 첫 장면의 주인공 그림은 셋 다 1060×848이고 발이 824px에 있다
     rider: actor('주인공 / ', () => 1060, 824 / 848),
     friend: actor('아이 그림 / ', (L) => L.w * 1.5, 0.62),
     ...(boat && { boat: actor('배', (L) => L.w * 1.5, 0.5), shift: BOARD }),
-    first: cloudStepOf(sceneOf(def.id))!,
+    first: riverStep(first),
+    cover: clouds,
     onLand,
   })
+  return { river, clouds }
 }
 
-type Stage = { river?: CloudRiver; cast: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
+type Stage = { river?: River; clouds?: Clouds; cast: string; props: StageProps; state: 'loading' | 'ready' | 'failed'; settled: Promise<void>; close(): void }
 
 /** urlOf는 그림 키의 주소. 아이 그림은 파일이 아니라 메모리에 있다. onLand는 강을 다 건넜을 때 부른다 */
 export function createStoryStageControl(set: (stage: StageProps | null) => void, urlOf = (key: string) => `${LAYER_BASE}${key}.webp`, onLand = () => {}) {
@@ -66,7 +74,7 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void,
     if (stage?.cast === cast) return stage.settled
     drop()
     const over = isAfter(def)
-    const river = isRiver(def) ? riverOf(def, urlOf, onLand) : undefined
+    const { river, clouds } = isRiver(def) ? riverOf(def, urlOf, onLand) : {}
     let settle = () => {}
     const settled = new Promise<void>((done) => { settle = done })
     const finish = (state: 'ready' | 'failed') => {
@@ -78,7 +86,7 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void,
     }
     const timer = setTimeout(() => finish('failed'), PREPARE_TIMEOUT)
     const props: StageProps = { scene: river?.scene ?? brokenBridge(hero, over), paused: !over, onError: () => finish('failed'), [over ? 'onEnd' : 'onReady']: () => finish('ready') }
-    const mine: Stage = { river, cast, props, state: 'loading', settled, close: () => { clearTimeout(timer); settle() } }
+    const mine: Stage = { river, clouds, cast, props, state: 'loading', settled, close: () => { clearTimeout(timer); settle() } }
     stage = mine
     set(props)
     return settled
@@ -88,8 +96,14 @@ export function createStoryStageControl(set: (stage: StageProps | null) => void,
     isStaged,
     prepare,
     drop,
-    /** 구름 장면. 무대를 열지 못했어도 걷은 구름은 센다 */
     river: () => stage?.river,
+    /** 강을 덮은 구름. 무대를 열지 못했어도 걷은 구름은 센다 */
+    clouds: () => stage?.clouds,
+    /** 구름과 강을 이 단계로 옮긴다 */
+    enter(step: CloudStep) {
+      stage?.clouds?.enter(step)
+      stage?.river?.enter(riverStep(step))
+    },
     /** 무대가 강을 건너는 중인지. 다 건너면 onLand로 알린다 */
     sails: (id: string) => cloudStepOf(id) === 'play' && !!stage?.river && stage.state === 'ready',
     /** 움직임을 잇거나(true) 나가기 확인과 커튼 뒤에서 멈춘다 */

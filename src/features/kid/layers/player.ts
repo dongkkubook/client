@@ -1,4 +1,5 @@
 // 화면 바꾸기: 길잡이(screen-player/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
+import { dismiss, isHint, rubCloud, showCloudPlay } from '../../minigames/clouds'
 import type { ShelfBook } from '../../../api/booksClient'
 import { insideOf, type ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, staticLayers } from '../data/clouds'
@@ -24,7 +25,6 @@ import { feelOf, kindOf, sameScene } from '../../../screen-player/kind'
 import type { Microphone } from './microphone'
 import { dressMusic, musicOffImages } from '../../../screen-player/music'
 import { bookImages, makeBooks } from './screens/storyPick'
-import { dismiss, isHint, rubCloud, showCloudPlay } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { CUT_FADE, greet, openCut } from './screens/cutFriend'
 import { createDrawBoard } from './screens/drawBoard'
@@ -177,6 +177,15 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     }, () => go(FIRST), loadBook)
   }
 
+  /** 화면에 부품을 붙인다. 이어서 바뀐 화면과 새로 만든 화면이 함께 쓰므로, 새 부품은 여기에만 넣는다 */
+  const attach = (at: View, next: string) => {
+    makeMic(at, mic)
+    bindBook(at)
+    showCloudPlay(at, story.clouds())
+    board.enter(at, next)
+    if (next === HELLO) greet(at)
+  }
+
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
     if (home.ids.includes(screenId)) return home.images()
@@ -266,7 +275,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       handing = undefined
       shownAt = performance.now()
       const step = cloudStepOf(next)
-      if (step) story.river()?.enter(step)
+      if (step) story.enter(step)
       talk.clear()
       const staged = story.draws(defOf(next))
       /** 첫 장면에서 사건으로: 뒤에 준비해 둔 무대가 같은 그림에서 이어 간다 */
@@ -303,12 +312,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
           })
         } else before.morph(def, duration, late)
         if (from === leaveAskOf(next)) before.returnTop()
-        makeMic(before, mic)
         hangCurtain(before)
-        bindBook(before)
-        showCloudPlay(before, story.river())
-        board.enter(before, next)
-        if (next === HELLO) greet(before)
+        attach(before, next)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
         if (next === loadedScreen) fillBar()
@@ -336,11 +341,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       } else fresh.fill(def)
       if (next === SHELF) putBooks(fresh)
       makeBooks(fresh)
-      makeMic(fresh, mic)
-      bindBook(fresh)
-      showCloudPlay(fresh, story.river())
-      board.enter(fresh, next)
-      if (next === HELLO) greet(fresh)
+      attach(fresh, next)
       if (!music()) dressMusic(fresh, false, false)
       // 오리기는 그리던 종이와 같은 자리에서 시작하므로, 줄어들기 전에 다 나타나게 한다
       const fade = calm ? 0 : next === CUT ? CUT_FADE : Math.max(duration, 280)
@@ -449,12 +450,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       return !!o && kindOf(o.L) === 'top'
     },
     /** 문지르는 화면이 떠 있는지 */
-    rubs: () => !!story.river(),
+    rubs: () => !!story.clouds(),
     /** 구름을 문지른다. 다음 소식을 들을 때까지 문지를 거리를 돌려주고, 손길을 그만 들으려면 0이다 */
     rub(x: number, y: number, start: boolean) {
-      const [river, step] = [story.river(), cloudStepOf(id)]
-      if (!step || !river || !view || away || shut) return 0
-      return rubCloud(view, river, step, x, y, start, performance.now() - shownAt, () => go(cloudNext(id)))
+      const [clouds, step] = [story.clouds(), cloudStepOf(id)]
+      if (!step || !clouds || !view || away || shut) return 0
+      return rubCloud(view, clouds, step, x, y, start, performance.now() - shownAt, () => go(cloudNext(id)))
     },
     shuts: (hot: Hot) => (id === SHELF && !!pulled) || board.shuts(hot),
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),

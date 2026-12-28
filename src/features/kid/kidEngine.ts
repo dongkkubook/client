@@ -2,9 +2,10 @@ import { ApiError } from '../../api/request'
 import { hearScene, type Scene } from '../../api/storyClient'
 import { turnBefore } from './data/talk'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
+import { LAST_CLOUD } from '../minigames/clouds'
 import { kidData } from './data'
 import { HOME_BASE, LAYER_BASE } from '../../figma/assets'
-import { cloudNext, cloudStepOf, LAST_CLOUD } from './data/clouds'
+import { cloudNext, cloudStepOf } from './data/clouds'
 import { CUT } from './data/drawFriend'
 import { DRAW_IDS, TALK_IDS, drawAfterTalk, keepsFirst, previousDrawing } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
@@ -238,7 +239,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         return null
       }
       // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
-      if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.river()?.cleared() !== 1) {
+      if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
         return live.route(cloudNext(to), from, tapped)
       }
       cancelSpeech()

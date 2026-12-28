@@ -1,7 +1,8 @@
+import { CLOUD_STEPS } from '../../minigames/clouds'
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { kidData } from '.'
-import { CLOUD_STEPS, cloudOf } from './clouds'
+import { cloudOf } from './clouds'
 import { isFor, SPOTS, withGuest, type Guest } from './guest'
 import { withTale } from './storyBook'
 

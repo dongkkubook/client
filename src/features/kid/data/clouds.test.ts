@@ -1,6 +1,7 @@
+import { CLOUD_STEPS } from '../../minigames/clouds'
 import { expect, test } from 'vitest'
 import { kidData } from '.'
-import { CLOUD_STEPS, cloudNext, cloudOf, cloudStepOf, linkClouds } from './clouds'
+import { cloudNext, cloudOf, cloudStepOf, linkClouds } from './clouds'
 import { leaveAskOf } from './leaveAsk'
 import { CURTAIN, restOf } from './rest'
 import type { Action, Flow } from '../../../screen-player/types'
