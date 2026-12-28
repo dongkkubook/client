@@ -21,6 +21,27 @@ export const useSession = create<Session>(() => ({
   friendPicks: new Map(),
 }))
 
+const SAVED_CHILD = 'dongkkubook.child'
+/** 이 기기에서 마지막으로 고른 아이의 ID. 별명과 나이는 남기지 않는다 */
+export function savedChildId() {
+  try {
+    return localStorage.getItem(SAVED_CHILD) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+// 로그아웃하면 profile이 비므로 저장한 ID도 함께 지워진다
+useSession.subscribe(({ profile }, before) => {
+  const id = (profile as { id: string } | null)?.id
+  if (id === (before.profile as { id: string } | null)?.id) return
+  try {
+    if (id) localStorage.setItem(SAVED_CHILD, id)
+    else localStorage.removeItem(SAVED_CHILD)
+  } catch {
+    // 저장소가 막힌 기기에서는 켤 때마다 다시 고른다
+  }
+})
+
 export function setPendingBookDelete(childId: string, bookId: string | null) {
   if (bookId === null) {
     useSession.setState(state => {

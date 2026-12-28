@@ -7,7 +7,7 @@ import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
 import { isLive, withLive } from './data/live'
-import { heroOf, isReading, TALE } from './data/storyBook'
+import { heroOf, isReading, TALE, withLeaf } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
@@ -22,6 +22,7 @@ import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
 import { createLiveStory } from './liveStory'
+import { createSavedBook } from './savedBook'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -74,6 +75,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     drawing: art.png,
     begin: () => void art.take(null),
   })
+  const saved = createSavedBook(toast)
   const story = createStoryStageControl((stage) => useKid.setState({ stage }), art.urlOf, () => {
     const { cur } = useKid.getState()
     if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
@@ -85,7 +87,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home,
     friend,
     hero: () => heroOf(useKid.getState().vars),
-    tell: (def) => withLive(def, live.now(), art.art(), friend().key),
+    tell: (def) => {
+      const leaf = saved.now()
+      return leaf ? withLeaf(def, leaf) : withLive(def, live.now(), art.art(), friend().key)
+    },
     art,
     made,
     draw: (id) => guide.go(id, GLIDE),
@@ -101,6 +106,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       if (tale) useKid.setState(({ vars }) => ({ vars: { ...vars, [TALE]: tale } }))
       else toast('이 책은 아직 펼칠 수 없어요')
     },
+    loadBook: saved.open,
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
@@ -113,6 +119,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       ...player,
       show(id, from, duration) {
         live.entered(id, from)
+        saved.entered(id)
         return player.show(id, from, duration)
       },
       settled: (id, around) => player.settled(id, live.ahead(around)),
@@ -133,8 +140,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     shuts: player.shuts,
     hides: player.hides,
     leads: (id) => id === CUT || story.sails(id),
-    reads: () => !!live.now(),
-    reroute: live.route,
+    reads: () => !!live.now() || !!saved.now(),
+    reroute: (to, from, tapped) => live.route(saved.route(to, from), from, tapped),
     calm,
   })
 
@@ -174,6 +181,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       clearTimeout(refitTimer)
       clearTimeout(toastTimer)
       live.dispose()
+      saved.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

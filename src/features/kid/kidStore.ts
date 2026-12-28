@@ -17,9 +17,11 @@ export type KidState = GuideState & {
   stage: StageProps | null
   /** 개발용 버튼으로 바꾼 친구 목록 */
   demoList?: number
+  /** 앱이 스스로 이어 고른 아이 (useSavedChild.ts) */
+  resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null })
+const first = () => ({ ...initialGuideState(kidData.flow), toast: '', toastOn: false, stage: null, resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''

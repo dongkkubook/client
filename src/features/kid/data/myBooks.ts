@@ -14,9 +14,11 @@ export const COVERS = {
 export type Book = keyof typeof COVERS
 export type ShelfEntry = Book | ShelfBook
 
-/** 속 장이 있어 꺼내 읽을 수 있는 예시 책 → 변수 "고른 동화"의 값(data/storyBook.ts의 TALE). 나머지와 서버의 책은 아직 속 장이 없다 */
+/** 속 장이 있어 꺼내 읽을 수 있는 예시 책 → 변수 "고른 동화"의 값(data/storyBook.ts의 TALE). 나머지 예시 책은 속 장이 없다 */
 const INSIDE: Partial<Record<Book, number>> = { red: 1, pigs: 2, hare: 3, whale: 4 }
-export const insideOf = (book: ShelfEntry) => (typeof book === 'string' ? INSIDE[book] : undefined)
+const CLASSICS = { red_hood: 1, three_pigs: 2, tortoise_hare: 3 }
+/** 서버의 책은 모두 펼칠 수 있고, 자유 동화는 공룡 이야기의 그림을 쓴다 */
+export const insideOf = (book: ShelfEntry) => (typeof book === 'string' ? INSIDE[book] : book.classic ? CLASSICS[book.classic] : 4)
 
 /** 데모에서 누구에게나 보이는 책 12권. 표지가 8가지라 뒤의 4권은 다시 쓴다 */
 export const BOOKS: Book[] = ['whale', 'hare', 'pigs', 'flower', 'red', 'family', 'dragon', 'dino', 'hare', 'red', 'pigs', 'flower']
