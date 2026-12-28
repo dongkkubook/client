@@ -24,8 +24,9 @@ export const canDraw = (id: string) => [DRAW, FRIEND_DRAW].some((set) => drawabl
 const part = (kind: string, value: string, n: string, x: number, y: number, w = 64, h = 64): Layer => ({ id: `draw:${kind}:${value}`, n, x, y, w, h })
 const TOOLS = [['crayon', '크레파스'], ['brush', '붓'], ['marker', '형광펜'], ['eraser', '지우개']].map(([id, name], i) => part('tool', id, `도구 / ${name}`, 47, 132 + 80 * i))
 const SIZES = [['thin', '가는 선'], ['medium', '보통 선'], ['thick', '굵은 선']].map(([id, name], i) => part('size', id, `굵기 / ${name}`, 47, 452 + 80 * i))
-const COLORS = [['#E85A4F', '빨강'], ['#F39237', '주황'], ['#F9CE56', '노랑'], ['#4DA151', '초록'], ['#4A9FD8', '파랑'], ['#7B6AD1', '보라'], ['#F28FB0', '분홍'], ['#F7C6A0', '살구'], ['#8A5A3C', '갈색'], ['#3A3532', '검정']]
-  .map(([hex, name], i) => part('color', hex, `색 / ${name}`, 1077, 120 + 68 * i, 80.75, 68))
+/** 크레파스의 색 값과 이름. 이름은 화면에 적는 말이라 바뀔 수 있으니, 색을 찾을 때는 값을 쓴다 */
+export const PEN_COLORS = [['#E85A4F', '빨강'], ['#F39237', '주황'], ['#F9CE56', '노랑'], ['#4DA151', '초록'], ['#4A9FD8', '파랑'], ['#7B6AD1', '보라'], ['#F28FB0', '분홍'], ['#F7C6A0', '살구'], ['#8A5A3C', '갈색'], ['#3A3532', '검정']] as const
+const COLORS = PEN_COLORS.map(([hex, name], i) => part('color', hex, `색 / ${name}`, 1077, 120 + 68 * i, 80.75, 68))
 export const PARTS = [...TOOLS, ...SIZES, ...COLORS]
 /** Figma 화면에 골라져 있는 색: 친구 그리기는 빨강, 이야기 속 그리기는 파랑 */
 export const startColor = (set: typeof DRAW) => COLORS[set === FRIEND_DRAW ? 0 : 4].id.split(':')[2]
