@@ -1,6 +1,6 @@
 import { useEffectEvent, useEffect, useRef, useState } from 'react'
 import { PaperModal } from '../../../components/paper'
-import { createId } from '../createId'
+import { createId } from '../../../api/createId'
 import { useVoicePlayback } from './useVoicePlayback'
 import type { Meter, Recording, Sample, Voice, VoiceClient } from './voice'
 

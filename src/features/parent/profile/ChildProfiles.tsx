@@ -1,5 +1,5 @@
 import { profileClient, type ChildProfile, type Fields, type ProfileClient } from '../../../api/profileClient'
-import { createId as createProfileId } from '../createId'
+import { createId as createProfileId } from '../../../api/createId'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PaperShell } from '../../../components/paper'
 import { setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../../stores/session'

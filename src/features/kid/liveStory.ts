@@ -2,7 +2,7 @@
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
 import { storyClient, type Scene } from '../../api/storyClient'
-import { createId } from '../parent/createId'
+import { createId } from '../../api/createId'
 import { cloudStepOf } from './data/clouds'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './data/live'
 import { BOOK_COVER } from './data/storyBook'

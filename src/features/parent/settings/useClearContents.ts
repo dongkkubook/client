@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createStore, useStore } from 'zustand'
 import { useSession } from '../../../stores/session'
-import { createId } from '../createId'
+import { createId } from '../../../api/createId'
 import { isDefiniteApiFailure, type SettingsClient } from './settings'
 
 type Phase = 'idle' | 'sending' | 'checking' | 'unknown' | 'retry' | 'ready' | 'empty' | 'done' | 'failed'
