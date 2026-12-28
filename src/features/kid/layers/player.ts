@@ -24,7 +24,7 @@ import { feelOf, kindOf, sameScene } from './kind'
 import type { Microphone } from './microphone'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/storyPick'
-import { dismiss, fillCloudBar, isHint, rubCloud } from './screens/cloudPlay'
+import { dismiss, isHint, rubCloud, showCloudPlay } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { CUT_FADE, greet, openCut } from './screens/cutFriend'
 import { createDrawBoard } from './screens/drawBoard'
@@ -304,7 +304,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         makeMic(before, mic)
         hangCurtain(before)
         bindBook(before)
-        fillCloudBar(before, story.river()?.progress() ?? 0)
+        showCloudPlay(before, story.river())
         board.enter(before, next)
         if (next === HELLO) greet(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
@@ -336,7 +336,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       makeBooks(fresh)
       makeMic(fresh, mic)
       bindBook(fresh)
-      fillCloudBar(fresh, story.river()?.progress() ?? 0)
+      showCloudPlay(fresh, story.river())
       board.enter(fresh, next)
       if (next === HELLO) greet(fresh)
       if (!music()) dressMusic(fresh, false, false)

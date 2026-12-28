@@ -250,6 +250,16 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
     const v = dy * Math.cos(angle) - dx * Math.sin(angle) + home[name][1] - top
     return masks.get(name)?.(u / w, v / h) ?? false
   }
+  /** 안내와 입력이 같은 맨 앞 종이를 찾도록, 찾기와 걷기를 분리한다. */
+  const cloudAt = (x: number, y: number, still = false, flat?: (index: number) => HTMLImageElement | undefined) => {
+    for (let i = CLOUDS.length - 1; i >= 0; i--) {
+      if (i === BEHIND_CAPTION || swept.has(i)) continue
+      const image = flat?.(i + 1)
+      if (still && !image) continue
+      if (hits(`cloud-${i}`, CLOUDS[i], x, y, image)) return i + 1
+    }
+    return 0
+  }
   const scene: StageScene = {
     width: 1194,
     height: 834,
@@ -272,20 +282,18 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
       // 다 건너고 책을 기다리다 홈에 다녀왔으면 다시 알린다
       if (told) [told, landed] = [false, now - CHEER + 1]
     },
-    /** 겹쳐 있으면 앞에서부터 한 장만 걷는다. */
+    cloudAt,
+    /** 실제 종이를 우선하고 빗나간 경우에만 가장자리 5px 이내에서 한 장을 찾는다. */
     sweep(x: number, y: number, still = false, flat?: (index: number) => HTMLImageElement | undefined) {
-      let at = -1
-      for (let i = CLOUDS.length - 1; i >= 0; i--) {
-        if (i === BEHIND_CAPTION || swept.has(i)) continue
-        const image = flat?.(i + 1)
-        if (still && !image) continue
-        if (hits(`cloud-${i}`, CLOUDS[i], x, y, image)) {
-          at = i
-          break
+      let cloud = cloudAt(x, y, still, flat)
+      if (!cloud) {
+        for (const [dx, dy] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, 3], [3, -3], [-3, -3]]) {
+          cloud = cloudAt(x + dx, y + dy, still, flat)
+          if (cloud) break
         }
       }
-      if (at >= 0) swept.set(at, now)
-      return at + 1
+      if (cloud) swept.set(cloud - 1, now)
+      return cloud
     },
     pop(x: number, y: number, flat?: HTMLImageElement) {
       if (popped !== undefined || !hits('last', LAST, x, y, flat)) return false
