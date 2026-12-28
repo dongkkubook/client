@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { kidData } from './data'
 import { setFriendList, useSession } from '../../stores/session'
-import { FRIEND_COUNT, FRIEND_PICK, homeFriend } from './data/friendPicks'
+import { drawnId, FRIEND_COUNT, FRIEND_PICK, friendIds, friendVars, homeFriend } from './data/friendPicks'
 import { BOOKS } from './data/myBooks'
 import { createKidEngine } from './kidEngine'
 import { resolveKidScreen } from './kidScreen'
@@ -14,6 +14,7 @@ import { startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
 import { SHELF } from './data/storyBook'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
+import { endSession, sessionRevision, startSession } from '../../api/access'
 import { booksClient, type ShelfBook } from '../../api/booksClient'
 
 vi.mock('./kidEngine')
@@ -229,6 +230,30 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
   expect(apps.filter((app) => !app.dispose.mock.calls.length)).toHaveLength(1)
   act(() => useSession.setState(useSession.getInitialState()))
   expect(friend()).toBe('콩이')
+})
+
+test('아이를 고르지 않은 채 그린 친구도 로그아웃하거나 다른 계정으로 들어오면 남지 않는다', () => {
+  const make = vi.mocked(createKidEngine).getMockImplementation()!
+  vi.mocked(createKidEngine).mockImplementation((options) => {
+    useKid.setState(freshKidState())
+    return make(options)
+  })
+  const drawn = drawnId(3)
+  const draw = () => act(() => useKid.setState(({ vars }) => ({ drawings: new Map([[drawn, []]]), vars: { ...vars, ...friendVars(['kong', 'pung', drawn]), [FRIEND_PICK]: drawn } })))
+  const now = () => [homeFriend(useKid.getState().vars).name, useKid.getState().drawings.size]
+  visit('/')
+  for (const change of [() => endSession(sessionRevision()), () => void startSession('synthetic-next', '테스트')]) {
+    draw()
+    expect(now()).toEqual(['내 친구', 1])
+    act(change)
+    expect(now()).toEqual(['콩이', 0])
+    expect(friendIds(useKid.getState().vars)).not.toContain(drawn)
+    expect(apps.filter((app) => !app.dispose.mock.calls.length)).toHaveLength(1)
+    // 새로 연 화면에도 멈춤과 책 목록을 알린다
+    expect(apps.at(-1)!.hold).toHaveBeenCalled()
+    expect(apps.at(-1)!.setBooks).toHaveBeenCalled()
+  }
+  act(() => endSession(sessionRevision()))
 })
 
 test('개발용 버튼은 주소에 ?dev=1이 있을 때만 나오고, 누르면 홈부터 다시 연다', () => {

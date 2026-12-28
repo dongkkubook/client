@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
+import { subscribeToSessionEnd } from '../../api/access'
 import { PaperShell, useIsPortrait } from '../../components/paper'
 import StoryStage from '../../stages/story/StoryStage'
 import { useSession } from '../../stores/session'
@@ -19,6 +20,9 @@ const watchHidden = (onChange: () => void) => {
   document.addEventListener('visibilitychange', onChange)
   return () => document.removeEventListener('visibilitychange', onChange)
 }
+
+/** 정한 친구가 없는 처음 상태. 로그아웃하거나 다른 계정으로 들어오면 세션이 이것으로 돌아간다 */
+const NO_PICKS = useSession.getInitialState().friendPicks
 
 export interface KidModeProps {
   /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때 */
@@ -46,6 +50,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   /** 개발용 버튼으로 바꾼 횟수. 바꾸면 홈부터 다시 연다 */
   const [changes, setChanges] = useState(0)
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
+  /** 세션이 비워진 횟수. 고른 아이가 없으면 아이 번호만으로는 로그아웃을 알 수 없다 */
+  const [resets, setResets] = useState(0)
   const story = useKid((state) => state.stage)
   const screen = resolveKidScreen(name, import.meta.env.DEV)
   // 버튼을 누른 뒤 주소의 화면이 바뀌거나 미리보기를 벗어나면, 홈이 아니라 주소의 화면을 연다
@@ -62,6 +68,18 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   }, [onOpenParentGate])
 
   useEffect(() => {
+    const reset = () => setResets((n) => n + 1)
+    const offEnd = subscribeToSessionEnd(reset)
+    const offClear = useSession.subscribe((now, before) => {
+      if (now.friendPicks === NO_PICKS && before.friendPicks !== NO_PICKS) reset()
+    })
+    return () => {
+      offEnd()
+      offClear()
+    }
+  }, [])
+
+  useEffect(() => {
     const stage = stageRef.current
     const views = viewsRef.current
     if (!stage || !views) return
@@ -73,12 +91,12 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     appRef.current = app
     app.open(changes ? HOME : screen)
     return app.dispose
-    // 아이 화면을 연 채 아이가 바뀌면 새로 열어, 앞 아이가 정한 친구가 남지 않게 한다
-  }, [screen, child, changes])
+    // 아이 화면을 연 채 아이가 바뀌거나 로그아웃하면 새로 열어, 앞 아이의 친구와 그림이 남지 않게 한다
+  }, [screen, child, resets, changes])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
-  useEffect(() => appRef.current?.hold(away), [away, screen, child, changes])
-  useEffect(() => appRef.current?.setBooks(books), [books, screen, child, changes])
+  useEffect(() => appRef.current?.hold(away), [away, screen, child, resets, changes])
+  useEffect(() => appRef.current?.setBooks(books), [books, screen, child, resets, changes])
 
   const file = `${HOME_BASE}friend${key ? `-${key}` : ''}.webp`
   const image = useMemo(() => (drawing ? portrait ? standUrl(drawing) : '' : file), [drawing, portrait, file])

@@ -237,7 +237,7 @@ test('그린 친구의 액자에는 아이 그림이 걸리고 이름표가 없�
   expect(middleX(face(other)[0])).toBeCloseTo(middleX(screens[friendScreen(3)].layers.filter((L) => L.n === '나무 액자')[MIDDLE]), 0)
   expect(other.filter((L) => L.n === '이름표').map((L) => L.txt)).toEqual(['콩이', '토토'])
   expect(other.filter(isFriend)).toHaveLength(3)
-  expect([labelOf('고른 친구 / 퐁이', vars), labelOf('친구 / 토토', vars)]).toEqual(['고른 친구 / 내 친구', '친구 / 토토'])
+  expect([labelOf('고른 친구 / 퐁이', vars), labelOf('친구 / 토토', vars)]).toEqual(['고른 친구 / 가운데 내 친구', '친구 / 토토'])
   const plain = screens[friendScreen(3)]
   expect(withFaces(plain, friendVars(firstFriends(3)))).toBe(plain)
 })

@@ -177,10 +177,11 @@ export function withFaces(def: ScreenDef, vars: Vars): ScreenDef {
     }),
   }
 }
-/** 누를 곳의 이름. 그린 친구가 걸린 자리는 그 자리에 처음 있던 친구 대신 "내 친구"라고 읽는다 */
+const PLACE = ['왼쪽', '가운데', '오른쪽']
+/** 누를 곳의 이름. 그린 친구가 걸린 자리는 그 자리에 처음 있던 친구 대신 "내 친구"라고 읽는다. 그린 친구가 여럿일 수 있어 자리도 읽는다 */
 export const labelOf = (name: string, vars: Vars) => {
   const slot = HOME_FRIENDS.findIndex((friend) => name.endsWith(`친구 / ${friend.name}`))
-  return slot >= 0 && isDrawn(String(vars[FRIEND_AT[slot]])) ? name.replace(HOME_FRIENDS[slot].name, MINE) : name
+  return slot >= 0 && isDrawn(String(vars[FRIEND_AT[slot]])) ? name.replace(HOME_FRIENDS[slot].name, `${PLACE[slot]} ${MINE}`) : name
 }
 
 export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
