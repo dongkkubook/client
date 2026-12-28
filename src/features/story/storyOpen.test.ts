@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { View } from '../../screen-player/view'
 import { heroAt, OPEN, zoomAt, type Spot } from './storyMath'
 import { openStory, storyImages, STORY_STARTS } from './storyOpen'
 import { VILLAGE, VILLAGE_MS } from './village'
 
-const { screens } = kidData
+const { screens } = screenData
 const FROM: Record<string, string> = { '685:19973': '714:16246', '1054:17014': '726:15233', '1054:17600': '726:16086' }
 const BUTTONS = ['홈', '진행 별', '멈춤', '음악', '안내 친구 내레이션']
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })

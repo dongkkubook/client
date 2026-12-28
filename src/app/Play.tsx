@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { subscribeToSessionEnd } from '../../api/access'
-import { PaperShell, useIsPortrait } from '../../components/paper'
-import StoryStage from '../../stages/story/StoryStage'
-import { useSession } from '../../stores/session'
-import './kid.css'
-import { HOME_BASE } from '../../figma/assets'
-import { friendOf, homeFriend, standUrl } from '../friends'
-import { KidDev } from './KidDev'
-import { createKidEngine } from './kidEngine'
-import { HotSpots, Toast, Waiting } from './KidOverlay'
-import { resolveKidScreen } from './kidScreen'
-import { useKid } from './kidStore'
-import { HOME, loadedScreen, loadingScreen, startScreen } from '../home'
-import { useBooks } from '../shelf'
+import { subscribeToSessionEnd } from '../api/access'
+import { PaperShell, useIsPortrait } from '../components/paper'
+import StoryStage from '../stages/story/StoryStage'
+import { useSession } from '../stores/session'
+import './play.css'
+import { HOME_BASE } from '../figma/assets'
+import { friendOf, homeFriend, standUrl } from '../features/friends'
+import { DevBar } from './DevBar'
+import { createEngine } from './engine'
+import { HotSpots, Toast, Waiting } from './Overlay'
+import { resolveScreen } from './screen'
+import { usePlay } from './store'
+import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
+import { useBooks } from '../features/shelf'
 import { useSavedChild } from './useSavedChild'
 
 /** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
@@ -27,22 +27,22 @@ const watchHidden = (onChange: () => void) => {
 /** 정한 친구가 없는 처음 상태. 로그아웃하거나 다른 계정으로 들어오면 세션이 이것으로 돌아간다 */
 const NO_PICKS = useSession.getInitialState().friendPicks
 
-export interface KidModeProps {
+export interface PlayProps {
   /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때 */
   onOpenParentGate: () => void
   /** 위에 부모 모드 팝업이 덮여 있는지 */
   covered?: boolean
 }
 
-/** 아이 화면 엔진(kidEngine)을 감싸는 얇은 컴포넌트. 비율 맞춤과 세로 회전 안내는 PaperShell이 맡는다. */
-export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
+/** 아이 화면 엔진(engine)을 감싸는 얇은 컴포넌트. 비율 맞춤과 세로 회전 안내는 PaperShell이 맡는다. */
+export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewsRef = useRef<HTMLDivElement>(null)
-  const appRef = useRef<ReturnType<typeof createKidEngine> | null>(null)
+  const appRef = useRef<ReturnType<typeof createEngine> | null>(null)
   const openGateRef = useRef(onOpenParentGate)
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
-  const { id, name: friend, key } = friendOf(useKid((s) => homeFriend(s.vars).id))
-  const drawing = useKid((s) => s.drawings.get(id))
+  const { id, name: friend, key } = friendOf(usePlay((s) => homeFriend(s.vars).id))
+  const drawing = usePlay((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
   const portrait = useIsPortrait()
@@ -53,7 +53,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   /** 개발용 버튼으로 바꾼 횟수. 바꾸면 홈부터 다시 연다 */
   const [changes, setChanges] = useState(0)
   const child = useSession((state) => (state.profile as { id: string } | null)?.id)
-  const resumed = useKid((state) => state.resumed)
+  const resumed = usePlay((state) => state.resumed)
   /** 아이가 바뀌어 화면을 새로 연 횟수 */
   const [turn, setTurn] = useState(0)
   const [lastChild, setLastChild] = useState(child)
@@ -64,8 +64,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
   }
   /** 세션이 비워진 횟수. 고른 아이가 없으면 아이 번호만으로는 로그아웃을 알 수 없다 */
   const [resets, setResets] = useState(0)
-  const story = useKid((state) => state.stage)
-  const screen = resolveKidScreen(name, import.meta.env.DEV)
+  const story = usePlay((state) => state.stage)
+  const screen = resolveScreen(name, import.meta.env.DEV)
   // 버튼을 누른 뒤 주소의 화면이 바뀌거나 미리보기를 벗어나면, 홈이 아니라 주소의 화면을 연다
   const place = `${screen} ${dev}`
   const [lastPlace, setLastPlace] = useState(place)
@@ -73,8 +73,8 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     setLastPlace(place)
     setChanges(0)
   }
-  const books = useBooks(child, covered, useKid((state) => state.cur === HOME))
-  const idle = useKid((state) => IDLE.includes(state.cur))
+  const books = useBooks(child, covered, usePlay((state) => state.cur === HOME))
+  const idle = usePlay((state) => IDLE.includes(state.cur))
   useSavedChild(idle && !child && !covered)
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
     const stage = stageRef.current
     const views = viewsRef.current
     if (!stage || !views) return
-    const app = createKidEngine({
+    const app = createEngine({
       stage,
       views,
       onOpenParentGate: () => openGateRef.current(),
@@ -126,7 +126,7 @@ export function KidMode({ onOpenParentGate, covered = false }: KidModeProps) {
           <Toast />
         </div>
       </PaperShell>
-      {dev && <KidDev onChange={() => setChanges((n) => n + 1)} />}
+      {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>
   )
 }

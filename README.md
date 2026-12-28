@@ -35,7 +35,7 @@ npm run dev
 | `src/stages/home` | 책이 펼쳐지는 입체 홈 무대를 담당합니다. | Three.js |
 | `src/stages/story` | 동화 사건·질문·말하기 장면의 배경과 주인공 무대를 담당합니다. | Three.js |
 | `src/drawing-engine` | 붓·지우개·칠하기 그리기 엔진입니다. 이야기 속 그리기 화면이 씁니다. | HTML5 2D 캔버스 |
-| `src/features/kid` | 아이 모드 화면과 흐름을 실행합니다. | HTML 층 (무대는 뒤에 둠) |
+| `src/app` | 기능을 모아 앱으로 조립합니다. 기능을 모두 가져올 수 있는 곳은 여기뿐입니다. | React와 HTML 층 (무대는 뒤에 둠) |
 | `src/screen-player` | 화면을 띄우고, 넘기고, 움직이는 도구입니다. 어떤 기능인지는 모릅니다. | HTML 층 |
 | `src/figma` | Figma에서 뽑은 화면 자료와 화면 번호입니다. 번호는 `ids.ts`에만 적습니다. | 없음 |
 | `src/features/drawing` | 이야기 속 그리기와 친구 그리기가 함께 쓰는 도화지, 도구, 화면입니다. | HTML 층과 2D 캔버스 |
@@ -56,7 +56,7 @@ npm run dev
 
 - `StoryStage` (`src/stages/story/StoryStage.tsx`): `stage.ts`의 동화 장면 무대를 감싸는 React 컴포넌트입니다.
 - `homeStage` (`src/stages/home/homeStage.ts`): React 없이 동작하는 입체 홈 무대이며, 동화를 보는 동안에는 캔버스를 치웁니다.
-- `KidMode` (`src/features/kid/KidMode.tsx`): `kidEngine.ts`와 HTML 층을 감싸고, `StoryStage`와 홈 무대를 뒤에 두는 React 컴포넌트입니다.
+- `Play` (`src/app/Play.tsx`): `app/engine.ts`와 HTML 층을 감싸고, `StoryStage`와 홈 무대를 뒤에 두는 React 컴포넌트입니다.
 
 아래 빈 폴더(`.gitkeep`)는 기능 추가 시 사용할 자리입니다.
 

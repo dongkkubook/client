@@ -10,7 +10,7 @@ export const curtainImages = (layers: Layer[]) => (layers.some((L) => L.n === CU
 // 그림은 무대의 두 배 크기다. 왼쪽 천 한 장을 뒤집어 오른쪽에도 쓴다
 const [STAGE_W, STAGE_H, CLOTH_W] = [2388, 1668, 1240]
 const ROWS = 104
-/** 용수철을 이만큼 느리게 돌린다. 바닥·윗장식·조명의 시간(kid.css의 .kid-rest)도 여기에 맞췄다 */
+/** 용수철을 이만큼 느리게 돌린다. 바닥·윗장식·조명의 시간(app/play.css의 .kid-rest)도 여기에 맞췄다 */
 const SLOW = 2
 /** 커튼이 이만큼(ms) 열린 뒤에 이야기 글과 위쪽 버튼이 돌아온다 */
 export const OPENING = 550

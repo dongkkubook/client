@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { kidData } from '../features/kid/data'
+import { screenData } from '../app/screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { DRAW } from '../features/drawing/screens'
 import { tellOf } from '../features/story/live'
@@ -31,13 +31,13 @@ let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
 function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean; reroute?: (to: string) => string | null } = {}) {
-  state = initialGuideState(kidData.flow)
+  state = initialGuideState(screenData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...kidData, flow: o.flow ?? kidData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, reroute: o.reroute, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...screenData, flow: o.flow ?? screenData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, reroute: o.reroute, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -52,8 +52,8 @@ afterEach(() => vi.useRealTimers())
 
 test('로딩이 끝나면 시작 화면으로 가고, 시작을 누르면 책이 펼쳐진 뒤 홈에 닿는다', () => {
   const guide = make()
-  guide.go(kidData.flow.start)
-  expect(host.show).toHaveBeenLastCalledWith(kidData.flow.start, null, 0)
+  guide.go(screenData.flow.start)
+  expect(host.show).toHaveBeenLastCalledWith(screenData.flow.start, null, 0)
   vi.advanceTimersByTime(2700)
   expect(state.cur).toBe(LOADED)
   vi.advanceTimersByTime(600)
@@ -97,7 +97,7 @@ test('보고 있지 않은 동안 이야기는 저절로 넘어가지 않고, �
   expect(state.cur).toBe(question)
 
   guide.hold(true)
-  guide.go(kidData.flow.start)
+  guide.go(screenData.flow.start)
   vi.advanceTimersByTime(2700)
   expect(state.cur).toBe(LOADED)
   guide.dispose()
@@ -142,7 +142,7 @@ test('책장은 책이 있으면 내 책장, 없으면 빈 책장으로 간다. 
 })
 
 test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. 안내가 끝나는 사이에 누른 탁자도 이야기 고르기로 가고, 안내가 늦게 끝나도 홈으로 돌아오지 않는다', () => {
-  for (const { index } of kidData.flow.screens[SHELVES.empty].hots.map((hot, i) => ({ hot, index: i })).filter(({ hot }) => ['685:19115', '685:19123'].includes(hot.id))) {
+  for (const { index } of screenData.flow.screens[SHELVES.empty].hots.map((hot, i) => ({ hot, index: i })).filter(({ hot }) => ['685:19115', '685:19123'].includes(hot.id))) {
     const guide = make()
     guide.go(SHELVES.empty)
     vi.advanceTimersByTime(FRESH_MS)
@@ -288,7 +288,7 @@ test.each([...HEROES.map((one) => one.start), '685:19992', '1054:17332', '1054:1
 test('책을 바꿔 고를 때 앞 화면에도 있던 버튼과 방금 내려놓은 책은 바로 눌리고, 새로 나온 가자! 버튼도 눈에 보이면 눌린다', () => {
   const guide = make()
   // 책 그림은 네 화면에 모두 있다
-  host.appears.mockImplementation((id) => (kidData.screens[state.cur!].layers.find((L) => L.id === id)?.n.startsWith('책 / ') ? null : 0))
+  host.appears.mockImplementation((id) => (screenData.screens[state.cur!].layers.find((L) => L.id === id)?.n.startsWith('책 / ') ? null : 0))
   guide.go(STORIES)
   host.joins.mockReturnValue(true)
   guide.tap(spot('빨간 모자'))
@@ -317,7 +317,7 @@ test('시작 화면과 홈의 자물쇠는 매번 보호자 확인을 열고, �
 })
 
 test('연결 자료에 open을 적으면 바깥 화면을 이름으로 연다', () => {
-  const flow = structuredClone(kidData.flow)
+  const flow = structuredClone(screenData.flow)
   flow.screens[HOME].hots.find((hot) => hot.n === '부모 모드')!.on = [{ t: { type: 'ON_CLICK' }, a: [{ open: 'parentGate' }] }]
   const guide = make({ flow })
   guide.go(HOME)
@@ -466,9 +466,9 @@ test('화면이 바뀌는 동안과 방금 누른 뒤에는 누르기를 받지 
 
 test('아직 없는 화면으로 가는 버튼은 곧바로 알리고, 이어서 누른 뒤로를 막지 않는다', () => {
   // 갈 화면이 없는 버튼을 하나 만든다
-  const { '819:21784': friends } = kidData.flow.screens
+  const { '819:21784': friends } = screenData.flow.screens
   const missing = friends.hots.map((hot) => (hot.n.includes('친구 그릴래!') ? { ...hot, on: [{ t: { type: 'ON_CLICK' }, a: [{ go: '없는 화면' }] }] } : hot))
-  const guide = make({ flow: { ...kidData.flow, screens: { ...kidData.flow.screens, '819:21784': { hots: missing } } } })
+  const guide = make({ flow: { ...screenData.flow, screens: { ...screenData.flow.screens, '819:21784': { hots: missing } } } })
   guide.go('819:21784')
   vi.advanceTimersByTime(FRESH_MS)
   guide.tap(spot('친구 그릴래!'))
@@ -552,15 +552,15 @@ test('저절로 넘어가는 화면에서 누른 홈은, 홈의 그림을 기다
 
 test('움직임 줄이기에서는 기다리는 시간을 줄이고, 치운 뒤에는 화면을 옮기지 않는다', () => {
   const calm = make({ calm: true })
-  calm.go(kidData.flow.start)
+  calm.go(screenData.flow.start)
   vi.advanceTimersByTime(120)
   expect(state.cur).toBe(START)
 
   const gone = make()
-  gone.go(kidData.flow.start)
+  gone.go(screenData.flow.start)
   gone.dispose()
   vi.advanceTimersByTime(5000)
-  expect(state.cur).toBe(kidData.flow.start)
+  expect(state.cur).toBe(screenData.flow.start)
 })
 
 test('Figma 조건식을 셈하고, 모르는 식은 알리고 거짓으로 본다', () => {

@@ -1,12 +1,12 @@
 import { CLOUD_STEPS } from '../minigames/clouds'
 import { expect, test } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { cloudNext, cloudOf, cloudStepOf, linkClouds } from './cloudScreens'
 import { leaveAskOf } from './leaveAsk'
 import { CURTAIN, restOf } from './rest'
 import type { Action, Flow } from '../../screen-player/types'
 
-const { screens, flow } = kidData
+const { screens, flow } = screenData
 const STORY = 'VariableID:726:16679'
 const STORIES = [['685:20009', 'story-hood', 'ride-hood'], ['1054:17440', 'story-pig', 'ride-pig'], ['1054:18026', 'story-turtle', 'ride-turtle']]
 const goes = (id: string, name: string) => flow.screens[id].hots.find((hot) => hot.n === name)?.on[0].a

@@ -1,30 +1,30 @@
-import { drawAfterTalk } from '../../story/drawTalk'
+import { drawAfterTalk } from '../features/story/drawTalk'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ShelfBook } from '../../../api/booksClient'
-import { kidData } from '../data'
-import { cloudOf } from '../../story/cloudScreens'
-import { DRAW } from '../../drawing/screens'
-import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../../friends/picks'
-import { leaveAskOf } from '../../story/leaveAsk'
-import { BOOKS, type ShelfEntry } from '../../shelf/books'
-import { talkingOf, turnOf } from '../../story/talk'
-import { restOf } from '../../story/rest'
-import { createFriendArt } from '../../friends/art'
-import { createGuestArt } from '../../story/guestArt'
-import type { ImageCache } from '../../../screen-player/images'
-import { createMicrophone, type Microphone } from '../../story/microphone'
-import type { StageProps } from '../../../stages/story/StoryStage'
+import type { ShelfBook } from '../api/booksClient'
+import { screenData } from './screenData'
+import { cloudOf } from '../features/story/cloudScreens'
+import { DRAW } from '../features/drawing/screens'
+import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../features/friends/picks'
+import { leaveAskOf } from '../features/story/leaveAsk'
+import { BOOKS, type ShelfEntry } from '../features/shelf/books'
+import { talkingOf, turnOf } from '../features/story/talk'
+import { restOf } from '../features/story/rest'
+import { createFriendArt } from '../features/friends/art'
+import { createGuestArt } from '../features/story/guestArt'
+import type { ImageCache } from '../screen-player/images'
+import { createMicrophone, type Microphone } from '../features/story/microphone'
+import type { StageProps } from '../stages/story/StoryStage'
 import { createPlayer } from './player'
-import { createGuide, FRESH_MS, initialGuideState, SAME_SPOT_MS } from '../../../screen-player/guide'
-import { HOME, type HomeScreen } from '../../home/home'
-import { loadedScreen, loadingScreen, startScreen } from '../../home/loading'
-import { FIRST, SHELF } from '../../shelf/bookScreens'
-import { BARE_SHELF } from '../../shelf/shelf'
-import { OPENING } from '../../story/curtain'
-import { createStoryStageControl, TALK_DELAY } from '../../story/stageControl'
-import type { View } from '../../../screen-player/view'
+import { createGuide, FRESH_MS, initialGuideState, SAME_SPOT_MS } from '../screen-player/guide'
+import { HOME, type HomeScreen } from '../features/home/home'
+import { loadedScreen, loadingScreen, startScreen } from '../features/home/loading'
+import { FIRST, SHELF } from '../features/shelf/bookScreens'
+import { BARE_SHELF } from '../features/shelf/shelf'
+import { OPENING } from '../features/story/curtain'
+import { createStoryStageControl, TALK_DELAY } from '../features/story/stageControl'
+import type { View } from '../screen-player/view'
 
-const { screens } = kidData
+const { screens } = screenData
 const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
 let root: HTMLElement
 /** 다 온 그림 */
@@ -139,14 +139,14 @@ test('막대는 홈과 시작 화면의 그림까지 준비돼야 다 찬다', a
 
 /** 길잡이와 이어 붙인다. press는 이름으로 누르고 ms만큼 기다린다 */
 const play = async (first: string) => {
-  let state = initialGuideState(kidData.flow)
+  let state = initialGuideState(screenData.flow)
   homeReady = true
   await arrive(Object.keys(screens).flatMap(keysOf))
   let loading = false
   let loadTime = 0
   const prepare = async () => { await new Promise((done) => setTimeout(done, loadTime)); loading = false }
   const host = { ...make(), ready: () => !loading, prepare, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }
-  const guide = createGuide({ ...kidData, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const guide = createGuide({ ...screenData, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(first)
   await vi.advanceTimersByTimeAsync(3000)
   return {
@@ -654,7 +654,7 @@ test('무대를 열지 못해도 구름은 그림으로 걷히고 주인공은 �
   player.show(play, cloud, 0)
   expect(shown()).toEqual(expect.arrayContaining(['p8f862a23ec', 'story-pig']))
   animate.mockClear()
-  player.pressed(kidData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
+  player.pressed(screenData.flow.screens[play].hots.find((hot) => hot.n.startsWith('주인공 / '))!)
   expect(animate).toHaveBeenCalled()
   player.dispose()
 })
@@ -715,7 +715,7 @@ test('읽고 돌아온 책장은 밀어 둔 자리 그대로이고, 꺼낸 채 �
   vi.advanceTimersByTime(SAME_SPOT_MS + 1)
   pull()
   expect(root.querySelector('.kid-pulled')).not.toBeNull()
-  // 아이가 바뀌면 플레이어를 새로 만든다 (KidMode)
+  // 아이가 바뀌면 플레이어를 새로 만든다 (Play)
   player.dispose()
   const next = make()
   next.show(SHELF, null, 0)
@@ -754,7 +754,7 @@ test('책장 화면이 떠 있을 때 ID나 제목이 바뀔 때만 다시 그�
 /** 진짜 길잡이와 플레이어에 마이크를 붙인다. blocked에 있는 그림 키만 늦게 온다 */
 function playTalk(mic: Microphone, blocked = new Set<string>()) {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  let state = initialGuideState(kidData.flow)
+  let state = initialGuideState(screenData.flow)
   const pending: { keys: string[]; done: () => void }[] = []
   const ready = (keys: string[]) => keys.every((k) => !blocked.has(k))
   const images = {
@@ -768,7 +768,7 @@ function playTalk(mic: Microphone, blocked = new Set<string>()) {
     draws: () => drawAfterTalk(state.vars), mic, noMic, refresh: () => guide.refresh(), story: createStoryStageControl((next) => { stage = next }),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id) => guide.go(id), arrive() {},
   })
-  const guide = createGuide({ ...kidData, shuts: player.shuts, hides: player.hides, host: { ...player, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const guide = createGuide({ ...screenData, shuts: player.shuts, hides: player.hides, host: { ...player, toast: vi.fn(), toggle: vi.fn(), open: vi.fn() }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   const tap = async (word: string) => { guide.tap(state.hots.find((h) => h.name.includes(word))!.index); await vi.advanceTimersByTimeAsync(1000) }
   const unblock = async () => { blocked.clear(); pending.splice(0).forEach((w) => w.done()); await vi.advanceTimersByTimeAsync(0) }
   return { state: () => state, player, guide, tap, unblock, end: () => { guide.dispose(); player.dispose() } }

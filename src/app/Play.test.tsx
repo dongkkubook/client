@@ -2,22 +2,22 @@ import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import App from '../../App'
-import { kidData } from './data'
-import { setFriendList, useSession } from '../../stores/session'
-import { drawnId, FRIEND_COUNT, FRIEND_PICK, friendIds, friendVars, homeFriend } from '../friends/picks'
-import { BOOKS } from '../shelf/books'
-import { createKidEngine } from './kidEngine'
-import { resolveKidScreen } from './kidScreen'
-import { freshKidState, useKid } from './kidStore'
-import { loadingScreen, startScreen } from '../home/loading'
-import { HOME } from '../home/home'
-import { SHELF } from '../shelf/bookScreens'
-import { GATE_PROBLEMS } from '../parent/gate/gateRules'
-import { endSession, sessionRevision, startSession } from '../../api/access'
-import { booksClient, type ShelfBook } from '../../api/booksClient'
+import App from './App'
+import { screenData } from './screenData'
+import { setFriendList, useSession } from '../stores/session'
+import { drawnId, FRIEND_COUNT, FRIEND_PICK, friendIds, friendVars, homeFriend } from '../features/friends/picks'
+import { BOOKS } from '../features/shelf/books'
+import { createEngine } from './engine'
+import { resolveScreen } from './screen'
+import { freshState, usePlay } from './store'
+import { loadingScreen, startScreen } from '../features/home/loading'
+import { HOME } from '../features/home/home'
+import { SHELF } from '../features/shelf/bookScreens'
+import { GATE_PROBLEMS } from '../features/parent/gate/gateRules'
+import { endSession, sessionRevision, startSession } from '../api/access'
+import { booksClient, type ShelfBook } from '../api/booksClient'
 
-vi.mock('./kidEngine')
+vi.mock('./engine')
 
 let container: HTMLDivElement
 let root: Root
@@ -38,13 +38,13 @@ beforeEach(() => {
   vi.stubGlobal('innerWidth', 1194)
   vi.stubGlobal('innerHeight', 834)
   apps = []
-  vi.mocked(createKidEngine).mockImplementation(() => {
+  vi.mocked(createEngine).mockImplementation(() => {
     const app = { open: vi.fn(), hold: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })
   useSession.setState(useSession.getInitialState())
-  useKid.setState({ ...freshKidState(), music: true })
+  usePlay.setState({ ...freshState(), music: true })
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
 })
@@ -61,8 +61,8 @@ test('첫 화면은 PaperShell 안에서 로딩부터 열고, StrictMode에서�
   visit('/')
   expect(apps).toHaveLength(2)
   expect(apps[0].dispose).toHaveBeenCalledOnce()
-  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
-  const { stage, views } = vi.mocked(createKidEngine).mock.lastCall![0]
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
+  const { stage, views } = vi.mocked(createEngine).mock.lastCall![0]
   expect(container.querySelector('[data-testid="paper-shell-content"]')?.firstElementChild).toBe(stage)
   expect(stage.contains(views)).toBe(true)
   expect(container.textContent).toContain('조금만 기다려요!')
@@ -77,10 +77,10 @@ test.each([
   ['홈', HOME],
 ] as const)('%s 화면에서 보호자 확인 팝업을 열고 아이 모드로 닫아도 아이 화면을 유지하고 초점을 되돌린다', (_, current) => {
   visit('/')
-  act(() => useKid.setState({ cur: current, hots: [{ index: 0, name: '보호자 확인', box: [1040, 26, 120, 120] }] }))
+  act(() => usePlay.setState({ cur: current, hots: [{ index: 0, name: '보호자 확인', box: [1040, 26, 120, 120] }] }))
   const opener = container.querySelector<HTMLButtonElement>('button[data-hot="0"]')!
   opener.focus()
-  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
 
   const dialog = container.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"][aria-label="부모 모드"]')
   const kidStage = container.querySelector('[data-testid="kid-stage"]')!
@@ -91,7 +91,7 @@ test.each([
   expect(kidStage.closest('[aria-hidden="true"]')).not.toBeNull()
   expect(apps).toHaveLength(2)
   expect(apps[1].dispose).not.toHaveBeenCalled()
-  expect(useKid.getState().cur).toBe(current)
+  expect(usePlay.getState().cur).toBe(current)
 
   act(() => [...dialog!.querySelectorAll('button')].find((button) => button.textContent?.includes('아이 모드로'))!.click())
   expect(container.querySelector('[role="dialog"]')).toBeNull()
@@ -100,8 +100,8 @@ test.each([
   expect(kidStage.closest('[aria-hidden="true"]')).toBeNull()
   expect(apps).toHaveLength(2)
   expect(apps[1].dispose).not.toHaveBeenCalled()
-  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
-  expect(useKid.getState().cur).toBe(current)
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
+  expect(usePlay.getState().cur).toBe(current)
   expect(document.activeElement).toBe(opener)
 })
 
@@ -111,8 +111,8 @@ test.each([startScreen, HOME])('브라우저 뒤로 가기로 부모 팝업을 �
     return <button id="back" onClick={() => navigate(-1)} />
   }
   act(() => root.render(<MemoryRouter initialEntries={['/']}><App /><Back /></MemoryRouter>))
-  act(() => useKid.setState({ cur: screen }))
-  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => usePlay.setState({ cur: screen }))
+  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
@@ -122,7 +122,7 @@ test.each([startScreen, HOME])('브라우저 뒤로 가기로 부모 팝업을 �
   expect(container.querySelector('[data-testid="kid-stage"]')?.closest('[inert]')).toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(useKid.getState().cur).toBe(screen)
+  expect(usePlay.getState().cur).toBe(screen)
 })
 
 test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보이지 않고, 다시 열면 W-18부터 시작한다', () => {
@@ -136,8 +136,8 @@ test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보�
     act(() => button.click())
   }
   act(() => root.render(<MemoryRouter initialEntries={['/']}><App /><Back /></MemoryRouter>))
-  act(() => useKid.setState({ cur: HOME }))
-  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => usePlay.setState({ cur: HOME }))
+  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
 
   const answer = GATE_PROBLEMS.find((p) => container.textContent!.includes(p.prompt))!.answer
@@ -149,13 +149,13 @@ test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보�
   expect(container.querySelector('[role="dialog"]')).toBeNull()
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(useKid.getState().cur).toBe(HOME)
+  expect(usePlay.getState().cur).toBe(HOME)
 
   act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[role="dialog"]')).toBeNull()
 
-  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(container.querySelector('[data-screen="W-19"]')).toBeNull()
 })
@@ -164,7 +164,7 @@ test('‘아이 모드로’를 빠르게 두 번 눌러도 한 단계만 물러
   const Path = () => <output>{useLocation().pathname}</output>
   act(() => root.render(<MemoryRouter initialEntries={['/before', '/']} initialIndex={1}><App /><Path /></MemoryRouter>))
   for (let round = 0; round < 2; round++) {
-    act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+    act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
     const button = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('아이 모드로'))!
     act(() => { button.click(); button.click() })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
@@ -176,7 +176,7 @@ test('/parent도 없는 주소처럼 아이 화면을 연다', () => {
   visit('/parent')
   expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(apps[1].open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
 })
 
 test('태블릿을 세워 들거나 앱을 나가면 이야기를 멈추고, 돌아오면 이어 간다', () => {
@@ -208,16 +208,16 @@ test('태블릿을 세워 들거나 앱을 나가면 이야기를 멈추고, 돌
 })
 
 test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아이가 정한 친구가 남지 않는다', () => {
-  const make = vi.mocked(createKidEngine).getMockImplementation()!
-  vi.mocked(createKidEngine).mockImplementation((options) => {
-    useKid.setState(freshKidState())
+  const make = vi.mocked(createEngine).getMockImplementation()!
+  vi.mocked(createEngine).mockImplementation((options) => {
+    usePlay.setState(freshState())
     return make(options)
   })
-  const friend = () => homeFriend(useKid.getState().vars).name
+  const friend = () => homeFriend(usePlay.getState().vars).name
   const change = (id: string) => act(() => useSession.setState({ profile: { id } }))
   change('a')
   visit('/')
-  act(() => useKid.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 'pung' } })))
+  act(() => usePlay.setState(({ vars }) => ({ vars: { ...vars, [FRIEND_PICK]: 'pung' } })))
   expect(friend()).toBe('퐁이')
   // 같은 아이의 정보만 고치면 다시 열지 않는다
   const opened = apps.length
@@ -233,21 +233,21 @@ test('아이 화면을 연 채 아이를 바꾸거나 로그아웃해도 앞 아
 })
 
 test('아이를 고르지 않은 채 그린 친구도 로그아웃하거나 다른 계정으로 들어오면 남지 않는다', () => {
-  const make = vi.mocked(createKidEngine).getMockImplementation()!
-  vi.mocked(createKidEngine).mockImplementation((options) => {
-    useKid.setState(freshKidState())
+  const make = vi.mocked(createEngine).getMockImplementation()!
+  vi.mocked(createEngine).mockImplementation((options) => {
+    usePlay.setState(freshState())
     return make(options)
   })
   const drawn = drawnId(3)
-  const draw = () => act(() => useKid.setState(({ vars }) => ({ drawings: new Map([[drawn, []]]), vars: { ...vars, ...friendVars(['kong', 'pung', drawn]), [FRIEND_PICK]: drawn } })))
-  const now = () => [homeFriend(useKid.getState().vars).name, useKid.getState().drawings.size]
+  const draw = () => act(() => usePlay.setState(({ vars }) => ({ drawings: new Map([[drawn, []]]), vars: { ...vars, ...friendVars(['kong', 'pung', drawn]), [FRIEND_PICK]: drawn } })))
+  const now = () => [homeFriend(usePlay.getState().vars).name, usePlay.getState().drawings.size]
   visit('/')
   for (const change of [() => endSession(sessionRevision()), () => void startSession('synthetic-next', '테스트')]) {
     draw()
     expect(now()).toEqual(['내 친구', 1])
     act(change)
     expect(now()).toEqual(['콩이', 0])
-    expect(friendIds(useKid.getState().vars)).not.toContain(drawn)
+    expect(friendIds(usePlay.getState().vars)).not.toContain(drawn)
     expect(apps.filter((app) => !app.dispose.mock.calls.length)).toHaveLength(1)
     // 새로 연 화면에도 멈춤과 책 목록을 알린다
     expect(apps.at(-1)!.hold).toHaveBeenCalled()
@@ -263,7 +263,7 @@ test('개발용 버튼은 주소에 ?dev=1이 있을 때만 나오고, 누르면
   act(() => root.render(null))
   visit('/?dev=1')
   act(() => button()!.click())
-  expect(freshKidState().vars).toMatchObject({ [FRIEND_COUNT]: 3 })
+  expect(freshState().vars).toMatchObject({ [FRIEND_COUNT]: 3 })
   expect(apps.at(-2)!.dispose).toHaveBeenCalledOnce()
   expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(HOME)
   useSession.setState(useSession.getInitialState())
@@ -275,9 +275,9 @@ test('개발용 버튼은 ?dev=0에서는 나오지 않는다', () => {
 })
 
 test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그 화면을 열고, 미리보기를 벗어나면 고른 목록을 비운다', () => {
-  const make = vi.mocked(createKidEngine).getMockImplementation()!
-  vi.mocked(createKidEngine).mockImplementation((options) => {
-    useKid.setState(freshKidState())
+  const make = vi.mocked(createEngine).getMockImplementation()!
+  vi.mocked(createEngine).mockImplementation((options) => {
+    usePlay.setState(freshState())
     return make(options)
   })
   let go!: ReturnType<typeof useNavigate>
@@ -291,7 +291,7 @@ test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그
   })
   const press = () => act(() => [...container.querySelectorAll('button')].find((one) => one.textContent === '3명')!.click())
   const opened = () => apps.at(-1)!.open.mock.lastCall![0]
-  const list = () => useKid.getState().vars[FRIEND_COUNT]
+  const list = () => usePlay.getState().vars[FRIEND_COUNT]
   act(() => root.render(<MemoryRouter initialEntries={['/SCR-11B?dev=1']}><App /><Go /></MemoryRouter>))
   press()
   expect(opened()).toBe(HOME)
@@ -333,21 +333,21 @@ test('/stage는 개발 중에만 무대 샘플을 열고, 배포판에서는 아
   root = createRoot(container)
   visit('/stage')
   expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(kidData.flow.start)
+  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
 })
 
 test('주소의 화면 코드는 개발 중에만 읽고, 배포판은 늘 로딩에서 시작한다', () => {
-  expect(resolveKidScreen('SCR-01', true)).toBe(HOME)
-  expect(resolveKidScreen('SCR-11B', true)).toBe('685:17234')
-  expect(resolveKidScreen('685:16968', true)).toBe('685:16968')
-  expect(resolveKidScreen('SCR-99', true)).toBe(kidData.flow.start)
-  expect(resolveKidScreen('SCR-01', false)).toBe(kidData.flow.start)
+  expect(resolveScreen('SCR-01', true)).toBe(HOME)
+  expect(resolveScreen('SCR-11B', true)).toBe('685:17234')
+  expect(resolveScreen('685:16968', true)).toBe('685:16968')
+  expect(resolveScreen('SCR-99', true)).toBe(screenData.flow.start)
+  expect(resolveScreen('SCR-01', false)).toBe(screenData.flow.start)
 })
 
 test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
   visit('/')
   act(() =>
-    useKid.setState({
+    usePlay.setState({
       cur: HOME,
       hots: [{ index: 6, name: '음악', box: [910, 26, 120, 120], layer: '685:17051' }],
       music: false,
@@ -367,15 +367,15 @@ test('누를 수 있는 곳과 알림을 상태대로 그린다', () => {
 test('이야기 무대는 화면 층 뒤에 깔고, WebGL을 못 쓰면 그림으로 보여 주도록 알린다', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   visit('/')
-  const { stage, views } = vi.mocked(createKidEngine).mock.lastCall![0]
+  const { stage, views } = vi.mocked(createEngine).mock.lastCall![0]
   expect(stage.querySelector('canvas')).toBeNull()
-  const onError = vi.fn(() => useKid.setState({ stage: null }))
+  const onError = vi.fn(() => usePlay.setState({ stage: null }))
   let behind = false
   onError.mockImplementationOnce(() => {
     behind = stage.querySelector('canvas')!.compareDocumentPosition(views) === Node.DOCUMENT_POSITION_FOLLOWING
-    useKid.setState({ stage: null })
+    usePlay.setState({ stage: null })
   })
-  act(() => useKid.setState({ stage: { scene: { width: 1194, height: 834, layers: [] }, onError } }))
+  act(() => usePlay.setState({ stage: { scene: { width: 1194, height: 834, layers: [] }, onError } }))
   expect(onError).toHaveBeenCalled()
   expect(behind).toBe(true)
   expect(stage.querySelector('canvas')).toBeNull()
@@ -404,9 +404,9 @@ test('아이가 없으면 예시 책을 쓰고, 아이가 있으면 서버 목�
   await act(async () => { first.resolve([book('b1'), book('b2')]) })
   expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1'), book('b2')])
 
-  act(() => useKid.setState(({ vars }) => ({ cur: HOME, music: false, vars: { ...vars, [FRIEND_PICK]: 'toto' } })))
+  act(() => usePlay.setState(({ vars }) => ({ cur: HOME, music: false, vars: { ...vars, [FRIEND_PICK]: 'toto' } })))
   const callsBeforePopup = fetchBooks.mock.calls.length
-  act(() => vi.mocked(createKidEngine).mock.lastCall![0].onOpenParentGate())
+  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
   act(() => { window.dispatchEvent(new Event('online')) })
   expect(fetchBooks).toHaveBeenCalledTimes(callsBeforePopup)
 
@@ -417,8 +417,8 @@ test('아이가 없으면 예시 책을 쓰고, 아이가 있으면 서버 목�
   expect(apps).toHaveLength(2)
   expect(apps[1].dispose).not.toHaveBeenCalled()
   expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1')])
-  expect(useKid.getState()).toMatchObject({ cur: HOME, music: false })
-  expect(useKid.getState().vars[FRIEND_PICK]).toBe('toto')
+  expect(usePlay.getState()).toMatchObject({ cur: HOME, music: false })
+  expect(usePlay.getState().vars[FRIEND_PICK]).toBe('toto')
 
   // 실패해도 마지막 목록을 유지한다
   fetchBooks.mockRejectedValueOnce(new Error('network'))
@@ -427,8 +427,8 @@ test('아이가 없으면 예시 책을 쓰고, 아이가 있으면 서버 목�
 
   // 다른 화면에서 홈으로 돌아오면 다시 불러온다
   fetchBooks.mockResolvedValue([book('b1'), book('b3')])
-  act(() => useKid.setState({ cur: SHELF }))
-  await act(async () => { useKid.setState({ cur: HOME }) })
+  act(() => usePlay.setState({ cur: SHELF }))
+  await act(async () => { usePlay.setState({ cur: HOME }) })
   expect(apps[1].setBooks).toHaveBeenLastCalledWith([book('b1'), book('b3')])
   expect(removeBook).not.toHaveBeenCalled()
 })
@@ -465,7 +465,7 @@ async function launch({ agreed = true, children = kids, saved = '', cur = null a
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   startSession('synthetic', '팀 테스트')
   if (saved) localStorage.setItem('dongkkubook.child', saved)
-  useKid.setState({ cur })
+  usePlay.setState({ cur })
   await act(async () => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
   return { send, id: () => (useSession.getState().profile as { id: string } | null)?.id }
 }
@@ -506,7 +506,7 @@ test.each([['로딩', loadingScreen], ['시작', startScreen], ['홈', HOME]])('
   expect(id()).toBe(kids[0].id)
   expect(apps).toHaveLength(1)
   expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(useKid.getState().cur).toBe(cur)
+  expect(usePlay.getState().cur).toBe(cur)
   // 책장은 찾은 아이의 것으로 바뀐다
   expect(apps[0].setBooks).toHaveBeenLastCalledWith([])
 

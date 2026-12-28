@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { withGuest } from '../story/guest'
 import { BOOKS, insideOf } from './books'
 import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, SHELF, TALE, TALE_ART, withLeaf, withTale } from './bookScreens'
 import { readingOf } from '../../figma/pages'
 import type { Action } from '../../screen-player/types'
 
-const { screens, flow } = kidData
+const { screens, flow } = screenData
 const [FIRST, SECOND, MINE] = ['685:18773', '685:18808', '685:18842']
 const IN_SHELF = '685:18918'
 const HOME = '685:17038'

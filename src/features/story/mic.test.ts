@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { kidData } from '../kid/data'
+import { screenData } from '../../app/screenData'
 import { MIC, talkingOf, turnOf } from './talk'
 import { View } from '../../screen-player/view'
 import { DOTS, makeMic } from './mic'
 import { BAR_MIN, BARS } from './micBars'
 
 const QUESTION = '685:20009'
-const [turn, talking] = [turnOf, talkingOf].map((of) => kidData.screens[of(QUESTION)])
+const [turn, talking] = [turnOf, talkingOf].map((of) => screenData.screens[of(QUESTION)])
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
 let played: { el: Element; frames: Keyframe[]; o: KeyframeAnimationOptions }[]
