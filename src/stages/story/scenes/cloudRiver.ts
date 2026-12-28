@@ -106,8 +106,8 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
     ...splashes.map(([name, x]) => place(name, ['river-splash', x - 80, 500, 160, 120], [x, 610])),
     ...WAVES.slice(2).map((art, i) => place(`wave-${i + 2}`, art)),
     place('mark', beside(MARK)),
-    // SCR-06A·B의 바탕색(#fff9ec)을 담은 4×4 그림을 무대보다 크게 펼쳐 가장자리까지 덮는다.
-    { name: 'cover', url: `${BASE}cloud-cover.webp`, pivotPx: [2, 2], position: [597, 417], height: 1200 },
+    // 구름 6·7을 겹쳐 만든 불투명한 바탕. 문지르기 판정은 앞쪽 CLOUDS만 받는다.
+    place('cover', ['cloud-cover', 0, 0, 1194, 834]),
     place('string', STRING, HOOK),
     place('last', LAST, HOOK),
     ...CLOUDS.map((art, i) => place(`cloud-${i}`, art)),

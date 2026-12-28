@@ -135,7 +135,9 @@ test('구름을 모두 걷어도 open 전까지 무대 전체를 가리고, 열�
   const names = river.scene.layers.map(({ name }) => name)
   expect(names.indexOf('cover')).toBeGreaterThan(names.indexOf('mark'))
   expect(names.indexOf('cover')).toBeLessThan(names.indexOf('string'))
-  expect(river.scene.layers.find(({ name }) => name === 'cover')?.opacity).toBe(1)
+  expect(river.scene.layers.find(({ name }) => name === 'cover')).toMatchObject({
+    url: '/assets/kid/layers/cloud-cover.webp', position: [597, 417], height: 834, opacity: 1,
+  })
   while (river.sweep(500, 440, true)) continue
   expect(at(10).cover.opacity).toBe(1)
   river.enter('last')
