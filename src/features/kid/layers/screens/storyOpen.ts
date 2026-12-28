@@ -1,6 +1,7 @@
 // 이야기 열기: 고른 주인공이 비켜서고, 새 책이 펼쳐지고, 주인공이 책 속으로 뛰어들면 책이 앞으로 와 첫 장면이 된다.
 // 책 속의 무대를 첫 장면과 같은 자리(1194×834)에 그려 두고 줄였다 키운다. 다 커지면 책만 치우므로 화면이 바뀌는 이음매가 없다.
 import { io as ease, mix, seg } from '../../../../stages/math'
+import { TALE_SCREEN } from '../../data/figma'
 import type { Layer, ScreenDef } from '../../data/types'
 import { calm } from '../calm'
 import type { View } from '../view'
@@ -9,10 +10,10 @@ import { buildVillage, GROUND, VILLAGE, VILLAGE_MS } from './village'
 
 /** 첫 장면마다 주인공 그림 안의 발끝 자리와, 그림자를 뺀 몸의 크기. 고르는 화면에서 바닥에 서 있지 않으면 그 자리(doll)도 적는다 */
 const HEROES: Record<string, { foot: [number, number]; body: [number, number]; doll?: Spot }> = {
-  '685:19973': { foot: [132, 199], body: [145.5, 185] },
-  '1054:17014': { foot: [132, 199.5], body: [99.5, 174] },
+  [TALE_SCREEN.hood.start]: { foot: [132, 199], body: [145.5, 185] },
+  [TALE_SCREEN.pigs.start]: { foot: [132, 199.5], body: [99.5, 174] },
   // 언덕 위에 서 있다
-  '1054:17600': { foot: [132, 199], body: [219, 127.5], doll: { x: 850, y: 476, s: 1.41 } },
+  [TALE_SCREEN.turtle.start]: { foot: [132, 199], body: [219, 127.5], doll: { x: 850, y: 476, s: 1.41 } },
 }
 export const STORY_STARTS = Object.keys(HEROES)
 

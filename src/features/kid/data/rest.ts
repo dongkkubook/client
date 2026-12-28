@@ -1,9 +1,10 @@
 // 이야기 멈춤(SCR-67). 나가기 확인처럼 보던 장면 위에 커튼과 버튼을 얹은 화면을 장면마다 만든다. 그래서 "이어 볼래!"를 누르면 멈춘 장면으로 돌아간다.
+import { SCREEN } from './figma'
 import { button, go, linkTo } from './leaveAsk'
 import type { Flow, Layer, ScreenDef } from './types'
 
 /** Figma의 멈춘 화면. 멈춤 버튼의 연결이 이 화면을 가리키는 장면에 붙인다 */
-const FIGMA_REST = '1078:18421'
+const FIGMA_REST = SCREEN.rest
 /** 장면 id → 그 장면의 멈춘 화면 id */
 export const restOf = (scene: string) => `${scene}-rest`
 /** 커튼을 그리는 층의 이름 (layers/screens/curtain.ts) */

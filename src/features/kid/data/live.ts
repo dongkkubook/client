@@ -2,6 +2,7 @@
 import type { ClassicKey, Scene } from '../../../api/storyClient'
 import { cloudStepOf } from './clouds'
 import { ART_KEY, DECK, type GuestArt } from './guest'
+import { TALE_SCREEN } from './figma'
 import { go } from './leaveAsk'
 import { BOOK_COVER, pageOf } from './storyBook'
 import type { Flow, Layer, ScreenDef } from './types'
@@ -9,9 +10,9 @@ import type { Flow, Layer, ScreenDef } from './types'
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
 export type Tale = { classic: ClassicKey; start: string; event: string; question: string }
 export const TALES: Tale[] = [
-  { classic: 'red_hood', start: '685:19973', event: '685:19992', question: '685:20009' },
-  { classic: 'three_pigs', start: '1054:17014', event: '1054:17332', question: '1054:17440' },
-  { classic: 'tortoise_hare', start: '1054:17600', event: '1054:17918', question: '1054:18026' },
+  { classic: 'red_hood', ...TALE_SCREEN.hood },
+  { classic: 'three_pigs', ...TALE_SCREEN.pigs },
+  { classic: 'tortoise_hare', ...TALE_SCREEN.turtle },
 ]
 /** 마을에서 묻는 화면과 들려주는 화면 */
 export const askOf = (question: string) => `${question}-ask`

@@ -1,6 +1,7 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
 import { HOME_FRIENDS, type HomeFriend } from '../../data/friendPicks'
 import type { ScreenDef } from '../../data/types'
+import { OPENING_SCREENS, SCREEN } from '../../data/figma'
 import { MASH_MS } from '../../flow/guide'
 import type { HomeStage, HomeTarget } from '../../../../stages/home/homeStage'
 import { INVITE_FADE, INVITE_MS } from '../../../../stages/home/invite'
@@ -12,10 +13,10 @@ import { musicOffImages } from '../music'
 import type { View } from '../view'
 
 /** 책이 펼쳐지는 동안의 Figma 화면 */
-export const HOME_OPENING = ['685:19319', '685:19321', '685:19323']
-export const HOME = '685:17038'
+export const HOME_OPENING = OPENING_SCREENS
+export const HOME = SCREEN.home
 /** 빈 책장의 첫 책을 누르고 온 홈(SCR-01A). 안내가 끝나면 스스로 HOME이 된다 */
-export const HOME_INVITE = '1271:20038'
+export const HOME_INVITE = SCREEN.homeInvite
 /** 안내하는 동안의 안내 띠 "어떤 책을 만들까요?" */
 const ASK = 'band-make'
 /** 밝아지기 시작하고 띠가 뒤집힐 때까지, 다 뒤집힐 때까지(ms) */

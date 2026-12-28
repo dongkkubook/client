@@ -5,11 +5,12 @@ import { COVERS, insideOf, type Book, type ShelfEntry } from '../../data/myBooks
 import type { Layer } from '../../data/types'
 import { FRESH_MS, SAME_SPOT_MS } from '../../flow/guide'
 import { calm } from '../calm'
+import { SCREEN } from '../../data/figma'
 import { H, OUT, SPRING, W } from '../motion'
 import type { View } from '../view'
 
 /** 빈 책장(SCR-17) */
-export const BARE_SHELF = '685:19100'
+export const BARE_SHELF = SCREEN.bareShelf
 
 // 자리는 Figma SCR-14에서 읽은 값(px). 책은 위, 아래 순서로 한 칸씩 채운다
 const CLIP = { x: 18, y: 146, w: 1158, h: 670 }

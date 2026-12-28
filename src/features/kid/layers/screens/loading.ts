@@ -1,12 +1,13 @@
 // 로딩: 막대가 먼저 나와 나머지 그림과 입체 홈이 준비되기를 기다린다. 노란 막대를 왼쪽에서 드러내고, 별이 그 앞머리를 타고 간다.
+import { SCREEN } from '../../data/figma'
 import type { ScreenDef } from '../../data/types'
 import { OUT } from '../motion'
 import type { View } from '../view'
 
-export const loadingScreen = '685:17003'
+export const loadingScreen = SCREEN.loading
 /** 막대가 다 찬 화면. 홈과 시작 화면까지 준비된 뒤에 넘어온다 */
-export const loadedScreen = '685:16968'
-export const startScreen = '685:17234'
+export const loadedScreen = SCREEN.loaded
+export const startScreen = SCREEN.start
 const BAR = '로딩 막대'
 const FILL_IMAGE = 'xbar100n'
 const STAR_IMAGE = 'xstar'

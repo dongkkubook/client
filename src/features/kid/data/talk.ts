@@ -1,10 +1,12 @@
 // 이야기 속 말하기: 내 차례(SCR-05A) → 말하는 중(SCR-05B). Figma에는 공룡 이야기의 그림 한 벌뿐이다.
 // 그래서 "말할래!"가 있는 장면마다 그 장면의 배경과 주인공 위에 얹은 화면을 만든다. 뒤로를 누르면 들어온 장면으로 돌아간다.
-import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
+import { SCREEN } from './figma'
+import { go } from './leaveAsk'
+import type { Flow, Hot, Layer, ScreenDef } from './types'
 
 /** Figma의 화면. "말할래!"의 연결이 내 차례를 가리키는 장면에 붙인다 */
-const TURN = '685:18232'
-const TALKING = '685:18257'
+const TURN = SCREEN.turn
+const TALKING = SCREEN.talking
 const TALKING_END = '-talking'
 /** 장면 id → 그 장면의 내 차례, 말하는 중 화면 id */
 export const turnOf = (scene: string) => `${scene}-turn`
@@ -14,7 +16,6 @@ export const turnBefore = (id: string) => (id.endsWith(TALKING_END) ? turnOf(id.
 
 export const MIC = '큰 마이크'
 const isScene = (L: Layer) => L.p === '배경' || L.p === '장면'
-const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
 
 export function addTalks(screens: Record<string, ScreenDef>, flow: Flow) {
   for (const [scene, { hots }] of Object.entries(flow.screens)) {
