@@ -59,14 +59,13 @@ function turnPage(o: Item, was: Layer, pic: View['pic']) {
 }
 
 /** 표지가 책등을 축으로 열리며, 책이 첫 장의 자리로 옮겨 간다 */
-function openCover(cover: Layer, spread: Item, pic: View['pic'], duration = OPEN_MS) {
+function openCover(cover: Layer, spread: Item, pic: View['pic'], duration = OPEN_MS, front: HTMLElement = pic(cover.k!)) {
   const [bx, by, bw, bh] = cover.b!
   // 상자에 맞추면 속 장이 표지의 왼쪽과 위로 삐져나온다
   const [x, y, w, h] = [bx + bw * PAPER[0], by + bh * PAPER[1], bw * PAPER[2], bh * PAPER[3]]
   const { L, g, i } = spread
   // 표지가 오른쪽 쪽을 꼭 덮은 채 시작한다
   const [sx, sy] = [w / (L.w - SPINE), h / L.h]
-  const front = pic(cover.k!)
   front.style.cssText = `left:${SPINE - (x - cover.x) / sx}px;top:${-(y - cover.y) / sy}px;width:${cover.w / sx}px;height:${cover.h / sy}px`
   const back = pic(L.k!)
   back.style.clipPath = half(true)
@@ -77,8 +76,15 @@ function openCover(cover: Layer, spread: Item, pic: View['pic'], duration = OPEN
 }
 
 /** 책장에서 꺼낸 책(cover)이 그 자리에서 펼쳐진다. 책은 비치지 않게 두고 배경만 책장 위에 나타난다. 내레이션은 다 펼쳐진 뒤에 올라온다 */
-export function openPulled(view: View, cover: Layer) {
-  openCover(cover, view.named(SPREAD)!, view.pic, PULLED_MS)
+export function openPulled(view: View, cover: Layer, out?: HTMLElement | null) {
+  let face: HTMLElement | undefined
+  // 서버의 책은 표지 그림이 따로 없어, 꺼낸 책의 모습을 그대로 넘긴다
+  if (!cover.k && out) {
+    face = document.createElement('div')
+    face.className = 'kid-saved-book'
+    face.append(...out.childNodes)
+  }
+  openCover(cover, view.named(SPREAD)!, view.pic, PULLED_MS, face)
   for (const o of view.items) {
     const kind = kindOf(o.L)
     if (kind === 'still') o.m.fade(o, 0)
@@ -116,7 +122,7 @@ export function bindBook(view: View) {
     if (o.change || o.leave) continue
     let was = o.L
     if (o.L.n === SPREAD) o.change = (L) => {
-      if (L.k !== was.k) turnPage(o, was, view.pic)
+      if (L.page !== was.page) turnPage(o, was, view.pic)
       was = L
     }
     else if (o.L.n === MINE && slot) {

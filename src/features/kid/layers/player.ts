@@ -1,4 +1,5 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
+import type { ShelfBook } from '../../../api/booksClient'
 import { insideOf, type ShelfEntry } from '../data/myBooks'
 import { cloudNext, cloudStepOf, LAST_LANDS } from '../data/clouds'
 import { DRAW_IDS, withNote } from '../data/drawScreens'
@@ -69,6 +70,8 @@ export type PlayerOptions = {
   go: (id: string) => void
   /** 책장의 책을 눌렀다 */
   openBook: (book: ShelfEntry) => void
+  /** 서버의 책을 받아 온다. 펼칠 수 있으면 true */
+  loadBook?: (book: ShelfBook) => Promise<boolean>
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
   arrive: (id: string, hurried: boolean) => void
 }
@@ -87,7 +90,7 @@ const RUB_EMPTY = 110
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, draw, draws, mic, noMic, refresh, story, books, music, openBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
   let view: View | null = null
   let id = ''
   let disposed = false
@@ -166,10 +169,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     shelved = shelfKey(books())
     clearShelf = mountShelf(at, books(), spot, (book) => {
       openBook(book)
-      if (typeof book !== 'string' || !insideOf(book)) return
+      if (!insideOf(book)) return
       pulled = pulledCover(book)
       void images.ensure(needs(FIRST))
-    }, () => go(FIRST))
+    }, () => go(FIRST), loadBook)
   }
 
   /** 그 화면을 그리는 데 드는 그림 키 */
@@ -334,8 +337,9 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       // 무대는 층 뒤에 있으므로, 앞 화면이 걷혀야 보인다
       if (before && fade && staged) before.root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, fill: 'forwards' })
       if (cover) {
-        before?.root.querySelector('.kid-pulled')?.remove()
-        openPulled(fresh, cover)
+        const out = before?.root.querySelector<HTMLElement>('.kid-pulled')
+        out?.remove()
+        openPulled(fresh, cover, out)
       }
       if (before && fade) fresh.root.animate([{ opacity: cover ? 1 : 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-out' }).finished.then(done, done)
       else done()

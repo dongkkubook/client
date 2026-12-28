@@ -127,6 +127,10 @@
 
 WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`layers/screens/home.ts`의 `PREPARE_TIMEOUT`) 안에 준비되지 않으면 three.js 대신 Figma 그림으로 된 홈을 보여 줌.
 
+## 고른 아이 기억하기
+
+고른 아이의 ID만 기기에 남기고(`stores/session.ts`의 `savedChildId`), 앱을 다시 켜면 서버에서 동의와 아이 목록을 확인한 뒤 그 아이로 이어 감(`useSavedChild.ts`). 아이가 하나뿐이면 그 아이를 고름. 로딩, 시작, 홈 화면에서만 하고, 로그아웃하면 ID를 지움.
+
 ## 내 책의 책 수
 
 아이를 고른 상태면 `useKidBooks.ts`가 서버에서 그 아이의 완성 동화를 받아 `kidEngine.setBooks`로 넘기고, 부모 팝업이 닫힐 때, 홈을 드나들 때, 인터넷이 다시 연결될 때 다시 읽음. 아이를 고르지 않았을 때만 `data/myBooks.ts`의 예시 책 12권이 보임.
@@ -135,7 +139,9 @@ WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`layers/scree
 
 ## 책장에서 책 꺼내기
 
-예시 책 가운데 속 장이 있는 네 권(`data/myBooks.ts`의 `insideOf`)을 누르면 책이 가운데로 나와 제목을 보여 주고(SCR-48A~C, `layers/screens/shelf.ts`), 한 번 더 누르면 바로, 누르지 않으면 3초 뒤 그 자리에서 펼쳐져 완성 책의 첫 장이 됨(SCR-48D·E, `layers/screens/storyBook.ts`의 `openPulled`). 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않고, 끝까지 넘기면 책장에 꽂기를 거치지 않고 밀어 둔 자리 그대로 책장으로 돌아옴(`guest`가 `pulled`인 연결). 나머지 예시 책과 서버에서 받은 책은 속 장이 없어 알림만 띄움.
+예시 책 가운데 속 장이 있는 네 권(`data/myBooks.ts`의 `insideOf`)을 누르면 책이 가운데로 나와 제목을 보여 주고(SCR-48A~C, `layers/screens/shelf.ts`), 한 번 더 누르면 바로, 누르지 않으면 3초 뒤 그 자리에서 펼쳐져 완성 책의 첫 장이 됨(SCR-48D·E, `layers/screens/storyBook.ts`의 `openPulled`). 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않고, 끝까지 넘기면 책장에 꽂기를 거치지 않고 밀어 둔 자리 그대로 책장으로 돌아옴(`guest`가 `pulled`인 연결). 나머지 예시 책은 속 장이 없어 알림만 띄움.
+
+서버의 책은 누르면 속 장을 받은 뒤에 꺼냄(`savedBook.ts`). 장면 하나가 한 장이고, 셋째 장부터는 둘째 장 화면에 글과 그림만 바꿔 담음(`data/storyBook.ts`의 `withLeaf`). 그림은 강 장면이면 강, 아니면 마을이고 자유 동화는 공룡 그림을 씀. 쪽 표시 그림은 세 쪽까지만 있어 뺌.
 
 ## 완성 책의 동화
 

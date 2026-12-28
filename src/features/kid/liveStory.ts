@@ -17,7 +17,7 @@ const LATE_MS = 800
 
 const WAITING = '이야기를 만들고 있어요!'
 /** docs의 W-27 */
-const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
+export const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
 const NO_CONSENT = '어른에게 먼저 물어봐 주세요'
 const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
 
@@ -53,7 +53,7 @@ type Run = {
 }
 
 /** 다시 하면 될 수도 있는 실패 */
-const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
+export const passing = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT' || error.status === 429 || error.status >= 500)
 const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
