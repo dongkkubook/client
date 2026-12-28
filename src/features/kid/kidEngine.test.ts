@@ -201,7 +201,7 @@ test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실�
     start() {}
     stop() { this.ondataavailable?.({ data: new Blob(['audio']) }); this.onstop?.() }
   })
-  const { tap } = await openShelf([])
+  const { tap, views } = await openShelf([])
   const guide = vi.mocked(bindInput).mock.lastCall![1] as import('./flow/guide').Guide
   const profile = useSession.getState().profile
   useSession.setState({ profile: { id } })
@@ -221,6 +221,9 @@ test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실�
     if (action === '재질문') {
       resolve(Response.json({ result: 'retry', keyword: null }))
       await wait(900)
+      expect(views.textContent).toContain('다른 말로 해볼래요')
+      expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: '다른 말로 해볼래요', lang: 'ko-KR' }))
+      expect(send).toHaveBeenCalledTimes(3)
       await tap('큰 마이크')
       await tap('다 했어요!')
       expect((send.mock.calls[3][1]?.body as FormData).get('again')).toBe('true')
