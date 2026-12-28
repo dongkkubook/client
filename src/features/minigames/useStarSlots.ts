@@ -53,11 +53,15 @@ export function useStarSlots(stopped: boolean, onPop: () => void) {
     const { pointerId, currentTarget, target } = event
     const active = contacts.current
     if (stopped || event.button !== 0 || active.size >= 2 || active.has(pointerId)) return
+    const button = (target as Element).closest<HTMLButtonElement>('button[data-slot]')
+    if (!button) return
+    const index = Number(button.dataset.slot)
+    if (waits.current.has(index)) return
+
     // The board outlives the button removed on contact.
     currentTarget.setPointerCapture?.(pointerId)
     active.set(pointerId, currentTarget)
-    const button = (target as Element).closest<HTMLElement>('[data-slot]')
-    if (button) pop(Number(button.dataset.slot))
+    pop(index)
   }
 
   function release(event: PointerEvent) {

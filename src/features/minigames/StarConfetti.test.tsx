@@ -52,17 +52,35 @@ test('두 손을 누른 채 세 번째 입력과 재등장 후 이동은 무시�
   expect(bursts()).toBe(1)
 })
 
-test('중복·조각·빈 곳과 캡처 종료, 일시정지 후 각 칸의 남은 시간', () => {
+test('빈 곳·터진 자리·조각은 유효한 두 접촉을 막지 않는다', () => {
+  render()
+  const [star, paper, blue, next, last] = buttons()
+  const slot = star.parentElement!
+  const board = slot.parentElement!
+  touch(board, 1)
+  touch(star, 2)
+  touch(slot, 3)
+  touch(host.querySelector('.w14-fragment')!, 4)
+  touch(paper, 5)
+  expect(bursts()).toBe(2)
+  expect(Element.prototype.setPointerCapture).toHaveBeenCalledTimes(2)
+  touch(board, 2, 'lostpointercapture')
+  touch(board, 5, 'pointercancel')
+  touch(blue, 6)
+  touch(next, 7)
+  touch(last, 8)
+  expect(bursts()).toBe(4)
+  tick(500)
+  for (const id of [1, 3, 4, 8]) touch(last, id, 'pointermove')
+  expect(bursts()).toBe(0)
+})
+
+test('접촉 취소와 일시정지 후 각 칸의 남은 시간', () => {
   render()
   const [star, paper] = buttons()
   const board = star.parentElement!.parentElement!
   touch(star, 1)
-  touch(host.querySelector('.w14-fragment')!, 2)
-  touch(paper, 3)
-  expect(bursts()).toBe(1)
   touch(board, 1, 'pointercancel')
-  touch(board, 2, 'lostpointercapture')
-  touch(board, 4)
   tick(100)
   touch(paper, 5)
   expect(bursts()).toBe(2)

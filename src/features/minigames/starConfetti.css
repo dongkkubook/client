@@ -87,7 +87,9 @@
   .w14-return img { animation: w14-return 180ms ease-out; }
 }
 
-[data-step="W-14"][inert] * { animation-play-state: paused; }
+[data-step="W-14"][inert] *,
+[data-step="W-14"][inert] .w14-return::before,
+[data-step="W-14"][inert] .w14-return::after { animation-play-state: paused; }
 
 .w14-return::before, .w14-return::after {
   content: "";
