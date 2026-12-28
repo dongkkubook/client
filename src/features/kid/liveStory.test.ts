@@ -91,6 +91,7 @@ test('강이 나오는 질문은 강가에서 묻고 배로 건넌다', async ()
 
 test('답은 닿고 응답만 끊겼으면 같은 답을 다시 보내지 않는다', async () => {
   await toQuestion()
+  drawing = new Blob(['png'])
   client.answer.mockRejectedValueOnce(offline())
   now = scene(2)
   await move(CLOUD)
@@ -102,6 +103,7 @@ test('답은 닿고 응답만 끊겼으면 같은 답을 다시 보내지 않는
 
 test('답이 닿지 않았으면 다시 이어졌을 때 한 번 더 보낸다', async () => {
   await toQuestion()
+  drawing = new Blob(['png'])
   client.answer.mockRejectedValueOnce(offline()).mockImplementationOnce(async () => { now = scene(2); return 'accepted' })
   await move(CLOUD)
   await vi.advanceTimersByTimeAsync(3000)
@@ -111,6 +113,7 @@ test('답이 닿지 않았으면 다시 이어졌을 때 한 번 더 보낸다',
 
 test('다시 물어보기를 받으면 질문으로 돌아가고, 다시 답할 수 있다', async () => {
   await toQuestion()
+  drawing = new Blob(['png'])
   client.answer.mockResolvedValueOnce('retry')
   await move(CLOUD)
   expect([cur, live.now()?.again]).toEqual([ASK, true])
@@ -120,6 +123,7 @@ test('다시 물어보기를 받으면 질문으로 돌아가고, 다시 답할 
 
 test('나가기 확인을 보는 동안에는 넘어가지 않고, 돌아오면 이어 간다', async () => {
   await toQuestion()
+  drawing = new Blob(['png'])
   now = asked({ status: 'generating' })
   await move(CLOUD)
   await move(OPEN)
