@@ -1,9 +1,9 @@
 // 이야기 나가기 확인(SCR-10B). Figma에는 배경이 정해진 한 장뿐이라, 보던 장면 위에 어두운 층과 버튼을 얹은 화면을 장면마다 만든다.
+import { SCREEN } from './figma'
 import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** Figma의 나가기 확인 화면. 홈 버튼의 연결이 이 화면을 가리키는 장면에 확인을 붙인다 */
-const FIGMA_ASK = '685:19124'
-const HOME = '685:17038'
+const FIGMA_ASK = SCREEN.leaveAsk
 /** 장면 id → 그 장면의 나가기 확인 화면 id */
 export const leaveAskOf = (scene: string) => `${scene}-leave`
 
@@ -34,6 +34,6 @@ export function addLeaveAsks(screens: Record<string, ScreenDef>, flow: Flow) {
     const id = leaveAskOf(scene)
     home.a = go(id)
     screens[id] = { ...screens[scene], id, code: 'SCR-10B', name: '이야기 나가기 확인', layers: [...screens[scene].layers.filter((L) => !covered(L)), ...ON_TOP] }
-    flow.screens[id] = { hots: [button(STAY, scene), button(LEAVE, HOME)] }
+    flow.screens[id] = { hots: [button(STAY, scene), button(LEAVE, SCREEN.home)] }
   }
 }

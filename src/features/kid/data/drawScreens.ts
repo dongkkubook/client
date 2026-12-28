@@ -1,4 +1,5 @@
 // 그리기: 이야기 속 그리기(SCR-36, 04, 68, 37)와 친구 그리기(SCR-22, 23). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
+import { LAYER, SCREEN, TALE_SCREEN } from './figma'
 import { go, leaveAskOf, linkTo } from './leaveAsk'
 import { askOf } from './live'
 import { TALE } from './storyBook'
@@ -7,11 +8,11 @@ import type { Action, Expr, Flow, Hot, Layer, Reaction, ScreenDef } from './type
 
 /** 도화지의 자리 */
 export const PAPER = { x: 131, y: 118, w: 932, h: 684 }
-const DRAWN = '685:17053'
+const DRAWN = SCREEN.drawn
 /** 그리기 전, 그린 뒤, 새 종이 확인, 뒤로 확인(Figma에 없음), 새 종이를 누른 직후 */
-export const DRAW = { blank: '685:19448', drawn: DRAWN, confirm: '1078:18712', leave: leaveAskOf(DRAWN), wiped: '685:19597' }
+export const DRAW = { blank: SCREEN.drawBlank, drawn: DRAWN, confirm: SCREEN.drawConfirm, leave: leaveAskOf(DRAWN), wiped: SCREEN.drawWiped }
 /** 친구 그리기. 확인 두 장과 새 종이를 누른 직후는 Figma에 없어 이야기 속 그리기의 것으로 짓는다 */
-export const FRIEND_DRAW: typeof DRAW = { blank: '685:17601', drawn: '685:17749', confirm: 'friend-draw-confirm', leave: leaveAskOf('685:17749'), wiped: 'friend-draw-wiped' }
+export const FRIEND_DRAW: typeof DRAW = { blank: SCREEN.friendBlank, drawn: SCREEN.friendDrawn, confirm: 'friend-draw-confirm', leave: leaveAskOf(SCREEN.friendDrawn), wiped: 'friend-draw-wiped' }
 export const DRAW_IDS = [DRAW, FRIEND_DRAW].flatMap((set) => Object.values(set))
 /** 그 화면이 든 그리기 한 벌 */
 export const drawOf = (id: string) => [DRAW, FRIEND_DRAW].find((set) => Object.values(set).includes(id))
@@ -39,7 +40,7 @@ const NOTE: Layer = { n: '이야기 장면 쪽지', id: 'draw:note', k: 'draw-no
 const FRIEND: Partial<Layer> = { k: 'draw-friend', x: 333, y: 577, w: 230, h: 214, b: undefined }
 
 /** 고른 동화의 질문. 맨 앞은 빨간 모자이고, 동화를 고르지 않고 주소로 바로 열었을 때도 쓴다 */
-const QUESTIONS = ['685:20009', '1054:17440', '1054:18026']
+const QUESTIONS = Object.values(TALE_SCREEN).map(({ question }) => question)
 /** 강가와 마을의 질문 화면 */
 const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf)]
 /** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
@@ -89,8 +90,7 @@ export function toolHots({ layers }: ScreenDef): Hot[] {
   return [...hot('되돌리기', 'draw:undo', []), ...hot('음악', undefined, [{ toggle: 'music' }]), ...PARTS.map(partHot)]
 }
 
-const KEEP = '1103:22250'
-const WIPE = '1102:22362'
+const { keepPaper: KEEP, wipePaper: WIPE } = LAYER
 const OUT = 'draw-leave'
 /** 확인의 두 버튼을 함께 누르면 그림을 지키는 쪽을 듣는다 */
 export const keepsFirst = (layer?: string, other?: string) => layer === KEEP && (other === WIPE || other === OUT)

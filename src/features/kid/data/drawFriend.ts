@@ -2,12 +2,13 @@
 import { addAsks, boxOf, click, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots, wide } from './drawScreens'
 import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './friendPicks'
 import { go } from './leaveAsk'
+import { SCREEN } from './figma'
 import { SWAP } from './swapFriend'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
-export const CUT = '685:17901'
-export const HELLO = '685:17988'
+export const CUT = SCREEN.friendCut
+export const HELLO = SCREEN.friendHello
 
 /** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (layers/friendArt.ts) */
 export const FRIEND_ART = 'friend-art'

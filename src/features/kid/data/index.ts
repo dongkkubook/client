@@ -3,6 +3,7 @@ import { addFriendDrawing } from './drawFriend'
 import { addDrawing, linkTalks } from './drawScreens'
 import { lockEasels } from './easelLock'
 import { addEaselPicks } from './easelPick'
+import { SCREEN } from './figma'
 import flowFile from './flow.json'
 import flowPatch from './flow.patch.json'
 import { addFriendPicks } from './friendPicks'
@@ -23,7 +24,7 @@ export const kidData = {
   flow: mergeFlow(flowFile as unknown as FlowFile, flowPatch as unknown as FlowPatch),
 }
 // 빈 책장에서 온 홈(SCR-01A)에서는 홈의 탁자만 누를 수 있다
-kidData.flow.screens['1271:20038'].hots = kidData.flow.screens['685:17038'].hots.filter((hot) => hot.n.includes('탁자'))
+kidData.flow.screens[SCREEN.homeInvite].hots = kidData.flow.screens[SCREEN.home].hots.filter((hot) => hot.n.includes('탁자'))
 addEaselPicks(kidData.screens, kidData.flow)
 lockEasels(kidData.screens, kidData.flow)
 addClouds(kidData.screens, kidData.flow)

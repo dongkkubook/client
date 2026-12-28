@@ -2,13 +2,14 @@
 import type { Vars } from '../flow/expr'
 import { click } from './drawScreens'
 import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, isFriend, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './friendPicks'
+import { SCREEN } from './figma'
 import { go } from './leaveAsk'
 import type { Flow, Hot, Layer, ScreenDef } from './types'
 
-export const SWAP = '819:21970'
-export const KEEP = '837:21304'
+export const SWAP = SCREEN.friendSwap
+export const KEEP = SCREEN.friendKeep
 /** 그 자리의 친구와 바꾸려고 고른 화면 */
-export const swapWith = (slot: number) => `819:22063-${slot}`
+export const swapWith = (slot: number) => `${SCREEN.friendSwapOne}-${slot}`
 const EACH = [0, 1, 2]
 /** 액자 왼쪽 위와 크기: 고르기 전의 판 위, "그대로 둘래!" 카드 안 */
 const ROW = { at: [[200, 178], [474, 178], [749, 178]], size: 0.684 }

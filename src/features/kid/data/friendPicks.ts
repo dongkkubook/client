@@ -1,5 +1,6 @@
 // 내 친구(SCR-66)의 액자 줄과, 다른 친구를 고른 화면. Figma에는 첫 친구를 고른 모습만 있어, 고름 표시를 옮기고 그림 크기를 바꿔 만든다.
 import type { Vars } from '../flow/expr'
+import { FRIEND_SCREENS, LAYER, SCREEN, VARIABLE } from './figma'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 처음 보이는 친구 수(1~3) */
@@ -11,7 +12,7 @@ export const demoFriends = (search: string, allowAddress: boolean): number => {
 }
 
 /** Figma 변수 "친구 수". 홈의 액자가 어느 화면으로 갈지 정한다 */
-export const FRIEND_COUNT = 'VariableID:828:21241'
+export const FRIEND_COUNT = VARIABLE.friendCount
 /** "좋아!"로 정한 친구의 고유 번호(HomeFriend의 id). 정한 적이 없으면 비어 있다 */
 export const FRIEND_PICK = 'friendPick'
 /** 액자에 왼쪽부터 걸린 친구의 고유 번호. 빈 자리는 빈 글자다 */
@@ -25,12 +26,9 @@ const FIRST = 0
 export const friendVars = (ids: readonly string[]): Vars => ({ [FRIEND_COUNT]: ids.length, ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, ids[slot] ?? ''])) })
 export const friendIds = (vars: Vars): string[] => FRIEND_AT.map((at) => String(vars[at])).filter(Boolean)
 
-const HOME = '685:17038'
-const HOME_FRAME = '685:17040'
-/** Figma 화면: 친구 1명, 2명, 3명 */
-const SCREENS = ['827:21818', '819:21877', '819:21784']
+const HOME = SCREEN.home
 /** 친구가 count명이고 정한 친구의 자리가 saved이고 지금 고른 친구의 자리가 now인 화면 id. 둘이 다르면 "좋아!"가 있다 */
-export const friendScreen = (count: number, saved = FIRST, now = saved) => SCREENS[count - 1] + (saved === FIRST && now === FIRST ? '' : `-${saved}${now}`)
+export const friendScreen = (count: number, saved = FIRST, now = saved) => FRIEND_SCREENS[count - 1] + (saved === FIRST && now === FIRST ? '' : `-${saved}${now}`)
 
 /** 홈의 액자와 바닥에 나오는 친구. 먼저 만든 순서이고 액자도 이 순서로 걸린다. key가 없으면 홈의 원래 그림이고, flat은 입체 홈을 못 쓸 때 바닥에 세우는 그림이다 */
 export type HomeFriend = { id: string; name: string; key?: string; flat?: Partial<Layer> }
@@ -157,7 +155,7 @@ function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
 }
 
 /** 홈의 액자를 누를 때처럼, 지금 친구들과 정한 친구에 맞는 내 친구 화면으로 간다 */
-export const friendsLink = (flow: Flow): Action[] => flow.screens[HOME].hots.find((hot) => hot.id === HOME_FRAME)!.on[0].a
+export const friendsLink = (flow: Flow): Action[] => flow.screens[HOME].hots.find((hot) => hot.id === LAYER.homeFrame)!.on[0].a
 
 /** 액자에 아이가 그린 친구를 건다. 이름이 없으므로 이름표는 뗀다 */
 export function withFaces(def: ScreenDef, vars: Vars): ScreenDef {
@@ -190,7 +188,7 @@ export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
   const go = (id: string, d: number): Action => ({ go: id, tr: { type: 'SMART_ANIMATE', d, e: 'EASE_OUT' } })
   const moved: { c: Expr; a: Action[] }[] = []
 
-  for (const [at, base] of SCREENS.entries()) {
+  for (const [at, base] of FRIEND_SCREENS.entries()) {
     const count = at + 1
     const { def, hots } = lineUp(screens[base], flow.screens[base].hots)
     // 왼쪽부터 차례로 세우면 몇 번째인지가 곧 자리다
@@ -217,7 +215,7 @@ export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
   }
   // 첫 친구가 아닌 친구를 정했으면 그 친구가 골라진 화면으로 간다. 나머지는 Figma의 연결 그대로다
   const { hots } = flow.screens[HOME]
-  const frame = hots.find((hot) => hot.id === HOME_FRAME)!
+  const frame = hots.find((hot) => hot.id === LAYER.homeFrame)!
   frame.on[0].a.unshift({ if: moved })
   // 다음 화면의 그림은 누를 곳의 순서대로 받는다. 더 자주 누르는 이야기 고르기가 먼저 오게 액자를 끝에 둔다
   flow.screens[HOME].hots = [...hots.filter((hot) => hot !== frame), frame]

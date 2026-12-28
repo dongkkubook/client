@@ -1,5 +1,6 @@
 // 구름 문지르기(SCR-06A·B·C)와 장면 꾸미기(SCR-07A). Figma에는 공룡 이야기 한 벌뿐이라, 고른 동화의 주인공으로 바꾼 화면을 동화마다 만든다.
 // 친구를 만진 뒤(SCR-07B)는 따로 화면을 두지 않는다. 만지면 그 자리에서 움직이고 화면은 그대로다.
+import { SCREEN, TALE_SCREEN, VARIABLE } from './figma'
 import { BOARD, DECK } from './guest'
 import { go } from './leaveAsk'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
@@ -18,13 +19,13 @@ export const LAST_LANDS = 700
 export const CLOUD_BAR = '구름 놀이 채움'
 export const CLOUD_STAR = '구름 놀이 별'
 
-const FIGMA: Record<CloudStep, string> = { cloud: '685:18449', last: '685:18506', open: '685:18569', play: '685:18617' }
+const FIGMA: Record<CloudStep, string> = { cloud: SCREEN.cloud, last: SCREEN.cloudLast, open: SCREEN.cloudOpen, play: SCREEN.cloudPlay }
 /** 완성한 책(SCR-08A) */
-const BOOK = '685:18700'
+const BOOK = SCREEN.bookCover
 /** Figma에서 구름 앞에 있는, 도움을 떠올리는 화면(SCR-05C). 넣지 않고 바로 구름으로 간다 */
-const THINKING = '685:18402'
+const THINKING = SCREEN.thinking
 /** Figma 변수 "고른 동화" (1 빨간 모자, 2 아기돼지, 3 토끼와 거북이) */
-const STORY = '$VariableID:726:16679'
+const STORY = `$${VARIABLE.tale}`
 
 /**
  * 저절로 넘어가는 때(초). 구름은 다 걷지 않아도, 마지막 구름은 누르지 않아도 넘어가 갇히지 않는다.
@@ -36,9 +37,9 @@ const WAIT: Record<CloudStep, number> = { cloud: 12, last: 8, open: 1.8, play: 8
 type Rider = Pick<Layer, 'n' | 'k' | 'x' | 'y' | 'w' | 'h' | 'b'>
 /** 고른 동화의 순서대로: 질문 화면 id, 새 친구를 타고 앉은 주인공, 강을 건너는 말 */
 const STORIES: { question: string; rider: Rider; talk: string; txt: string }[] = [
-  { question: '685:20009', rider: { n: '주인공 / 빨간 모자', k: 'story-hood', x: 553.3, y: 198.6, w: 282.2, h: 225.8, b: [614, 212, 160, 206] }, talk: 'ride-hood', txt: '빨간 모자가 새 친구랑 / 강을 건너요!' },
-  { question: '1054:17440', rider: { n: '주인공 / 막내 돼지', k: 'story-pig', x: 551.3, y: 195.8, w: 285.9, h: 228.7, b: [614, 212, 160, 206] }, talk: 'ride-pig', txt: '막내 돼지가 새 친구랑 / 강을 건너요!' },
-  { question: '1054:18026', rider: { n: '주인공 / 거북이', k: 'story-turtle', x: 557, y: 211.4, w: 266, h: 212.8, b: [578, 254, 224, 164] }, talk: 'ride-turtle', txt: '거북이가 새 친구랑 / 강을 건너요!' },
+  { question: TALE_SCREEN.hood.question, rider: { n: '주인공 / 빨간 모자', k: 'story-hood', x: 553.3, y: 198.6, w: 282.2, h: 225.8, b: [614, 212, 160, 206] }, talk: 'ride-hood', txt: '빨간 모자가 새 친구랑 / 강을 건너요!' },
+  { question: TALE_SCREEN.pigs.question, rider: { n: '주인공 / 막내 돼지', k: 'story-pig', x: 551.3, y: 195.8, w: 285.9, h: 228.7, b: [614, 212, 160, 206] }, talk: 'ride-pig', txt: '막내 돼지가 새 친구랑 / 강을 건너요!' },
+  { question: TALE_SCREEN.turtle.question, rider: { n: '주인공 / 거북이', k: 'story-turtle', x: 557, y: 211.4, w: 266, h: 212.8, b: [578, 254, 224, 164] }, talk: 'ride-turtle', txt: '거북이가 새 친구랑 / 강을 건너요!' },
 ]
 
 export const cloudOf = (question: string, step: CloudStep) => `${question}-${step}`

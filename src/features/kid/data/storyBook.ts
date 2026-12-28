@@ -1,19 +1,20 @@
 // 완성 책(SCR-08): 표지를 누르면 책이 열리고, 다 읽은 장에서만 귀퉁이가 나온다.
 // Figma에는 읽어 주는 중인 화면이 첫 장에만 있어, 나머지 장은 다 읽은 화면에서 귀퉁이를 빼고 만든다.
 import type { Vars } from '../flow/expr'
+import { PAGE_SCREENS, SCREEN, VARIABLE } from './figma'
 import { go } from './leaveAsk'
 import type { Flow, Hot, Layer, ScreenDef } from './types'
 
 /** 책이 나왔어요(SCR-08A) */
-export const BOOK_COVER = '685:18700'
+export const BOOK_COVER = SCREEN.bookCover
 /** 내 책장(SCR-14) */
-export const SHELF = '685:17483'
+export const SHELF = SCREEN.shelf
 /** 첫 장을 읽어 주는 중(SCR-08B) */
-export const FIRST = '685:18741'
+export const FIRST = SCREEN.bookFirst
 /** 다 읽은 뒤의 화면. 앞에서부터 차례로 첫 장, 둘째 장, 내가 그린 친구 */
-export const PAGES = ['685:18773', '685:18808', '685:18842']
+export const PAGES = PAGE_SCREENS
 /** 책장에 꽂기(SCR-08F) */
-export const BOOK_SLOT = '685:18876'
+export const BOOK_SLOT = SCREEN.bookSlot
 /** 다 읽은 화면 id → 그 장을 읽어 주는 중인 화면 id */
 export const readingOf = (page: string) => (page === PAGES[0] ? FIRST : `${page}-reading`)
 /** 몇째 장을 읽는 화면인지. 책을 읽는 화면이 아니면 -1 */
@@ -27,7 +28,7 @@ export const isReading = (id: string) => PAGES.some((page) => readingOf(page) ==
 export const isNewOnly = (id: string) => id === readingOf(PAGES[2]) || id === BOOK_SLOT
 
 /** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이). 4는 책장의 "공룡과 파란 고래"를 꺼냈을 때만 쓴다 */
-export const TALE = 'VariableID:726:16679'
+export const TALE = VARIABLE.tale
 /** 동화마다 주인공이 다른 그림: 표지, 뒤의 장면 카드, 펼친 책 세 장, 책장에 꽂는 책 둘, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
 export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'pd2fe5c42f9', 'p8e7280480d', 'p16174c3fe4', 'pfdbd8f2059']
 /** 고른 동화의 주인공. 동화를 고르지 않고 주소로 열면 빨간 모자다 */
