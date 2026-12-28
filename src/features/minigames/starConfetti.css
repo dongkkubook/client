@@ -5,7 +5,7 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .w14-target img {
@@ -26,7 +26,16 @@
 }
 
 .w14-burst img { position: absolute; max-width: none; }
-.w14-glow { animation: w14-glow 680ms ease-out both; }
+.w14-glow {
+  position: absolute;
+  inset: 27px;
+  background: radial-gradient(ellipse closest-side, #f7d98e 12%, #f7d98e8c 55%, transparent);
+  animation: w14-glow 680ms ease-out both;
+}
+.w14-paper .w14-glow {
+  inset: 32px 24px;
+  background: radial-gradient(ellipse closest-side, #b5d9f1 12%, #b5d9f18c 55%, transparent);
+}
 .w14-flip { animation: w14-flip 480ms ease-out both; }
 .w14-fragment { animation: w14-scatter 620ms ease-out both; }
 .w14-paper .w14-fragment { animation-delay: 55ms; }
