@@ -4,8 +4,8 @@ import type { Hot, Layer, ScreenDef } from './types'
 
 /** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이) */
 export type GuestArt = { n: number; box: number[] }
-/** pink는 고래가 나올 때 분홍으로 바꿀지 */
-export type Guest = { art?: GuestArt; pink?: boolean }
+/** pink는 고래가 나올 때 분홍으로 바꿀지, pulled는 책장에서 꺼낸 책인지 */
+export type Guest = { art?: GuestArt; pink?: boolean; pulled?: boolean }
 
 /** 아이 그림의 그림 키. "~<번호>"가 붙은 그림은 파일 위에 아이 그림을 얹어 만든다 (layers/guestArt.ts) */
 export const ART_KEY = 'story-art'
@@ -53,4 +53,4 @@ export function withGuest(def: ScreenDef, { art, pink }: Guest): ScreenDef {
 }
 
 /** 새 친구에 따라 자리나 가는 곳이 다른 버튼. 지금 친구에 맞지 않는 것은 숨긴다 */
-export const isFor = ({ guest }: Hot, { art }: Guest) => !guest || (guest === 'art') === !!art
+export const isFor = ({ guest }: Hot, { art, pulled }: Guest) => !guest || guest === (pulled ? 'pulled' : art ? 'art' : 'whale')

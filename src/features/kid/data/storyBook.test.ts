@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { kidData } from '.'
-import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isReading, readingOf, TALE, TALE_ART, withTale } from './storyBook'
+import { withGuest } from './guest'
+import { BOOKS, insideOf } from './myBooks'
+import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, readingOf, SHELF, TALE, TALE_ART, withTale } from './storyBook'
 import type { Action } from './types'
 
 const { screens, flow } = kidData
@@ -46,9 +48,9 @@ test('읽어 주는 목소리는 보이는 화면마다 눌린다. 첫 장을 �
 
 test('다음 장은 읽어 주는 중으로, 앞 장은 다 읽은 화면으로 가고, 끝까지 넘기면 책장에 꽂기다', () => {
   expect(tap(FIRST, '다음 장 (귀퉁이)')).toEqual([readingOf(SECOND)])
-  // 그린 그림이 없으면 내가 그린 친구 장을 건너뛴다
-  expect(tap(SECOND, '다음 장 (귀퉁이)')).toEqual([readingOf(MINE), BOOK_SLOT])
-  expect(flow.screens[SECOND].hots.filter(({ n }) => n.startsWith('다음 장')).map(({ guest }) => guest)).toEqual(['art', 'whale'])
+  // 그린 그림이 없으면 내가 그린 친구 장을 건너뛰고, 책장에서 꺼낸 책이면 책장으로 돌아간다
+  expect(tap(SECOND, '다음 장 (귀퉁이)')).toEqual([readingOf(MINE), BOOK_SLOT, SHELF])
+  expect(flow.screens[SECOND].hots.filter(({ n }) => n.startsWith('다음 장')).map(({ guest }) => guest)).toEqual(['art', 'whale', 'pulled'])
   expect(tap(MINE, '다음 장 (귀퉁이)')).toEqual([BOOK_SLOT])
   expect(tap(FIRST, '앞 장 (귀퉁이)')).toEqual([])
   expect(tap(SECOND, '앞 장 (귀퉁이)')).toEqual([FIRST])
@@ -87,4 +89,16 @@ test('책에는 고른 동화의 주인공이 나오고, 공룡 책 그림은 �
 
 test('주소의 ?tale=은 개발할 때만 읽는다', () => {
   expect([demoTale('?tale=3', true), demoTale('?tale=3', false), demoTale('', true), demoTale('?tale=a', true)]).toEqual([3, 0, 0, 0])
+})
+
+test('책장에서 꺼낼 수 있는 책은 지나가는 장의 그림이 모두 있고, 지금 그린 그림을 얹지 않는다', () => {
+  const pages = [FIRST, SECOND].flatMap((page) => [readingOf(page), page])
+  expect([...pages, readingOf(MINE), BOOK_SLOT].filter(isNewOnly)).toEqual([readingOf(MINE), BOOK_SLOT])
+  const heroes = [...new Set(BOOKS)].flatMap((book) => insideOf(book) ?? []).map((tale) => heroOf({ [TALE]: tale }))
+  expect(heroes.sort()).toEqual(['dino', 'hood', 'pig', 'turtle'])
+  for (const hero of heroes) for (const page of pages) {
+    const { layers } = withGuest(withTale(screens[page], hero), { pulled: true })
+    for (const { k } of layers) if (k) expect(existsSync(`public/assets/kid/layers/${k}.webp`), k).toBe(true)
+    expect(layers.find((L) => L.n === '펼친 책')!.k).toMatch(new RegExp(`-${hero}$`))
+  }
 })

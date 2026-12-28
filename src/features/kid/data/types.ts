@@ -45,7 +45,7 @@ export type Action =
   | { type: string; dest?: string }
 export type Reaction = { t: { type: string; delay?: number }; a: Action[] }
 /** 연결이 걸린 곳. self면 화면 자체, layer는 눌림 느낌을 줄 층 id */
-export type Hot = { id: string; n: string; on: Reaction[]; self?: boolean; box?: number[]; layer?: string; own?: boolean; /** 아이 그림이 있을 때만(art), 고래일 때만(whale) 쓰는 곳 */ guest?: 'art' | 'whale' }
+export type Hot = { id: string; n: string; on: Reaction[]; self?: boolean; box?: number[]; layer?: string; own?: boolean; /** 아이 그림이 있을 때만(art), 고래일 때만(whale), 책장에서 꺼낸 책일 때만(pulled) 쓰는 곳 */ guest?: 'art' | 'whale' | 'pulled' }
 export type FlowFile = {
   vars: Record<string, { name: string; type: string; def: VarValue; remote?: boolean }>
   screens: Record<string, { hots: Hot[] }>

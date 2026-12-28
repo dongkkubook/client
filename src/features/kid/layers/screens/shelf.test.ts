@@ -1,23 +1,35 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../../../api/booksClient'
-import { BOOKS, COVERS, demoBooks } from '../../data/myBooks'
-import { FRESH_MS } from '../../flow/guide'
+import { BOOKS, demoBooks } from '../../data/myBooks'
+import { FRESH_MS, SAME_SPOT_MS } from '../../flow/guide'
 import { View } from '../view'
 import { mountShelf, shelfImages, shelfWidth } from './shelf'
 
 const pic = (key: string) => Object.assign(document.createElement('img'), { alt: key })
 const opened = vi.fn()
+const pulledOut = vi.fn()
 const mount = (count: number) => {
   const view = new View(document.body, pic)
-  mountShelf(view, BOOKS.slice(0, count), opened)
+  mountShelf(view, BOOKS.slice(0, count), opened, pulledOut)
   const shelf = view.root.querySelector<HTMLElement>('.kid-shelf')!
   const slid = vi.fn()
   shelf.scrollTo = slid as never
   return { view, shelf, slid, books: [...shelf.querySelectorAll('button')], hint: () => view.root.querySelector('.kid-shelf-hint') }
 }
 
-beforeEach(() => { vi.useFakeTimers(); opened.mockClear() })
-afterEach(() => { document.body.replaceChildren(); vi.useRealTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+  Element.prototype.animate = vi.fn() as unknown as Element['animate']
+  opened.mockClear()
+  pulledOut.mockClear()
+})
+afterEach(() => {
+  // 꺼낸 책이 밀려 있던 자리를 비운다
+  mount(1).view.destroy()
+  document.body.replaceChildren()
+  Reflect.deleteProperty(Element.prototype, 'animate')
+  vi.useRealTimers()
+})
 
 test('권수는 개발할 때만 주소로 바꿀 수 있다', () => {
   expect(demoBooks('?books=2', true)).toEqual(['whale', 'hare'])
@@ -33,15 +45,20 @@ test('6권까지는 한 화면에 다 보여 밀리지 않고 손가락 안내�
   expect(hint()).toBeNull()
 })
 
-test('다 보이는 책은 열고, 잘려 보이는 책은 다 보이게 민다. 막 들어왔을 때는 눌리지 않는다', () => {
-  const { books, slid } = mount(12)
+test('다 보이는 책은 열고, 막 들어왔을 때는 눌리지 않는다', () => {
+  const { books } = mount(12)
   books[0].click()
   expect(opened).not.toHaveBeenCalled()
   vi.advanceTimersByTime(FRESH_MS)
   books[0].click()
-  expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.whale)
+  expect(opened).toHaveBeenCalledExactlyOnceWith('whale')
+})
+
+test('잘려 보이는 책은 다 보이게 민다', () => {
+  const { books, slid } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
   books[6].click()
-  expect(opened).toHaveBeenCalledOnce()
+  expect(opened).not.toHaveBeenCalled()
   expect(slid).toHaveBeenCalledWith(expect.objectContaining({ left: 299.76 }))
 })
 
@@ -59,7 +76,7 @@ test('마우스로 밀고 손을 뗄 때는 책이 열리지 않고 칸에 맞�
   // 키보드의 Enter는 pointerdown 없이 click만 온다
   vi.advanceTimersByTime(0)
   books[2].click()
-  expect(opened).toHaveBeenCalledExactlyOnceWith(COVERS.pigs)
+  expect(opened).toHaveBeenCalledExactlyOnceWith('pigs')
 })
 
 test('더 밀 곳이 없는 쪽으로 밀 때만 브라우저가 뒤로·앞으로 가지 않게 막는다', () => {
@@ -122,10 +139,10 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
     { id: 'book-a', title: '<img src=x onerror=alert(1)>', date: '', cover: 'https://covers.example/a.webp', voiceId: null },
     { id: 'book-b', title: '<img src=x onerror=alert(1)>', date: '', cover: null, cutout: null, voiceId: null },
   ]
-  expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger'])
+  expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger', 'shelf-sparkle', 'shelf-sparkle'])
   const selected = vi.fn()
   const view = new View(document.body, pic)
-  mountShelf(view, saved, selected)
+  mountShelf(view, saved, selected, pulledOut)
   const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
   vi.advanceTimersByTime(FRESH_MS)
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(saved.map((b) => b.title))
@@ -138,6 +155,92 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
   firstImg.onerror?.(new Event('error'))
   expect(firstImg.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
   buttons[1].click()
-  expect(selected).toHaveBeenCalledExactlyOnceWith(saved[1].title)
+  expect(selected).toHaveBeenCalledExactlyOnceWith(saved[1])
+  expect(view.root.querySelector('.kid-pulled')).toBeNull()
   view.destroy()
+})
+
+test('책을 누르면 그 자리가 비고 가운데로 나와, 제목을 보여 준 뒤 한 번만 펼친다. 꺼내는 동안 다른 책은 눌리지 않는다', () => {
+  const { view, books } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
+  books[0].click()
+  const out = view.root.querySelector<HTMLElement>('.kid-pulled')!
+  expect(out.querySelector('img')!.alt).toBe('shelf-cover-whale')
+  expect([books[0].childElementCount, books[0].classList.contains('kid-hole')]).toEqual([0, true])
+  books[2].click()
+  books[0].click()
+  vi.advanceTimersByTime(1700)
+  expect(pulledOut).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(5000)
+  expect(pulledOut).toHaveBeenCalledOnce()
+  expect(opened).toHaveBeenCalledExactlyOnceWith('whale')
+})
+
+test('제목을 보여 줄 때 한 번 더 누르면 바로 펼치고, 나오는 도중에 누른 것은 세지 않는다', () => {
+  const { view, books } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
+  books[0].click()
+  const out = view.root.querySelector<HTMLElement>('.kid-pulled')!
+  out.click()
+  vi.advanceTimersByTime(1000)
+  expect(pulledOut).not.toHaveBeenCalled()
+  out.click()
+  out.click()
+  vi.advanceTimersByTime(200)
+  expect(pulledOut).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(5000)
+  expect(pulledOut).toHaveBeenCalledOnce()
+})
+
+test('속 장이 없는 책은 알리기만 하고 꽂아 둔다', () => {
+  const { view, books } = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
+  books[3].click()
+  expect(opened).toHaveBeenCalledExactlyOnceWith('flower')
+  expect(view.root.querySelector('.kid-pulled')).toBeNull()
+})
+
+test('꺼내는 도중에 화면이 치워지면 펼치지 않는다. 한 화면에 다 보이는 책장도 그렇다', () => {
+  for (const count of [2, 12]) {
+    const { view, books } = mount(count)
+    vi.advanceTimersByTime(SAME_SPOT_MS)
+    books[0].click()
+    view.destroy()
+    vi.advanceTimersByTime(5000)
+    expect(pulledOut).not.toHaveBeenCalled()
+  }
+})
+
+test('다 읽고 돌아오면 밀어 둔 자리 그대로이고, 귀퉁이를 두 번 눌러도 그 자리의 책이 바로 나오지 않는다', () => {
+  const first = mount(12)
+  vi.advanceTimersByTime(FRESH_MS)
+  first.shelf.scrollLeft = 599.52
+  first.books[4].click()
+  first.view.destroy()
+  const { shelf, books } = mount(12)
+  expect(shelf.scrollLeft).toBe(599.52)
+  opened.mockClear()
+  vi.advanceTimersByTime(FRESH_MS)
+  books[4].click()
+  expect(opened).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  books[4].click()
+  expect(opened).toHaveBeenCalledExactlyOnceWith('red')
+})
+
+test('먼 책일수록 오래 걸려, 어느 책이든 같은 빠르기로 나온다', () => {
+  const animate = vi.mocked(Element.prototype.animate)
+  /** 책이 나오는 데 걸린 시간 */
+  const time = (n: number) => {
+    const { books } = mount(12)
+    vi.advanceTimersByTime(SAME_SPOT_MS)
+    animate.mockClear()
+    books[n].click()
+    const [frames, total] = animate.mock.calls[0] as [Keyframe[], number]
+    return total * (1 - Number(frames[1].offset))
+  }
+  // 둘째 칸 위는 가운데와 가깝고, 첫 칸은 멀고, 첫 칸 아래는 더 멀다
+  const [near, far, farther] = [2, 0, 1].map(time)
+  expect(near).toBeLessThan(far)
+  expect(far).toBeLessThan(farther)
 })

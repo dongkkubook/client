@@ -16,7 +16,8 @@ import { createPlayer } from './player'
 import { createGuide, initialGuideState } from '../flow/guide'
 import { HOME, type HomeScreen } from './screens/home'
 import { loadedScreen, loadingScreen, startScreen } from './screens/loading'
-import { BARE_SHELF, SHELF } from './screens/shelf'
+import { FIRST, SHELF } from '../data/storyBook'
+import { BARE_SHELF } from './screens/shelf'
 import { OPENING } from './screens/curtain'
 import { createStoryStageControl, TALK_DELAY } from './screens/storyStageControl'
 import type { View } from './view'
@@ -628,6 +629,28 @@ test('빈 책장을 보고 있을 때 책이 도착하면 내 책장으로 가�
   expect(root.querySelectorAll('.kid-book')).toHaveLength(1)
   // 책을 덮는 층 번호가 없다
   expect(root.querySelector('.kid-shelf')!.parentElement!.querySelector('[style*="z-index"]')).toBeNull()
+  player.dispose()
+})
+
+test('책장에서 꺼낸 책은 배경이 같아도 이어 그리지 않고, 첫 장 위에서 표지가 넘어가며 펼쳐진다', () => {
+  shelf = ['red']
+  const player = make()
+  player.show(SHELF, null, 0)
+  expect(player.joins(FIRST)).toBe(true)
+  vi.advanceTimersByTime(1000)
+  root.querySelector<HTMLElement>('.kid-book')!.click()
+  expect(player.joins(FIRST)).toBe(false)
+  vi.advanceTimersByTime(4000)
+  expect(go).toHaveBeenCalledExactlyOnceWith(FIRST)
+  player.show(FIRST, SHELF, 300)
+  expect(root.querySelector('.kid-pulled')).toBeNull()
+  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('shelf-cover-red')
+  // 내레이션은 책이 다 펼쳐진 뒤에 올라온다
+  const { calls, contexts } = vi.mocked(Element.prototype.animate).mock
+  const last = (part: (el: Element) => boolean) => calls[contexts.map((el) => part(el as Element)).lastIndexOf(true)][1] as KeyframeAnimationOptions
+  const say = root.querySelector(`img[alt^="${screens[FIRST].layers.find((L) => L.n.includes('내레이션'))!.k}"]`)!
+  const open = last((el) => el.className === 'kid-leaf')
+  expect(last((el) => el === say.parentElement).delay).toBeGreaterThanOrEqual(Number(open.duration))
   player.dispose()
 })
 

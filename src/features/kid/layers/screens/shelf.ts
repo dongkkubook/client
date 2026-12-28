@@ -1,11 +1,12 @@
 // 내 책장(SCR-14): 두 줄로 꽂힌 책을 옆으로 밀어 본다. 미는 움직임과 칸에 멈추는 것은 브라우저의 기본 스크롤이 맡는다.
 import { HOME_BASE } from '../../data'
-import { COVERS, type Book, type ShelfEntry } from '../../data/myBooks'
-import { FRESH_MS } from '../../flow/guide'
+import { COVERS, insideOf, type Book, type ShelfEntry } from '../../data/myBooks'
+import type { Layer } from '../../data/types'
+import { FRESH_MS, SAME_SPOT_MS } from '../../flow/guide'
 import { calm } from '../calm'
+import { H, OUT, SPRING, W } from '../motion'
 import type { View } from '../view'
 
-export const SHELF = '685:17483'
 /** 빈 책장(SCR-17) */
 export const BARE_SHELF = '685:19100'
 
@@ -30,11 +31,39 @@ const HINT_MS = 2500
 const DRAG_START = 10
 const SNAP_BACK = 600
 
+// 책 꺼내기(SCR-48A~C): 눌린 책이 들리고, 가운데로 나와, 제목을 보여 준다. 한 번 더 누르면 바로, 누르지 않으면 잠시 뒤 저절로 펼쳐진다. 펼치는 것은 첫 장이 맡는다(storyBook.ts의 openPulled)
+// Figma의 시간(0.12초, 0.45초)은 책이 튀어나오는 것처럼 빨라 보여서 늦췄다
+const PRESS_MS = 150
+/** 가운데로 나오는 평균 빠르기(px/ms). 먼 책은 그만큼 오래 걸려서, 어느 책이든 같은 빠르기로 나온다 */
+const OUT_SPEED = 0.85
+/** 천천히 떠올라 부드럽게 멈춘다 */
+const GLIDE = 'cubic-bezier(.45,.05,.3,1)'
+/** 제목을 보여 주며 누르기를 기다리는 시간(ms). 또 눌러야 하는 줄 모르는 아이도 멈춰 있지 않게, 지나면 저절로 펼친다 */
+const TITLE_MS = 3000
+/** 기다리는 동안 숨 쉬는 횟수. 저절로 펼칠 때 제 크기가 되도록 정수로 둔다 */
+const BREATHS = 2
+/** 눌린 책이 살짝 들어갔다 나오는 시간(ms). 그다음에 펼친다 */
+const TAP_MS = 160
+/** 가운데에 선 책의 자리(그림자 뺌)와, 꽂힌 책보다 커지는 배율 */
+const CENTER = [370, 151, 454, 445.8]
+const GROW = CENTER[2] / BOOK.w
+/** 꽂힌 표지 그림의 자리와 크기. 책보다 큰 만큼은 그림자다 (kid.css의 .kid-book > img) */
+const COVER = { x: -14, y: -8, w: 292, h: 286 }
+const SPARKLE = 'shelf-sparkle'
+const SPARKLES = [[753, 476, 55, 59], [444, 540, 41, 44]]
+/** 가운데로 꺼낸 책의 표지 */
+export const pulledCover = (book: Book): Layer => ({
+  n: '꺼낸 책', id: 'pulled-book', k: `shelf-cover-${book}`,
+  x: CENTER[0] + COVER.x * GROW, y: CENTER[1] + COVER.y * GROW, w: COVER.w * GROW, h: COVER.h * GROW, b: CENTER,
+})
+
 const isDemoBook = (book: ShelfEntry): book is Book => typeof book === 'string'
-export const shelfImages = (books: readonly ShelfEntry[]) => [...books.filter(isDemoBook).map((book) => `shelf-cover-${book}`), ...HINT]
+export const shelfImages = (books: readonly ShelfEntry[]) => [...books.filter(isDemoBook).map((book) => `shelf-cover-${book}`), ...HINT, ...(books.some(insideOf) ? SPARKLES.map(() => SPARKLE) : [])]
 
 /** 한 번 밀어 봤으면 다시 들어와도 안내하지 않는다 */
 let swiped = false
+/** 책을 꺼낼 때 밀려 있던 자리. 돌아오면 그대로 보여 준다 */
+let kept: number | null = null
 
 const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, width, height]: number[]): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag)
@@ -43,17 +72,67 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
   return el
 }
 
-export function mountShelf(view: View, books: readonly ShelfEntry[], open: (title: string) => void) {
-  const pressableFrom = performance.now() + FRESH_MS
+/** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다 */
+export function mountShelf(view: View, books: readonly ShelfEntry[], open: (book: ShelfEntry) => void, pulledOut: () => void) {
+  // 책의 귀퉁이를 두 번 누르고 돌아왔을 때, 그 자리의 책이 바로 나오지 않게 한다
+  const pressableFrom = performance.now() + (kept === null ? FRESH_MS : SAME_SPOT_MS)
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
   const track = box('div', 'kid-item', [0, 0, shelfWidth(books.length), CLIP.h])
   shelf.append(track)
   view.root.append(shelf)
+  if (kept !== null) shelf.scrollLeft = kept
+  kept = null
   const canSwipe = shelfWidth(books.length) > CLIP.w
   const slide = (left: number) => shelf.scrollTo({ left, behavior: calm ? 'auto' : 'smooth' })
   /** 직접 끌고 있는 동안. 민 뒤에 따라오는 click은 누르기로 치지 않는다 */
   let drag: { pointer: number; x: number; left: number } | null = null
   let dragged = false
+  let stopHint = () => {}
+  let pulling: ReturnType<typeof setTimeout> | undefined
+  view.onDestroy.push(() => clearTimeout(pulling))
+
+  /** 책을 가운데로 꺼낸다. 꽂혀 있던 자리는 비고 나머지는 어두워진다 */
+  const pull = (book: Book, button: HTMLElement, cover: HTMLElement, x: number, y: number) => {
+    const L = pulledCover(book)
+    const out = box('button', 'kid-item kid-hot kid-pulled', [L.x, L.y, L.w, L.h])
+    out.type = 'button'
+    out.setAttribute('aria-label', COVERS[book])
+    const dim = box('div', 'kid-item kid-dim', [0, 0, W, H])
+    const dx = CLIP.x + x - shelf.scrollLeft + BOOK.w / 2 - CENTER[0] - CENTER[2] / 2
+    const dy = CLIP.y + y + BOOK.h / 2 - CENTER[1] - CENTER[3] / 2
+    const from = (up: number, scale: number) => `translate(${dx}px,${dy - up}px) scale(${scale / GROW})`
+    // 책은 나오면서 커지므로, 가장 멀리 움직이는 모서리로 거리를 잰다
+    const grown = (1 - 1.08 / GROW) / 2
+    const outMs = Math.hypot(Math.abs(dx) + CENTER[2] * grown, Math.abs(dy - 18) + CENTER[3] * grown) / OUT_SPEED
+    stopHint()
+    kept = shelf.scrollLeft
+    button.classList.add('kid-hole')
+    out.append(cover)
+    view.root.append(dim, out)
+    out.style.transformOrigin = `${CENTER[0] + CENTER[2] / 2 - L.x}px ${CENTER[1] + CENTER[3] / 2 - L.y}px`
+    // 누르고 있던 모습(kid.css의 .kid-book:active)에서 이어진다
+    out.animate([{ transform: from(9, 1.045), easing: OUT }, { transform: from(18, 1.08), offset: PRESS_MS / (PRESS_MS + outMs), easing: GLIDE }, { transform: 'none' }], PRESS_MS + outMs)
+    // 기다리는 동안 숨 쉬듯 살짝 커졌다가 돌아온다
+    out.animate([1, 1.035, 1].map((scale) => ({ transform: `scale(${scale})`, easing: 'ease-in-out' })), { duration: TITLE_MS / BREATHS, iterations: BREATHS, delay: PRESS_MS + outMs })
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: outMs, easing: 'ease-out' })
+    SPARKLES.forEach(([left, top, width, height], i) => {
+      const star = box('div', 'kid-item', [left, top, width, height])
+      star.style.pointerEvents = 'none'
+      star.append(view.pic(SPARKLE))
+      view.root.append(star)
+      star.animate([{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'none' }], { duration: 460, delay: PRESS_MS + outMs + i * 110, easing: SPRING, fill: 'backwards' })
+    })
+    pulling = setTimeout(pulledOut, PRESS_MS + outMs + TITLE_MS)
+    // 나오는 도중에 누른 것은 세지 않는다. 책을 두 번 톡톡 눌러도 제목을 보고 넘어간다
+    const opensFrom = performance.now() + PRESS_MS + outMs
+    out.onclick = () => {
+      if (performance.now() < opensFrom) return
+      out.onclick = null
+      clearTimeout(pulling)
+      out.animate([{ transform: getComputedStyle(out).transform }, { transform: 'scale(.96)' }, { transform: 'none' }], { duration: TAP_MS, easing: 'ease-out' })
+      pulling = setTimeout(pulledOut, TAP_MS)
+    }
+  }
 
   books.forEach((book, i) => {
     const x = LEFT + (i >> 1) * PITCH
@@ -81,11 +160,14 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], open: (titl
       button.append(label)
     }
     button.onclick = () => {
-      if (dragged || performance.now() < pressableFrom) return
+      if (pulling || dragged || performance.now() < pressableFrom) return
       // 잘려 보이는 책은 열지 않고 다 보이게 민다
       if (x < shelf.scrollLeft - 1) slide(x - LEFT)
       else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
-      else open(title)
+      else {
+        open(book)
+        if (isDemoBook(book) && insideOf(book)) pull(book, button, cover, x, ROWS[i % 2])
+      }
     }
     track.append(button)
   })
@@ -122,6 +204,7 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], open: (titl
       timer = setTimeout(plan, HINT_MS, HINT_AGAIN)
     }, wait)
   }
+  stopHint = hide
   plan(HINT_FIRST)
 
   // ---- 밀기: 손가락과 트랙패드는 브라우저가 맡는다. 마우스로 끌 때와, 태블릿을 쥔 손이 닿아 있어
