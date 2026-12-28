@@ -17,6 +17,8 @@ export type Desk = {
   needs(id: string): string[]
   /** 누르지 않고 다음 화면으로 간다 */
   go(id: string, hurried?: boolean): void
+  /** 버려지지 않았고 지금도 그 화면인지. 기다린 뒤에 다시 묻는다 */
+  live(id: string): boolean
   /** 스스로 움직이는 화면을 시작한다. play는 다 움직였을 때 부를 ended를 받아, 서두르게 하는 함수를 돌려준다. ended는 그동안 서둘렀는지를 돌려준다 */
   plays(play: (ended: () => boolean) => (() => void) | null): void
 }
@@ -29,16 +31,22 @@ export type Appear = { whole?: boolean; fade?: number }
 
 export type ScreenPart = {
   // 준비해
+  /** 이 화면에 드는 그림을 스스로 다 정한다. 층을 그리지 않는 화면이 쓴다 */
+  needs?(id: string): string[] | undefined
   /** 함께 받아 둘 화면들. 없으면 그 화면만 받는다 */
   group?(id: string): string[] | undefined
   /** 층의 그림 말고 더 받아 둘 그림 */
   images?(layers: Layer[], id: string): string[]
+  /** 띄우기 전에 다 와 있어야 하는 그림을 따로 정한다. 묶음마다 따로 센다 */
+  waits?(id: string): string[][] | undefined
   /** 지금은 미리 받지 않을 화면인지 */
   skips?(id: string): boolean
   /** 띄울 준비가 됐는지 */
   ready?(id: string): boolean
   /** 띄우기 전에 준비한다. false면 다른 화면으로 갔으니 그만둔다 */
-  prepare?(id: string): void | false | Promise<void | false>
+  prepare?(id: string): void | false | Promise<unknown>
+  /** 화면이 자리를 잡았다. near는 지금 화면과 곧 갈 수 있는 화면이고, busy면 스스로 움직이는 중이다. 누를 곳이 놓인 뒤에 할 일은 함수로 돌려준다 */
+  settled?(now: string, near: string[], busy: boolean): void | (() => void)
   // 나와
   /** 화면이 바뀌기 시작했다. 다음 화면을 꾸미기 전이다 */
   enter?(next: string, from: string | null): void
@@ -54,6 +62,12 @@ export type ScreenPart = {
   attach?(view: View, id: string, fresh: boolean): void
   appear?(id: string): Appear | undefined
   // 눌렸어
+  /** 마우스를 올려도 눌러도 그대로 있는 층인지 */
+  inert?(name: string): boolean
+  /** 마우스가 올라간 층. 벗어나면 null */
+  hover?(layer: string | null): void
+  /** 누르고 있는 층. 떼면 null */
+  hold?(layer: string | null): void
   press?(hot: Hot): void
   /** 지금은 받지 않을 버튼인지 */
   shuts?(hot: Hot): boolean

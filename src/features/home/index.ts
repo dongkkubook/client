@@ -1,2 +1,3 @@
 export { createHomeScreen, HOME, isHomeLocked, type HomeScreen } from './home'
-export { barOnly, loadedScreen, LOADING_IMAGES, loadingScreen, playLoading, startScreen } from './loading'
+export { loadedScreen, loadingScreen, startScreen } from './loading'
+export { createHomePart } from './part'

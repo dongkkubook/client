@@ -14,7 +14,7 @@ import { bindFeel } from '../screen-player/input'
 import { feelOf, kindOf, sameScene } from '../screen-player/kind'
 import { dressMusic, musicOffImages } from '../screen-player/music'
 import type { Appear, Desk, Move, ScreenPart } from '../screen-player/part'
-import { barOnly, HOME, loadedScreen, LOADING_IMAGES, loadingScreen, playLoading, startScreen, type HomeScreen } from '../features/home'
+import { createHomePart, HOME, type HomeScreen } from '../features/home'
 import { View, type Item } from '../screen-player/view'
 
 export type PlayerOptions = {
@@ -75,6 +75,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 담당이 화면 바꾸는 쪽에 묻거나 시키는 것 */
   const desk: Desk = {
     root, screens, images, id: () => id, view: () => view, needs: (one) => needs(one), go,
+    live: (one) => !disposed && id === one,
     plays(play) {
       hurried = false
       hurry = play(() => {
@@ -85,7 +86,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   }
   const shelf = createShelfPart(desk, { books, openBook, loadBook, home: HOME, isHome: (one) => home.ids.includes(one) })
   /** 담당 목록. 이 순서대로 묻고 시킨다 */
-  const parts: ScreenPart[] = [shelf, board, createFriendsPart(desk, { made, drawn: board.drawn })]
+  const parts: ScreenPart[] = [
+    createHomePart(desk, { home, inStory: (one) => (story.keeps(screens[one]) || isLive(one)) && !isOver(one) }),
+    shelf,
+    board,
+    createFriendsPart(desk, { made, drawn: board.drawn }),
+  ]
   /** 답이 있는 첫 담당의 답 */
   const ask = <T>(of: (part: ScreenPart) => T | undefined) => {
     for (const part of parts) {
@@ -93,7 +99,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       if (said !== undefined) return said
     }
   }
-  const isHome = () => home.ids.includes(id)
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (shelf.pulled() ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
   /** 화면을 꾸미는 순서. 뒤의 것이 앞의 것이 꾸민 화면을 받는다 */
@@ -121,8 +126,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     handing = mine
     return mine.wait
   }
-  /** 로딩 막대를 끝까지 채운다 */
-  let fillBar = () => {}
   /** 책이 열리는 동안에만 있다. 부르면 빨라진다 */
   let hurry: (() => void) | null = null
   let hurried = false
@@ -173,37 +176,21 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
 
   /** 그 화면을 그리는 데 드는 그림 키 */
   const needs = (screenId: string): string[] => {
-    if (home.ids.includes(screenId)) return home.images()
+    const own = ask((part) => part.needs?.(screenId))
+    if (own) return own
     const layers = (ask((part) => part.group?.(screenId)) ?? [screenId]).flatMap((one) => drawn(one).layers).flatMap((L) => [L, ...(L.parts ?? [])])
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...parts.flatMap((part) => part.images?.(layers, screenId) ?? []), ...(screenId === loadingScreen ? LOADING_IMAGES : [])]
+    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...bookImages(layers), ...micImages(layers), ...musicOffImages(layers), ...storyImages(screenId), ...curtainImages(layers), ...parts.flatMap((part) => part.images?.(layers, screenId) ?? [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
-  const waitsFor = (screenId: string): string[][] => {
-    // 처음에는 막대만 오면 바로 띄우고, 막대가 다 차는 것은 시작 화면까지 준비된 뒤다
-    if (screenId === loadingScreen && !view) return [barOnly(screens[screenId]).layers.flatMap((L) => (L.k ? [L.k] : [])).concat(LOADING_IMAGES)]
-    if (screenId === loadedScreen) return [needs(loadedScreen), needs(startScreen)]
-    return [needs(screenId)]
-  }
-  const usesHome = (screenId: string) => screenId === loadedScreen || home.ids.includes(screenId)
-
-  /** 막대부터 보여 주고, 마을 그림이 다 오면 그 뒤에 나타나게 한다 */
-  const showLoading = (fresh: View, def: ScreenDef) => {
-    fresh.fill(barOnly(def))
-    fillBar = playLoading(fresh, images.take)
-    images.ensure(needs(loadingScreen)).then(() => {
-      if (disposed || view !== fresh || id !== loadingScreen) return
-      fresh.morph(def, 300)
-      for (const o of fresh.items) if (kindOf(o.L) === 'still') o.m.fade(o, 0)
-    })
-  }
+  const waitsFor = (screenId: string): string[][] => ask((part) => part.waits?.(screenId)) ?? [needs(screenId)]
 
   // 손길 느낌은 층의 겉에 scale·translate로 건다. transform은 등장 움직임이 쓰므로 서로 부딪히지 않는다 (app/play.css의 .kid-feel)
   let hovered: Item | undefined
   let pressed: { layer: string; o?: Item; at: number } | null = null
   const feelable = (layer: string | null): Item | undefined => {
     const o = layer && !calm ? view?.find(layer) : undefined
-    if (!o || o.g.hasAttribute('data-off') || isEaselLocked(o.L.n) || (isHome() && home.inert(o.L.n))) return undefined
+    if (!o || o.g.hasAttribute('data-off') || isEaselLocked(o.L.n) || parts.some((part) => part.inert?.(o.L.n))) return undefined
     const feel = feelOf(o.L)
     o.g.classList.add('kid-feel')
     o.g.style.setProperty('--kid-press', feel.press.toFixed(3))
@@ -219,7 +206,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     const up = () => {
       if (disposed) return
       if (pressed?.o !== was.o) was.o?.g.classList.remove('kid-down')
-      if (!pressed) home.hold(null)
+      if (!pressed) for (const part of parts) part.hold?.(null)
     }
     const left = PRESS_MIN - (performance.now() - was.at)
     if (left > 0) setTimeout(up, left)
@@ -227,12 +214,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   }
   const pushDown = (layer: string) => {
     letGo()
-    if (isHome()) home.hold(layer)
+    for (const part of parts) part.hold?.(layer)
     pressed = { layer, o: feelable(layer), at: performance.now() }
     pressed.o?.g.classList.add('kid-down')
   }
   const hover = (layer: string | null) => {
-    if (isHome()) home.hover(layer)
+    for (const part of parts) part.hover?.(layer)
     const o = feelable(layer)
     if (o === hovered) return
     hovered?.g.classList.remove('kid-hover')
@@ -241,7 +228,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   }
   const feel = bindFeel(root.parentElement ?? root, { hover, press: (layer) => (layer ? pushDown(layer) : letGo()), resting })
 
-  const joins = (next: string) => !!view && !parts.some((part) => part.alone?.(next, id)) && !home.ids.includes(next) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
+  const joins = (next: string) => !!view && !parts.some((part) => part.alone?.(next, id)) && !!screens[id] && !!screens[next] && sameScene(screens[id], screens[next])
 
   return {
     joins,
@@ -277,7 +264,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         if (!story.keeps(screens[next])) story.drop()
       }
       if (staged || !from || !story.draws(defOf(from))) paint()
-      if (before && from && !isHome() && (same || opens)) {
+      if (before && from && (same || opens)) {
         const sound = before.named('음악')?.L.k
         if (opens) {
           uncover(before, duration)
@@ -295,16 +282,13 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         attach(before, next, false)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
         if (!music() && before.named('음악')?.L.k !== sound) dressMusic(before, false, false)
-        if (next === loadedScreen) fillBar()
         // 이어 그리는 화면은 바뀌는 중에도 누를 수 있다. 책을 빠르게 바꿔 눌러도 놓치지 않는다
         return 0
       }
       silent = ''
       // 다른 장면: 새 화면이 겹쳐 나타난 뒤에 앞 화면을 치운다
       const fresh = (view = new View(root, images.take))
-      if (isHome()) home.mount(fresh, next)
-      else if (next === loadingScreen) showLoading(fresh, def)
-      else if (STORY_STARTS.includes(next)) {
+      if (STORY_STARTS.includes(next)) {
         hurried = false
         hurry = openStory(fresh, def, from ? screens[from] : undefined, () => {
           hurry = null
@@ -356,15 +340,12 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       id = next
     },
     settled(now, around) {
-      const inStory = (story.keeps(screens[now]) || isLive(now)) && !isOver(now)
       const near = [now, ...around].filter((one) => !parts.some((part) => part.skips?.(one)))
       // 이야기 밖에서는 준비하지 않는다. 그리기의 뒤로는 동화마다 다른 질문으로 가서 어느 무대가 필요할지 모른다
       const soon = story.keeps(screens[now]) && near.find((one) => screens[one] && story.isStaged(screens[one]))
-      // 책이 펼쳐지는 동안에는 홈을 치우거나 무대를 준비하지 않는다. 다 펼쳐지면 다시 불린다
-      if (!hurry) {
-        if (inStory) home.release()
-        if (soon) void story.prepare(defOf(soon))
-      }
+      const later = parts.flatMap((part) => part.settled?.(now, near, !!hurry) ?? [])
+      // 책이 펼쳐지는 동안에는 무대를 준비하지 않는다. 다 펼쳐지면 다시 불린다
+      if (!hurry && soon) void story.prepare(defOf(soon))
       images.keep(near.flatMap(needs))
       // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
       void (async () => {
@@ -377,8 +358,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         if (disposed || id !== now) return
         // 누를 곳이 새로 놓인 다음에, 멈춰 있는 마우스 아래에 무엇이 있는지 다시 본다
         feel.refresh()
-        // 이야기 화면에서는 홈을 다시 짓지 않고, 그 밖의 화면(나가기 확인 포함)에서만 뒤에서 준비한다. 멈춤 커튼(SCR-67)은 나가기 확인을 거쳐야 홈에 가므로 뺀다
-        if (!inStory && screens[now].code !== 'SCR-67') images.ensure(needs(now)).then(() => { if (!disposed && id === now) void home.prepare(!!screens[now].code?.startsWith('SCR-66')) })
+        for (const run of later) run()
       }, 0)
     },
     pressed(hot: Hot) {
@@ -387,7 +367,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         pushDown(hot.layer)
         letGo()
       }
-      if (isHome()) home.press(hot.n)
       for (const part of parts) part.press?.(hot)
       if (cloudStepOf(id) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')
@@ -413,7 +392,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     },
     shuts: (hot: Hot) => parts.some((part) => part.shuts?.(hot)),
     hides: (hot: Hot) => parts.some((part) => part.hides?.(hot)) || !isFor(hot, guest()),
-    ready: (one) => (!turnBefore(one) || mic.on()) && parts.every((part) => part.ready?.(one) ?? true) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && (!usesHome(one) || home.ready()) && story.settled(defOf(one)) && waitsFor(one).every((keys) => images.ready(keys, cloudStepOf(one) === 'open')),
+    ready: (one) => (!turnBefore(one) || mic.on()) && parts.every((part) => part.ready?.(one) ?? true) && (!starts(one) || (!!handing?.done && handing.line === lastLine())) && story.settled(defOf(one)) && waitsFor(one).every((keys) => images.ready(keys, cloudStepOf(one) === 'open')),
     async prepare(one) {
       const at = id
       if (starts(one)) await hand()
@@ -422,9 +401,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         // 기다릴 것이 없으면 바로 다음으로 간다. 그림을 부르는 때가 늦어지지 않는다
         if ((went instanceof Promise ? await went : went) === false) return
       }
-      // 로딩 중에는 화면에 보일 그림이 먼저다
-      if (one === loadedScreen) await images.ensure(needs(one))
-      if (usesHome(one)) await home.prepare()
       if (story.isStaged(screens[one]) && !story.settled(defOf(one))) {
         // 무대를 바꾸면 되돌릴 수 없으므로 층의 그림부터 받는다
         await Promise.all([cover(), ...waitsFor(one).map(images.ensure)])
