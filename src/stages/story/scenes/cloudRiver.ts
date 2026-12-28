@@ -1,5 +1,6 @@
 // 이야기의 구름과 장면 꾸미기(SCR-06A·B·C, SCR-07A): 구름을 문질러 걷으면 새 친구를 탄 주인공이 나타나고, 만질 때마다 강을 건너간다. 아이가 그린 친구는 주인공과 나란히 배를 탄다.
 // 네 화면이 한 장면을 이어 쓴다. 손길에 따라 달라지므로 끝나는 때가 없고(duration: Infinity), 프레임마다 지금 모습을 셈한다. 좌표는 1194×834 기준이다.
+import { paperMask } from './paperMask'
 import type { LayerPose, StageLayer, StageScene } from '../stage'
 
 const BASE = '/assets/kid/layers/'
@@ -20,8 +21,9 @@ const CLOUDS: Art[] = [
   ['p80acded376', 882, 412, 312, 405], ['p759ee41471', 232, 497, 556, 337], ['pcdb266ce91', 0, 582, 508, 252], ['p8b40ff5921', 312, 632, 676, 202],
   ['p626210f678', 782, 582, 412, 252],
 ]
-/** 이만큼 걷으면 다 걷은 것으로 본다. 남은 구름은 스스로 비켜난다 */
-export const ENOUGH = 10
+/** 일반 구름이 모두 걷혀야 실에 매달린 마지막 구름이 내려온다 */
+const BEHIND_CAPTION = 11 // 구름 12는 대사와 종이 틀 아래에 완전히 가려진다.
+export const ENOUGH = CLOUDS.length - 1
 /** 강은 화면보다 이만큼 더 넓다. 나아간 만큼 배경과 물결이 뒤로 흐르고, 다 건너면 건너편이 보인다 */
 export const FAR = 816
 const WAVES: Art[] = [['river-wave-0', 150, 564, 643 + FAR, 270], ['river-wave-1', 150, 569, 643 + FAR, 265], ['river-wave-2', 150, 604, 643 + FAR, 230], ['river-wave-3', 150, 638, 643 + FAR, 196]]
@@ -97,6 +99,12 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
   let landed = Infinity
   let told = false
 
+  let popped: number | undefined
+  const masks = new Map<string, ReturnType<typeof paperMask>>()
+  const paper = (name: string, art: Art, pivot?: [number, number]): StageLayer => ({
+    ...place(name, art, pivot),
+    onBitmap: (bitmap) => masks.set(name, paperMask(bitmap, true)),
+  })
   const layers: StageLayer[] = [
     place('back', ['river-wide', 0, 0, 1194 + FAR, 834]),
     boat ? stand('boat', boat) : place('spout', SPOUT, [560, 455]),
@@ -106,9 +114,11 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
     ...splashes.map(([name, x]) => place(name, ['river-splash', x - 80, 500, 160, 120], [x, 610])),
     ...WAVES.slice(2).map((art, i) => place(`wave-${i + 2}`, art)),
     place('mark', beside(MARK)),
+    // 구름 6·7을 겹쳐 만든 불투명한 바탕. 문지르기 판정은 앞쪽 CLOUDS만 받는다.
+    place('cover', ['cloud-cover', 0, 0, 1194, 834]),
     place('string', STRING, HOOK),
-    place('last', LAST, HOOK),
-    ...CLOUDS.map((art, i) => place(`cloud-${i}`, art)),
+    paper('last', LAST, HOOK),
+    ...CLOUDS.map((art, i) => paper(`cloud-${i}`, art)),
     place('puff', PUFF),
     place('word', beside(WORD)),
     ...SPARKS.map((art, i) => place(`spark-${i}`, beside(art))),
@@ -199,11 +209,15 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
       put(`cloud-${i}`, dx * fly + 4 * Math.sin(now * 0.9 + i * 1.7), dy * fly + 3 * Math.sin(now * 1.2 + i), 0, 1 + 0.08 * arc(gone), 1 - part(gone, 0.45, 0.55))
     })
 
+    // 서버와 화면 준비가 끝나 open에 들어갈 때만 강을 드러낸다.
+    put('cover', 0, 0, 0, 1, 1 - part(open, 0, 0.3))
+
     // 마지막 구름은 실에 매달려 내려오고, 누르면 퐁 사라지며 작은 구름으로 흩어진다
     const down = (settle(part(last, 0.05, 0.85)) - 1) * 760
     const swing = 1.2 * Math.sin(now * 1.4)
-    put('string', 0, down - 320 * part(open, 0.05, 0.4), swing)
-    put('last', 0, down, swing, 1 + 0.1 * part(open, 0, 0.3), 1 - part(open, 0, 0.3))
+    const pop = popped === undefined ? open : now - popped
+    put('string', 0, down - 320 * part(pop, 0.05, 0.4), swing)
+    put('last', 0, down, swing, 1 + 0.1 * part(pop, 0, 0.3), 1 - part(pop, 0, 0.3))
     const spread = settle(part(open, 0, 0.7))
     const out = part(play, 0, 0.9) ** 2
     const scatter = (name: string, [x, y]: number[]) => {
@@ -219,6 +233,33 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
   }
 
   const start = pose()
+  let frame = start
+  // 무대에서 실제로 그린 위치를 기준으로 종이의 불투명한 부분만 받는다.
+  const hits = (name: string, art: Art, x: number, y: number, flat?: HTMLImageElement) => {
+    const [, left, top, w, h] = art
+    if (flat) {
+      if (!flat.naturalWidth) return false
+      if (!masks.has(name)) masks.set(name, paperMask(flat, false))
+      return masks.get(name)!((x - left) / w, (y - top) / h)
+    }
+    const { position: [px, py], rotation } = frame[name]
+    const angle = rotation * Math.PI / 180
+    const dx = x - px
+    const dy = y - py
+    const u = dx * Math.cos(angle) + dy * Math.sin(angle) + home[name][0] - left
+    const v = dy * Math.cos(angle) - dx * Math.sin(angle) + home[name][1] - top
+    return masks.get(name)?.(u / w, v / h) ?? false
+  }
+  /** 안내와 입력이 같은 맨 앞 종이를 찾도록, 찾기와 걷기를 분리한다. */
+  const cloudAt = (x: number, y: number, still = false, flat?: (index: number) => HTMLImageElement | undefined) => {
+    for (let i = CLOUDS.length - 1; i >= 0; i--) {
+      if (i === BEHIND_CAPTION || swept.has(i)) continue
+      const image = flat?.(i + 1)
+      if (still && !image) continue
+      if (hits(`cloud-${i}`, CLOUDS[i], x, y, image)) return i + 1
+    }
+    return 0
+  }
   const scene: StageScene = {
     width: 1194,
     height: 834,
@@ -228,7 +269,8 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
       poseAt(seconds) {
         sail(Math.min(0.1, Math.max(0, seconds - now)))
         now = seconds
-        return pose()
+        frame = pose()
+        return frame
       },
     },
   }
@@ -240,14 +282,25 @@ export function cloudRiver({ rider, friend, boat, shift: [shiftX, shiftY] = [0, 
       // 다 건너고 책을 기다리다 홈에 다녀왔으면 다시 알린다
       if (told) [told, landed] = [false, now - CHEER + 1]
     },
-    /** 그 자리의 맨 위 구름을 걷고 몇 번째 구름인지(1부터) 돌려준다. 구름이 없으면 0이고, nearest면 가장 가까운 구름을 걷는다 */
-    sweep(x: number, y: number, nearest = false) {
-      const far = CLOUDS.map(([, left, top, w, h], i) => (swept.has(i) ? Infinity : ((x - left - w / 2) / (w / 2)) ** 2 + ((y - top - h / 2) / (h / 2)) ** 2))
-      const under = far.map((one) => one < 1.3).lastIndexOf(true)
-      const at = under < 0 && nearest && swept.size < CLOUDS.length ? far.indexOf(Math.min(...far)) : under
-      if (at >= 0) swept.set(at, now)
-      return at + 1
+    cloudAt,
+    /** 실제 종이를 우선하고 빗나간 경우에만 가장자리 5px 이내에서 한 장을 찾는다. */
+    sweep(x: number, y: number, still = false, flat?: (index: number) => HTMLImageElement | undefined) {
+      let cloud = cloudAt(x, y, still, flat)
+      if (!cloud) {
+        for (const [dx, dy] of [[5, 0], [-5, 0], [0, 5], [0, -5], [3, 3], [-3, 3], [3, -3], [-3, -3]]) {
+          cloud = cloudAt(x + dx, y + dy, still, flat)
+          if (cloud) break
+        }
+      }
+      if (cloud) swept.set(cloud - 1, now)
+      return cloud
     },
+    pop(x: number, y: number, flat?: HTMLImageElement) {
+      if (popped !== undefined || !hits('last', LAST, x, y, flat)) return false
+      popped = now
+      return true
+    },
+    progress: () => (popped !== undefined ? 1 : (entered.has('last') ? ENOUGH : swept.size) / (ENOUGH + 1)),
     /** 다 걷기까지 얼마나 걷었는지 0~1 */
     cleared: () => Math.min(1, swept.size / ENOUGH),
     /** 주인공이나 새 친구를 만졌다. 건너는 중이면 그만큼 힘차게 나아간다 */

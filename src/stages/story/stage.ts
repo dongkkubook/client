@@ -24,6 +24,8 @@ export type StageLayer = {
   height: number
   /** 동작을 시작하기 전 투명도 0~1. 없으면 1 */
   opacity?: number
+  /** 그림이 준비되면 필요한 층만 투명 영역을 판정할 수 있게 한다. 비트맵은 상하 반전 상태다. */
+  onBitmap?: (bitmap: ImageBitmap) => void
 }
 
 /** position은 StageLayer와 같은 장면 좌표, rotation은 기준점을 축으로 시계 방향(도). scale은 height의 몇 배인지. scale·opacity를 빼면 그대로 둔다 */
@@ -150,6 +152,7 @@ export function createStage(canvas: HTMLCanvasElement) {
         throw id === loadId ? failure?.reason : new DOMException('Scene load was superseded', 'AbortError')
       }
 
+      next.layers.forEach((layer, i) => layer.onBitmap?.(bitmaps[i]))
       const meshes = next.layers.map((layer, i) => createLayer(layer, bitmaps[i], i))
       const scene = new Scene().add(...meshes)
       stopAction()
