@@ -1,7 +1,7 @@
-// 그리기 도구의 모습: 조각마다 고른 그림과 안 고른 그림(drawArt.ts)을 겹쳐 두고, 고른 표시(data-on)만 옮긴다. 움직임은 kid.css가 맡는다.
-import type { Drawing } from '../../../../drawing-engine'
-import type { Item } from '../../../../screen-player/view'
-import { ART, SIZE_LINE, svg, type Art } from './drawArt'
+// 그리기 도구의 모습: 조각마다 고른 그림과 안 고른 그림(toolArt.ts)을 겹쳐 두고, 고른 표시(data-on)만 옮긴다. 움직임은 kid.css가 맡는다.
+import type { Drawing } from '../../drawing-engine'
+import type { Item } from '../../screen-player/view'
+import { ART, SIZE_LINE, svg, type Art } from './toolArt'
 
 const CLASS: Record<string, string> = { tool: 'kid-tool', size: 'kid-size', color: 'kid-pen' }
 const PICS: Record<string, Art> = { brush: ART.brush, marker: ART.marker, eraser: ART.eraser }

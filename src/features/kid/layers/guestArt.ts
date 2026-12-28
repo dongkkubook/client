@@ -2,7 +2,7 @@
 import type { Command } from '../../../drawing-engine'
 import { LAYER_BASE } from '../../../figma/assets'
 import { ART_KEY, DECK, spotsOf, type GuestArt } from '../data/guest'
-import { cutOut, fitIn, sheet, toBlob, type Cutout } from './cutout'
+import { cutOut, fitIn, sheet, toBlob, type Cutout } from '../../drawing'
 
 /** 장면의 그림은 놓이는 크기의 1.5배로 만든다 */
 const PX = 1.5

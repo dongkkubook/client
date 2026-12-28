@@ -1,6 +1,6 @@
-// 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(drawScreens.ts)와 같은 것을 쓴다.
+// 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(features/drawing)와 같은 것을 쓴다.
 import { boxOf, click, go, wide } from '../../../screen-player/actions'
-import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from './drawScreens'
+import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from '../../drawing'
 import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './friendPicks'
 import { SCREEN } from '../../../figma/ids'
 import { SWAP } from './swapFriend'

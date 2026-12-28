@@ -5,7 +5,7 @@ import { createGuide, initialGuideState, type GuideHost, type GuideState } from 
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
 import { DRAWN_SPOTS, HELLO } from './drawFriend'
-import { FRIEND_DRAW } from './drawScreens'
+import { FRIEND_DRAW } from '../../drawing/screens'
 import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './friendPicks'
 import { withLive, type Telling } from './live'
 import type { Layer, Say } from '../../../screen-player/types'

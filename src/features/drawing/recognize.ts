@@ -1,6 +1,6 @@
 // "다 했어요!"를 보여 줄지 정한다. 무엇을 그렸는지 알아볼 수 있을 때 보여 주고, 알아볼 수 없게 되면 다시 숨긴다.
 // 알아보는 일은 나중에 AI가 한다. AI를 붙일 때는 enoughInk 대신 Recognizer 하나를 만들어 createJudge에 넘기면 된다.
-import { inkOf, type Drawing } from '../../../../drawing-engine'
+import { inkOf, type Drawing } from '../../drawing-engine'
 
 /** 그림을 보고 무엇인지 알아볼 수 있으면 true. 판단하지 못했으면(연결 끊김 등) 실패시킨다 */
 export type Recognizer = (art: HTMLCanvasElement) => Promise<boolean>

@@ -1,24 +1,21 @@
 // 그리기: 이야기 속 그리기(SCR-36, 04, 68, 37)와 친구 그리기(SCR-22, 23). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
-import { boxOf, click, go, wide } from '../../../screen-player/actions'
-import { LAYER, SCREEN, TALE_SCREEN } from '../../../figma/ids'
-import { leaveAskOf, linkTo } from './leaveAsk'
-import { askOf } from './live'
-import { TALE } from './storyBook'
-import { talkingOf, turnOf } from './talk'
-import type { Action, Expr, Flow, Hot, Layer, Reaction, ScreenDef } from '../../../screen-player/types'
+import { boxOf, click, go, wide } from '../../screen-player/actions'
+import { LAYER, SCREEN } from '../../figma/ids'
+import type { Action, Flow, Hot, Layer, Reaction, ScreenDef } from '../../screen-player/types'
 
 /** 도화지의 자리 */
 export const PAPER = { x: 131, y: 118, w: 932, h: 684 }
 const DRAWN = SCREEN.drawn
 /** 그리기 전, 그린 뒤, 새 종이 확인, 뒤로 확인(Figma에 없음), 새 종이를 누른 직후 */
-export const DRAW = { blank: SCREEN.drawBlank, drawn: DRAWN, confirm: SCREEN.drawConfirm, leave: leaveAskOf(DRAWN), wiped: SCREEN.drawWiped }
+export const DRAW = { blank: SCREEN.drawBlank, drawn: DRAWN, confirm: SCREEN.drawConfirm, leave: `${DRAWN}-leave`, wiped: SCREEN.drawWiped }
 /** 친구 그리기. 확인 두 장과 새 종이를 누른 직후는 Figma에 없어 이야기 속 그리기의 것으로 짓는다 */
-export const FRIEND_DRAW: typeof DRAW = { blank: SCREEN.friendBlank, drawn: SCREEN.friendDrawn, confirm: 'friend-draw-confirm', leave: leaveAskOf(SCREEN.friendDrawn), wiped: 'friend-draw-wiped' }
+export const FRIEND_DRAW: typeof DRAW = { blank: SCREEN.friendBlank, drawn: SCREEN.friendDrawn, confirm: 'friend-draw-confirm', leave: `${SCREEN.friendDrawn}-leave`, wiped: 'friend-draw-wiped' }
 export const DRAW_IDS = [DRAW, FRIEND_DRAW].flatMap((set) => Object.values(set))
 /** 그 화면이 든 그리기 한 벌 */
 export const drawOf = (id: string) => [DRAW, FRIEND_DRAW].find((set) => Object.values(set).includes(id))
 const drawable = ({ blank, drawn, wiped }: typeof DRAW) => [blank, drawn, wiped]
-const CAN_DRAW = drawable(DRAW)
+/** 이야기 속 그리기에서 선을 긋는 화면 */
+export const STORY_DRAWS = drawable(DRAW)
 /** 선을 긋는 화면인지. 확인 화면에서는 그림이 어두운 층 아래에 보이기만 한다 */
 export const canDraw = (id: string) => [DRAW, FRIEND_DRAW].some((set) => drawable(set).includes(id))
 
@@ -40,14 +37,6 @@ export const INPUT: Layer = { n: '그리는 자리', id: 'draw:input', ...PAPER 
 const NOTE: Layer = { n: '이야기 장면 쪽지', id: 'draw:note', k: 'draw-note-hood', x: 149, y: 640, w: 180, h: 153 }
 const FRIEND: Partial<Layer> = { k: 'draw-friend', x: 333, y: 577, w: 230, h: 214, b: undefined }
 
-/** 고른 동화의 질문. 맨 앞은 빨간 모자이고, 동화를 고르지 않고 주소로 바로 열었을 때도 쓴다 */
-const QUESTIONS = Object.values(TALE_SCREEN).map(({ question }) => question)
-/** 강가와 마을의 질문 화면 */
-const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf)]
-/** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
-export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id)])
-/** "말할래!"를 누른 그리기 화면(1부터). 질문에서 바로 갔으면 0이다. 말하기의 뒤로가 이것을 보고 돌아갈 곳을 정한다 */
-const CAME_FROM = 'drawTalk'
 /** 도화지의 쪽지에 고른 동화의 장면을 보여 준다 */
 export const withNote = (def: ScreenDef, hero: string): ScreenDef =>
   DRAW_IDS.includes(def.id) ? { ...def, layers: def.layers.map((L) => (L.id === NOTE.id ? { ...L, k: `draw-note-${hero}` } : L)) } : def
@@ -92,17 +81,16 @@ const OUT = 'draw-leave'
 /** 확인의 두 버튼을 함께 누르면 그림을 지키는 쪽을 듣는다 */
 export const keepsFirst = (layer?: string, other?: string) => layer === KEEP && (other === WIPE || other === OUT)
 
-export function addDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
+/** talk는 몇 번째 그리기 화면에서 "말할래!"를 눌렀을 때 할 일 */
+export function addDrawing(screens: Record<string, ScreenDef>, flow: Flow, talk: (index: number) => Action[]) {
   const named = (id: string, name: RegExp) => screens[id].layers.find((L) => name.test(L.n))
   const say = flow.screens[DRAWN].hots.find((hot) => /^말할래!/.test(hot.n))!
-  /** 말하기는 고른 동화의 장면에서 한다 */
-  const toTalk: Action = { if: QUESTIONS.map((id, i) => ({ c: i ? ['EQUALS', `$${TALE}`, i + 1] as Expr : null, a: go(turnOf(id)) })).reverse() }
-  CAN_DRAW.forEach((id, i) => {
+  STORY_DRAWS.forEach((id, i) => {
     screens[id] = { ...screens[id], layers: [...redraw(screens[id].layers), INPUT] }
-    // 도화지를 누르면 넘어가던 연결은 뺀다. 되돌리기는 그림이 받고, 화면은 그림을 따라간다 (layers/screens/drawBoard.ts)
+    // 도화지를 누르면 넘어가던 연결은 뺀다. 되돌리기는 그림이 받고, 화면은 그림을 따라간다 (board.ts)
     const hots = flow.screens[id].hots.filter((hot) => !/^(배경|그리기 안내|되돌리기|말할래!.*)$/.test(hot.n)).map((hot) => (hot.n === '새 종이' ? { ...hot, box: wide(hot.box!) } : hot))
-    const talk = named(id, /^말할래!/)!
-    hots.push({ ...say, id: talk.id, layer: talk.id, on: click([{ set: CAME_FROM, v: i + 1 }, toTalk]) })
+    const L = named(id, /^말할래!/)!
+    hots.push({ ...say, id: L.id, layer: L.id, on: click(talk(i)) })
     flow.screens[id] = { hots: [...hots, ...toolHots(screens[id])] }
   })
 
@@ -128,18 +116,4 @@ export function addAsks(screens: Record<string, ScreenDef>, flow: Flow, set: typ
   }
   flow.screens[set.leave] = { hots: hots.map((hot) => (hot.id === WIPE ? { ...hot, ...leave, layer: OUT, on: back.on } : hot)) }
   back.on = click([{ go: set.leave, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }])
-}
-
-/** 마이크를 못 쓸 때 갈 그리기 화면. 그리다가 왔으면 그리던 화면, 아니면 빈 도화지 */
-export const previousDrawing = (vars: Record<string, unknown>): string | undefined => CAN_DRAW[Number(vars[CAME_FROM]) - 1]
-export const drawAfterTalk = (vars: Record<string, unknown>) => previousDrawing(vars) ?? DRAW.blank
-
-/** 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다. 말하기의 뒤로를 고치므로 addTalks 다음에 부른다 */
-export function linkTalks(flow: Flow) {
-  flow.vars[CAME_FROM] = { name: '말하기를 연 그리기 화면', type: 'FLOAT', def: 0 }
-  const back = CAN_DRAW.map((id, i) => ({ c: ['EQUALS', `$${CAME_FROM}`, i + 1] as Expr, a: go(id) }))
-  for (const question of ASKS) {
-    linkTo(flow.screens[question].hots, turnOf(question))!.a.unshift({ set: CAME_FROM, v: 0 })
-    for (const id of [turnOf(question), talkingOf(question)]) linkTo(flow.screens[id].hots, question)!.a = [{ if: [...back, { c: null, a: go(question) }] }]
-  }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../features/kid/data'
 import { cloudOf } from '../features/kid/data/clouds'
-import { DRAW } from '../features/kid/data/drawScreens'
+import { DRAW } from '../features/drawing/screens'
 import { tellOf } from '../features/kid/data/live'
 import { leaveAskOf } from '../features/kid/data/leaveAsk'
 import { talkingOf, turnOf } from '../features/kid/data/talk'

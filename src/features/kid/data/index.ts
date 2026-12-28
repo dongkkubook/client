@@ -1,6 +1,7 @@
 import { addClouds, linkClouds } from './clouds'
 import { addFriendDrawing } from './drawFriend'
-import { addDrawing, linkTalks } from './drawScreens'
+import { addDrawing } from '../../drawing'
+import { linkTalks, talkFrom } from './drawTalk'
 import { lockEasels } from './easelLock'
 import { addEaselPicks } from './easelPick'
 import { SCREEN } from '../../../figma/ids'
@@ -32,7 +33,7 @@ addLive(kidData.screens, kidData.flow)
 addLeaveAsks(kidData.screens, kidData.flow)
 addFriendPicks(kidData.screens, kidData.flow)
 addFriendSwap(kidData.screens, kidData.flow)
-addDrawing(kidData.screens, kidData.flow)
+addDrawing(kidData.screens, kidData.flow, talkFrom)
 addFriendDrawing(kidData.screens, kidData.flow)
 addTalks(kidData.screens, kidData.flow)
 linkTalks(kidData.flow)

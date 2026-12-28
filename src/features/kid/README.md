@@ -94,10 +94,10 @@
 
 | 하는 일 | 파일 |
 | --- | --- |
-| 도구·색 조각, 누를 곳, 뒤로 확인(SCR-68C), 동화별 쪽지 | `data/drawScreens.ts` |
-| 그림 한 장을 쥐고, 도구를 받고, 그림에 맞는 화면으로 옮김 | `layers/screens/drawBoard.ts` |
-| "다 했어요!"를 언제 보여 줄지 | `layers/screens/recognize.ts` |
-| 도구의 모습 | `layers/screens/drawTools.ts`, `drawArt.ts` |
+| 도구·색 조각, 누를 곳, 뒤로 확인(SCR-68C), 동화별 쪽지 | `features/drawing/screens.ts` |
+| 그림 한 장을 쥐고, 도구를 받고, 그림에 맞는 화면으로 옮김 | `features/drawing/board.ts` |
+| "다 했어요!"를 언제 보여 줄지 | `features/drawing/recognize.ts` |
+| 도구의 모습 | `features/drawing/tools.ts`, `toolArt.ts` |
 
 - 화면은 그림을 따라감: 첫 획을 그으면 그린 화면, 다 되돌리면 그리기 전, 새 종이로 지우면 지운 직후. 배경이 같아 층을 이어 쓰므로 긋는 도중에 바뀌어도 선이 끊기지 않음.
 - 그림은 그리기 화면, 두 확인 화면, 말하기에 다녀오는 동안 쥐고 있고, 다른 화면으로 가면 버림. "다 했어요!"를 누르면 고른 동화의 구름으로 가고(`data/clouds.ts`의 `linkClouds`), 그 직전에 이야기와 책에 넘겨줌(아래 "아이가 그린 친구").
@@ -110,12 +110,12 @@
 
 | 하는 일 | 파일 |
 |---|---|
-| 화면과 연결. 도화지, 도구, 새 종이와 뒤로 확인은 이야기 속 그리기의 것을 함께 씀 | `data/drawFriend.ts`, `data/drawScreens.ts`의 `FRIEND_DRAW` |
+| 화면과 연결. 도화지, 도구, 새 종이와 뒤로 확인은 이야기 속 그리기의 것을 함께 씀 | `data/drawFriend.ts`, `features/drawing/screens.ts`의 `FRIEND_DRAW` |
 | 그림을 오려 친구로 만들고, 그림과 색이 구별되는 크레파스 종이를 고름 | `layers/friendArt.ts` |
-| 오린 종이의 바깥 선을 뽑아 가위의 길로 바꿈 | `layers/outline.ts` |
+| 오린 종이의 바깥 선을 뽑아 가위의 길로 바꿈 | `features/drawing/outline.ts` |
 | 가위가 오리는 움직임과 "안녕!"의 빛줄기, 색종이 조각 | `layers/screens/cutFriend.ts` |
 
-- 떨어진 조각은 크림색 종이 띠로 이어 한 장으로 오림(`layers/cutout.ts`의 `join`). 도화지 끝까지 찬 그림은 종이 가장자리를 따라 오림.
+- 떨어진 조각은 크림색 종이 띠로 이어 한 장으로 오림(`features/drawing/cutout.ts`의 `join`). 도화지 끝까지 찬 그림은 종이 가장자리를 따라 오림.
 - 오리는 화면은 약 4.5초 뒤 스스로 넘어가고, 화면을 누르면 빨라짐. Figma의 세 장(SCR-24A~C)을 한 화면으로 이어 그림.
 - "더 그릴래!"로 돌아가면 그리던 도화지가 그대로 있고, 한 획이라도 바뀌었을 때만 다시 오림.
 
@@ -125,7 +125,7 @@
 
 | 하는 일 | 파일 |
 | --- | --- |
-| 그림을 자르고 크림색 테두리와 그림자를 붙임. 이야기를 모르므로 다른 화면에서도 쓸 수 있음 | `layers/cutout.ts` |
+| 그림을 자르고 크림색 테두리와 그림자를 붙임. 이야기를 모르므로 다른 화면에서도 쓸 수 있음 | `features/drawing/cutout.ts` |
 | 구름으로 처음 들어갈 때 그림을 넘겨받고, 책 그림 위에 얹음 | `layers/guestArt.ts` |
 | 배와 고래, 그림이 놓이는 자리, 그림이 있을 때와 없을 때 누를 곳 | `data/guest.ts` |
 

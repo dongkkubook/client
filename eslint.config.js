@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint'
 const features = readdirSync(`${import.meta.dirname}/src/features`, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name)
 
 /** 부를 수 있는 다른 기능. kid는 app이 생길 때까지 기능을 조립한다 (#211) */
-const uses = { kid: ['minigames'] }
+const uses = { kid: ['drawing', 'minigames'] }
 
 /** 가져오면 안 되는 폴더. 상대 경로로 바로 들어가는 것만 막아 stages/story 같은 이름과 섞이지 않는다 */
 const forbid = (folders, message) => ({ 'no-restricted-imports': ['error', { patterns: folders.map((name) => ({ regex: `^(\\.\\./)+(features/)?${name}(/|$)`, message })) }] })

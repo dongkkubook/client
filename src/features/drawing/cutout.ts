@@ -1,6 +1,6 @@
 // 아이 그림 오려 내기: 그리기 명령을 다시 그려 빈 곳을 잘라 내고, 크림색 종이 테두리와 그림자를 붙인다. 선과 색은 그대로 둔다.
 // 이야기를 모른다. 아이가 그린 것을 화면에 세우는 곳이면 어디서나 쓴다.
-import { PAPER, replay, type Command } from '../../../drawing-engine'
+import { PAPER, replay, type Command } from '../../drawing-engine'
 import { bridgesOf, edgesOf, type Spot } from './outline'
 
 /** 오림 테두리의 색(#FFF6E2). 캐릭터의 테두리와 같다 */
