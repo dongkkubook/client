@@ -1,6 +1,7 @@
 // 아이 그림 오려 내기: 그리기 명령을 다시 그려 빈 곳을 잘라 내고, 크림색 종이 테두리와 그림자를 붙인다. 선과 색은 그대로 둔다.
 // 이야기를 모른다. 아이가 그린 것을 화면에 세우는 곳이면 어디서나 쓴다.
 import { PAPER, replay, type Command } from '../../../drawing-engine'
+import { bridgesOf, edgesOf, type Spot } from './outline'
 
 /** 오림 테두리의 색(#FFF6E2). 캐릭터의 테두리와 같다 */
 const CREAM = [255, 246, 226]
@@ -16,7 +17,9 @@ const PEEK = 0.5
 const SPECK = 24
 
 /** w·h는 도화지(폭 932)에서 그림의 크기, scale은 image의 px ÷ 도화지의 px, pad는 그림 둘레에 테두리와 그림자가 들어간 여백(px) */
-export type Cutout = { image: HTMLCanvasElement; w: number; h: number; scale: number; pad: number }
+export type Cutout = { image: HTMLCanvasElement; w: number; h: number; scale: number; pad: number; joined?: Joined }
+/** 한 장으로 이어 오렸을 때: 도화지에서 그림의 왼쪽 위 자리, 그림자와 그림이 없는 종이, 그 종이의 바깥 선(image의 px) */
+export type Joined = { x: number; y: number; paper: HTMLCanvasElement; edge: Spot[] }
 /** 그림을 놓을 자리: 가운데 x, 가운데 y, 너비, 높이 */
 export type Box = [x: number, y: number, w: number, h: number]
 
@@ -70,8 +73,31 @@ export function sheet(w: number, h: number) {
   return pen && { canvas, pen }
 }
 
-/** 그린 것을 오려 낸다. rim이 0이면 테두리와 그림자 없이 그린 그대로다. 빈 도화지이거나 캔버스를 못 쓰면 null */
-export function cutOut(commands: Command[], rim = RIM): Cutout | null {
+export const toBlob = (canvas: HTMLCanvasElement, type = 'image/webp') => new Promise<Blob>((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('그림을 만들지 못함'))), type, 0.92))
+
+/** 떨어진 조각을 종이 띠로 이어 한 장으로 만들고, 바깥 선을 돌려준다 */
+function join(pen: CanvasRenderingContext2D, rim: number): Spot[] {
+  const { width, height } = pen.canvas
+  const all = edgesOf(pen.getImageData(0, 0, width, height).data, width)
+  // 테두리만큼도 번지지 못한 것은 크레파스 가루라 잇지 않는다
+  const edges = all.filter((edge) => edge.length > rim * 4)
+  if (edges.length < 2) return edges[0] ?? all[0] ?? [[width / 2, height / 2]]
+  pen.beginPath()
+  for (const [a, b] of bridgesOf(edges)) {
+    pen.moveTo(...a)
+    pen.lineTo(...b)
+  }
+  Object.assign(pen, { lineWidth: rim * 2.5, lineCap: 'round', strokeStyle: '#000' })
+  pen.stroke()
+  // 띠에 둘러싸인 곳도 종이로 채운다
+  const spread = pen.getImageData(0, 0, width, height)
+  fillPaper(spread.data, width)
+  pen.putImageData(spread, 0, 0)
+  return edgesOf(spread.data, width).reduce((a, b) => (b.length > a.length ? b : a))
+}
+
+/** 그린 것을 오려 낸다. rim이 0이면 테두리와 그림자 없이 그린 그대로다. single이면 떨어진 조각을 이어 한 장으로 오린다. 빈 도화지이거나 캔버스를 못 쓰면 null */
+export function cutOut(commands: Command[], rim = RIM, single = false): Cutout | null {
   const [W, H] = [PAPER.w, PAPER.h]
   const peek = sheet(W * PEEK, H * PEEK)
   if (!peek) return null
@@ -85,6 +111,10 @@ export function cutOut(commands: Command[], rim = RIM): Cutout | null {
   if (!art || !paper || !whole) return null
   const { width, height } = art.canvas
   art.pen.translate(pad - x * scale, pad - y * scale)
+  // 도화지 밖까지 그은 선은 도화지 끝에서 자른다. 그래야 그쪽에도 테두리가 둘린다
+  art.pen.beginPath()
+  art.pen.rect(0, 0, W * scale, H * scale)
+  art.pen.clip()
   replay(art.pen, commands, W * scale, H * scale)
   if (!rim) return { image: art.canvas, w, h, scale, pad }
 
@@ -95,6 +125,7 @@ export function cutOut(commands: Command[], rim = RIM): Cutout | null {
   const spread = paper.pen.getImageData(0, 0, width, height)
   fillPaper(spread.data, width)
   paper.pen.putImageData(spread, 0, 0)
+  const joined = single ? { x, y, paper: paper.canvas, edge: join(paper.pen, rim) } : undefined
 
   whole.pen.shadowColor = SHADOW
   whole.pen.shadowBlur = rim
@@ -103,7 +134,7 @@ export function cutOut(commands: Command[], rim = RIM): Cutout | null {
   whole.pen.drawImage(paper.canvas, 0, 0)
   whole.pen.shadowColor = 'transparent'
   whole.pen.drawImage(art.canvas, 0, 0)
-  return { image: whole.canvas, w, h, scale, pad }
+  return { image: whole.canvas, w, h, scale, pad, joined }
 }
 
 /**

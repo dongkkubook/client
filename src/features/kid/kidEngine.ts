@@ -1,6 +1,7 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { cloudNext } from './data/clouds'
+import { CUT, FRIEND_ART } from './data/drawFriend'
 import { drawAfterTalk, keepsFirst } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
@@ -10,6 +11,7 @@ import { heroOf, isReading, TALE } from './data/storyBook'
 import { createGuide, type Guide } from './flow/guide'
 import { childId, freshKidState, useKid } from './kidStore'
 import { calm } from './layers/calm'
+import { createFriendArt } from './layers/friendArt'
 import { createGuestArt } from './layers/guestArt'
 import { browserIo, createImageCache } from './layers/images'
 import { bindInput, bindRub } from './layers/input'
@@ -52,7 +54,8 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   }
 
   const art = createGuestArt()
-  const images = createImageCache(LAYER_BASE, browserIo(art.dress))
+  const made = createFriendArt()
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith(FRIEND_ART) ? made : art).dress(key, load)))
   const friend = () => homeFriend(useKid.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
@@ -84,6 +87,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     hero: () => heroOf(useKid.getState().vars),
     tell: (def) => withLive(def, live.now(), art.art(), friend().key),
     art,
+    made,
     draw: (id) => guide.go(id, GLIDE),
     draws: () => drawAfterTalk(useKid.getState().vars),
     mic,
@@ -98,7 +102,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     resting: (index, at, when) => guide.resting(index, at, when),
-    go: (next) => guide.follow(next, GLIDE),
+    go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
   const guide: Guide = createGuide({
@@ -128,7 +132,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
     hides: player.hides,
-    leads: story.sails,
+    leads: (id) => id === CUT || story.sails(id),
     reads: () => !!live.now(),
     reroute: live.route,
     calm,

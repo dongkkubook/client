@@ -1,6 +1,7 @@
-// 이야기 속 그리기의 그림 한 장. 도화지에 그리기 엔진(drawing-engine)을 붙이고, 도구를 받고, 그림에 맞는 화면으로 옮긴다.
+// 그리기의 그림 한 장. 이야기 속 그리기와 친구 그리기가 함께 쓴다. 도화지에 그리기 엔진(drawing-engine)을 붙이고, 도구를 받고, 그림에 맞는 화면으로 옮긴다.
 import { createSurface, Drawing, type Size, type Surface, type Tool } from '../../../../drawing-engine'
-import { ART, canDraw, DRAW, DRAW_IDS, INPUT, START_COLOR, TALK_IDS } from '../../data/drawScreens'
+import { CUT, HELLO } from '../../data/drawFriend'
+import { ART, canDraw, DRAW, DRAW_IDS, drawOf, INPUT, startColor, TALK_IDS } from '../../data/drawScreens'
 import type { Hot } from '../../data/types'
 import type { View } from '../view'
 import { build, dress } from './drawTools'
@@ -12,9 +13,14 @@ const DONE = '다 했어요!'
 /** "다 했어요!"와 함께 숨기는 꾸밈 */
 const isDone = (name: string) => name === DONE || /^반짝$|^다 했으면 누르기 안내$/.test(name)
 
+/** 그리기를 떠나도 그림을 쥐고 있는 화면. 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다 */
+const KEEPS = [...TALK_IDS, CUT, HELLO]
+
 /** go는 그림에 맞는 화면으로 옮기고, refresh는 "다 했어요!"를 누를 곳을 다시 놓는다 */
 export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
   let doc: Drawing
+  /** 이야기 속 그리기인지, 친구 그리기인지 */
+  let set = DRAW
   let judge: ReturnType<typeof createJudge> | undefined
   let surface: Surface | null = null
   /** 그림이 칠해진 캔버스. 말하기에 가 있는 동안에도 마지막 모습이 남는다 */
@@ -25,7 +31,7 @@ export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
 
   /** 그림에 맞는 화면으로 간다: 첫 획을 그으면 그린 뒤, 다 되돌리면 그리기 전 */
   const follow = () => {
-    const want = doc.inked ? DRAW.drawn : doc.wiped ? DRAW.wiped : DRAW.blank
+    const want = doc.inked ? set.drawn : doc.wiped ? set.wiped : set.blank
     if (canDraw(at) && want !== at) go(want)
   }
   const show = () => {
@@ -43,7 +49,7 @@ export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
   /** 새 그림을 시작한다. 판단은 그림 한 장에 하나씩이라 말하기에 다녀와도 이어진다 */
   const renew = () => {
     judge?.stop()
-    doc = new Drawing({ tools: { color: START_COLOR } })
+    doc = new Drawing({ tools: { color: startColor(set) } })
     judge = createJudge(doc, () => art, () => {
       show()
       refresh()
@@ -66,13 +72,18 @@ export function createDrawBoard(go: (id: string) => void, refresh: () => void) {
     /** 층을 다 놓은 뒤에 부른다. 그리기를 떠나면 그림을 버리고, 말하기에 다녀오면 그대로 잇는다 */
     enter(next: View, id: string) {
       at = id
-      if (!DRAW_IDS.includes(id)) {
+      const now = drawOf(id)
+      if (!now) {
         // 사라지는 화면의 그림은 그 모습 그대로 흐려진다
         surface?.bind(null)
         unwatch()
         surface = view = null
-        if (!TALK_IDS.includes(id)) renew()
+        if (!KEEPS.includes(id)) renew()
         return
+      }
+      if (now !== set) {
+        set = now
+        renew()
       }
       view = next
       for (const o of next.items) build(o)
