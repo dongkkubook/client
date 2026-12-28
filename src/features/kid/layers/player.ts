@@ -1,7 +1,7 @@
 // 화면 바꾸기: 길잡이(flow/guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. React를 모른다.
 import type { ShelfBook } from '../../../api/booksClient'
 import { insideOf, type ShelfEntry } from '../data/myBooks'
-import { cloudNext, cloudStepOf, LAST_LANDS, staticLayers } from '../data/clouds'
+import { cloudNext, cloudStepOf, staticLayers } from '../data/clouds'
 import { CUT, HELLO, withFriendArt } from '../data/drawFriend'
 import { drawOf, FRIEND_DRAW, withNote } from '../data/drawScreens'
 import { isEaselLocked } from '../data/easelLock'
@@ -24,7 +24,7 @@ import { feelOf, kindOf, sameScene } from './kind'
 import type { Microphone } from './microphone'
 import { dressMusic, musicOffImages } from './music'
 import { bookImages, makeBooks } from './screens/storyPick'
-import { dismiss, fillCloudBar, isHint } from './screens/cloudPlay'
+import { dismiss, fillCloudBar, isHint, rubCloud } from './screens/cloudPlay'
 import { curtainImages, hangCurtain, OPENING } from './screens/curtain'
 import { CUT_FADE, greet, openCut } from './screens/cutFriend'
 import { createDrawBoard } from './screens/drawBoard'
@@ -86,12 +86,6 @@ const PRESS_MIN = 90
 /** 새 장면이 눈에 보일 만큼 나타날 때까지(ms) 누르기를 막는다. 다 나타날 때까지 기다리지 않는다 */
 const SHOW_LOCK = 100
 
-/** 문지를 때 다음 자리를 볼 때까지의 거리(px): 구름을 하나 걷은 뒤, 아직 걷은 것이 없을 때. 브라우저는 15px 넘게 밀린 것을 누르기로 보지 않아 그보다 짧게 둔다 */
-const RUB_STEP = 120
-const RUB_NEAR = 14
-/** 구름이 없는 곳만 이만큼(px) 문지르면 가장 가까운 구름을 걷는다. 가운데만 문지르는 아이도 막히지 않는다 */
-const RUB_EMPTY = 110
-
 /** 표지 주소는 읽을 때마다 바뀌므로, 책장이 달라졌는지는 책과 제목으로만 본다 */
 const shelfKey = (books: readonly ShelfEntry[]) => JSON.stringify(books.map((book) => (typeof book === 'string' ? book : [book.id, book.title])))
 
@@ -142,8 +136,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   let shut = false
   /** 이 화면을 띄운 때 */
   let shownAt = 0
-  /** 구름이 없는 곳만 문지른 거리(px) */
-  let emptied = 0
   /** 보고 있고, 나가기 확인도 커튼도 없을 때만 무대를 움직인다 */
   const playStory = () => { if (screens[id] && story.draws(defOf(id))) story.play(!away && !shut && !isOver(id)) }
   /** 기기가 마이크를 가져가면 내 차례 화면으로 돌아간다 */
@@ -312,7 +304,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         makeMic(before, mic)
         hangCurtain(before)
         bindBook(before)
-        fillCloudBar(before, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
+        fillCloudBar(before, story.river()?.progress() ?? 0)
         board.enter(before, next)
         if (next === HELLO) greet(before)
         // 숨었다가 다시 나왔거나 그림이 바뀐 음악 버튼도 꺼진 모습으로 보인다
@@ -344,7 +336,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       makeBooks(fresh)
       makeMic(fresh, mic)
       bindBook(fresh)
-      fillCloudBar(fresh, step === 'cloud' ? (story.river()?.cleared() ?? 0) : 1)
+      fillCloudBar(fresh, story.river()?.progress() ?? 0)
       board.enter(fresh, next)
       if (next === HELLO) greet(fresh)
       if (!music()) dressMusic(fresh, false, false)
@@ -459,24 +451,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     /** 구름을 문지른다. 다음 소식을 들을 때까지 문지를 거리를 돌려주고, 손길을 그만 들으려면 0이다 */
     rub(x: number, y: number, start: boolean) {
       const [river, step] = [story.river(), cloudStepOf(id)]
-      // 확인 화면에서도 문지르던 손이 남아 있을 수 있다. 듣기만 하고 아무 일도 하지 않는다
-      if (isOver(id)) return RUB_NEAR
-      if (!step || !river || !view || away) return 0
-      // 마지막 구름은 다 내려온 뒤에 콕 누르거나 조금이라도 문지르면 걷힌다. 누른 것은 길잡이가 받는다
-      if (step === 'last' && !start && performance.now() - shownAt > LAST_LANDS) go(cloudNext(id))
-      if (step !== 'cloud') return RUB_NEAR
-      // 빈 곳은 콕 누르면 바로, 문지르면 구름 위보다 천천히 가까운 구름이 걷힌다
-      if (!start) emptied += RUB_NEAR
-      const cloud = river.sweep(x, y, start || emptied > RUB_EMPTY)
-      if (cloud) {
-        emptied = 0
-        dismiss(view.named(`구름 ${cloud}`))
-        dismiss(view.items.find(({ L }) => isHint(L.n)))
-        fillCloudBar(view, river.cleared())
-      }
-      // 다 걷고 다음 그림을 기다리다 홈에 다녀왔으면, 다시 만질 때 넘어간다
-      if (river.cleared() === 1 && (cloud || start)) go(cloudNext(id))
-      return cloud ? RUB_STEP : RUB_NEAR
+      if (!step || !river || !view || away || shut) return 0
+      return rubCloud(view, river, step, x, y, start, performance.now() - shownAt, () => go(cloudNext(id)))
     },
     shuts: (hot: Hot) => (id === SHELF && !!pulled) || board.shuts(hot),
     hides: (hot: Hot) => board.hides(hot) || !isFor(hot, guest()),

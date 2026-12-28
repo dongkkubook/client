@@ -11,7 +11,7 @@ export type CloudStep = (typeof CLOUD_STEPS)[number]
 /** 구름 화면의 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 export const RIVER = 'p8f862a23ec'
 export const CLOUD_COVER = 'cloud-cover'
-const LAST_CLOUD = '마지막 구름 (누르는 곳)'
+export const LAST_CLOUD = '마지막 구름 (누르는 곳)'
 /** 마지막 구름이 다 내려올 때까지(ms) */
 export const LAST_LANDS = 700
 /** 아이가 구름을 걷은 만큼 채우는 막대와, 그 끝을 따라가는 별 */

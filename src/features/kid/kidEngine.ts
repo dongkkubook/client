@@ -3,7 +3,7 @@ import { hearScene, type Scene } from '../../api/storyClient'
 import { turnBefore } from './data/talk'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
-import { cloudNext, cloudStepOf } from './data/clouds'
+import { cloudNext, cloudStepOf, LAST_CLOUD } from './data/clouds'
 import { CUT, FRIEND_ART } from './data/drawFriend'
 import { DRAW_IDS, TALK_IDS, drawAfterTalk, keepsFirst, previousDrawing } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
@@ -229,6 +229,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         void listen(from, turn)
         return null
       }
+      // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
+      if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.river()?.cleared() !== 1) {
+        return live.route(cloudNext(to), from, tapped)
+      }
       cancelSpeech()
       if (turn && heard && tapped) return turn
       return live.route(saved.route(to, from), from, tapped)
@@ -240,7 +244,14 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     home.click()
     player.hurry()
   }
-  const unbindInput = bindInput(stage, guide, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
+  // 마지막 구름은 실제 종이 영역에서 bindRub이 처리한다. 키보드 활성화만 버튼으로 받는다.
+  const unbindInput = bindInput(stage, {
+    resting: guide.resting,
+    tap(index, point) {
+      if (point && useKid.getState().hots.some((hot) => hot.index === index && hot.name === LAST_CLOUD)) return
+      guide.tap(index, point)
+    },
+  }, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
   const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
