@@ -1,0 +1,79 @@
+.w14-target {
+  display: grid;
+  width: 164px;
+  height: 164px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.w14-target img {
+  max-width: none;
+  grid-area: 1 / 1;
+  justify-self: center;
+  pointer-events: none;
+}
+
+.w14-hint {
+  animation: w14-nudge 620ms ease-in-out;
+}
+
+.w14-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.w14-burst img { position: absolute; max-width: none; }
+.w14-glow { animation: w14-glow 680ms ease-out both; }
+.w14-flip { animation: w14-flip 480ms ease-out both; }
+.w14-fragment { animation: w14-scatter 620ms ease-out both; }
+.w14-paper .w14-fragment { animation-delay: 55ms; }
+
+@keyframes w14-nudge {
+  0%, 100% { scale: 1; }
+  45% { scale: 1.09; filter: brightness(1.13); }
+}
+
+@keyframes w14-glow {
+  0% { scale: .45; opacity: .8; }
+  100% { scale: 1.2; opacity: 0; }
+}
+
+@keyframes w14-flip {
+  0% { transform: perspective(400px) rotateY(0) scale(1.5); }
+  55% { opacity: 1; }
+  100% { transform: perspective(400px) rotateY(180deg) scale(.42); opacity: 0; }
+}
+
+@keyframes w14-scatter {
+  0% { transform: translate(var(--x), var(--y)) scale(.6); opacity: 0; }
+  45% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * -.4), calc(var(--y) * -.4)) scale(.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w14-hint { animation-name: w14-hint-brightness; }
+  .w14-glow, .w14-flip, .w14-fragment { animation-name: w14-fade; }
+}
+
+@keyframes w14-hint-brightness {
+  50% { filter: brightness(1.28); }
+}
+
+@keyframes w14-fade {
+  0%, 35% { opacity: .75; }
+  100% { opacity: 0; }
+}
+
+.w14-indeterminate { animation: w14-preparing 1.8s ease-in-out infinite alternate; }
+
+@keyframes w14-preparing {
+  from { clip-path: inset(0 78% 0 0); }
+  to { clip-path: inset(0 0 0 78%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w14-indeterminate { animation: none; clip-path: inset(0 39%); }
+}
