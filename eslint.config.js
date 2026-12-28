@@ -6,6 +6,9 @@ import tseslint from 'typescript-eslint'
 
 const features = readdirSync(`${import.meta.dirname}/src/features`, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name)
 
+/** 부를 수 있는 다른 기능. kid는 app이 생길 때까지 기능을 조립한다 (#211) */
+const uses = { kid: ['minigames'] }
+
 /** 가져오면 안 되는 폴더. 상대 경로로 바로 들어가는 것만 막아 stages/story 같은 이름과 섞이지 않는다 */
 const forbid = (folders, message) => ({ 'no-restricted-imports': ['error', { patterns: folders.map((name) => ({ regex: `^(\\.\\./)+(features/)?${name}(/|$)`, message })) }] })
 
@@ -27,7 +30,7 @@ export default defineConfig(
   ...features.map((name) => ({
     files: [`src/features/${name}/**/*.{ts,tsx}`],
     ignores: ['**/*.test.{ts,tsx}'],
-    rules: forbid(features.filter((other) => other !== name), '다른 기능의 코드는 가져오지 않습니다. 함께 쓸 코드는 src/api, stores, components로 옮겨 주세요.'),
+    rules: forbid(features.filter((other) => other !== name && !uses[name]?.includes(other)), '다른 기능의 코드는 가져오지 않습니다. 함께 쓸 코드는 src/api, stores, components로 옮겨 주세요.'),
   })),
   {
     files: ['src/{api,components,drawing-engine,figma,screen-player,stages,stores}/**/*.{ts,tsx}'],

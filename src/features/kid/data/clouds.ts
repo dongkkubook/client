@@ -1,26 +1,13 @@
 // 구름 문지르기(SCR-06A·B·C)와 장면 꾸미기(SCR-07A). Figma에는 공룡 이야기 한 벌뿐이라, 고른 동화의 주인공으로 바꾼 화면을 동화마다 만든다.
 // 친구를 만진 뒤(SCR-07B)는 따로 화면을 두지 않는다. 만지면 그 자리에서 움직이고 화면은 그대로다.
 import { go } from '../../../screen-player/actions'
-import preview from '../layers/cloud-preview.webp?inline'
 import { SCREEN, TALE_SCREEN, VARIABLE } from '../../../figma/ids'
+import { CLOUD_BAR, CLOUD_COVER, CLOUD_STAR, CLOUD_STEPS, CLOUD_UNDER, LAST_CLOUD, LAST_LANDS, type CloudStep } from '../../minigames/clouds'
 import { BOARD, DECK } from './guest'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
-/** 구름을 문지른다 → 마지막 구름을 누른다 → 구름이 걷힌다 → 강을 건넌다 */
-export const CLOUD_STEPS = ['cloud', 'last', 'open', 'play'] as const
-export type CloudStep = (typeof CLOUD_STEPS)[number]
-
 /** 구름 화면의 배경. 이 그림이 있는 화면을 무대로 바꾼다 */
 export const RIVER = 'p8f862a23ec'
-export const CLOUD_COVER = 'cloud-cover'
-/** 원본을 기다리거나 받지 못한 동안에도 같은 구름이 보이도록 작은 그림을 번들에 넣는다 */
-const UNDER = `#fff9ec url("${preview}") center / cover`
-export const LAST_CLOUD = '마지막 구름 (누르는 곳)'
-/** 마지막 구름이 다 내려올 때까지(ms) */
-export const LAST_LANDS = 700
-/** 아이가 구름을 걷은 만큼 채우는 막대와, 그 끝을 따라가는 별 */
-export const CLOUD_BAR = '구름 놀이 채움'
-export const CLOUD_STAR = '구름 놀이 별'
 
 const FIGMA: Record<CloudStep, string> = { cloud: SCREEN.cloud, last: SCREEN.cloudLast, open: SCREEN.cloudOpen, play: SCREEN.cloudPlay }
 /** 완성한 책(SCR-08A) */
@@ -68,7 +55,7 @@ const dress = (L: Layer, step: CloudStep, { rider, talk, txt }: (typeof STORIES)
 }
 
 export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
-  // 막대는 다 찬 그림 하나를 쓰고, 걷은 만큼만 보여 준다 (layers/screens/cloudPlay.ts)
+  // 막대는 다 찬 그림 하나를 쓰고, 걷은 만큼만 보여 준다 (minigames/clouds)
   const isBar = (L: Layer) => !!L.p?.includes('구름 놀이 진행')
   const bar = screens[FIGMA.last].layers.filter(isBar)
   for (const story of STORIES) {
@@ -81,7 +68,7 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
       // 무대를 열지 못해 정적 그림을 쓸 때도 강과 구름 사이를 가린다.
       if (step === 'cloud' || step === 'last') {
         const front = layers.findIndex((L) => L.n.startsWith('구름 '))
-        layers.splice(front, 0, { ...layers[0], id: CLOUD_COVER, n: '대기 바탕', p: '장면', k: CLOUD_COVER, under: UNDER })
+        layers.splice(front, 0, { ...layers[0], id: CLOUD_COVER, n: '대기 바탕', p: '장면', k: CLOUD_COVER, under: CLOUD_UNDER })
       }
       // 멈춤 커튼이 안내를 덮도록 종이 틀 뒤에 둔다
       if (step === 'play') layers.splice(layers.findIndex((L) => L.n === '종이 틀'), 0, layers.pop()!)

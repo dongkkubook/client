@@ -1,9 +1,9 @@
-// 구름 화면에서 층으로 그리는 것: 걷은 만큼 차는 막대, 손길에 사라지는 안내. 구름과 친구는 무대(stages/story/scenes/cloudRiver.ts)가 그린다.
-import { paperMask } from '../../../../stages/story/scenes/paperMask'
-import type { CloudRiver } from '../../../../stages/story/scenes/cloudRiver'
-import { CLOUD_BAR, CLOUD_STAR, LAST_CLOUD, LAST_LANDS, type CloudStep } from '../../data/clouds'
-import { BEAT } from '../../../../screen-player/motion'
-import type { Item, View } from '../../../../screen-player/view'
+// 구름 놀이가 층에 하는 일: 걷은 만큼 차는 막대, 손길에 사라지는 안내, 문지르기. 구름은 무대(cover.ts)가 그린다.
+import { BEAT } from '../../../screen-player/motion'
+import type { Item, View } from '../../../screen-player/view'
+import type { Clouds } from './cover'
+import { CLOUD_BAR, CLOUD_STAR, LAST_CLOUD, LAST_LANDS, type CloudStep } from './names'
+import { paperMask } from './paperMask'
 
 /** 처음에도 막대가 조금 차 있어 채우는 것임을 알 수 있다 */
 const START = 0.12
@@ -59,7 +59,7 @@ const targets = [
   [204, 360], [198, 588], [195, 718], [528, 593], [1100, 612], [1120, 718],
 ]
 
-function pointToCloud(view: View, river: CloudRiver, delay: number, tap?: [number, number]) {
+function pointToCloud(view: View, clouds: Clouds, delay: number, tap?: [number, number]) {
   const hint = view.named('문지르기 안내')
   if (!hint) return
   const still = !!view.named('대기 바탕')
@@ -67,7 +67,7 @@ function pointToCloud(view: View, river: CloudRiver, delay: number, tap?: [numbe
   // 빗나간 탭만 가까운 손끝부터 찾고, 첫 안내와 제거 뒤 순서는 유지한다.
   const distance = ([x, y]: number[]) => tap ? Math.hypot(x - tap[0], y - tap[1]) : 0
   const candidates = tap ? [...targets].sort((a, b) => distance(a) - distance(b)) : targets
-  const target = candidates.find(([x, y]) => !onHud(view, x, y) && river.cloudAt(x, y, still, still ? flat : undefined))
+  const target = candidates.find(([x, y]) => !onHud(view, x, y) && clouds.cloudAt(x, y, still, still ? flat : undefined))
   hint.m.stop()
   hint.g.hidden = !target
   if (!target) return
@@ -83,33 +83,33 @@ function pointToCloud(view: View, river: CloudRiver, delay: number, tap?: [numbe
   hint.m.play(hint.i, [{ opacity: 1 }, { opacity: 0 }], 220, delay + 2 * BEAT)
 }
 
-export function showCloudPlay(view: View, river?: CloudRiver) {
-  if (!river) return
-  fillCloudBar(view, river.progress())
-  pointToCloud(view, river, 650)
+export function showCloudPlay(view: View, clouds?: Clouds) {
+  if (!clouds) return
+  fillCloudBar(view, clouds.progress())
+  pointToCloud(view, clouds, 650)
 }
 
-export function rubCloud(view: View, river: CloudRiver, step: CloudStep, x: number, y: number, start: boolean, elapsed: number, next: () => void) {
+export function rubCloud(view: View, clouds: Clouds, step: CloudStep, x: number, y: number, start: boolean, elapsed: number, next: () => void) {
   if (onHud(view, x, y)) return start ? 0 : RUB_NEAR
   const flat = (name: string) => view.named(name)?.g.querySelector('img') ?? undefined
   if (step === 'last') {
-    if (elapsed < LAST_LANDS || !river.pop(x, y, flat(LAST_CLOUD))) return RUB_NEAR
+    if (elapsed < LAST_LANDS || !clouds.pop(x, y, flat(LAST_CLOUD))) return RUB_NEAR
     for (const name of [LAST_CLOUD, '구름 매단 실', '터치 안내']) dismiss(view.named(name))
-    fillCloudBar(view, river.progress())
+    fillCloudBar(view, clouds.progress())
     next()
     return 0
   }
   if (step !== 'cloud') return 0
   const still = !!view.named('대기 바탕')
-  const cloud = river.sweep(x, y, still, still ? (n) => flat(`구름 ${n}`) : undefined)
+  const cloud = clouds.sweep(x, y, still, still ? (n) => flat(`구름 ${n}`) : undefined)
   if (!cloud) {
-    if (start) pointToCloud(view, river, 0, [x, y])
+    if (start) pointToCloud(view, clouds, 0, [x, y])
     return RUB_NEAR
   }
   dismiss(view.named(`구름 ${cloud}`))
-  pointToCloud(view, river, 400)
-  fillCloudBar(view, river.progress())
-  if (river.cleared() < 1) return RUB_STEP
+  pointToCloud(view, clouds, 400)
+  fillCloudBar(view, clouds.progress())
+  if (clouds.cleared() < 1) return RUB_STEP
   next()
   return 0
 }

@@ -6,3 +6,9 @@ export const io = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 /** 용수철: 조금 넘어갔다가 돌아온다 */
 export const spring = (t: number, d = 5, w = 9.6) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-d * t) * (Math.cos(w * t) + (d / w) * Math.sin(w * t)) * (1 - t ** 4))
 export const mix = (a: number, b: number, t: number) => (1 - t) * a + t * b
+/** t 가 from부터 length 동안 0 → 1. from은 아직 오지 않은 때(Infinity)여도 된다 */
+export const part = (t: number, from: number, length: number) => clamp01((t - from) / length)
+/** 조금 지나쳤다가 돌아온다 */
+export const settle = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2
+/** 0 → 1 → 0 */
+export const arc = (k: number) => Math.sin(k * Math.PI)
