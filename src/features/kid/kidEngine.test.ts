@@ -161,14 +161,20 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   expect(cur()).toBe(SHELF)
 })
 
-test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실패'])('말할래! 녹음 후 %s · 확인한 낱말만 보낸다', async (action) => {
+test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실패', '그림판', '재질문', '확인 음성'])('말할래! 녹음 후 %s · 확인한 낱말만 보낸다', async (action) => {
   const { useSession } = await import('../../stores/session')
   const id = '00000000-0000-4000-8000-000000000001'
   const scene = { id, scene_no: 1, status: 'waiting_input', lines: [], background: { prefab_key: 'forest' },
     question: { text: '무엇을 담을까?', hints: [{ keyword: '빵' }] } }
   let resolve!: (response: Response) => void
   const speech = new Promise<Response>(done => { resolve = done })
-  const result = () => Response.json({ result: 'accepted', keyword: '포도', confirm: { text: '포도를 담을까?' } })
+  const play = vi.fn(async () => {})
+  const pause = vi.fn()
+  const speak = vi.fn()
+  vi.stubGlobal('Audio', class { play = play; pause = pause })
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
+  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text } })
+  const result = () => Response.json({ result: 'accepted', keyword: '포도', confirm: { text: '포도를 담을까?', audio_url: action === '확인 음성' ? 'https://example.test/confirm.mp3' : null } })
   const send = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ id, outline: ['participate'], current_scene: scene }))
     .mockResolvedValueOnce(Response.json(scene))
@@ -203,13 +209,22 @@ test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실�
     await wait(1000)
     guide.follow('685:19992')
     await wait(1500)
-    await tap('말할래!')
+    if (action === '그림판') await tap('그릴래!')
+    await tap(action === '그림판' ? '말할래! (말로 바꾸기)' : '말할래!')
     await tap('큰 마이크')
     await tap('다 했어요!')
     expect(stop).toHaveBeenCalled()
     expect(send).toHaveBeenCalledTimes(3)
     expect(String(send.mock.calls[2][0])).toContain(`/scenes/${id}/speech`)
     expect((send.mock.calls[2][1]?.body as FormData).has('audio')).toBe(true)
+    if (action === '재질문') {
+      resolve(Response.json({ result: 'retry', keyword: null }))
+      await wait(900)
+      await tap('큰 마이크')
+      await tap('다 했어요!')
+      expect((send.mock.calls[3][1]?.body as FormData).get('again')).toBe('true')
+      return
+    }
     if (action === '취소' || action === '종료') {
       if (action === '취소') await tap('뒤로')
       else { end(); end = () => {} }
@@ -230,6 +245,20 @@ test.each(['확인', '취소', '종료', '빈 결과', '다시 말하기', '실�
     resolve(result())
     await wait(100)
     expect(useKid.getState().toast).toBe('포도를 담을까?')
+    if (action === '확인 음성') {
+      expect(play).toHaveBeenCalledOnce()
+      await tap('뒤로')
+      expect(pause).toHaveBeenCalled()
+      return
+    }
+    expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: '포도를 담을까?', lang: 'ko-KR' }))
+    if (action === '그림판') {
+      await wait(1000)
+      await tap('다 했어요!')
+      expect(useKid.getState().cur).toBe(DRAW.blank)
+      expect(send).toHaveBeenCalledTimes(3)
+      return
+    }
     if (action === '다시 말하기') {
       await tap('뒤로')
       await tap('큰 마이크')

@@ -71,8 +71,9 @@ export async function hearScene(id: string, audio: Blob, again: boolean, signal:
   body.set('audio', audio, `speech.${extension}`)
   body.set('again', String(again))
   const data = await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }) as Schemas['SpeechResult'] | null
+  if (data?.result === 'retry') return 'retry' as const
   if (data?.result !== 'accepted' || typeof data.keyword !== 'string' || !data.keyword.trim()) return null
   const keyword = data.keyword.trim()
   const prompt = data.confirm?.text?.trim()
-  return { keyword, text: prompt?.includes(keyword) ? prompt : keyword }
+  return { keyword, text: prompt?.includes(keyword) ? prompt : keyword, url: data.confirm?.audio_url ?? null }
 }

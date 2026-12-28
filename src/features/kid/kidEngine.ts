@@ -1,11 +1,11 @@
 import { ApiError } from '../../api/request'
-import { hearScene } from '../../api/storyClient'
+import { hearScene, type Scene } from '../../api/storyClient'
 import { turnBefore } from './data/talk'
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { HOME_BASE, kidData, LAYER_BASE } from './data'
 import { cloudNext, cloudStepOf } from './data/clouds'
 import { CUT, FRIEND_ART } from './data/drawFriend'
-import { drawAfterTalk, keepsFirst } from './data/drawScreens'
+import { DRAW_IDS, TALK_IDS, drawAfterTalk, keepsFirst, previousDrawing } from './data/drawScreens'
 import { EMPTY_SHELF, insideOf, type ShelfEntry } from './data/myBooks'
 import { homeFriend } from './data/friendPicks'
 import { staysFirst } from './data/leaveAsk'
@@ -26,6 +26,7 @@ import { createHomeScreen, HOME } from './layers/screens/home'
 import { STORY_STARTS } from './layers/screens/storyOpen'
 import { createStoryStageControl } from './layers/screens/storyStageControl'
 import { createLiveStory } from './liveStory'
+import { readConfirmation } from './speechConfirmation'
 import { createSavedBook } from './savedBook'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
@@ -73,7 +74,9 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   })
   let confirmAfter = 0
   let hearing: AbortController | undefined
-  let heard: Awaited<ReturnType<typeof hearScene>> = null
+  let heard: string | null = null
+  let retryScene: Scene | undefined
+  let drawingWord: { scene: Scene; keyword: string } | undefined
   const live = createLiveStory({
     child: childId,
     cur: () => useKid.getState().cur,
@@ -98,14 +101,16 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     try {
       const audio = await mic.finish()
       if (!current()) return
-      const result = audio.size ? await hearScene(now.scene.id, audio, now.again, request.signal) : null
+      const result = audio.size ? await hearScene(now.scene.id, audio, now.again || retryScene === now.scene, request.signal) : null
       if (!current()) return
-      if (result) {
-        heard = result
+      if (result === 'retry') retryScene = now.scene
+      else if (result) {
+        heard = result.keyword
         // 두 번 연달아 누른 손길로 인식 결과가 바로 제출되지 않게 한다.
         confirmAfter = Date.now() + 800
         clearTimeout(toastTimer)
         useKid.setState({ toast: result.text, toastOn: true })
+        readConfirmation(result.text, result.url, request.signal)
         return
       }
     } catch (error) {
@@ -163,7 +168,12 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         if (heard) {
           useKid.setState({ toastOn: false })
         }
-        live.entered(id, from, heard?.keyword)
+        const scene = live.now()?.scene
+        if (scene && heard && id === previousDrawing(useKid.getState().vars)) drawingWord = { scene, keyword: heard }
+        const word = drawingWord?.scene === scene ? drawingWord?.keyword : undefined
+        live.entered(id, from, heard ?? word)
+        if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
+        if (retryScene !== scene || cloudStepOf(id) === 'cloud') retryScene = undefined
         heard = null
         narration.stop()
         saved.entered(id)
@@ -198,7 +208,11 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     reroute(to, from, tapped) {
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
-        if (heard) return Date.now() >= confirmAfter ? live.route(to, from, tapped) : null
+        if (heard) {
+          if (Date.now() < confirmAfter) return null
+          cancelSpeech()
+          return previousDrawing(useKid.getState().vars) ?? live.route(to, from, tapped)
+        }
         void listen(from, turn)
         return null
       }
