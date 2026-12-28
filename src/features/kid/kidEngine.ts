@@ -33,6 +33,8 @@ const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 /** 알림이 떠 있는 시간(ms) */
 const TOAST_MS = 1800
+/** W-26 SAFE-03. 입력을 되풀이하지 않고 기존 마이크 화면으로 안내한다. */
+const SPEAK_AGAIN = '다른 말로 해볼래요'
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
 const REFIT_DELAY = 100
 /** 누르지 않고 화면이 넘어갈 때 */
@@ -76,6 +78,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   let hearing: AbortController | undefined
   let heard: string | null = null
   let retryScene: Scene | undefined
+  let retryTurn: string | undefined
   let drawingWord: { scene: Scene; keyword: string } | undefined
   const live = createLiveStory({
     child: childId,
@@ -103,8 +106,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
       if (!current()) return
       const result = audio.size ? await hearScene(now.scene.id, audio, now.again || retryScene === now.scene, request.signal) : null
       if (!current()) return
-      if (result === 'retry') retryScene = now.scene
-      else if (result) {
+      if (result === 'retry') {
+        retryScene = now.scene
+        retryTurn = turn
+      } else if (result) {
         heard = result.keyword
         // 두 번 연달아 누른 손길로 인식 결과가 바로 제출되지 않게 한다.
         confirmAfter = Date.now() + 800
@@ -135,7 +140,11 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     hero: () => heroOf(useKid.getState().vars),
     tell: (def) => {
       const leaf = saved.now()
-      return leaf ? withLeaf(def, leaf) : withLive(def, live.now(), art.art(), friend().key)
+      if (leaf) return withLeaf(def, leaf)
+      const now = live.now()
+      const shown = withLive(def, now, art.art(), friend().key)
+      if (def.id !== retryTurn || now?.scene !== retryScene) return shown
+      return { ...shown, layers: shown.layers.map(layer => layer.n === '안내 친구 내레이션' ? { ...layer, say: SPEAK_AGAIN, txt: SPEAK_AGAIN } : layer) }
     },
     art,
     made,
@@ -174,6 +183,10 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
         live.entered(id, from, heard ?? word)
         if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
         if (retryScene !== scene || cloudStepOf(id) === 'cloud') retryScene = undefined
+        if (id === retryTurn && retryScene) {
+          hearing = new AbortController()
+          readConfirmation(SPEAK_AGAIN, null, hearing.signal)
+        } else retryTurn = undefined
         heard = null
         narration.stop()
         saved.entered(id)
@@ -242,6 +255,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
       narration.hold(on)
+      if (on && retryTurn) cancelSpeech()
       guide.hold(on)
       player.hold(on)
     },
