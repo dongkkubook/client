@@ -4,17 +4,19 @@ import type { ShelfBook } from '../api/booksClient'
 import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { DRAW } from '../features/drawing/screens'
-import { HOME_FRIENDS, TALKS, withFriend, type HomeFriend } from '../features/friends/picks'
+import { FRIEND_ART, HELLO } from '../features/friends/draw'
+import { HOME_FRIENDS, isBubble, TALKS, withFriend, type HomeFriend } from '../features/friends/picks'
 import { leaveAskOf } from '../features/story/leaveAsk'
 import { BOOKS, type ShelfEntry } from '../features/shelf/books'
-import { talkingOf, turnOf } from '../features/story/talk'
+import { askOf, tellOf } from '../features/story/live'
+import { MIC, talkingOf, turnOf } from '../features/story/talk'
 import { restOf } from '../features/story/rest'
 import { createFriendArt } from '../features/friends/art'
 import { createGuestArt } from '../features/story/guestArt'
 import type { ImageCache } from '../screen-player/images'
 import { createMicrophone, type Microphone } from '../features/story/microphone'
 import type { StageProps } from '../stages/story/StoryStage'
-import { createPlayer } from './player'
+import { createPlayer, type PlayerOptions } from './player'
 import { createGuide, FRESH_MS, initialGuideState, SAME_SPOT_MS } from '../screen-player/guide'
 import { HOME, type HomeScreen } from '../features/home/home'
 import { loadedScreen, loadingScreen, startScreen } from '../features/home/loading'
@@ -22,6 +24,7 @@ import { FIRST, SHELF } from '../features/shelf/bookScreens'
 import { BARE_SHELF } from '../features/shelf/shelf'
 import { OPENING } from '../features/story/curtain'
 import { createStoryStageControl, TALK_DELAY } from '../features/story/stageControl'
+import type { Hot, Layer, ScreenDef } from '../screen-player/types'
 import type { View } from '../screen-player/view'
 
 const { screens } = screenData
@@ -52,7 +55,7 @@ const arrive = async (keys: string[]) => {
   waiting = waiting.filter((w) => (w.keys.every((key) => came.has(key)) ? w.done() : true))
   await vi.advanceTimersByTimeAsync(0)
 }
-const make = (mic: Microphone = fakeMic()) => {
+const make = (mic: Microphone = fakeMic(), over: Partial<PlayerOptions> = {}) => {
   const ready = (keys: string[]) => keys.every((key) => came.has(key))
   const images = {
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
@@ -62,7 +65,7 @@ const make = (mic: Microphone = fakeMic()) => {
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
-  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt({ drawings: () => new Map(), keep() {} }), draw: vi.fn(), draws: () => DRAW.blank, mic, noMic, refresh: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id) })
+  return createPlayer(root, { screens, images, home, friend: () => friend, hero: () => 'pig', art: createGuestArt(), made: createFriendArt({ drawings: () => new Map(), keep() {} }), draw: vi.fn(), draws: () => DRAW.blank, mic, noMic, refresh: vi.fn(), story, books: () => shelf, openBook: vi.fn(), music: () => music, resting: () => false, go, arrive: (id) => arrived(id), ...over })
 }
 const shown = () => [...root.querySelectorAll('img')].map((i) => i.alt)
 
@@ -848,4 +851,182 @@ test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼�
   await enterTalking(); app.end()
   expect([mic.on(), stop.mock.calls.length]).toEqual([false, 6])
   vi.unstubAllGlobals(); vi.restoreAllMocks()
+})
+
+/** 부른 그림을 세는 그림 창고. extra는 준비해 둔 장수보다 더 꺼내 쓴 그림 */
+const countImages = () => {
+  const had = new Map<string, number>()
+  const used: string[] = []
+  const want = (keys: string[]) => {
+    for (const key of keys) had.set(key, Math.max(had.get(key) ?? 0, keys.filter((one) => one === key).length))
+    return true
+  }
+  const images = {
+    take: (key: string) => { used.push(key); return Object.assign(document.createElement('img'), { alt: key }) },
+    ready: want, ensure: async (keys: string[]) => void want(keys), retryFailed: vi.fn<(keys: string[]) => Promise<void>>(async () => {}), keep: vi.fn<(keys: string[]) => void>(), clear: vi.fn(),
+  }
+  return {
+    images: images as unknown as typeof images & ImageCache,
+    reset() { had.clear(); used.length = 0 },
+    /** 앞 화면에서 이어 온 그림(before)은 세지 않는다 */
+    extra: (before: string[] = []) => [...new Set(used)].filter((key) => !before.includes(key) && used.filter((one) => one === key).length > (had.get(key) ?? 0)),
+  }
+}
+const HERO_PICK = '726:15233'
+
+test.each<[string, string, string | null]>([
+  ['멈춤 커튼', restOf('685:19973'), '685:19973'],
+  ['책장', SHELF, null],
+  ['첫 장면', START, HERO_PICK],
+  ['펼친 책', '685:18842-reading', '685:18808'],
+])('%s 화면은 준비해 둔 장수보다 그림을 더 꺼내 쓰지 않는다', async (_, id, from) => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  homeReady = true
+  shelf = [...BOOKS]
+  const count = countImages()
+  const player = make(fakeMic(), { images: count.images })
+  if (from) player.show(from, null, 0)
+  const before = shown()
+  count.reset()
+  expect(player.ready(id)).toBe(true)
+  player.show(id, from, 300)
+  await vi.advanceTimersByTimeAsync(FRESH_MS + 1)
+  // 책을 꺼내면 반짝이가 나온다
+  root.querySelector<HTMLElement>('.kid-book')?.click()
+  expect(count.extra(before)).toEqual([])
+  player.dispose()
+})
+
+test('큰 마이크의 그림은 층과 원반에 한 장씩, 두 장을 받는다', () => {
+  const { images } = countImages()
+  const player = make(fakeMic(), { images })
+  const turn = turnOf(QUESTION)
+  player.show(turn, null, 0)
+  player.settled(turn, [])
+  const mic = screens[turn].layers.find((L) => L.n === MIC)!.k
+  expect(images.keep.mock.calls[0][0].filter((key) => key === mic)).toHaveLength(2)
+  player.dispose()
+})
+
+const hotOn = (id: string, name: string): Hot => {
+  const L = screens[id].layers.find((one) => one.n.startsWith(name))!
+  return { id: L.id, n: L.n, layer: L.id, on: [] }
+}
+
+test('누르면 눌린 모습이 되고, 잠긴 이젤은 눌린 모습이 되지 않는다', async () => {
+  const player = make()
+  player.show(HERO_PICK, null, 0)
+  player.pressed(hotOn(HERO_PICK, '뒤로'))
+  expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(100)
+  player.pressed(hotOn(HERO_PICK, '고르기 / 이젤'))
+  expect(root.querySelectorAll('.kid-down')).toHaveLength(0)
+  player.dispose()
+})
+
+test('강에서 주인공을 누르면 배를, 새 친구를 누르면 친구를 움직인다', () => {
+  const play = cloudOf(QUESTION, 'play')
+  const touch = vi.fn()
+  const story = createStoryStageControl((next) => { stage = next })
+  const player = make(fakeMic(), { story: { ...story, river: () => ({ touch }) as never } })
+  player.show(play, null, 0)
+  player.pressed(hotOn(play, '주인공 / '))
+  player.pressed(hotOn(play, '아이 그림 / '))
+  player.pressed(hotOn(play, '홈'))
+  expect(touch.mock.calls).toEqual([['rider'], ['friend']])
+  player.dispose()
+})
+
+test('고른 친구를 다시 누르면 말이 바뀌고 친구가 움직인다', () => {
+  const [friends, hot] = Object.keys(screens).filter((id) => screens[id].layers.some(isBubble)).flatMap((id) => screenData.flow.screens[id].hots.flatMap((one) => (one.n.startsWith('고른 친구 / ') ? [[id, one] as const] : [])))[0]
+  const player = make()
+  player.show(friends, null, 0)
+  const says = () => shown().filter((key) => /^(friend-say|pa6e43181ab)/.test(key))
+  const before = says()
+  const animate = vi.mocked(Element.prototype.animate)
+  animate.mockClear()
+  player.pressed(hot)
+  expect(before).toHaveLength(1)
+  expect(says()).toHaveLength(1)
+  expect(says()).not.toEqual(before)
+  const picture = root.querySelector(`img[alt^="${screens[friends].layers.find((L) => L.id === hot.layer)!.k}"]`)!
+  expect(animate.mock.contexts).toContain(picture.parentElement)
+  player.dispose()
+})
+
+test('화면을 보고 있지 않은 동안과 커튼이 열리는 동안에는 구름을 문질러도 걷히지 않는다', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const play = cloudOf(QUESTION, 'play')
+  const player = make()
+  void player.prepare(play)
+  await arrive([...keysOf(play), 'music-off'])
+  stage!.onReady!()
+  player.show(play, null, 0)
+  // 음악 버튼 위. 구름에 닿지 않아도 문지르는 손길은 계속 듣는다
+  const rub = () => player.rub(1098, 86, false)
+  expect(rub()).toBeGreaterThan(0)
+  player.hold(true)
+  expect(rub()).toBe(0)
+  player.hold(false)
+  expect(rub()).toBeGreaterThan(0)
+  player.show(restOf(play), play, 0)
+  player.show(play, restOf(play), 0)
+  expect(rub()).toBe(0)
+  await vi.advanceTimersByTimeAsync(OPENING)
+  expect(rub()).toBeGreaterThan(0)
+  player.dispose()
+})
+
+test('액자의 친구들과 서버의 글이 화면에 나오고, 서버의 글은 오린 친구까지 담긴 화면에 얹는다', () => {
+  const put = (def: ScreenDef, k: string): ScreenDef => ({ ...def, layers: [...def.layers, { n: k, id: k, k, x: 0, y: 0, w: 1, h: 1 }] })
+  const tell = vi.fn((def: ScreenDef) => put(def, 'from-server'))
+  const made = { art: () => ({ n: 5, box: [1, 2, 3, 4], light: 'light' }), take: vi.fn() } as unknown as PlayerOptions['made']
+  const player = make(fakeMic(), { made, tell, faces: (def) => put(def, 'from-frame') })
+  player.show(HELLO, null, 0)
+  expect(shown()).toEqual(expect.arrayContaining(['from-frame', 'from-server', `${FRIEND_ART}~5`]))
+  const got = tell.mock.calls.flatMap(([def]) => (def.id === HELLO ? [def.layers.map((L: Layer) => L.k)] : []))
+  for (const keys of got) expect(keys).toEqual(expect.arrayContaining(['from-frame', `${FRIEND_ART}~5`]))
+  player.dispose()
+})
+
+test.each([['같으면 이어 그리고', true], ['바뀌면 새로 띄운다', false]])('서버 이야기에서 장면의 배경이 %s', async (_, same) => {
+  const [ask, tell] = [askOf(QUESTION), tellOf(QUESTION)]
+  const player = make(fakeMic(), { tell: (def) => ({ ...def, layers: def.layers.map((L) => (L.n === '무대 배경' ? { ...L, k: same ? 'place' : `place-${def.id}` } : L)) }) })
+  player.show(ask, null, 0)
+  const view = root.querySelector('.kid-view')
+  player.show(tell, ask, 0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(root.querySelectorAll('.kid-view')).toHaveLength(1)
+  expect(root.querySelector('.kid-view') === view).toBe(same)
+  player.dispose()
+})
+
+test('구름이 걷히고 나올 장면의 그림을 못 받았으면 다시 받는다', async () => {
+  const { images } = countImages()
+  const player = make(fakeMic(), { images })
+  const open = cloudOf(QUESTION, 'open')
+  const cloud = cloudOf(QUESTION, 'cloud')
+  for (const id of [cloud, open]) {
+    const done = player.prepare(id)
+    await vi.advanceTimersByTimeAsync(0)
+    stage!.onReady!()
+    await done
+    player.show(id, null, 0)
+    expect(images.retryFailed).toHaveBeenCalledTimes(id === open ? 1 : 0)
+  }
+  expect(images.retryFailed.mock.calls[0][0]).toContain('cloud-open')
+  player.dispose()
+})
+
+test('치우고 나면 무대에 걸어 둔 손길 듣기가 남지 않는다', () => {
+  const host = root.parentElement!
+  const ears: string[] = []
+  const [on, off] = [host.addEventListener.bind(host), host.removeEventListener.bind(host)]
+  host.addEventListener = (...a: Parameters<typeof on>) => { ears.push(a[0]); on(...a) }
+  host.removeEventListener = (...a: Parameters<typeof off>) => { ears.splice(ears.indexOf(a[0]), 1); off(...a) }
+  const player = make()
+  player.show(HOME, null, 0)
+  expect(ears).not.toEqual([])
+  player.dispose()
+  expect(ears).toEqual([])
 })
