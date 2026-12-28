@@ -4,6 +4,7 @@ import { currentAccess } from '../../api/access'
 import { savedChildId, useSession } from '../../stores/session'
 import { onboardingClient } from '../parent/login/onboardingClient'
 import { childDestination } from '../parent/login/ParentOnboarding'
+import { useKid } from './kidStore'
 
 /** waiting은 아이를 아직 고르지 않았고, 골라도 하던 놀이가 끊기지 않는 때 */
 export function useSavedChild(waiting: boolean) {
@@ -21,7 +22,10 @@ export function useSavedChild(waiting: boolean) {
         const left = children.filter(({ id }) => !pendingProfileDeletes.has(id))
         const to = childDestination(left.map(({ id }) => id), savedChildId())
         const profile = to.screen === 'W-21' && left.find(({ id }) => id === to.childId)
-        if (profile) useSession.setState({ profile, safetyMode: profile.filterLevel })
+        if (!profile) return
+        // 부모가 고른 아이와 구별되게 먼저 적는다
+        useKid.setState({ resumed: profile.id })
+        useSession.setState({ profile, safetyMode: profile.filterLevel })
       } catch {
         // 인터넷이 돌아오면 다시 읽는다
       }

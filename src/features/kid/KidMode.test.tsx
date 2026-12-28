@@ -11,7 +11,7 @@ import { BOOKS } from './data/myBooks'
 import { createKidEngine } from './kidEngine'
 import { resolveKidScreen } from './kidScreen'
 import { freshKidState, useKid } from './kidStore'
-import { startScreen } from './layers/screens/loading'
+import { loadingScreen, startScreen } from './layers/screens/loading'
 import { HOME } from './layers/screens/home'
 import { SHELF } from './data/storyBook'
 import { GATE_PROBLEMS } from '../parent/gate/gateRules'
@@ -465,5 +465,36 @@ test('켤 때 인터넷이 끊겨 있었으면 다시 연결될 때 아이를 �
   await act(async () => { window.dispatchEvent(new Event('online')) })
   expect(id()).toBe(kids[0].id)
   endSession(sessionRevision())
+  localStorage.clear()
+})
+
+test.each([['로딩', loadingScreen], ['시작', startScreen], ['홈', HOME]])('아이를 늦게 찾아도 보던 %s 화면이 그대로 남고, 부모가 아이를 바꾸거나 로그아웃하면 새로 연다', async (_, cur) => {
+  const { send, id } = await launch({ children: [], cur })
+  expect(apps).toHaveLength(1)
+  send.mockImplementation(async (url) => Response.json(String(url).includes('/consents/')
+    ? { agreed: true, version: '2026-12', latest_version: '2026-12' } : String(url).endsWith('/children') ? { children: [kids[0]] } : { stories: [] }))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(id()).toBe(kids[0].id)
+  expect(apps).toHaveLength(1)
+  expect(apps[0].dispose).not.toHaveBeenCalled()
+  expect(useKid.getState().cur).toBe(cur)
+  // 책장은 찾은 아이의 것으로 바뀐다
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith([])
+
+  await act(async () => useSession.setState({ profile: { id: kids[1].id } }))
+  expect(apps).toHaveLength(2)
+  expect(apps[0].dispose).toHaveBeenCalledOnce()
+  act(() => { endSession(sessionRevision()) })
+  expect(id()).toBeUndefined()
+  expect(apps).toHaveLength(3)
+  localStorage.clear()
+})
+
+test('늦게 찾은 아이로 놀다가 로그아웃하면 새로 연다', async () => {
+  const { id } = await launch({ children: [kids[0]], cur: HOME })
+  expect(id()).toBe(kids[0].id)
+  expect(apps).toHaveLength(1)
+  act(() => { endSession(sessionRevision()) })
+  expect(apps).toHaveLength(2)
   localStorage.clear()
 })
