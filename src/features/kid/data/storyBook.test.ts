@@ -105,12 +105,26 @@ test('책장에서 꺼낼 수 있는 책은 지나가는 장의 그림이 모두
 
 test('서버의 책은 장면의 배경에 맞는 그림과 서버의 글을 쓰고, 세 쪽까지만 있는 쪽 표시는 뺀다', () => {
   for (const hero of ['dino', 'hood', 'pig', 'turtle']) for (const river of [true, false]) {
-    const { layers } = withLeaf(withTale(screens[SECOND], hero), { at: 4, text: '강을 건너요.', river })
+    const { layers } = withLeaf(withTale(screens[SECOND], hero), { at: 4, text: '강을 건너요.', river }, hero)
     const spread = layers.find((L) => L.n === '펼친 책')!
     expect(spread).toMatchObject({ page: 5, k: `${river ? 'p5c7f6b3fce' : 'p807abc60ae'}-${hero}` })
     expect(existsSync(`public/assets/kid/layers/${spread.k}.webp`)).toBe(true)
     expect(layers.find((L) => L.n === '내레이션 말풍선')).toMatchObject({ k: 'say-book', say: '강을 건너요.' })
     expect(layers.some((L) => L.n === '쪽 표시')).toBe(false)
   }
-  expect(withLeaf(screens[SHELF], { at: 0, text: '글', river: false })).toBe(screens[SHELF])
+  expect(withLeaf(screens[SHELF], { at: 0, text: '글', river: false }, 'hood')).toBe(screens[SHELF])
+})
+
+test('서버 책 열두 장은 퐁이나 아이 그림이 있어도 재열람과 같은 파일을 쓴다', () => {
+  for (const hero of ['hood', 'pig', 'turtle']) for (let at = 0; at < 12; at++) {
+    const leaf = { at, text: String(at), river: at % 2 === 1 }
+    const page = at ? SECOND : FIRST
+    for (const id of [readingOf(page), page]) {
+      const def = withTale(screens[id], hero)
+      const keys = [{ pulled: true }, { pink: true }, { art: { n: 1, box: [0, 0, 100, 100] } }].map(guest =>
+        withLeaf(withGuest(def, guest), leaf, hero).layers.find(layer => layer.n === '펼친 책')!.k)
+      expect(new Set(keys).size).toBe(1)
+      expect(existsSync(`public/assets/kid/layers/${keys[0]}.webp`), keys[0]).toBe(true)
+    }
+  }
 })

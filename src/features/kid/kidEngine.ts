@@ -71,7 +71,7 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
   const live = createLiveStory({
     child: childId,
     withMascot: () => useKid.getState().vars[FRIEND_PICK] === friend().id,
-    completed: saved.completed,
+    completed: (pages) => saved.completed(pages, !!art.art()),
     cur: () => useKid.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
@@ -83,15 +83,16 @@ export function createKidEngine({ stage, views, onOpenParentGate }: KidEngineOpt
     if (cur && story.sails(cur)) guide.follow(cloudNext(cur), GLIDE)
   })
   const mic = createMicrophone()
+  const hero = () => heroOf(useKid.getState().vars)
   const player = createPlayer(views, {
     screens,
     images,
     home,
     friend,
-    hero: () => heroOf(useKid.getState().vars),
+    hero,
     tell: (def) => {
       const leaf = saved.now()
-      return leaf ? withLeaf(def, leaf) : withLive(def, live.now(), art.art(), friend().key)
+      return leaf ? withLeaf(def, leaf, hero()) : withLive(def, live.now(), art.art(), friend().key)
     },
     art,
     made,

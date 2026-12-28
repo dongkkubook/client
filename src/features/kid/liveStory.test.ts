@@ -48,7 +48,7 @@ beforeEach(async () => {
   client.next.mockImplementation(async () => story())
   client.scene.mockImplementation(async () => now)
   client.answer.mockImplementation(async () => 'accepted')
-  live = createLiveStory({ child: () => 'child', withMascot: () => false, completed, cur: () => cur, go: show, toast, drawing: async () => drawing, begin: () => {} }, client as unknown as StoryClient)
+  live = createLiveStory({ child: () => 'child', withMascot: () => true, completed, cur: () => cur, go: show, toast, drawing: async () => drawing, begin: () => {} }, client as unknown as StoryClient)
 })
 afterEach(() => {
   live.dispose()
@@ -201,4 +201,29 @@ test.each(['무엇을 담을까?', '누가 도와줄까?'])('다시 물을 때 �
   await move(CLOUD)
   const screen = withLive(kidData.screens[cur!], live.now())
   expect(screen.layers.find(layer => layer.n === '안내 친구 내레이션')?.say).toBe(text)
+})
+
+test('마스코트가 등록되지 않았으면 시작을 취소하고 임의로 혼자 시작하지 않는다', async () => {
+  client.start.mockRejectedValueOnce(new ApiError('NO_MASCOT', 409))
+  await move(START)
+  expect(cur).toBe(PICK)
+  expect(client.start).toHaveBeenCalledOnce()
+  expect(client.start.mock.calls[0][3]).toBe(true)
+  expect(client.scene).not.toHaveBeenCalled()
+  expect(toast).toHaveBeenCalledWith('이야기를 처음부터 다시 해 볼까요?')
+})
+
+test.each([true, false])('한 장으로 완성한 책의 끝과 그림 장에서 돌아가기 (그림 %s)', hasDrawing => {
+  const saved = createSavedBook(toast)
+  saved.completed([{ text: '한 장', river: false }], hasDrawing)
+  saved.entered(FIRST)
+  saved.entered(PAGES[0])
+  const end = saved.route(readingOf(PAGES[1]), PAGES[0])
+  expect(end).toBe(hasDrawing ? readingOf(PAGES[2]) : BOOK_SLOT)
+  if (hasDrawing) {
+    saved.entered(end)
+    saved.entered(PAGES[2])
+    expect(saved.route(PAGES[1], PAGES[2])).toBe(PAGES[0])
+    expect(saved.now()?.text).toBe('한 장')
+  }
 })

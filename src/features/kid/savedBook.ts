@@ -12,19 +12,22 @@ const SECOND = readingOf(SECOND_READ)
 export function createSavedBook(toast: (text: string) => void, read = readBook) {
   let request: AbortController | undefined
   let pages: BookPage[] = []
+  let end = SHELF
   /** 보이는 장과 가려는 장. 그림을 기다리는 동안 또 눌러도 한 장만 넘어간다 */
   let at = 0
   let to = 0
 
   const close = () => {
     request?.abort()
+    end = SHELF
     pages = []
     at = to = 0
   }
 
   return {
-    completed(got: BookPage[]) {
+    completed(got: BookPage[], hasDrawing = false) {
       close()
+      end = hasDrawing ? readingOf(PAGES[2]) : BOOK_SLOT
       pages = got
     },
     /** 책을 받아 온다. 못 받았거나 그사이 책장을 떠났으면 false */
@@ -48,7 +51,10 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
     route(next: string, from: string | null): string {
       if (next === FIRST) to = 0
       if (from === PAGES[2]) {
-        if (next === SECOND_READ) to = pages.length - 1
+        if (next === SECOND_READ && pages.length) {
+          to = pages.length - 1
+          return to ? SECOND_READ : FIRST_READ
+        }
         return next
       }
       if (!pages.length || !from || pageOf(from) < 0) return next
@@ -56,7 +62,7 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
       if (readingOf(next) === from) to = at
       else if (next === SECOND || next === SHELF || isNewOnly(next)) {
         to = at + 1
-        return to < pages.length ? SECOND : next
+        return to < pages.length ? SECOND : end
       } else if (next === FIRST_READ) {
         to = at - 1
         return to ? SECOND_READ : FIRST_READ

@@ -198,3 +198,15 @@ test.each([['pung', true], ['kong', true], ['', false]] as const)('가자!에서
     useSession.setState(previous)
   }
 })
+
+test('글이 한 장뿐인 저장 책은 한 번 넘기면 예시 장면 없이 책장에 돌아온다', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ pages: [savedPages[11], { ...savedPages[10], lines: [] }] }))
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  startSession('synthetic', '팀 테스트')
+  const { books, tap, cur } = await openShelf([{ id: child, title: '책', date: '', cover: null, voiceId: null, classic: 'red_hood' }])
+  books()[0].click()
+  await wait(9000)
+  expect(cur()).toBe(PAGES[0])
+  await tap('다음 장 (귀퉁이)')
+  expect(cur()).toBe(SHELF)
+})
