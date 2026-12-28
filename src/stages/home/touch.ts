@@ -3,7 +3,7 @@
 import { clamp01, spring } from '../math'
 
 export type TouchState = 'rest' | 'hover' | 'down'
-/** 마우스를 올렸을 때와 눌렸을 때의 크기 (layers/kind.ts의 feelOf와 같은 모양) */
+/** 마우스를 올렸을 때와 눌렸을 때의 크기 (screen-player/kind.ts의 feelOf와 같은 모양) */
 export type TouchFeel = { hover: number; press: number }
 /** 그 순간의 모습: 커진 정도(0 = 제 크기)와 들린 높이(px, 아래로 눌리면 음수) */
 export type TouchLook = { grow: number; lift: number }

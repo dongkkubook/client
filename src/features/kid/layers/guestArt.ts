@@ -1,6 +1,6 @@
 // 아이가 이야기에서 그린 그림을 강을 건너는 장면과 완성 책에 넘겨준다. 새로고침하거나 새 이야기를 시작하면 앞 그림은 남지 않는다.
 import type { Command } from '../../../drawing-engine'
-import { LAYER_BASE } from '../data'
+import { LAYER_BASE } from '../../../figma/assets'
 import { ART_KEY, DECK, spotsOf, type GuestArt } from '../data/guest'
 import { cutOut, fitIn, sheet, toBlob, type Cutout } from './cutout'
 

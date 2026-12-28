@@ -7,12 +7,12 @@ import { DRAW } from './data/drawScreens'
 import { FIRST, PAGES, readingOf, SHELF } from './data/storyBook'
 import { createKidEngine } from './kidEngine'
 import { useKid } from './kidStore'
-import { bindInput } from './layers/input'
+import { bindInput } from '../../screen-player/input'
 
-vi.mock('./layers/input', async (original) => ({ ...(await original<typeof import('./layers/input')>()), bindInput: vi.fn(() => () => {}) }))
+vi.mock('../../screen-player/input', async (original) => ({ ...(await original<typeof import('../../screen-player/input')>()), bindInput: vi.fn(() => () => {}) }))
 // 그림은 모두 받은 것으로 친다
-vi.mock('./layers/images', async (original) => ({
-  ...(await original<typeof import('./layers/images')>()),
+vi.mock('../../screen-player/images', async (original) => ({
+  ...(await original<typeof import('../../screen-player/images')>()),
   createImageCache: () => ({ take: () => document.createElement('img'), ready: () => true, ensure: async () => {}, keep() {}, clear() {} }),
 }))
 

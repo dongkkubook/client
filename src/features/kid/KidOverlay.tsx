@@ -2,11 +2,11 @@
 import { isEaselLocked } from './data/easelLock'
 import { labelOf } from './data/friendPicks'
 import { useKid } from './kidStore'
-import { calm } from './layers/calm'
-import { readingOrder } from './layers/input'
+import { calm } from '../../screen-player/calm'
+import { readingOrder } from '../../screen-player/input'
 import { isHomeLocked } from './layers/screens/home'
 
-/** 누를 수 있는 곳. 누르기와 손길은 무대가 받아(layers/input.ts) data-hot·data-layer로 어디인지 안다 */
+/** 누를 수 있는 곳. 누르기와 손길은 무대가 받아(screen-player/input.ts) data-hot·data-layer로 어디인지 안다 */
 export function HotSpots() {
   const hots = useKid((s) => s.hots)
   const music = useKid((s) => s.music)

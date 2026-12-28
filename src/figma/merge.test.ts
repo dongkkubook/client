@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest'
-import { DRAW_IDS } from './drawScreens'
+import { DRAW_IDS } from '../features/kid/data/drawScreens'
 import { mergeFlow, mergeScreens } from './merge'
-import type { FlowFile, Reaction, ScreensFile } from './types'
-import { kidData } from './index'
+import type { FlowFile, Reaction, ScreensFile } from '../screen-player/types'
+import { kidData } from '../features/kid/data/index'
 
 const on: Reaction[] = [{ t: { type: 'ON_CLICK' }, a: [{ toast: '알림' }] }]
 const flow: FlowFile = { vars: {}, screens: { a: { hots: [{ id: '1', n: '버튼', on: [] }] } } }

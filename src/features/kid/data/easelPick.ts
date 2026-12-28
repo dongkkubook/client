@@ -1,6 +1,6 @@
 // 주인공 고르기에서 이젤을 고른 화면. Figma에는 없어서, 인형을 고른 화면에서 고른 것만 이젤로 바꿔 만든다.
-import { HERO_SCREENS } from './figma'
-import type { Flow, Layer, Reaction, ScreenDef } from './types'
+import { HERO_SCREENS } from '../../../figma/ids'
+import type { Flow, Layer, Reaction, ScreenDef } from '../../../screen-player/types'
 
 const EASEL = '고르기 / 이젤'
 /** 고르기 전 화면 id → 이젤을 고른 화면 id */

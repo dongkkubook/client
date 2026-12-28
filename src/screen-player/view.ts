@@ -1,13 +1,10 @@
 // 화면 한 장: 층을 절대 위치로 놓고 기본 움직임을 건다. 배경이 같은 화면으로 갈 때는 이름이 같은 층을 이어서 쓴다.
-import { CLOUD_COVER } from '../data/clouds'
-import { isFriend } from '../data/friendPicks'
-import type { Layer, ScreenDef } from '../data/types'
-import preview from './cloud-preview.webp?inline'
+import type { Layer, ScreenDef } from './types'
 import { calm } from './calm'
-import { kindOf, matchLayers, topGroup, type Kind } from './kind'
+import { isFriend, kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
 import { writeOn } from './say'
-import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './screens/heroPick'
+import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './pick'
 
 /** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
 export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void; leave?: () => void }
@@ -36,8 +33,7 @@ export class View {
     const g = document.createElement('div')
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
     Object.assign(g.style, rect(L))
-    // 원본을 기다리거나 받지 못한 동안에도 같은 구름이 보이도록 작은 그림을 번들에 넣는다.
-    if (L.k === CLOUD_COVER) g.style.background = `#fff9ec url("${preview}") center / cover`
+    if (L.under) g.style.background = L.under
     const i = L.k ? this.face(L.k, L.say) : g
     if (i !== g) g.append(i)
     g.append(...(L.parts ?? []).map((part) => this.make(part).g))

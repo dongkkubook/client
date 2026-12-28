@@ -1,6 +1,6 @@
 // 이야기에 도와주러 온 새 친구: 아이가 그린 그림, 그린 것이 없으면 파란 고래(내 친구가 퐁이면 분홍 고래).
 // 그림이 있으면 주인공과 나란히 배를 타고, 고래면 주인공이 고래를 탄다.
-import type { Hot, Layer, ScreenDef } from './types'
+import type { Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이) */
 export type GuestArt = { n: number; box: number[] }

@@ -2,8 +2,8 @@
 import { createSurface, Drawing, type Size, type Surface, type Tool } from '../../../../drawing-engine'
 import { CUT, HELLO } from '../../data/drawFriend'
 import { ART, canDraw, DRAW, DRAW_IDS, drawOf, INPUT, startColor, TALK_IDS } from '../../data/drawScreens'
-import type { Hot } from '../../data/types'
-import type { View } from '../view'
+import type { Hot } from '../../../../screen-player/types'
+import type { View } from '../../../../screen-player/view'
 import { build, dress } from './drawTools'
 import { createJudge } from './recognize'
 

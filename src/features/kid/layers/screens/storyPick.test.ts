@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { kidData } from '../../data'
-import { View } from '../view'
+import { View } from '../../../../screen-player/view'
 import { bookImages, GROW, makeBooks, PICKED, PICKED_ART } from './storyPick'
 
 const { screens } = kidData

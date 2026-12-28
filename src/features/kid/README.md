@@ -4,7 +4,7 @@
 
 | 맡는 것 | 하는 일 | 파일 |
 | --- | --- | --- |
-| JSON 흐름 | 아이 모드 **안**에서 화면 넘기기, 알림, 음악 버튼. 바깥 화면은 `open`으로 이름만 부르고 주소는 모름 | `data/flow.json`, `data/flow.patch.json`, `flow/guide.ts` |
+| JSON 흐름 | 아이 모드 **안**에서 화면 넘기기, 알림, 음악 버튼. 바깥 화면은 `open`으로 이름만 부르고 주소는 모름 | `figma/flow.json`, `figma/flow.patch.json`, `screen-player/guide.ts` |
 | `KidMode` | `open`을 받아 props 함수로 밖에 알림. 라우터를 직접 쓰지 않음 | `kidEngine.ts`, `KidMode.tsx` |
 | 라우터 (`App`) | 주소를 정하고 바깥 화면을 염. 부모 모드는 `KidMode`를 둔 채 같은 주소 위에 팝업으로 얹고, `/draw`처럼 별도 주소로 떠날 때만 `KidMode`가 사라지며 three.js 홈과 타이머를 치움 | `src/App.tsx` |
 
@@ -16,13 +16,13 @@
 
 아직 없는 코드임. 이름과 주소(`drawing`, `/draw`)는 그림판을 붙이는 PR에서 정함.
 
-1. `data/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `layers/screens/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
+1. `figma/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `layers/screens/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
 
    ```json
    "685:17044": [{ "t": { "type": "ON_CLICK" }, "a": [{ "open": "drawing" }] }]
    ```
 
-2. `data/types.ts`와 `flow/guide.ts`의 `open` 타입에 `'drawing'`을 더함
+2. `screen-player/types.ts`와 `screen-player/guide.ts`의 `open` 타입에 `'drawing'`을 더함
 3. `kidEngine.ts`의 `open`에서 이름을 보고 `onOpenDrawing`을 부르고, `KidMode`의 props에도 더함
 4. `src/App.tsx`에서 주소를 이음
 
@@ -50,7 +50,7 @@
 
 친구의 말은 무작위임(`layers/screens/friendTalk.ts`). 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 "좋아!"로 대답할 수 있는 말로 물음. 말풍선은 글자까지 그려진 그림(`friend-say-*.webp`)이라, 말을 더하려면 그림도 한 장 더해야 함.
 
-그린 친구의 대화창과 친구 바꾸기의 말풍선은 종이판(`say-bubble-mine`, `swap-say*`)만 그림이고 이름과 말은 텍스트임. 층의 `say`에 적으면 `layers/say.ts`가 씀. 콩이, 퐁이, 토토의 대화창은 아직 글자까지 그려진 그림임.
+그린 친구의 대화창과 친구 바꾸기의 말풍선은 종이판(`say-bubble-mine`, `swap-say*`)만 그림이고 이름과 말은 텍스트임. 층의 `say`에 적으면 `screen-player/say.ts`가 씀. 콩이, 퐁이, 토토의 대화창은 아직 글자까지 그려진 그림임.
 
 ## 이야기 장면(`stages/story`)
 
@@ -63,10 +63,10 @@
 | 무대가 그리는 층을 빼고 나머지를 그림 | `layers/player.ts`의 `drawn` |
 
 - 첫 장면(SCR-45)의 책이 다 펼쳐지면 홈의 3D 캔버스를 먼저 치운 뒤 이야기 무대를 멈춘 채 준비함. 나가기 확인이 열리면 홈을 뒤에서 여러 프레임에 나눠 다시 짓고(멈춤 커튼에서는 짓지 않음), 이야기로 돌아가면 다시 치움. 사건으로 넘어갈 때 첫 장면의 그림만 걷어 내고 질문도 같은 무대를 이어 씀.
-- 구름 화면은 `data/clouds.ts`가 동화 세 편마다 네 장(`<질문 id>-cloud`, `-last`, `-open`, `-play`)씩 만듦. 네 장이 `cloudRiver.ts`의 한 장면을 이어 쓰고, 손길(`layers/input.ts`의 `bindRub`, `layers/player.ts`의 `rub`)이 장면의 모습을 바꿈. 구름이 없는 곳만 만져도 가까운 구름이 하나씩 걷혀 막히지 않음.
+- 구름 화면은 `data/clouds.ts`가 동화 세 편마다 네 장(`<질문 id>-cloud`, `-last`, `-open`, `-play`)씩 만듦. 네 장이 `cloudRiver.ts`의 한 장면을 이어 쓰고, 손길(`screen-player/input.ts`의 `bindRub`, `layers/player.ts`의 `rub`)이 장면의 모습을 바꿈. 구름이 없는 곳만 만져도 가까운 구름이 하나씩 걷혀 막히지 않음.
 - 다른 무대에서 구름으로 갈 때는 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둠(`layers/player.ts`의 `cover`).
 - 구름의 12초는 그림이 준비되는 시간을 흉내 낸 값임. 서버가 그림을 만들면 `data/clouds.ts`의 `WAIT.cloud` 대신 준비됐다는 소식으로 바꾸면 됨. 도와주러 온 친구는 아래 "아이가 그린 친구"를 따름.
-- 강(`-play`)은 화면보다 816px 더 넓고, 주인공이나 새 친구를 만질 때마다 나아감. 만지지 않아도 물살을 따라 약 15초면 건너편에 닿음. 닿으면 주인공이 뭍에 내리고 `onLand`가 책으로 넘김(`kidEngine.ts`). 그동안 길잡이는 시간을 세지 않음(`flow/guide.ts`의 `leads`). 무대를 열지 못했을 때만 좁은 강의 그림으로 8초 뒤에 넘어감. 빠르기는 `cloudRiver.ts`의 `PUSH`, `DRIFT`에서 바꿈.
+- 강(`-play`)은 화면보다 816px 더 넓고, 주인공이나 새 친구를 만질 때마다 나아감. 만지지 않아도 물살을 따라 약 15초면 건너편에 닿음. 닿으면 주인공이 뭍에 내리고 `onLand`가 책으로 넘김(`kidEngine.ts`). 그동안 길잡이는 시간을 세지 않음(`screen-player/guide.ts`의 `leads`). 무대를 열지 못했을 때만 좁은 강의 그림으로 8초 뒤에 넘어감. 빠르기는 `cloudRiver.ts`의 `PUSH`, `DRIFT`에서 바꿈.
 - 나가기 확인이 떠 있는 동안에는 무대가 멈춤. 태블릿을 세워 들거나 앱을 나가 있는 동안에는 첫 장면부터 질문까지 저절로 넘어가는 시간과 글도 함께 멈추고, 돌아오면 남은 만큼 이어 감(`KidMode.tsx`의 `away`). 이야기를 떠나면 새 화면이 다 덮은 뒤에 치움.
 - WebGL을 못 쓰거나, 그림을 못 불러오거나, 9초 안에 준비되지 않으면 `screens.json`의 Figma 그림으로 보여 줌. 그때 다음 화면은 길잡이의 타이머가 넘기므로 갇히지 않음.
 - 말하기(SCR-05)도 질문의 무대를 그대로 이어 씀.
@@ -81,7 +81,7 @@
 | 서버 요청 네 개와 응답 검사 | `src/api/storyClient.ts` |
 | 답 보내기, 장면을 1초마다 물어보기, 다음 화면 정하기 | `liveStory.ts` |
 | 마을에서 묻는 화면(`<질문 id>-ask`)과 들려주는 화면(`-tell`), 서버의 글과 진행 별 | `data/live.ts` |
-| 빈 종이 그림 위에 글자 쓰기 | `layers/say.ts` |
+| 빈 종이 그림 위에 글자 쓰기 | `screen-player/say.ts` |
 
 - 강을 건너는 질문(`prefab_key`가 `river`)만 강가에서 묻고 배로 건넘. 나머지는 Figma에 그림이 없어 첫 장면의 마을에서 보여 줌. 구름 놀이의 배경은 모두 강임.
 - 장면이 아직이면 지금 화면에 머물며 알림을 띄우고, 준비되면 저절로 넘어감. 인터넷이 끊기면 3초마다 다시 해 봄.

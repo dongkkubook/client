@@ -1,6 +1,6 @@
 // 내 친구의 말풍선: 들어올 때 골라져 있던 친구는 인사나 자랑을 하고, 다른 친구를 고르면 그 친구가 묻는다. 고른 친구를 다시 누르면 말이 바뀐다. 말은 무작위로 고른다.
 import { isBubble } from '../../data/friendPicks'
-import type { Layer, ScreenDef } from '../../data/types'
+import type { Layer, ScreenDef } from '../../../../screen-player/types'
 import { DANCE, HOP, type Gesture } from './friends'
 
 /** 글자까지 그려진 그림이라 말마다 한 장씩 있다. order는 그 친구를 누르면 차례로 하는 움직임이고, 말한 것을 먼저 한다 */

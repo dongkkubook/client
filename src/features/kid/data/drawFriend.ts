@@ -1,10 +1,10 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(drawScreens.ts)와 같은 것을 쓴다.
-import { addAsks, boxOf, click, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots, wide } from './drawScreens'
+import { boxOf, click, go, wide } from '../../../screen-player/actions'
+import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from './drawScreens'
 import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './friendPicks'
-import { go } from './leaveAsk'
-import { SCREEN } from './figma'
+import { SCREEN } from '../../../figma/ids'
 import { SWAP } from './swapFriend'
-import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
 export const CUT = SCREEN.friendCut

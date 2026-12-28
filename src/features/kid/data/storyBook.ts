@@ -1,9 +1,9 @@
 // 완성 책(SCR-08): 표지를 누르면 책이 열리고, 다 읽은 장에서만 귀퉁이가 나온다.
 // Figma에는 읽어 주는 중인 화면이 첫 장에만 있어, 나머지 장은 다 읽은 화면에서 귀퉁이를 빼고 만든다.
-import type { Vars } from '../flow/expr'
-import { PAGE_SCREENS, SCREEN, VARIABLE } from './figma'
-import { go } from './leaveAsk'
-import type { Flow, Hot, Layer, ScreenDef } from './types'
+import { go } from '../../../screen-player/actions'
+import type { Vars } from '../../../screen-player/expr'
+import { PAGE_SCREENS, SCREEN, VARIABLE } from '../../../figma/ids'
+import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 책이 나왔어요(SCR-08A) */
 export const BOOK_COVER = SCREEN.bookCover

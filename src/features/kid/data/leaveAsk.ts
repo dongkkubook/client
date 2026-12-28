@@ -1,6 +1,7 @@
 // 이야기 나가기 확인(SCR-10B). Figma에는 배경이 정해진 한 장뿐이라, 보던 장면 위에 어두운 층과 버튼을 얹은 화면을 장면마다 만든다.
-import { SCREEN } from './figma'
-import type { Action, Flow, Hot, Layer, ScreenDef } from './types'
+import { go } from '../../../screen-player/actions'
+import { SCREEN } from '../../../figma/ids'
+import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** Figma의 나가기 확인 화면. 홈 버튼의 연결이 이 화면을 가리키는 장면에 확인을 붙인다 */
 const FIGMA_ASK = SCREEN.leaveAsk
@@ -21,7 +22,6 @@ const ON_TOP: Layer[] = [
 /** 두 버튼을 함께 누르면 이야기에 남는다. 나갔다 오면 처음부터 다시 봐야 한다 */
 export const staysFirst = (layer?: string, other?: string) => layer === STAY.id && other === LEAVE.id
 
-export const go = (id: string): Action[] => [{ go: id, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }]
 export const button = ({ id, n, b }: Layer, to: string): Hot => ({ id, n, box: b, layer: id, on: [{ t: { type: 'ON_CLICK' }, a: go(to) }] })
 
 /** 그 화면으로 가는 연결 */

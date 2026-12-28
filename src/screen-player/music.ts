@@ -1,5 +1,5 @@
 // 음악 버튼의 켜짐·꺼짐 모습. 소리는 아직 없고 그림만 바뀐다.
-import type { Layer } from '../data/types'
+import type { Layer } from './types'
 import { calm } from './calm'
 import type { View } from './view'
 

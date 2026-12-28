@@ -6,9 +6,9 @@ import { cloudRiver, type CloudRiver } from '../../../../stages/story/scenes/clo
 import { cloudStepOf, RIVER } from '../../data/clouds'
 import { BOARD } from '../../data/guest'
 import { MIC } from '../../data/talk'
-import type { Layer, ScreenDef } from '../../data/types'
-import { LAYER_BASE } from '../../data'
-import type { View } from '../view'
+import type { Layer, ScreenDef } from '../../../../screen-player/types'
+import { LAYER_BASE } from '../../../../figma/assets'
+import type { View } from '../../../../screen-player/view'
 import { STORY_STARTS } from './storyOpen'
 
 /** 이 시간(ms) 안에 준비하지 못하면 Figma 그림으로 보여 준다 */

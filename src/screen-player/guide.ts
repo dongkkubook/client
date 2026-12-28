@@ -1,5 +1,5 @@
 // 길잡이: Figma 프로토타입 연결(flow.json)을 따라 화면을 옮긴다. React와 DOM을 모른다.
-import type { Action, Flow, Hot, Reaction, ScreenDef, Transition } from '../data/types'
+import type { Action, Flow, Hot, Reaction, ScreenDef, Transition } from './types'
 import { evaluate, type Vars } from './expr'
 import { createTimers } from './timers'
 

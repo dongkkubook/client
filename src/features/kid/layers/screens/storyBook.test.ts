@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
 import { BOOK_COVER, BOOK_SLOT, readingOf } from '../../data/storyBook'
-import { bindInput } from '../input'
-import { View } from '../view'
+import { bindInput } from '../../../../screen-player/input'
+import { View } from '../../../../screen-player/view'
 import { bindBook, bindBookDrag } from './storyBook'
 
 const { screens } = kidData

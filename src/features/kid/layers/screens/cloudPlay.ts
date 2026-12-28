@@ -2,8 +2,8 @@
 import { paperMask } from '../../../../stages/story/scenes/paperMask'
 import type { CloudRiver } from '../../../../stages/story/scenes/cloudRiver'
 import { CLOUD_BAR, CLOUD_STAR, LAST_CLOUD, LAST_LANDS, type CloudStep } from '../../data/clouds'
-import { BEAT } from '../motion'
-import type { Item, View } from '../view'
+import { BEAT } from '../../../../screen-player/motion'
+import type { Item, View } from '../../../../screen-player/view'
 
 /** 처음에도 막대가 조금 차 있어 채우는 것임을 알 수 있다 */
 const START = 0.12

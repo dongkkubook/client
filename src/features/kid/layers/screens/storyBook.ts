@@ -1,10 +1,10 @@
 // 완성 책(SCR-08)의 움직임: 표지가 열리고, 귀퉁이를 누르거나 끌면 종이가 넘어가고, 책을 끌어다 책장에 꽂는다.
 // 어느 화면으로 갈지는 길잡이가 정한다. 여기서는 끈 것을 누른 것으로 바꿔 주고, 바뀌는 모습만 그린다.
 import { isCorner } from '../../data/storyBook'
-import type { Layer } from '../../data/types'
-import { kindOf } from '../kind'
-import { H, OUT, SPRING, W } from '../motion'
-import type { Item, View } from '../view'
+import type { Layer } from '../../../../screen-player/types'
+import { kindOf } from '../../../../screen-player/kind'
+import { H, OUT, SPRING, W } from '../../../../screen-player/motion'
+import type { Item, View } from '../../../../screen-player/view'
 
 const MINE = '내 책'
 const SPREAD = '펼친 책'

@@ -14,10 +14,12 @@ export type Layer = {
   h: number
   b?: number[]
   txt?: string
-  /** 그림 위에 글자로 쓰는 말. 서버의 글은 글자 그대로, 앱의 말은 Say다. Figma에는 없고 코드에서만 쓴다 (layers/say.ts) */
+  /** 그림 위에 글자로 쓰는 말. 서버의 글은 글자 그대로, 앱의 말은 Say다. Figma에는 없고 코드에서만 쓴다 (screen-player/say.ts) */
   say?: string | Say
   /** 기본보다 이만큼(ms) 늦게 나타난다. Figma에는 없고 코드에서만 쓴다 */
   after?: number
+  /** 그림을 기다리거나 받지 못한 동안 보이는 바탕(CSS background). 코드에서만 쓴다 */
+  under?: string
   /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */
   page?: number
   /** 이 층에 붙어 함께 움직이는 그림. 자리는 이 층의 왼쪽 위부터 잰다. 코드에서만 쓴다 */

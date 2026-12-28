@@ -1,10 +1,10 @@
 // 이야기 고르기(SCR-12): 책을 고르면 그 책만 제자리에서 커지고 초록 테두리와 체크가 붙는다.
 // Figma의 고른 책은 커진 책·테두리·체크가 그림 한 장이라, 작은 책 그림과 겹쳐 바꾸면 두 책이 어긋나 흐려 보인다.
 // 그래서 작은 책 그림을 그대로 키우고, 고른 그림에서는 테두리(책 뒤)와 체크(책 앞)만 오려 붙인다.
-import type { Layer } from '../../data/types'
-import { calm } from '../calm'
-import { OUT, SPRING } from '../motion'
-import type { Item, View } from '../view'
+import type { Layer } from '../../../../screen-player/types'
+import { calm } from '../../../../screen-player/calm'
+import { OUT, SPRING } from '../../../../screen-player/motion'
+import type { Item, View } from '../../../../screen-player/view'
 
 /** 작은 책 그림 → 고른 책 그림 */
 export const PICKED_ART: Record<string, string> = { pf217b53ad5: 'p2276072828', pbad67a96c1: 'pf5aa806083', paff3921a51: 'pa0dc32075a' }

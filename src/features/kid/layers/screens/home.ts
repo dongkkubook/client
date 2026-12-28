@@ -1,16 +1,16 @@
 // 홈: 책이 펼쳐지는 세 화면과 아이 홈을 three.js 무대 하나가 이어서 맡는다. 위쪽 줄은 Figma 층 그림을 얹는다.
 import type { HomeFriend } from '../../data/friendPicks'
-import type { ScreenDef } from '../../data/types'
-import { OPENING_SCREENS, SCREEN } from '../../data/figma'
-import { MASH_MS } from '../../flow/guide'
+import type { ScreenDef } from '../../../../screen-player/types'
+import { OPENING_SCREENS, SCREEN } from '../../../../figma/ids'
+import { MASH_MS } from '../../../../screen-player/guide'
 import type { HomeStage, HomeTarget } from '../../../../stages/home/homeStage'
 import { INVITE_FADE, INVITE_MS } from '../../../../stages/home/invite'
 import { badgeFont, shelfLook } from '../../../../stages/home/shelfLook'
-import { calm } from '../calm'
-import { feelOf } from '../kind'
-import { H, W } from '../motion'
-import { musicOffImages } from '../music'
-import type { View } from '../view'
+import { calm } from '../../../../screen-player/calm'
+import { feelOf } from '../../../../screen-player/kind'
+import { H, W } from '../../../../screen-player/motion'
+import { musicOffImages } from '../../../../screen-player/music'
+import type { View } from '../../../../screen-player/view'
 
 /** 책이 펼쳐지는 동안의 Figma 화면 */
 export const HOME_OPENING = OPENING_SCREENS
@@ -29,7 +29,7 @@ const OPEN_TIMEOUT = 9000
 /** 입체 홈의 코드와 조각 그림이 이 시간(ms) 안에 준비되지 않으면 그림으로 보여 준다 */
 const PREPARE_TIMEOUT = OPEN_TIMEOUT
 
-/** 아직 구현하지 않아 잠가 둔 물건. 흐리게 하고 자물쇠를 붙이며, 누르면 알림만 뜬다(data/flow.patch.json) */
+/** 아직 구현하지 않아 잠가 둔 물건. 흐리게 하고 자물쇠를 붙이며, 누르면 알림만 뜬다(figma/flow.patch.json) */
 const HOME_LOCKED: HomeTarget[] = ['내가 만들어요!', '같이 만들어요!']
 /** 그림으로 보여 줄 때 자물쇠를 놓는 자리 */
 const LOCK_FLAT: Partial<Record<HomeTarget, [number, number]>> = { '내가 만들어요!': [249, 534], '같이 만들어요!': [826, 566] }
