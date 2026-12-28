@@ -16,7 +16,7 @@
 
 아직 없는 코드임. 이름과 주소(`drawing`, `/draw`)는 그림판을 붙이는 PR에서 정함.
 
-1. `figma/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `layers/screens/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
+1. `figma/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `features/home/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
 
    ```json
    "685:17044": [{ "t": { "type": "ON_CLICK" }, "a": [{ "open": "drawing" }] }]
@@ -145,9 +145,9 @@ Figma 유저 플로우 `937:61064`(SCR-49)는 두 그림 후보를 고르는 화
 
 ## 홈을 그림으로 보여 주는 때
 
-로딩 막대는 나머지 그림보다 먼저 나와 준비를 기다림. 마을 그림, 홈, 시작 화면의 그림이 모두 준비돼야 끝까지 차고 시작 버튼이 나옴(`layers/player.ts`의 `waitsFor`, `layers/screens/loading.ts`).
+로딩 막대는 나머지 그림보다 먼저 나와 준비를 기다림. 마을 그림, 홈, 시작 화면의 그림이 모두 준비돼야 끝까지 차고 시작 버튼이 나옴(`layers/player.ts`의 `waitsFor`, `features/home/loading.ts`).
 
-WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`layers/screens/home.ts`의 `PREPARE_TIMEOUT`) 안에 준비되지 않으면 three.js 대신 Figma 그림으로 된 홈을 보여 줌.
+WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`features/home/home.ts`의 `PREPARE_TIMEOUT`) 안에 준비되지 않으면 three.js 대신 Figma 그림으로 된 홈을 보여 줌.
 
 ## 고른 아이 기억하기
 

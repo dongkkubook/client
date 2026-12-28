@@ -16,7 +16,7 @@ import type { GuestArtMaker } from './guestArt'
 import type { ImageCache } from '../../../screen-player/images'
 import type { Microphone } from './microphone'
 import { createPlayer } from './player'
-import type { HomeScreen } from './screens/home'
+import type { HomeScreen } from '../../home/home'
 import { GIVE_UP_MS, REST_MS } from '../../drawing/recognize'
 import { createStoryStageControl } from './screens/storyStageControl'
 

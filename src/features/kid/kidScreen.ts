@@ -1,5 +1,5 @@
 import { kidData } from './data'
-import { HOME } from './layers/screens/home'
+import { HOME } from '../home'
 
 /** 처음 여는 화면. /<화면 코드>는 개발 중 화면 확인용이다. 배포판에서 읽으면 앞 화면을 건너뛸 수 있다. */
 export const resolveKidScreen = (name: string | undefined, allowAddress: boolean): string => {

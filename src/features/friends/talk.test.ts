@@ -4,7 +4,7 @@ import { friendScreen } from './picks'
 import type { ScreenDef } from '../../screen-player/types'
 import { ASKS, createFriendTalk, HELLOS, talkImages } from './talk'
 import { DANCE, HOP } from './gestures'
-import { HOME } from '../kid/layers/screens/home'
+import { HOME } from '../home/home'
 
 const { screens } = kidData
 const home = screens[HOME]

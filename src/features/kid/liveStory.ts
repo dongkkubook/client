@@ -7,7 +7,6 @@ import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
 import { cloudStepOf } from './data/clouds'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './data/live'
-import { HOME } from './layers/screens/home'
 import { isOver, sceneOf } from './layers/screens/storyStageControl'
 
 /** 만드는 중인 장면을 다시 물어보는 간격과, 인터넷이 끊겼을 때 다시 해 보는 간격(ms) */
@@ -104,7 +103,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
           if (run !== mine) return
           stop()
           host.toast(messageOf(error))
-          if (mine.shown) host.go(HOME)
+          if (mine.shown) host.go(SCREEN.home)
         },
       )
       .finally(() => clearTimeout(late))
@@ -210,7 +209,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   return {
     /** 길잡이가 화면을 옮기기 전에 묻는다 (screen-player/guide.ts의 reroute) */
     route(to: string, from: string | null, tapped: boolean): string | null {
-      if (to === HOME) stop()
+      if (to === SCREEN.home) stop()
       const tale = TALES.find(({ start: first }) => first === to)
       const over = !!from && isOver(from)
       // 첫 장면의 그림을 받는 사이에 같은 화면에서 또 누른 것은 새 이야기가 아니다
