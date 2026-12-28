@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { PaperShell, PaperSpeechBubble, useIsPortrait } from '../../components/paper'
 import { useStarConfettiGuide } from './useStarConfettiGuide'
+import { useStarSlots } from './useStarSlots'
 import './starConfetti.css'
 
 const art = (name: string) => `/assets/minigames/w14/${name}`
@@ -8,6 +9,10 @@ const layer = (name: string) => `/assets/kid/layers/${name}.webp`
 const targets = [
   'star-gold', 'paper-red', 'star-blue', 'paper-blue-top',
   'paper-blue', 'star-orange', 'paper-red', 'star-gold',
+] as const
+const alternate = [
+  'star-blue', 'paper-blue', 'star-orange', 'paper-red',
+  'paper-red', 'star-gold', 'paper-blue', 'star-orange',
 ] as const
 const artWidths = [187, 164, 189, 171, 173, 187, 164, 178]
 const hintTargets = [7, 3]
@@ -71,7 +76,7 @@ const burstPieces = {
   ],
 } as const
 
-function Burst({ name, onEnd }: { name: typeof targets[number]; onEnd: () => void }) {
+function Burst({ name }: { name: typeof targets[number] }) {
   const kind = name.startsWith('star') ? 'star' : 'paper'
   return (
     <span aria-hidden="true" className={`w14-burst w14-${kind}`}>
@@ -90,7 +95,7 @@ function Burst({ name, onEnd }: { name: typeof targets[number]; onEnd: () => voi
         const source = className === 'w14-flip' && name === 'paper-red' ? 'paper-red.png' : `${kind}-burst-${index}.png`
         return (
           <img key={index} className={className} src={art(source)}
-            style={style} alt="" onAnimationEnd={index === 0 ? onEnd : undefined} />
+            style={style} alt="" />
         )
       })}
     </span>
@@ -104,13 +109,16 @@ export function StarConfetti(props: StarConfettiProps) {
 function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onHome, onToggleMusic }: StarConfettiProps) {
   const portrait = useIsPortrait()
   const [hidden, setHidden] = useState(document.hidden)
-  const [spent, setSpent] = useState<ReadonlySet<number>>(() => new Set())
-  const [bursts, setBursts] = useState<readonly number[]>([])
   const [hint, setHint] = useState<number>()
   const idle = useRef({ target: 0, remaining: 2000 })
-  const contact = useRef<{ pointer: number; index: number } | undefined>(undefined)
   const stopped = paused || portrait || hidden
   const retryGuide = useStarConfettiGuide(guideAudioUrl, music && !stopped)
+
+  const { phases, press, release, pop } = useStarSlots(stopped, () => {
+    retryGuide.current?.()
+    setHint(undefined)
+  })
+  const played = phases.some(Boolean)
 
   useEffect(() => {
     const sync = () => setHidden(document.hidden)
@@ -119,12 +127,8 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
   }, [])
 
   useEffect(() => {
-    if (stopped) {
-      contact.current = undefined
-      setBursts([])
-    }
     setHint(undefined)
-    if (stopped || spent.size > 0) return
+    if (stopped || played) return
 
     const timing = idle.current
     let hide: number
@@ -143,24 +147,7 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
       window.clearTimeout(hide)
       window.clearTimeout(next)
     }
-  }, [stopped, spent])
-
-  const pop = (index: number) => {
-    if (stopped || spent.has(index)) return
-    retryGuide.current?.()
-    setSpent(previous => new Set(previous).add(index))
-    setBursts(previous => [...previous, index])
-    setHint(undefined)
-  }
-
-  const release = (event: PointerEvent<HTMLButtonElement>, index: number) => {
-    const touch = contact.current
-    if (touch?.pointer !== event.pointerId) return
-    contact.current = undefined
-    if (touch.index !== index) return
-    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
-    if (event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom) pop(index)
-  }
+  }, [stopped, played])
 
   return (
     <PaperShell>
@@ -175,34 +162,32 @@ function StarConfettiRound({ progress, guideAudioUrl, music, paused = false, onH
           <img alt="" src={art('music.svg')} />
           {!music && <span className="absolute left-[18px] top-[39px] h-[10px] w-[53px] -rotate-32 rounded-sm border-2 border-[#ab7646] bg-[#fff1cc]" />}
         </button>
-        <div className="absolute inset-x-0 top-[146px] h-[476px] overflow-hidden">
+        <div className="absolute inset-x-0 top-[146px] h-[476px] overflow-hidden touch-none select-none"
+          onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
           {sparkles.map(([x, y, size], index) => (
             <img key={x} alt="" src={art('sparkle.png')} className={`pointer-events-none absolute -translate-1/2 ${hint === 7 && (index === 3 || index === 4) ? 'w14-hint' : ''}`}
               style={{ left: x, top: y, width: size }} />
           ))}
-          {targets.map((name, index) => (
-            <div key={index} className="absolute grid size-[180px] -translate-1/2 place-items-center"
-              style={{ left: 165 + (index % 4) * 288, top: index < 4 ? 118 : 352 }}>
-              {spent.has(index) ? !stopped && bursts.includes(index) && (
-                <Burst name={name} onEnd={() => setBursts(previous => previous.filter(value => value !== index))} />
-              ) : (
-                <button type="button" aria-label={name.startsWith('star') ? '종이별 터뜨리기' : '색종이 터뜨리기'}
-                  className={`w14-target ${hint === index ? 'w14-hint' : ''}`} onPointerDown={event => {
-                    if (!stopped && event.isPrimary && event.button === 0) {
-                      contact.current = { pointer: event.pointerId, index }
-                    }
-                  }}
-                  onPointerUp={event => release(event, index)}
-                  onPointerCancel={event => {
-                    if (contact.current?.pointer === event.pointerId) contact.current = undefined
-                  }}
-                  onClick={event => { if (event.detail === 0) pop(index) }}>
-                  <img src={art(`${name}.png`)} alt="" draggable={false}
-                    style={{ width: artWidths[index], rotate: name === 'paper-red' ? '11deg' : index === 0 ? '-10deg' : index === 7 ? '9deg' : undefined }} />
-                </button>
-              )}
-            </div>
-          ))}
+          {targets.map((initial, index) => {
+            const phase = phases[index]
+            const name = phase % 4 < 2 ? initial : alternate[index]
+            return (
+              <div key={index} className="absolute grid size-[180px] -translate-1/2 place-items-center"
+                style={{ left: 165 + (index % 4) * 288, top: index < 4 ? 118 : 352 }}>
+                {phase % 2 ? (
+                  <Burst name={name} />
+                ) : (
+                  <button type="button" aria-label={name.startsWith('star') ? '종이별 터뜨리기' : '색종이 터뜨리기'}
+                    data-slot={index}
+                    className={`w14-target ${hint === index ? 'w14-hint' : phase ? 'w14-return' : ''}`}
+                    onClick={event => { if (event.detail === 0) pop(index) }}>
+                    <img src={art(`${name}.png`)} alt="" draggable={false}
+                      style={{ width: artWidths[index], rotate: name === 'paper-red' ? '11deg' : index === 0 ? '-10deg' : index === 7 ? '9deg' : undefined }} />
+                  </button>
+                )}
+              </div>
+            )
+          })}
         </div>
         <div className="absolute bottom-[24px] left-[219px]">
           <PaperSpeechBubble lead="별이랑 색종이를" highlight="톡톡 터뜨려 봐요!" />

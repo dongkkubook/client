@@ -26,9 +26,9 @@
 }
 
 .w14-burst img { position: absolute; max-width: none; }
-.w14-glow { animation: w14-glow 680ms ease-out both; }
+.w14-glow { animation: w14-glow 490ms ease-out both; }
 .w14-flip { animation: w14-flip 480ms ease-out both; }
-.w14-fragment { animation: w14-scatter 620ms ease-out both; }
+.w14-fragment { animation: w14-scatter 440ms ease-out both; }
 .w14-paper .w14-fragment { animation-delay: 55ms; }
 
 @keyframes w14-nudge {
@@ -43,7 +43,7 @@
 
 @keyframes w14-flip {
   0% { transform: perspective(400px) rotateY(0) scale(1.5); }
-  55% { opacity: 1; }
+  55% { transform: perspective(400px) rotateY(24deg) scale(.95); opacity: 1; }
   100% { transform: perspective(400px) rotateY(180deg) scale(.42); opacity: 0; }
 }
 
@@ -77,3 +77,29 @@
 @media (prefers-reduced-motion: reduce) {
   .w14-indeterminate { animation: none; clip-path: inset(0 39%); }
 }
+
+@keyframes w14-return {
+  from { scale: .72; }
+  70% { scale: 1.05; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .w14-return img { animation: w14-return 180ms ease-out; }
+}
+
+[data-step="W-14"][inert] * { animation-play-state: paused; }
+
+.w14-return::before, .w14-return::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 19px;
+  height: 6px;
+  border-radius: 4px;
+  background: #efd7a8;
+  box-shadow: 2px 16px #efd7a8;
+  transform: translateX(-96px) rotate(16deg);
+  pointer-events: none;
+  animation: w14-fade 360ms both;
+}
+
+.w14-return::after { transform: translateX(96px) rotate(-16deg); }
