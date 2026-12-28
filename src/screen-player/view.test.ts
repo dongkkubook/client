@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { kidData } from '../data'
-import type { Layer } from '../data/types'
+import { kidData } from '../features/kid/data'
+import type { Layer } from './types'
 import { feelOf, kindOf, matchLayers } from './kind'
-import { spotsOf } from './screens/heroPick'
-import { loadingScreen, playLoading } from './screens/loading'
+import { spotsOf } from './pick'
+import { loadingScreen, playLoading } from '../features/kid/layers/screens/loading'
 import { View } from './view'
 
 // jsdom에는 움직임이 없다. 무엇에 어떤 움직임이 걸렸는지만 적어 둔다

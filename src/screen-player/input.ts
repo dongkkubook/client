@@ -1,5 +1,5 @@
 // 무대에서 일어나는 누르기와 손길을 엔진에 전한다. 누를 수 있는 곳은 data-hot에 순서, data-layer에 층 id가 적힌 버튼이다.
-import type { Guide, Point } from '../flow/guide'
+import type { Guide, Point } from './guide'
 import { W } from './motion'
 
 /** 누른 채 이만큼(px) 움직이면 놓은 것으로 본다. 갤럭시 탭에서 8mm쯤이다 */

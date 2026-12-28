@@ -8,7 +8,7 @@
 
 | 폴더 | 내용 | 개수 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 이야기 속 그리기, 내 책장 화면의 층 그림 | 371 | `src/features/kid/data/screens.json`이 파일 이름으로 가리킴 |
+| `layers/` | 로딩(SCR-11A), 시작(SCR-11B), 책 펼쳐짐, 홈(SCR-01), 이야기, 이야기 속 그리기, 내 책장 화면의 층 그림 | 371 | `src/figma/screens.json`이 파일 이름으로 가리킴 |
 | `home/` | 팝업북 홈의 조각(벽, 지붕, 가구, 이름표, 자물쇠 등) | 43 | `src/stages/home/pieces.json`과 `homeStage.ts` |
 
 - `layers/`의 파일 이름(`p` + 글자 10개)은 내보낼 때 그림 내용으로 자동으로 붙인 것입니다. 같은 그림은 여러 화면이 한 파일을 함께 씁니다.
@@ -30,4 +30,4 @@
 
 ## 좌표와 순서
 
-화면별 층의 자리와 순서는 `src/features/kid/data/screens.json`, 홈 조각의 자리는 `src/stages/home/pieces.json`에 있습니다.
+화면별 층의 자리와 순서는 `src/figma/screens.json`, 홈 조각의 자리는 `src/stages/home/pieces.json`에 있습니다.

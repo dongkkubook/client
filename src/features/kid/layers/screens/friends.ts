@@ -1,6 +1,6 @@
 // 내 친구: 고른 친구를 누르면 춤이나 폴짝을 한다. 무엇을 할지는 친구의 말(friendTalk.ts)을 따른다. 하던 움직임이 끝나기 전에 누른 것은 세지 않는다.
-import { OUT } from '../motion'
-import type { Item } from '../view'
+import { OUT } from '../../../../screen-player/motion'
+import type { Item } from '../../../../screen-player/view'
 
 type Pose = { at: number; x?: number; y?: number; r?: number; sx?: number; sy?: number; e?: string }
 export type Gesture = { ms: number; poses: Pose[] }

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import type { Layer } from '../data/types'
+import type { Layer } from './types'
 import { View } from './view'
 
 const layer = (lines: string[], name = '콩이'): Layer => ({ n: '말풍선', id: 'say', k: 'board', x: 0, y: 0, w: 756, h: 241, say: { name, lines } })

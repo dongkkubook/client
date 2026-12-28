@@ -4,7 +4,7 @@ import { kidData } from '.'
 import { withGuest } from './guest'
 import { BOOKS, insideOf } from './myBooks'
 import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, readingOf, SHELF, TALE, TALE_ART, withLeaf, withTale } from './storyBook'
-import type { Action } from './types'
+import type { Action } from '../../../screen-player/types'
 
 const { screens, flow } = kidData
 const [FIRST, SECOND, MINE] = ['685:18773', '685:18808', '685:18842']

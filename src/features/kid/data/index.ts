@@ -3,20 +3,20 @@ import { addFriendDrawing } from './drawFriend'
 import { addDrawing, linkTalks } from './drawScreens'
 import { lockEasels } from './easelLock'
 import { addEaselPicks } from './easelPick'
-import { SCREEN } from './figma'
-import flowFile from './flow.json'
-import flowPatch from './flow.patch.json'
+import { SCREEN } from '../../../figma/ids'
+import flowFile from '../../../figma/flow.json'
+import flowPatch from '../../../figma/flow.patch.json'
 import { addFriendPicks } from './friendPicks'
 import { addLeaveAsks } from './leaveAsk'
 import { addLive } from './live'
-import { mergeFlow, mergeScreens } from './merge'
+import { mergeFlow, mergeScreens } from '../../../figma/merge'
 import { addRests } from './rest'
-import screensFile from './screens.json'
-import screensPatch from './screens.patch.json'
+import screensFile from '../../../figma/screens.json'
+import screensPatch from '../../../figma/screens.patch.json'
 import { addStoryBook } from './storyBook'
 import { addFriendSwap } from './swapFriend'
 import { addTalks } from './talk'
-import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
+import type { FlowFile, FlowPatch, ScreensFile, ScreensPatch } from '../../../screen-player/types'
 
 /** 화면별 층과 화면 사이의 연결. 층이 없거나 자료에 없는 화면은 아직 넣지 않은 화면이다 */
 export const kidData = {
@@ -39,6 +39,3 @@ linkTalks(kidData.flow)
 addRests(kidData.screens, kidData.flow)
 addStoryBook(kidData.screens, kidData.flow)
 linkClouds(kidData.flow)
-
-export const LAYER_BASE = '/assets/kid/layers/'
-export const HOME_BASE = '/assets/kid/home/'

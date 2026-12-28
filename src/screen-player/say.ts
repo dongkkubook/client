@@ -1,5 +1,5 @@
 // 종이에 쓰는 말: 글이 없는 그림(말풍선, 책의 말풍선, 안내 띠) 위에 글자를 얹는다. 글자가 들어갈 자리는 kid.css에 있다.
-import type { Say } from '../data/types'
+import type { Say } from './types'
 
 /** 종이마다 [글자 수, 글자 크기(px)]. 글이 길수록 작게 써서 종이를 넘지 않는다 */
 const SIZES: [paper: string, sizes: [number, number][]][] = [

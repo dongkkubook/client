@@ -3,7 +3,7 @@ import { kidData } from '.'
 import { CLOUD_STEPS, cloudNext, cloudOf, cloudStepOf, linkClouds } from './clouds'
 import { leaveAskOf } from './leaveAsk'
 import { CURTAIN, restOf } from './rest'
-import type { Action, Flow } from './types'
+import type { Action, Flow } from '../../../screen-player/types'
 
 const { screens, flow } = kidData
 const STORY = 'VariableID:726:16679'

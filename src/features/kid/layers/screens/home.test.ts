@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { kidData } from '../../data'
-import { MASH_MS } from '../../flow/guide'
+import { MASH_MS } from '../../../../screen-player/guide'
 import type { HomeStage } from '../../../../stages/home/homeStage'
-import { View } from '../view'
+import { View } from '../../../../screen-player/view'
 import { createHomeScreen, HOME, HOME_INVITE, HOME_OPENING } from './home'
 import { HOME_FRIENDS } from '../../data/friendPicks'
 

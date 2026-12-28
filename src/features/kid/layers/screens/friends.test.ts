@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import type { Item } from '../view'
+import type { Item } from '../../../../screen-player/view'
 import { DANCE, HOP, isChosenFriend, respond } from './friends'
 
 test('고른 친구는 누를 때마다 폴짝과 춤을 번갈아 하고, 움직이는 동안 누른 것은 세지 않는다', () => {

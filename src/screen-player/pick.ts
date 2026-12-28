@@ -1,5 +1,5 @@
 // 주인공이나 이젤을 고른 순간: 고른 것이 통통 튀어나오고 → 조명이 위에서 켜지고 → 안내 띠 → 반짝이 → 가자! 차례로 나온다.
-import type { Layer } from '../../data/types'
+import type { Layer } from './types'
 
 /** 차례마다 시작하는 때(ms). 가자!는 마지막 반짝이 다음이다 */
 export const CUE = { hop: 0, light: 250, title: 420, stars: 600, starGap: 70, go: 900 }

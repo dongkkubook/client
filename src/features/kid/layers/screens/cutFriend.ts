@@ -2,12 +2,12 @@
 // Figma는 용 그림 하나로 그린 세 장이라, 길과 종이와 친구는 아이가 그린 것(friendArt.ts)으로 그린다.
 import { PAPER, replay } from '../../../../drawing-engine'
 import { io as ease, mix, seg } from '../../../../stages/math'
-import type { ScreenDef } from '../../data/types'
+import type { ScreenDef } from '../../../../screen-player/types'
 import { sheet } from '../cutout'
 import type { MadeFriend } from '../friendArt'
-import { H, W } from '../motion'
+import { H, W } from '../../../../screen-player/motion'
 import { evenly, type Spot } from '../outline'
-import type { View } from '../view'
+import type { View } from '../../../../screen-player/view'
 
 /** 그리던 화면 위에 나타나는 시간(ms) */
 export const CUT_FADE = 120

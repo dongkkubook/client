@@ -1,4 +1,4 @@
-import type { Flow, FlowFile, FlowPatch, ScreensFile, ScreensPatch } from './types'
+import type { Flow, FlowFile, FlowPatch, ScreensFile, ScreensPatch } from '../screen-player/types'
 
 // Figma에서 다시 뽑아도 손으로 고친 것이 남도록 *.patch.json에 따로 두고 읽을 때 합친다. 원본은 바꾸지 않는다.
 type Warn = (text: string) => void

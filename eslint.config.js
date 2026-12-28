@@ -30,7 +30,8 @@ export default defineConfig(
     rules: forbid(features.filter((other) => other !== name), '다른 기능의 코드는 가져오지 않습니다. 함께 쓸 코드는 src/api, stores, components로 옮겨 주세요.'),
   })),
   {
-    files: ['src/{api,components,drawing-engine,stages,stores}/**/*.{ts,tsx}'],
+    files: ['src/{api,components,drawing-engine,figma,screen-player,stages,stores}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
     rules: forbid(['features'], '공통 코드는 features를 가져오지 않습니다.'),
   },
 )

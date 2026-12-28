@@ -1,11 +1,11 @@
 // 서버와 함께 만드는 이야기의 화면. Figma에는 강을 건너는 장면뿐이라, 나머지 질문과 장면은 첫 장면의 마을에서 보여 준다.
+import { go } from '../../../screen-player/actions'
 import type { ClassicKey, Scene } from '../../../api/storyClient'
 import { cloudOf, cloudStepOf } from './clouds'
 import { ART_KEY, DECK, type GuestArt } from './guest'
-import { TALE_SCREEN } from './figma'
-import { go } from './leaveAsk'
+import { TALE_SCREEN } from '../../../figma/ids'
 import { BOOK_COVER, pageOf } from './storyBook'
-import type { Flow, Layer, ScreenDef } from './types'
+import type { Flow, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
 export type Tale = { classic: ClassicKey; start: string; event: string; question: string }

@@ -2,7 +2,7 @@
 .kid-view { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .kid-item { position: absolute; }
 .kid-item > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
-/* 서버의 글(layers/say.ts): 글이 없는 종이 그림 위에 쓴다 */
+/* 서버의 글(screen-player/say.ts): 글이 없는 종이 그림 위에 쓴다 */
 .kid-say, .kid-say > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .kid-say > p { position: absolute; display: grid; align-content: center; margin: 0; color: var(--text-primary); font-weight: 800; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
 .kid-say[class*='say-bubble'] > p { inset: 86px 252px 26px 92px; }

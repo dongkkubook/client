@@ -211,7 +211,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   }
 
   return {
-    /** 길잡이가 화면을 옮기기 전에 묻는다 (flow/guide.ts의 reroute) */
+    /** 길잡이가 화면을 옮기기 전에 묻는다 (screen-player/guide.ts의 reroute) */
     route(to: string, from: string | null, tapped: boolean): string | null {
       if (to === HOME) stop()
       const tale = TALES.find(({ start: first }) => first === to)

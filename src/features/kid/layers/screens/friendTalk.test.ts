@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { kidData } from '../../data'
 import { friendScreen } from '../../data/friendPicks'
-import type { ScreenDef } from '../../data/types'
+import type { ScreenDef } from '../../../../screen-player/types'
 import { ASKS, createFriendTalk, HELLOS, talkImages } from './friendTalk'
 import { DANCE, HOP } from './friends'
 import { HOME } from './home'

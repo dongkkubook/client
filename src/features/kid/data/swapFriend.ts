@@ -1,10 +1,10 @@
 // 친구 바꾸기: 친구가 셋일 때 넷째를 그리면 누구랑 바꿀지 고른다(SCR-66E, F). 뒤로를 누르면 그대로 둘지 묻는다(SCR-66G). 액자와 이름표는 내 친구(SCR-66)의 것을 줄여 쓴다.
-import type { Vars } from '../flow/expr'
-import { click } from './drawScreens'
-import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, isFriend, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './friendPicks'
-import { SCREEN } from './figma'
-import { go } from './leaveAsk'
-import type { Flow, Hot, Layer, ScreenDef } from './types'
+import { click, go } from '../../../screen-player/actions'
+import { isFriend } from '../../../screen-player/kind'
+import type { Vars } from '../../../screen-player/expr'
+import { FACE, FRIEND_AT, FRIEND_PICK, firstFriends, friendOf, friendScreen, friendsLink, friendVars, HAND_ON_OK, homeFriend, isBubble, isDrawn, isFrame, NEW_FRIEND, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './friendPicks'
+import { SCREEN } from '../../../figma/ids'
+import type { Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 export const SWAP = SCREEN.friendSwap
 export const KEEP = SCREEN.friendKeep
@@ -17,7 +17,7 @@ const CARD = { at: [[184, 28], [100, 190], [268, 190]], size: 0.4286 }
 /** "바꿀래!" 카드 안의 액자 */
 const BIG = { x: 109.5, y: 33.5, size: 0.849 }
 
-/** 위쪽 말풍선. 글자는 그림이 아니라 텍스트다 (layers/say.ts) */
+/** 위쪽 말풍선. 글자는 그림이 아니라 텍스트다 (screen-player/say.ts) */
 const say = (vars: Vars, first: string, strong: string, wide = true): Layer => {
   const board = wide ? { n: '넓은 말풍선', k: 'swap-say-wide', x: 243, w: 724 } : { n: '말풍선', k: 'swap-say', x: 345, w: 490 }
   return { ...board, id: 'swap-say', p: '화면 요소/위쪽 막대/말풍선 칸/말풍선', y: 33, h: 117, say: { name: homeFriend(vars).name, lines: [first, strong], at: 641.5 - board.x } }

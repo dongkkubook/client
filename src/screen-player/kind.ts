@@ -1,10 +1,11 @@
-import { MATE } from '../data/live'
-import { MIC } from '../data/talk'
-import type { Layer, ScreenDef } from '../data/types'
+import type { Layer, ScreenDef } from './types'
 import { H, W } from './motion'
 
 /** 층의 기본 움직임 종류. still 그대로 · top 위에서 내려옴 · button 튕기며 커짐 · char 올라와 흔들림 · hint 늦게 나타나 톡톡 가리킴 · answer 물음 다음에 튕기며 커짐 · choice 튕기며 커진 뒤 가만히 · twinkle 늦게 나타나 반짝임 · bubble 위쪽 막대 다음에 올라옴 · mark 이어진 화면에서만 튕기며 커짐 · fade 이어진 화면에서 나타남 */
 export type Kind = 'still' | 'top' | 'button' | 'char' | 'hint' | 'answer' | 'choice' | 'twinkle' | 'bubble' | 'mark' | 'fade'
+
+/** 내 친구의 그림. 통통 튀며 커지고 작아진다 */
+export const isFriend = (L: Layer) => /\/친구 그림/.test(`${L.p}/${L.n}`)
 
 const full = (L: Layer) => L.w >= W - 4 && L.h >= H - 4
 
@@ -15,12 +16,12 @@ export function kindOf(L: Layer): Kind {
   if (full(L) || /^배경|종이 틀/.test(path)) return 'still'
   if (/위쪽 (막대|줄)/.test(path)) return 'top'
   if (L.n === '시작' || /^(가자!|좋아!|다 했어요!|다 그렸어!)/.test(L.n) || (L.n === '내 책' && path.endsWith('가운데 영역'))) return 'button'
-  if (/^(고르기 \/|장면 카드) /.test(L.n) || L.n === MIC || L.n === '둥근 종이 빛') return 'choice'
+  if (/^(고르기 \/|장면 카드) /.test(L.n) || L.n === '큰 마이크' || L.n === '둥근 종이 빛') return 'choice'
   if (/^(초록 고름 테두리|고름 표시|친구의 말풍선|안녕!)|\(귀퉁이\)$/.test(L.n)) return 'mark'
   if (/(볼|그릴|말할|지울|나갈)래!( 버튼)?$/.test(L.n)) return 'answer'
   if (/^(이젤 )?반짝이/.test(L.n)) return 'twinkle'
   if (/내레이션( 말풍선)?$/.test(L.n)) return 'bubble'
-  if (L.n === '안내 친구' || L.n === MATE || /^(주인공 \/ |살아난 그림)/.test(L.n)) return 'char'
+  if (L.n === '안내 친구' || L.n === '같이 온 친구' || /^(주인공 \/ |살아난 그림)/.test(L.n)) return 'char'
   if (/^(손가락|문지르기|터치|누르기) 안내/.test(L.n)) return 'hint'
   return 'fade'
 }

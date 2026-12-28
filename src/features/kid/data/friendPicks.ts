@@ -1,7 +1,8 @@
 // 내 친구(SCR-66)의 액자 줄과, 다른 친구를 고른 화면. Figma에는 첫 친구를 고른 모습만 있어, 고름 표시를 옮기고 그림 크기를 바꿔 만든다.
-import type { Vars } from '../flow/expr'
-import { FRIEND_SCREENS, LAYER, SCREEN, VARIABLE } from './figma'
-import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from './types'
+import type { Vars } from '../../../screen-player/expr'
+import { FRIEND_SCREENS, LAYER, SCREEN, VARIABLE } from '../../../figma/ids'
+import { isFriend } from '../../../screen-player/kind'
+import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../../screen-player/types'
 
 /** 처음 보이는 친구 수(1~3) */
 export const FRIENDS = 2
@@ -71,8 +72,6 @@ const PAIR = [240, 596]
 /** 말풍선은 뒤로·음악 버튼과 겹치지 않게 액자 가운데에서 조금 안쪽에 둔다 */
 const BUBBLE_X = [169, 462, 773]
 export const slotOf = (L: Layer) => SLOTS.findIndex((x) => L.x + L.w / 2 >= x && L.x + L.w / 2 < x + 358)
-/** 친구 그림인지. 나무 액자와 이름표는 아니다 */
-export const isFriend = (L: Layer) => /\/친구 그림/.test(`${L.p}/${L.n}`)
 
 export const isFrame = (L: Layer) => L.n === '나무 액자'
 export const isBubble = (L: { n: string }) => L.n.startsWith('친구의 말풍선')

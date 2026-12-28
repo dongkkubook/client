@@ -1,4 +1,4 @@
-import type { Expr, VarValue } from '../data/types'
+import type { Expr, VarValue } from './types'
 
 export type Vars = Record<string, VarValue>
 

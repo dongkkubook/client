@@ -1,13 +1,14 @@
+import { isFriend } from '../../../screen-player/kind'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { setFriendPick, useSession } from '../../../stores/session'
-import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../flow/guide'
+import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../../../screen-player/guide'
 import { freshKidState, useKid } from '../kidStore'
 import { HOME } from '../layers/screens/home'
 import { DRAWN_SPOTS, HELLO } from './drawFriend'
 import { FRIEND_DRAW } from './drawScreens'
-import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, isFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './friendPicks'
+import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALKS, withFaces, withFriend } from './friendPicks'
 import { withLive, type Telling } from './live'
-import type { Layer, Say } from './types'
+import type { Layer, Say } from '../../../screen-player/types'
 import { kidData } from './index'
 
 const { screens, flow } = kidData

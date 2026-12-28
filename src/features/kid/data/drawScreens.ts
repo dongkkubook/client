@@ -1,10 +1,11 @@
 // 그리기: 이야기 속 그리기(SCR-36, 04, 68, 37)와 친구 그리기(SCR-22, 23). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
-import { LAYER, SCREEN, TALE_SCREEN } from './figma'
-import { go, leaveAskOf, linkTo } from './leaveAsk'
+import { boxOf, click, go, wide } from '../../../screen-player/actions'
+import { LAYER, SCREEN, TALE_SCREEN } from '../../../figma/ids'
+import { leaveAskOf, linkTo } from './leaveAsk'
 import { askOf } from './live'
 import { TALE } from './storyBook'
 import { talkingOf, turnOf } from './talk'
-import type { Action, Expr, Flow, Hot, Layer, Reaction, ScreenDef } from './types'
+import type { Action, Expr, Flow, Hot, Layer, Reaction, ScreenDef } from '../../../screen-player/types'
 
 /** 도화지의 자리 */
 export const PAPER = { x: 131, y: 118, w: 932, h: 684 }
@@ -76,10 +77,6 @@ export function redraw(layers: Layer[], friend = false): Layer[] {
 
 /** 다 그렸을 때만 보이는 꾸밈 */
 export const isDecor = (L: Layer) => /^반짝$|누르기 안내$/.test(L.n)
-export const click = (a: Reaction['a']): Reaction[] => [{ t: { type: 'ON_CLICK' }, a }]
-export const boxOf = (L: Layer) => L.b ?? [L.x, L.y, L.w, L.h]
-/** 64 단추는 둘레 6까지 손길을 받는다 */
-export const wide = ([x, y, w, h]: number[]) => [x - 6, y - 6, w + 12, h + 12]
 /** 색은 도화지 끝에서 화면 끝까지 받는다 */
 const partHot = ({ id, n, x, y, w, h }: Layer): Hot => ({ id, n, layer: id, on: click([]), box: id.startsWith('draw:color') ? [1069, y, 125, h] : wide([x, y, w, h]) })
 

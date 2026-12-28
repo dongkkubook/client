@@ -1,7 +1,7 @@
 // 이야기 멈춤(SCR-67)의 커튼. 천을 가로로 얇게 나눈 줄마다 용수철을 하나씩 두고, 아래로 갈수록 늦게 따라오게 해 밑단이 찰랑인다.
 import { CURTAIN } from '../../data/rest'
-import type { Layer } from '../../data/types'
-import type { View } from '../view'
+import type { Layer } from '../../../../screen-player/types'
+import type { View } from '../../../../screen-player/view'
 
 const [CLOTH, VALANCE, FLOOR] = ['rest-curtain', 'rest-valance', 'rest-floor']
 /** 커튼이 있는 화면이 층 말고 더 쓰는 그림 */
