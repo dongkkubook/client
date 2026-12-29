@@ -13,7 +13,6 @@ import { freshState, usePlay } from './store'
 import { loadingScreen, startScreen } from '../features/home/loading'
 import { HOME } from '../features/home/home'
 import { SHELF } from '../features/shelf/bookScreens'
-import { GATE_PROBLEMS } from '../features/parent/gate/gateRules'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { booksClient, type ShelfBook } from '../api/booksClient'
 
@@ -125,39 +124,38 @@ test.each([startScreen, HOME])('브라우저 뒤로 가기로 부모 팝업을 �
   expect(usePlay.getState().cur).toBe(screen)
 })
 
-test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보이지 않고, 다시 열면 W-18부터 시작한다', () => {
-  function Back() {
-    const navigate = useNavigate()
-    return <button id="back" onClick={() => navigate(-1)} />
-  }
-  const click = (label: string) => {
-    const button = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label)
-    if (!button) throw new Error(`버튼 없음: ${label}`)
-    act(() => button.click())
-  }
-  act(() => root.render(<MemoryRouter initialEntries={['/']}><App /><Back /></MemoryRouter>))
+test('로그인 전에는 첫 화면에 로그인 화면이 바로 뜨고 나갈 수 없다. 로그아웃해도 다시 뜬다', () => {
+  vi.stubEnv('DEV', false)
+  endSession(sessionRevision())
+  const login = () => container.querySelector('[role="dialog"] [data-screen="W-19"]')
+  const kid = () => container.querySelector('[data-testid="kid-stage"]')!
+  visit('/')
+  act(() => usePlay.setState({ cur: loadingScreen }))
+  expect(login()).toBeNull()
+  act(() => usePlay.setState({ cur: startScreen }))
+  expect(login()).not.toBeNull()
+  expect(kid().closest('[inert]')).not.toBeNull()
+  expect(container.textContent).not.toMatch(/돌아가기|먼저 동화|아이 모드로/)
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  startSession('token', '카카오')
+  visit('/')
+  act(() => usePlay.setState({ cur: startScreen }))
+  expect(container.querySelector('[role="dialog"]')).toBeNull()
+  act(() => endSession(sessionRevision()))
+  expect(login()).not.toBeNull()
+})
+
+test('로그인한 채 자물쇠를 누르면 다시 로그인하지 않고 부모 확인만 한다', () => {
+  vi.stubEnv('DEV', false)
+  startSession('token', '카카오')
+  visit('/')
   act(() => usePlay.setState({ cur: HOME }))
   act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
   expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
-
-  const answer = GATE_PROBLEMS.find((p) => container.textContent!.includes(p.prompt))!.answer
-  for (const ch of answer) click(ch)
-  click('확인')
-  expect(container.querySelector('[data-screen="W-19"]')).not.toBeNull()
-
-  click('먼저 동화 들어 보기')
-  expect(container.querySelector('[role="dialog"]')).toBeNull()
-  expect(apps).toHaveLength(1)
-  expect(apps[0].dispose).not.toHaveBeenCalled()
-  expect(usePlay.getState().cur).toBe(HOME)
-
-  act(() => container.querySelector<HTMLButtonElement>('#back')!.click())
-  expect(container.querySelector('[data-screen="W-18"]')).toBeNull()
-  expect(container.querySelector('[role="dialog"]')).toBeNull()
-
-  act(() => vi.mocked(createEngine).mock.lastCall![0].onOpenParentGate())
-  expect(container.querySelector('[data-screen="W-18"]')).not.toBeNull()
   expect(container.querySelector('[data-screen="W-19"]')).toBeNull()
+  act(() => endSession(sessionRevision()))
 })
 
 test('‘아이 모드로’를 빠르게 두 번 눌러도 한 단계만 물러난다', () => {

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { logout } from '../../api/authClient'
+import { PaperShell } from '../../components/paper'
 import { ApiError, apiRequest } from '../../api/request'
 import { currentProvider, endSession, sessionRevision, startSession, subscribeToSessionEnd } from '../../api/access'
 import { savedChildId, setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../stores/session'
 import type { ParentLoginClient } from './login/loginClient'
+import { ParentLogin, type ParentLoginProps } from './login/ParentLogin'
 import { ParentOnboarding } from './login/ParentOnboarding'
 import { ParentGateLoginFlow } from './ParentGateLoginFlow'
 import { ParentMain } from './ParentMain'
@@ -14,11 +16,15 @@ import { voiceClient } from './voice/voiceClient'
 
 export interface ParentModeProps {
   onClose: () => void
+  /** 부모 확인 없이 로그인부터 한다 */
+  loginFirst?: boolean
   loginClient?: ParentLoginClient
 }
 
-type Entry = { screen: 'gate' | 'login' | 'onboarding' }
-  | { screen: 'main'; profiles: readonly ChildProfile[] }
+/** toKid는 방금 로그인했다는 뜻. 아이가 정해지면 아이 모드로 간다 */
+type Entry = { screen: 'gate' | 'login' }
+  | { screen: 'onboarding'; toKid?: boolean }
+  | { screen: 'main'; toKid?: boolean; profiles: readonly ChildProfile[] }
 
 const providerNames = { kakao: '카카오', google: 'Google', naver: '네이버' }
 // 매 렌더마다 새 객체를 만들면 설정 화면이 열린 확인창을 닫는다.
@@ -50,18 +56,24 @@ function forgetChild(id: string) {
   setFriendPick(id, null)
 }
 
-export function ParentMode({ onClose, loginClient }: ParentModeProps) {
-  const [entry, setEntry] = useState<Entry>({ screen: 'gate' })
+export function ParentMode({ onClose, loginFirst, loginClient }: ParentModeProps) {
+  const [entry, setEntry] = useState<Entry>({ screen: loginFirst ? 'login' : 'gate' })
   const previous = useSession(s => (s.profile as ChildProfile | null)?.id) ?? savedChildId()
   const gate = () => setEntry({ screen: 'gate' })
-  const onboarding = () => setEntry({ screen: 'onboarding' })
+  const onLoginSuccess: ParentLoginProps['onLoginSuccess'] = ({ accessToken, refreshToken, provider }) => {
+    if (startSession(accessToken, providerNames[provider], refreshToken)) setEntry({ screen: 'onboarding', toKid: true })
+  }
 
-  useEffect(() => subscribeToSessionEnd(() => {
-    setEntry(current => current.screen === 'gate' ? current : { screen: 'login' })
-  }), [])
+  useEffect(() => subscribeToSessionEnd(() => setEntry({ screen: 'login' })), [])
+
+  const provider = currentProvider()
+  const revision = sessionRevision()
+  const signOut = () => endSession(revision)
 
   if (entry.screen === 'onboarding') {
-    return <ParentOnboarding previousChildId={previous} onBack={gate} onPreview={onClose}
+    const { toKid } = entry
+    return <ParentOnboarding previousChildId={previous} onPreview={onClose}
+      onBack={toKid ? () => { void logout(); signOut() } : gate}
       onReady={(destination, profiles) => {
         const { pendingProfileDeletes, pendingSafety } = useSession.getState()
         for (const id of pendingProfileDeletes) {
@@ -73,25 +85,22 @@ export function ParentMode({ onClose, loginClient }: ParentModeProps) {
         const profile = destination.screen === 'W-21' && !pendingProfileDeletes.has(destination.childId)
           ? profiles.find(child => child.id === destination.childId) ?? null : null
         useSession.setState({ profile, safetyMode: profile?.filterLevel ?? null })
-        setEntry({ screen: 'main', profiles })
+        if (toKid && profile) onClose()
+        else setEntry({ screen: 'main', profiles, toKid })
       }} />
   }
 
-  const provider = currentProvider()
-  const revision = sessionRevision()
-  const signOut = () => endSession(revision)
   if (entry.screen === 'main' && provider) {
-    return <ParentMain profiles={entry.profiles} provider={provider} initialTab="W-23"
+    return <ParentMain profiles={entry.profiles} toKid={entry.toKid} provider={provider} initialTab="W-23"
       settingsClient={settingsClient} contentSession={contentSessionOf(revision)} voiceClient={voiceClient} onLoggedOut={signOut} onAccountDeleted={signOut}
-      onProfilesChange={profiles => setEntry({ screen: 'main', profiles })}
+      onProfilesChange={profiles => setEntry({ ...entry, profiles })}
       onExitToKidMode={onClose} />
   }
 
-  return <ParentGateLoginFlow key={entry.screen} initialScreen={entry.screen === 'login' ? 'W-19' : 'W-18'}
-    onVerified={provider ? onboarding : undefined} loginClient={loginClient}
-    onPreviewStory={onClose} onExitToKidMode={onClose}
-    onLoginSuccess={({ accessToken, refreshToken, provider }) => {
-      if (!startSession(accessToken, providerNames[provider], refreshToken)) return gate()
-      onboarding()
-    }} />
+  if (entry.screen === 'login') {
+    return <PaperShell><ParentLogin loginClient={loginClient} onLoginSuccess={onLoginSuccess} /></PaperShell>
+  }
+
+  return <ParentGateLoginFlow initialScreen="W-18" onVerified={provider ? () => setEntry({ screen: 'onboarding' }) : undefined}
+    loginClient={loginClient} onLoginSuccess={onLoginSuccess} onExitToKidMode={onClose} />
 }

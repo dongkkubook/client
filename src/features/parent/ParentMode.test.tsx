@@ -89,6 +89,59 @@ test('로그인 성공 뒤 동의를 거절하면 자녀 조회 없이 팝업을
   expect(send).toHaveBeenCalledOnce()
 })
 
+const loginFirst = async () => {
+  endSession(sessionRevision())
+  await act(async () => root.render(<ParentMode loginFirst onClose={close} loginClient={{ startLogin }} />))
+  json(answer)
+}
+
+test('로그인하고 첫 아이를 등록하면 부모 화면에 머물지 않고 아이 모드로 간다', async () => {
+  await loginFirst()
+  json({ children: [] })
+  await click('Google로 로그인')
+  const input = node.querySelector('input')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '별')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('5세')
+  expect(close).not.toHaveBeenCalled()
+  send.mockImplementationOnce(async (_, init) => Response.json({ ...child, id: JSON.parse(String(init!.body)).id }))
+  await click('저장하고 시작하기')
+  expect(close).toHaveBeenCalledOnce()
+  expect(useSession.getState().profile).toMatchObject({ nickname: '별', age: 5 })
+})
+
+test('로그인한 계정에 아이가 있으면 바로, 여러 명이면 고른 뒤 아이 모드로 간다', async () => {
+  await loginFirst()
+  json({ children: [child] })
+  await click('Google로 로그인')
+  expect(close).toHaveBeenCalledOnce()
+  expect(useSession.getState().profile).toMatchObject({ id: child.id })
+
+  act(() => root.unmount())
+  root = createRoot(node)
+  localStorage.clear()
+  await loginFirst()
+  json({ children: [child, { ...child, id: '00000000-0000-4000-8000-000000000003', nickname: '달' }] })
+  await click('Google로 로그인')
+  expect(close).toHaveBeenCalledOnce()
+  await act(async () => [...node.querySelectorAll('button')].find(b => b.textContent.includes('달'))!.click())
+  expect(close).toHaveBeenCalledTimes(2)
+  expect(useSession.getState().profile).toMatchObject({ nickname: '달' })
+})
+
+test('로그인 뒤 동의 화면에서 돌아가면 로그아웃하고 로그인 화면으로 간다', async () => {
+  await loginFirst()
+  send.mockReset()
+  json({ ...answer, agreed: false, version: null })
+  await click('Google로 로그인')
+  await click('‹ 돌아가기')
+  expect(node.querySelector('[data-screen="W-19"]')).not.toBeNull()
+  expect(currentProvider()).toBeUndefined()
+  expect(close).not.toHaveBeenCalled()
+})
+
 test('목록 실패와 빈 목록을 구분하고 재조회 시 사라진 이전 선택을 지운다', async () => {
   useSession.setState({ profile: { ...child, id: 'gone' } })
   json(answer)
