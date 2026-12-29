@@ -127,9 +127,13 @@ function welcome(view: View) {
   for (const o of view.items) {
     if (o.kept) continue
     const mine = isBubble(o.L)
-    if (mine || /^(fade|mark)$/.test(kindOf(o.L))) o.m.stop()
-    if (mine) o.m.pop(o, WAIT + GROW + HAND)
-    else if (/^(fade|mark)$/.test(kindOf(o.L))) o.m.fade(o, WAIT + GROW)
+    if (mine || /^(fade|mark)$/.test(kindOf(o.L))) {
+      o.m.stop()
+      // 나타나기 전에 다른 친구를 고르면 보이지 않은 채 치워진다
+      o.late = true
+      if (mine) o.m.pop(o, WAIT + GROW + HAND)
+      else o.m.fade(o, WAIT + GROW)
+    }
     // 그 사이에 다른 친구를 고르면 작아지므로 뛰지 않는다
     const { w } = o.L
     if (!calm && isFriend(o.L) && slotOf(o.L) === slot) setTimeout(() => { if (o.g.isConnected && o.L.w === w) respond(o, WELCOME.order) }, WAIT + GROW + HAND)

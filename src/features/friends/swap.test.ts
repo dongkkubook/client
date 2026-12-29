@@ -6,6 +6,8 @@ import { screenData } from '../../app/screenData'
 import { childId, freshState, usePlay } from '../../app/store'
 import { useSession } from '../../stores/session'
 import { KEEP, SWAP, swapWith, withFriends, FRAME, isDown } from './swap'
+import { swapFrames } from './swapFrames'
+import { View } from '../../screen-player/view'
 import type { Layer, Say } from '../../screen-player/types'
 
 const { screens, flow } = screenData
@@ -124,6 +126,10 @@ test('위쪽 안내는 다른 화면과 같은 띠이고 말은 텍스트다. �
   state.vars[NEW_NAME] = '별'
   expect(said(SWAP).lines[0]).toBe('별이가 왔어요!')
   expect(callOf('초코')).toBe('초코')
+  // 친구가 셋이 아닌 채 주소로 열어도 멈추지 않는다
+  start(['kong'])
+  expect(said(swapWith(1)).lines).toEqual(['내 친구랑', '바꿀까요?'])
+  start(['kong', drawnId(3), 'toto'])
   // 화면 가운데에 놓이고, 뒤로와 음악 버튼을 덮지 않는다
   for (const id of [SWAP, KEEP, swapWith(1)]) {
     const { x, w, y, h } = layers(id).find((L) => L.n === '안내 띠')!
@@ -153,4 +159,25 @@ test('바꾸기 화면의 그림은 모두 파일이 있고, 누를 곳은 모�
     for (const { k } of all(id)) if (k && !DRAWN_SPOTS[k.split('~')[0]]) expect(files, k).toContain(`${k}.webp`)
     for (const hot of flow.screens[id].hots) expect(layers(id).map((L) => L.id), hot.n).toContain(hot.layer)
   }
+})
+
+test('"좋아!" 뒤 액자가 커지는 동안 다른 친구를 고르면, 아직 나오지 않은 테두리와 체크와 말풍선은 보이지 않은 채 치워진다', () => {
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  start(['kong', 'pung', 'toto'])
+  const def = (id: string) => ({ ...screens[id], layers: layers(id) })
+  const view = new View(document.body, () => document.createElement('img'))
+  view.fill(def(swapWith(0)))
+  const [mine, other] = [0, 1].map((slot) => friendScreen(3, slot))
+  swapFrames(view, mine)
+  view.morph(def(mine), 300)
+  swapFrames(view, mine)
+  // 액자와 친구는 다른 친구를 골라도 이어지고, 이 셋은 치워진다
+  const late = view.items.filter(({ L }) => /^(초록 고름 테두리|고름 표시|친구의 말풍선)/.test(L.n))
+  expect(late).toHaveLength(3)
+  // 기다리는 동안에는 보이지 않는다
+  for (const { g } of late) g.style.opacity = '0'
+  view.morph(def(other), 300)
+  expect(late.map(({ g }) => g.isConnected)).toEqual([false, false, false])
+  view.destroy()
+  Reflect.deleteProperty(Element.prototype, 'animate')
 })

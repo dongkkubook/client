@@ -4,7 +4,7 @@ import type { Vars } from '../../screen-player/expr'
 import { isFriend } from '../../screen-player/kind'
 import type { Action, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 import { SCREEN } from '../../figma/ids'
-import { bandOf, callOf, FACE, FRIEND_AT, firstFriends, friendScreen, friendsLink, friendsOf, friendVars, HAND_ON_OK, hangNew, HERO_BAND, HOME_FRIENDS, isDrawn, isFrame, NAME_AT, NEW_FRIEND, NEW_NAME, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './picks'
+import { bandOf, callOf, FACE, FRIEND_AT, firstFriends, friendScreen, friendsLink, friendOf, friendVars, HAND_ON_OK, hangNew, HERO_BAND, HOME_FRIENDS, isDrawn, isFrame, NAME_AT, NEW_FRIEND, NEW_NAME, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './picks'
 
 export const SWAP = SCREEN.friendSwap
 export const KEEP = SCREEN.friendKeep
@@ -109,7 +109,7 @@ export function withFriends(screens: Record<string, ScreenDef>, def: ScreenDef, 
   const rest = wall.filter((_, one) => one !== slot)
   const [edge, check] = marks(slot)
   const down = hang(ids[slot], `swap-frame-${slot}`, FLOOR, nameAt(slot))
-  return { ...def, layers: [...base, edge, ...rest, ...fresh(WALL[slot]), down, check, stay(ids), band(`${isDrawn(ids[slot]) && !nameAt(slot) ? '이 친구' : callOf(friendsOf(vars)[slot].name)}랑`, '바꿀까요?'), OK, ...hand.map((L) => ({ ...L, ...HAND_ON_OK }))] }
+  return { ...def, layers: [...base, edge, ...rest, ...fresh(WALL[slot]), down, check, stay(ids), band(`${isDrawn(ids[slot]) && !nameAt(slot) ? '이 친구' : callOf(friendOf(ids[slot], nameAt(slot)).name)}랑`, '바꿀까요?'), OK, ...hand.map((L) => ({ ...L, ...HAND_ON_OK }))] }
 }
 
 export function addFriendSwap(screens: Record<string, ScreenDef>, flow: Flow) {
