@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../api/booksClient'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
-import { createBookPictures, frameOf, gather, shotOf, withEnding, type Shot } from './bookPicture'
+import { createBookPictures, frameOf, gather, paintShot, shotOf, withEnding, type Shot } from './bookPicture'
 import { TALES, tellOf } from './live'
 
 const screen = screenData.screens[tellOf(TALES[0].question)]
@@ -14,7 +14,10 @@ const ending = (hero: string, prefab_key: string, cast: string[], more: Partial<
 })
 const names = (shot: Shot | null) => shot?.people.map(({ key }) => key)
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 test('세 동화의 마지막 장면에서 무대와 인물과 아이 그림을 가져온다', () => {
   const hood = shotOf(screen, ending('red_hood', 'grandma_room_open', ['hero_hug', 'grandma_hug', 'drawn']), 'me')
@@ -60,6 +63,21 @@ test('막 완성한 책의 표지에만, 아이가 그렸고 장면이 끝났을
   const keys = (...args: [typeof now | null, typeof art?]) => withEnding(def, ...args).layers.map(({ k }) => k)
   expect(keys(now, art)).toEqual(['shelf-cover-red~end:last~3', 'shelf-cover-hare'])
   for (const same of [keys(now), keys(null, art), keys({ ...now, scene: { ...now.scene, status: 'waiting_input' } }, art)]) expect(same).toEqual(['shelf-cover-red~3', 'shelf-cover-hare'])
+})
+
+test('그림 한 장을 못 받거나 그리다 멈춰도 연 그림은 모두 닫는다', async () => {
+  const shot = shotOf(screen, ending('red_hood', 'grandma_room_open', ['hero_hug', 'grandma_hug', 'drawn']), 'me')!
+  const all = new Set([shot.base, ...[...shot.pieces, ...shot.people].map(({ key }) => key)]).size
+  const close = vi.fn()
+  const image = { width: 10, height: 10, close } as unknown as ImageBitmap
+  // 아이 그림이 먼저 실패하고 나머지는 뒤늦게 열린다
+  const late = (key: string) => (key === 'me' ? Promise.reject(new Error('끊김')) : new Promise<ImageBitmap>((done) => setTimeout(() => done(image))))
+  await expect(paintShot(shot, late)).rejects.toThrow('끊김')
+  expect(close).toHaveBeenCalledTimes(all - 1)
+  close.mockClear()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  await expect(paintShot(shot, async () => image)).rejects.toThrow()
+  expect(close).toHaveBeenCalledTimes(all)
 })
 
 const file = async () => new Blob(['파일'])

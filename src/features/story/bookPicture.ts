@@ -90,10 +90,21 @@ function tight(image: ImageBitmap): Rect {
   return { x: x / width, y: y / height, w: w / width, h: h / height }
 }
 
-/** 무대를 그려 표지의 그림 한 장으로 만든다 */
-export async function paintShot({ base, pieces, people }: Shot, open: (key: string) => Promise<ImageBitmap>): Promise<Blob> {
-  const keys = [...new Set([base, ...[...pieces, ...people].map(({ key }) => key)])]
-  const images = new Map(await Promise.all(keys.map(async (key) => [key, await open(key)] as const)))
+/** 무대를 그려 표지의 그림 한 장으로 만든다. 연 그림은 만들지 못해도 모두 닫는다 */
+export async function paintShot(shot: Shot, open: (key: string) => Promise<ImageBitmap>): Promise<Blob> {
+  const keys = [...new Set([shot.base, ...[...shot.pieces, ...shot.people].map(({ key }) => key)])]
+  const images = new Map<string, ImageBitmap>()
+  const opened = await Promise.allSettled(keys.map(async (key) => images.set(key, await open(key))))
+  try {
+    const lost = opened.find(({ status }) => status === 'rejected')
+    if (lost) throw (lost as PromiseRejectedResult).reason
+    return await toBlob(drawShot(shot, images))
+  } finally {
+    images.forEach((image) => image.close())
+  }
+}
+
+function drawShot({ base, pieces, people }: Shot, images: ReadonlyMap<string, ImageBitmap>): HTMLCanvasElement {
   const cast = people.map((one) => {
     const image = images.get(one.key)!
     const seen = tight(image)
@@ -130,8 +141,7 @@ export async function paintShot({ base, pieces, people }: Shot, open: (key: stri
     draw(piece)
   }
   cast.filter(({ under }) => !under).forEach(draw)
-  images.forEach((image) => image.close())
-  return toBlob(canvas)
+  return canvas
 }
 
 const MARK = '~end:'

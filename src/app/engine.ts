@@ -17,7 +17,7 @@ import { browserIo, createImageCache } from '../screen-player/images'
 import { bindInput, bindRub } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
-import { createHomeScreen, HOME } from '../features/home'
+import { createHomeScreen, HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -37,6 +37,9 @@ export type EngineOptions = {
   views: HTMLElement
   onOpenParentGate: () => void
 }
+
+/** 홈에 들어가기 전의 화면. 첫 화면이 뜨기 전은 null */
+const BEFORE_HOME = [null, loadingScreen, loadedScreen, startScreen]
 
 export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) {
   const { screens, flow } = screenData
@@ -341,7 +344,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       books = next
       usePlay.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
       home.setBooks(next.length)
-      pictures.set(next.filter((book) => typeof book !== 'string'))
+      // 로딩에서 표지까지 만들면 시작 버튼이 늦게 나온다. 홈에 들어가면 목록을 다시 읽으므로 그때 만든다
+      if (!BEFORE_HOME.includes(usePlay.getState().cur)) pictures.set(next.filter((book) => typeof book !== 'string'))
       player.syncShelf()
     },
     dispose() {

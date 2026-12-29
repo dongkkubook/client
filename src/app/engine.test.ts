@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../api/access'
+import { readEnding, type ShelfBook } from '../api/booksClient'
+import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 import { screenData } from './screenData'
 import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
@@ -17,6 +19,7 @@ import { childId, usePlay } from './store'
 import { bindInput } from '../screen-player/input'
 
 vi.mock('../screen-player/input', async (original) => ({ ...(await original<typeof import('../screen-player/input')>()), bindInput: vi.fn(() => () => {}) }))
+vi.mock('../api/booksClient', async (original) => ({ ...(await original<typeof import('../api/booksClient')>()), readEnding: vi.fn(async () => null) }))
 // 그림은 모두 받은 것으로 친다
 vi.mock('../screen-player/images', async (original) => ({
   ...(await original<typeof import('../screen-player/images')>()),
@@ -118,6 +121,30 @@ async function openShelf(entries: readonly ShelfEntry[]) {
   await wait(800)
   return { cur, tap, views, books: () => views.querySelectorAll<HTMLButtonElement>('.kid-book') }
 }
+
+test('책장의 표지는 로딩과 시작 화면에서는 만들지 않고, 홈에 들어간 뒤에 만든다', () => {
+  const stage = document.createElement('div')
+  const engine = createEngine({ stage, views: stage.appendChild(document.createElement('div')), onOpenParentGate() {} })
+  end = engine.dispose
+  const at = (cur: string | null, id: string) => {
+    vi.mocked(readEnding).mockClear()
+    usePlay.setState({ cur })
+    engine.setBooks([{ id, cutout: 'https://art.example/me.png' } as ShelfBook])
+    return vi.mocked(readEnding).mock.calls.length
+  }
+  expect([null, loadingScreen, loadedScreen, startScreen].map((cur) => at(cur, 'a'))).toEqual([0, 0, 0, 0])
+  expect(at(HOME, 'a')).toBe(1)
+})
+
+test('홈에 들어가자마자 책장을 열어 목록이 늦게 와도 표지를 만든다', () => {
+  const stage = document.createElement('div')
+  const engine = createEngine({ stage, views: stage.appendChild(document.createElement('div')), onOpenParentGate() {} })
+  end = engine.dispose
+  vi.mocked(readEnding).mockClear()
+  usePlay.setState({ cur: SHELF })
+  engine.setBooks([{ id: 'a', cutout: 'https://art.example/me.png' } as ShelfBook])
+  expect(readEnding).toHaveBeenCalledOnce()
+})
 
 test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 꽂지 않고 책장으로 돌아온다', async () => {
   const { cur, tap, books } = await openShelf(['whale', 'flower'])
