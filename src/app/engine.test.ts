@@ -1,17 +1,19 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
 import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
-import { DRAW } from '../features/drawing/screens'
+import { DRAW, FRIEND_DRAW } from '../features/drawing/screens'
+import { drawnId, firstFriends, FRIEND_PICK, friendScreen, friendVars, NAME_AT, NEW_COLOR, NEW_FRIEND, NEW_NAME } from '../features/friends/picks'
+import { SWAP } from '../features/friends/swap'
 import { FIRST, SHELF } from '../features/shelf/bookScreens'
 import { PAGES, readingOf } from '../figma/pages'
 import { createEngine } from './engine'
-import { usePlay } from './store'
+import { childId, usePlay } from './store'
 import { bindInput } from '../screen-player/input'
 
 vi.mock('../screen-player/input', async (original) => ({ ...(await original<typeof import('../screen-player/input')>()), bindInput: vi.fn(() => () => {}) }))
@@ -24,11 +26,11 @@ vi.mock('../screen-player/images', async (original) => ({
 /** jsdom은 그림을 오리지 못해, 오려 둔 주인공이 있는 것으로 친다 */
 let cut: MadeFriend | undefined
 /** 더 그려서 다시 오린 것으로 친다 */
-let recut: (color: string) => void
+let recut: (color: string, hero?: boolean) => void
 vi.mock('../features/friends/art', async (original) => {
   const real = await original<typeof import('../features/friends/art')>()
   return { ...real, createFriendArt(options: Parameters<typeof real.createFriendArt>[0]) {
-    recut = (color) => options.keep('mine~2', [], true, color)
+    recut = (color, hero = true) => options.keep('mine~2', [], hero, color)
     return { ...real.createFriendArt(options), art: () => cut }
   } }
 })
@@ -426,6 +428,88 @@ test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으�
   await say(VOICE, 500)
   await say(0, 3000)
   expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
+})
+
+/** 내 친구에서 그린 친구를 오려 내 "안녕!"까지 왔다. 친구는 처음부터 count명이다 */
+async function meet(count: number) {
+  const all = await greet()
+  const id = drawnId(1)
+  usePlay.setState(({ vars }) => ({ hero: undefined, drawings: new Map([[id, []]]), vars: { ...vars, ...friendVars(firstFriends(count)), [NEW_FRIEND]: id, [NEW_COLOR]: '초록이' } }))
+  all.engine.open(FRIEND_PAPER.hello)
+  await wait(1500)
+  const vars = () => usePlay.getState().vars
+  return { ...all, id, now: () => [usePlay.getState().cur, vars()[NEW_NAME]], names: () => NAME_AT.map((at) => vars()[at]) }
+}
+
+test('내 친구에서 그린 친구도 말한 이름이 붙고, "좋아!"를 누르면 그 이름으로 액자에 걸려 정한 친구가 된다', async () => {
+  const { id, send, tap, say, now, names } = await meet(2)
+  await tap('다 그렸어!')
+  expect(now()).toEqual([FRIEND_PAPER.turn, ''])
+  await say(VOICE, 500)
+  expect(now()[0]).toBe(FRIEND_PAPER.talking)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length, shown()[0]]).toEqual([FRIEND_PAPER.named, '초코', 1, RENAMES[0]])
+  expect(document.querySelector('.kid-view:last-child .kid-name')!.textContent).toBe('안녕! 나는초코야!')
+  // 이미 지은 이름은 다시 묻지 않는다
+  await tap('뒤로')
+  await tap('뒤로')
+  expect(usePlay.getState().cur).toBe(FRIEND_PAPER.hello)
+  await tap('다 그렸어!')
+  expect(now()).toEqual([FRIEND_PAPER.named, '초코'])
+  await tap('좋아!')
+  expect([now()[0], names(), usePlay.getState().vars[FRIEND_PICK]]).toEqual([friendScreen(3, 2), ['', '', '초코'], id])
+  expect(useSession.getState().friendLists.get(childId())).toMatchObject({ names: ['', '', '초코'] })
+})
+
+test('친구가 셋이면 이름을 지은 뒤에 바꿀 친구를 고르고, 그 이름으로 부른다', async () => {
+  const { tap, say, names } = await meet(3)
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  await tap('좋아!')
+  expect(usePlay.getState().cur).toBe(SWAP)
+  expect(document.querySelector('.kid-view:last-child')!.textContent).toContain('초코가 왔어요!')
+  await tap('친구 / 퐁이')
+  await tap('좋아!')
+  expect(names()).toEqual(['', '초코', ''])
+})
+
+test('친구의 이름도 말이 없으면 한 번 다시 묻고 색으로 짓는다. 물을 수 없으면 바로 색 이름이고 "바꿀래!"가 없다', async () => {
+  const quiet = await meet(2)
+  await quiet.tap('다 그렸어!')
+  await quiet.say(0, 6000)
+  expect([quiet.now()[0], document.body.textContent!.includes('또 듣고 싶어요!')]).toEqual([FRIEND_PAPER.turn, true])
+  await quiet.say(0, 6500)
+  expect([...quiet.now(), quiet.send.mock.calls.length]).toEqual([FRIEND_PAPER.named, '초록이', 0])
+  end()
+  vi.useRealTimers()
+  const cut = await meet(2)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await cut.tap('다 그렸어!')
+  expect([...cut.now(), shown()[0], ...cut.mic()]).toEqual([FRIEND_PAPER.named, '초록이', FIXED[0], 0, false])
+  // 색으로 지은 이름은 더 그린 색을 따라 바뀐다
+  recut('파랑', false)
+  expect(cut.now()[1]).toBe('파랑이')
+})
+
+test('"더 그릴래!"로 고쳐 그려도 이름은 남고, 새 종이를 쓰거나 다른 친구를 그리러 오면 다시 짓는다', async () => {
+  const { engine, tap, say, now } = await meet(2)
+  const visit = async (id: string) => { engine.open(id); await wait(1500) }
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  recut('빨강', false)
+  // 되돌리기로 빈 도화지가 된 것으로 친다
+  usePlay.setState({ cur: FRIEND_DRAW.drawn })
+  await visit(FRIEND_DRAW.blank)
+  expect(now()[1]).toBe('초코')
+  await visit(FRIEND_DRAW.wiped)
+  recut('빨강', false)
+  expect(now()[1]).toBe('')
+  usePlay.setState(({ vars }) => ({ vars: { ...vars, [NEW_NAME]: '초코' } }))
+  await visit(friendScreen(2))
+  await visit(FRIEND_DRAW.blank)
+  expect(now()[1]).toBe('')
 })
 
 test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 나가 있는 동안에는 켜지지 않다가 돌아오면 다시 켜져 말을 듣는다', async () => {

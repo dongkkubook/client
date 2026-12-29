@@ -1,12 +1,17 @@
-// 이젤에서 그린 주인공에게 말로 이름 붙이기: 말할 때(SCR-60) → 말하는 중(SCR-60B) → 이름이 붙은 뒤(SCR-61). 앞의 두 장은 "안녕!" 하는 화면(SCR-25) 위에 이야기의 마이크를 얹어 만든다.
+// 이젤에서 그린 주인공과 내 친구에서 그린 친구에게 말로 이름 붙이기: 말할 때(SCR-60) → 말하는 중(SCR-60B) → 이름이 붙은 뒤(SCR-61). 앞의 두 장은 "안녕!" 하는 화면(SCR-25) 위에 이야기의 마이크를 얹어 만든다.
 import { OFFLINE } from '../../api/offline'
 import { boxOf, click, go } from '../../screen-player/actions'
-import { HERO_PAPER, LAYER } from '../../figma/ids'
+import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../../figma/ids'
+import { JOIN } from './draw'
 import { NO_STORY } from './heroDraw'
-import { callOf, PLAIN_PAPER } from './picks'
+import { callOf, PLAIN_PAPER, whileNew } from './picks'
 import type { Action, Flow, Hot, ScreenDef } from '../../screen-player/types'
 
-const { hello, turn, talking, named } = HERO_PAPER
+/** 이름을 짓는 차례: "안녕!", 말할 때, 말하는 중, 이름이 붙은 뒤 */
+type Naming = Record<'hello' | 'turn' | 'talking' | 'named', string>
+const NAMINGS: Naming[] = [HERO_PAPER, FRIEND_PAPER]
+/** 그 화면이 든 차례 */
+export const namingOf = (id: string) => NAMINGS.find(({ hello, turn, talking, named }) => [hello, turn, talking, named].includes(id))
 const MADE = '살아난 그림'
 const NAME = '안녕! 이름'
 const ASK = '친구 이름이 뭐예요? / 말해 봐요!'
@@ -22,8 +27,9 @@ export function helloOf(name: string): string[] {
 
 /** "안녕! 나는 …"에 지금 붙은 이름을 쓴다. again이면 한 번 못 알아들어 다시 묻는다. 말로 바꿀 수 없으면 "바꿀래!"를 뺀다 */
 export function withHeroName(def: ScreenDef, name = '', again = false, canRename = true): ScreenDef {
-  if (def.id === named) return { ...def, layers: def.layers.flatMap((L) => (L.id === LAYER.rename && !canRename ? [] : L.n === NAME && name ? [{ ...L, say: { lines: helloOf(name) } }] : [L])) }
-  return def.id === turn && again ? { ...def, layers: def.layers.map((L) => (L.txt === ASK ? { ...L, txt: ASK_AGAIN } : L)) } : def
+  const at = namingOf(def.id)
+  if (def.id === at?.named) return { ...def, layers: def.layers.flatMap((L) => (L.id === LAYER.rename && !canRename ? [] : L.n === NAME && name ? [{ ...L, say: { lines: helloOf(name) } }] : [L])) }
+  return def.id === at?.turn && again ? { ...def, layers: def.layers.map((L) => (L.txt === ASK ? { ...L, txt: ASK_AGAIN } : L)) } : def
 }
 
 /** 말풍선에 들어가는 가장 긴 이름의 글자 수 */
@@ -56,6 +62,15 @@ export const HEARING = {
 
 /** 말하기 화면을 만든(addTalks) 다음에 부른다 */
 export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
+  flow.vars[CAN_NAME] = { name: '이름을 물을 수 있는지', type: 'BOOLEAN', def: true }
+  flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
+  screens[FRIEND_PAPER.named] = { ...screens[HERO_PAPER.named], id: FRIEND_PAPER.named }
+  addNaming(screens, flow, HERO_PAPER, NO_STORY)
+  addNaming(screens, flow, FRIEND_PAPER, JOIN, whileNew)
+}
+
+/** once는 이름이 붙은 뒤의 버튼을 한 번만 듣게 한다 */
+function addNaming(screens: Record<string, ScreenDef>, flow: Flow, { hello, turn, talking, named }: Naming, ok: Action[], once = (a: Action[]) => a) {
   const scene = screens[hello].layers.filter((L) => /^(상자 바탕|종이 빛줄기|둥근 종이 빛|오리고 남은 종잇조각|살아난 그림)$/.test(L.n))
   for (const [id, code, name] of [[turn, 'SCR-60', '말할 때'], [talking, 'SCR-60B', '말하는 중']]) {
     const over = screens[id].layers.filter((L) => /^(어두운 층|뒤로|음악|큰 마이크|안내 친구 내레이션|다 했어요!)$/.test(L.n))
@@ -72,11 +87,9 @@ export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
   }
   link(turn, { 뒤로: go(hello), '큰 마이크': go(talking) })
   link(talking, { 뒤로: go(turn), '다 했어요!': go(named) })
-  flow.vars[CAN_NAME] = { name: '이름을 물을 수 있는지', type: 'BOOLEAN', def: true }
   const orElse = (no: Action[]): Action[] => [{ if: [{ c: ['EQUALS', `$${CAN_NAME}`, true], a: go(turn) }, { c: null, a: no }] }]
   const after = (delay: number, a: Action[]) => ({ t: { type: 'AFTER_DELAY', delay }, a })
-  flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
   flow.screens[talking].hots.push({ id: talking, n: '(화면)', self: true, on: [after(HEARING.quiet, [{ if: [{ c: ['EQUALS', `$${SPOKE}`, false], a: go(named) }] }]), after(HEARING.long, go(named))] })
-  link(named, { 뒤로: orElse(go(hello)), '바꿀래!': orElse([{ toast: OFFLINE }]), '좋아!': NO_STORY })
+  link(named, { 뒤로: once(orElse(go(hello))), '바꿀래!': once(orElse([{ toast: OFFLINE }])), '좋아!': once(ok) })
   for (const hot of flow.screens[hello].hots) if (hot.n.startsWith('다 그렸어!')) hot.on = click(orElse(go(named)))
 }

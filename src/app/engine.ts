@@ -5,9 +5,9 @@ import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicropho
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { HERO_PAPER, LAYER } from '../figma/ids'
-import { callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, NEW_FRIEND, NEW_NAME, SPOKE, withFriends, withHeroName } from '../features/friends'
-import { DRAW_IDS, keepsFirst } from '../features/drawing'
+import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../figma/ids'
+import { BY_COLOR, callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, namingOf, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends, withHeroName } from '../features/friends'
+import { DRAW_IDS, FRIEND_DRAW, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
 import { childId, freshState, usePlay } from './store'
@@ -60,7 +60,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     keep: (id, commands, hero, color) => usePlay.setState(hero
       // 색으로 지은 이름은 더 그려서 가장 많은 색이 바뀌면 함께 바뀐다
       ? ({ hero: old }) => ({ hero: { ...old, id, commands, color, name: old?.byColor ? color : old?.name } })
-      : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_NAME]: callOf(color) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+      : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_COLOR]: callOf(color), ...(vars[BY_COLOR] && { [NEW_NAME]: callOf(color) }) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
   const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
@@ -95,10 +95,12 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
-  const isNaming = () => usePlay.getState().cur === HERO_PAPER.turn
+  /** 지금 이름을 짓는 차례. 이젤의 주인공이나 내 친구에서 그린 친구다 */
+  const paper = () => namingOf(usePlay.getState().cur ?? '')
+  const isAt = (step: 'hello' | 'turn' | 'talking' | 'named') => usePlay.getState().cur === paper()?.[step]
   const setVar = (id: string, value: boolean) => usePlay.setState(({ vars }) => ({ vars: { ...vars, [id]: value } }))
   const mic = createMicrophone(
-    () => (isNaming() ? !!childId() : live.now()?.scene.status === 'waiting_input'),
+    () => (isAt('turn') ? !!childId() : live.now()?.scene.status === 'waiting_input'),
     {
       ...HEARING,
       deaf: () => !!window.speechSynthesis?.speaking,
@@ -108,19 +110,23 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (talking) guide.follow(talking, GLIDE)
       },
       // 이야기의 말하기는 버튼으로만 넘어간다
-      hushed: () => { if (usePlay.getState().cur === HERO_PAPER.talking) guide.follow(HERO_PAPER.named, GLIDE) },
+      hushed: () => { if (isAt('talking')) guide.follow(paper()!.named, GLIDE) },
       // 이야기는 말할 때까지 기다린다
-      silent: () => { if (isNaming()) void naming.listen(true) },
+      silent: () => { if (isAt('turn')) void naming.listen(true) },
     },
   )
   /** 말로 이름을 붙일 수 있는지. 아이를 골랐으면 로그인과 AI 동의는 마친 것이다 */
   const canName = () => !!childId() && navigator.onLine
   /** 이름이 붙은 화면에 "바꿀래!"가 있는지. 들어올 때 정해, 보는 동안 인터넷이 끊기거나 이어져도 버튼이 사라지거나 나타나지 않는다 */
   let renames = false
-  const keepName = (name?: string, byColor = false) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name, byColor } }))
+  const nameOf = (at = paper()) => (at === FRIEND_PAPER ? String(usePlay.getState().vars[NEW_NAME]) : usePlay.getState().hero?.name)
+  const keepName = (name?: string, byColor = false, at = paper()) => usePlay.setState(({ hero, vars }) => (at === FRIEND_PAPER ? { vars: { ...vars, [NEW_NAME]: name ?? '', [BY_COLOR]: byColor } } : { hero: hero && { ...hero, name, byColor } }))
   /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
-  const nameHero = (name?: string) => keepName(name ?? usePlay.getState().hero?.color, !name)
-  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameHero, go: (id) => guide.go(id, GLIDE) })
+  const nameMade = (name?: string) => {
+    const { hero, vars } = usePlay.getState()
+    keepName(name ?? (paper() === FRIEND_PAPER ? String(vars[NEW_COLOR]) : hero?.color), !name)
+  }
+  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameMade, go: (step) => guide.go(paper()![step], GLIDE) })
   const listen = async (from: string, turn: string) => {
     const now = live.now()
     if (!now || hearing) return
@@ -177,14 +183,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     made,
     easel,
     faces: (def) => {
-      const { cur, vars, hero } = usePlay.getState()
-      return withHeroName(withFriends(screenData.screens, def, vars), hero?.name, naming.again(), cur === HERO_PAPER.named ? renames : canName())
+      const { vars } = usePlay.getState()
+      return withHeroName(withFriends(screenData.screens, def, vars), nameOf(namingOf(def.id)), naming.again(), isAt('named') ? renames : canName())
     },
     draw: (id) => guide.go(id, GLIDE),
     // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
-    draws: () => (isNaming() ? HERO_PAPER.named : drawAfterTalk(usePlay.getState().vars)),
+    draws: () => (isAt('turn') ? paper()!.named : drawAfterTalk(usePlay.getState().vars)),
     mic,
-    noMic: () => (isNaming() ? nameHero() : toast(TOAST_NO_MIC)),
+    noMic: () => (isAt('turn') ? nameMade() : toast(TOAST_NO_MIC)),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
@@ -208,9 +214,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       show(id, from, duration) {
         cancelSpeech()
         naming.entered(id)
-        // 새 종이에 그리는 주인공은 이름을 다시 짓는다
-        if (id === HERO_PAPER.wiped) keepName()
-        if (id === HERO_PAPER.named) renames = canName()
+        // 새 종이에 그리면 이름을 다시 짓는다. 친구는 그릴 때마다 새 종이다
+        if (id === HERO_PAPER.wiped) keepName(undefined, false, HERO_PAPER)
+        if (id === FRIEND_DRAW.wiped || (id === FRIEND_DRAW.blank && from !== FRIEND_DRAW.drawn)) keepName(undefined, false, FRIEND_PAPER)
+        if (id === namingOf(id)?.named) renames = canName()
         if (heard) {
           usePlay.setState({ toastOn: false })
         }
@@ -234,11 +241,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
-        const { cur, hero } = usePlay.getState()
         // 이름을 물을 수 없으면 색으로 짓는다. 이미 지은 이름은 그대로 둔다
-        if (cur === HERO_PAPER.hello && hot.n.startsWith('다 그렸어!') && !canName() && !hero?.name) nameHero()
+        if (isAt('hello') && hot.n.startsWith('다 그렸어!') && !canName() && !nameOf()) nameMade()
         // "바꿀래!"가 없던 화면에서는 뒤로를 눌러도 말하기로 가지 않는다
-        setVar(CAN_NAME, canName() && (cur !== HERO_PAPER.named || renames))
+        setVar(CAN_NAME, canName() && (!isAt('named') || renames))
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },
@@ -259,7 +265,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || (hot.id === LAYER.rename && !renames) || (hot.id === 'live-next' && !live.now()),
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
-    reads: (id) => id === HERO_PAPER.talking || !!live.now() || !!saved.now(),
+    reads: (id) => id === namingOf(id)?.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
       const to = player.resume(next)
       const turn = from && turnBefore(from)
@@ -276,13 +282,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
         return live.route(cloudNext(to), from, tapped)
       }
-      if (to === HERO_PAPER.named && from === HERO_PAPER.talking) {
+      const at = namingOf(to)
+      if (at && to === at.named && from === at.talking) {
         void naming.listen(!tapped && !usePlay.getState().vars[SPOKE])
         return null
       }
       cancelSpeech()
       // 이미 지은 이름이 있으면 다시 묻지 않는다
-      if (to === HERO_PAPER.turn && from === HERO_PAPER.hello && usePlay.getState().hero?.name) return HERO_PAPER.named
+      if (at && to === at.turn && from === at.hello && nameOf(at)) return at.named
       if (turn && heard && tapped) return turn
       return live.route(saved.route(to, from), from, tapped)
     },

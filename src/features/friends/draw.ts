@@ -1,8 +1,8 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(features/drawing)와 같은 것을 쓴다.
 import { boxOf, click, go, wide } from '../../screen-player/actions'
 import { addAsks, DRAW, FRIEND_DRAW, HERO_DRAW, INPUT, isDecor, redraw, toolHots } from '../drawing'
-import { FACE, FRIEND_COUNT, friendScreen, friendsLink, hangNew, whileNew } from './picks'
-import { HERO_PAPER, SCREEN } from '../../figma/ids'
+import { FACE, FRIEND_COUNT, friendScreen, friendsLink, hangNew } from './picks'
+import { FRIEND_PAPER, HERO_PAPER, SCREEN } from '../../figma/ids'
 import { SWAP } from './swap'
 import type { DrawSet } from '../drawing'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
@@ -12,7 +12,7 @@ export const CUT = SCREEN.friendCut
 export const HELLO = SCREEN.friendHello
 /** 그린 것을 오리는 차례: 도화지, 오리기, "안녕!", 오려 낸 그림이 이어서 나오는 화면. 친구 그리기와 이젤의 주인공 그리기(heroDraw.ts)가 같은 차례를 밟는다 */
 export type CutPath = { draw: DrawSet; cut: string; hello: string; after: string[] }
-const PATHS: CutPath[] = [{ draw: FRIEND_DRAW, cut: CUT, hello: HELLO, after: [] }, { draw: HERO_DRAW, cut: HERO_PAPER.cut, hello: HERO_PAPER.hello, after: [HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named] }]
+const PATHS: CutPath[] = [{ draw: FRIEND_DRAW, cut: CUT, hello: HELLO, after: [FRIEND_PAPER.turn, FRIEND_PAPER.talking, FRIEND_PAPER.named] }, { draw: HERO_DRAW, cut: HERO_PAPER.cut, hello: HERO_PAPER.hello, after: [HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named] }]
 /** 오려 낸 그림이 있어야 열리는 화면이 든 차례 */
 export const cutPathOf = (id: string) => PATHS.find(({ cut, hello, after }) => [cut, hello, ...after].includes(id))
 export const isCutting = (id: string) => PATHS.some(({ cut }) => id === cut)
@@ -30,7 +30,7 @@ const isMade = (L: Layer) => L.n.startsWith('살아난 그림')
 /** 오리기, "안녕!", 이름 말하기에 오려 낸 친구와, 그 친구에게 어울리는 색종이를 넣는다 */
 export const withFriendArt = (def: ScreenDef, art?: FriendArt): ScreenDef => {
   if (!art || !cutPathOf(def.id)) return def
-  const [cx, cy, size] = def.id === HERO_PAPER.named ? NAMED_SPOT : [HELLO_SPOT[0], HELLO_SPOT[1], 1]
+  const [cx, cy, size] = [HERO_PAPER.named, FRIEND_PAPER.named].includes(def.id) ? NAMED_SPOT : [HELLO_SPOT[0], HELLO_SPOT[1], 1]
   const [x, y, w, h] = [cx + (art.box[0] - HELLO_SPOT[0]) * size, cy + (art.box[1] - HELLO_SPOT[1]) * size, art.box[2] * size, art.box[3] * size]
   return { ...def, layers: def.layers.map((L) => (isMade(L) ? { ...L, k: `${FRIEND_ART}~${art.n}`, x, y, w, h, b: undefined } : L.n === '둥근 종이 빛' ? { ...L, k: art.light } : L)) }
 }
@@ -58,6 +58,10 @@ export const DRAWN_SPOTS: Record<string, DrawnSpot> = {
   'frame-mine': { box: [218, 221, 256, 256], flat: true },
   'home-frame-mine': { box: [74, 72, 112, 112], flat: true },
 }
+
+const join = (slot: number): Action[] => [{ set: FRIEND_COUNT, v: slot + 1 }, ...hangNew(slot), ...go(friendScreen(slot + 1, slot))]
+/** 이름까지 지은 새 친구는 빈 액자에 들어가고 바로 정한 친구가 된다. 셋이 다 찼으면 바꿀 친구를 고른다 */
+export const JOIN: Action[] = [{ if: [...[1, 2].map((count) => ({ c: ['EQUALS', `$${FRIEND_COUNT}`, count] as Expr, a: join(count) })), { c: null, a: go(SWAP) }] }]
 
 /** 이야기 속 그리기를 고친(addDrawing) 다음에 부른다 */
 export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow) {
@@ -87,9 +91,7 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   screens[HELLO] = { ...screens[HELLO], layers: screens[HELLO].layers.map((L) => (isMade(L) ? made : L.n === '종이 빛줄기' ? { ...L, k: undefined } : L.n === '친구의 말풍선' ? { ...L, n: '안녕!' } : L)) }
   const music = screens[HELLO].layers.find((L) => L.n === '음악')!
   const done = hotOf(HELLO, /^다 그렸어!/)
-  // 새 친구는 빈 액자에 들어가고 바로 정한 친구가 된다. 셋이 다 찼으면 바꿀 친구를 고른다
-  const join = (slot: number): Action[] => [{ set: FRIEND_COUNT, v: slot + 1 }, ...hangNew(slot), ...go(friendScreen(slot + 1, slot))]
-  done.on = click(whileNew([{ if: [...[1, 2].map((count) => ({ c: ['EQUALS', `$${FRIEND_COUNT}`, count] as Expr, a: join(count) })), { c: null, a: go(SWAP) }] }]))
-  const more = hotOf(HELLO, /^더 그릴래!/)
-  flow.screens[HELLO] = { hots: [{ ...back(HELLO), on: click(whileNew(go(leave))) }, { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, { ...more, on: click(whileNew(more.on[0].a)) }, done] }
+  // 이야기의 말하기처럼 이어 두면 addTalks가 이 화면의 말하기를 만든다. 그다음은 이름 말하기(heroName.ts)다
+  done.on = click(go(SCREEN.turn))
+  flow.screens[HELLO] = { hots: [{ ...back(HELLO), on: click(go(leave)) }, { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, hotOf(HELLO, /^더 그릴래!/), done] }
 }

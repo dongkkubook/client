@@ -1,7 +1,8 @@
 // 화면 담당 엮기: 화면 바꾸는 쪽(screen-player/switcher.ts)에 기능마다의 담당과 화면을 꾸미는 순서를 건넨다. 기능을 아는 곳은 여기뿐이다. React를 모른다.
 import type { ShelfBook } from '../api/booksClient'
+import { FRIEND_PAPER } from '../figma/ids'
 import { createDrawingPart, DRAW, HERO_DRAW, withNote } from '../features/drawing'
-import { createFriendsPart, CUT, HELLO, respond, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
+import { createFriendsPart, CUT, respond, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
 import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type Microphone, type StoryStageControl } from '../features/story'
@@ -59,7 +60,7 @@ export type PlayerOptions = {
 export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
   const { desk, start } = createSwitcher(root, { screens, images, music, resting, go })
   // 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다
-  const board = createDrawingPart({ draw, refresh, keeps: [...TALK_IDS, CUT, HELLO] })
+  const board = createDrawingPart({ draw, refresh, keeps: [...TALK_IDS, CUT, ...Object.values(FRIEND_PAPER)] })
   const shelf = createShelfPart(desk, { books, openBook, loadBook, home: HOME, isHome: (one) => home.ids.includes(one) })
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (shelf.pulled() ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
