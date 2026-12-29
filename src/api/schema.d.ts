@@ -119,7 +119,7 @@ export interface paths {
          *     | `balanced_protection` (6~7세 기본) | 다시 물어봄 | 부드럽게 바꿔서 진행 |
          *     | `respect_imagination` | 다시 물어봄 | 그대로 진행 |
          *
-         *     나이를 바꿔도 안전 단계는 그대로 (잠정).
+         *     부드럽게 바꿀 말이 없으면 다시 물어봄. 나이를 바꿔도 안전 단계는 그대로 (잠정).
          */
         patch: operations["update_child"];
         trace?: never;
@@ -133,7 +133,7 @@ export interface paths {
         };
         /**
          * 안전 요약
-         * @description W-23의 숫자 2개. 지금까지의 합계.
+         * @description W-23의 숫자 2개와 이유별 횟수. 지금까지의 합계.
          */
         get: operations["get_safety_summary"];
         put?: never;
@@ -440,7 +440,7 @@ export interface paths {
         put?: never;
         /**
          * 장면에서 말하기
-         * @description W-13. 녹음은 저장하지 않고, 아직 답으로 처리되지 않음.
+         * @description W-13. 녹음은 저장하지 않고, 아직 답으로 처리되지 않음. 받은 `keyword`를 답 보내기에 담음.
          *
          *     `STT_UNAVAILABLE`이면 "그림만 입력"으로 바꿈.
          */
@@ -638,7 +638,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description 서버 프로세스가 살아 있는지만 봄. EC2·로드밸런서 상태 검사용.
+         * @description 서버 프로세스가 살아 있는지만 봄. EC2·로드밸런서 상태 검사용. version은 배포한 커밋.
          */
         get: operations["health"];
         put?: never;
@@ -853,16 +853,22 @@ export interface components {
             /**
              * Audio
              * Format: binary
-             * @description 녹음 파일. m4a로 가정 (확인 필요)
+             * @description 30초까지. webm(opus), m4a·mp4(aac), wav, ogg, mp3
              */
             audio: string;
+            /**
+             * Again
+             * @description 다시 물어본 뒤에 말한 것인지. 질문과 힌트를 보고 짐작해 줌
+             * @default false
+             */
+            again: boolean;
         };
         /** Body_create_start_speech */
         Body_create_start_speech: {
             /**
              * Audio
              * Format: binary
-             * @description 녹음 파일. m4a로 가정 (확인 필요)
+             * @description 30초까지. webm(opus), m4a·mp4(aac), wav, ogg, mp3
              */
             audio: string;
         };
@@ -1314,9 +1320,15 @@ export interface components {
             status: components["schemas"]["NarrationStatus"];
             /**
              * Url
-             * @description `null`이면 앱이 기기 음성으로 읽음
+             * @description 장면 전체를 한 번에 읽은 것. `null`이고 `line_urls`도 비었으면 기기 음성
              */
             url: string | null;
+            /**
+             * Line Urls
+             * @description `lines`와 같은 순서로 한 줄씩 읽은 것. 아직 만드는 중인 줄은 `null`
+             * @default []
+             */
+            line_urls: (string | null)[];
             /**
              * Voice Id
              * @description `null`이면 기본 성우
@@ -1413,6 +1425,13 @@ export interface components {
             /** Hints */
             hints: components["schemas"]["Hint"][];
         };
+        /** ReasonCount */
+        ReasonCount: {
+            /** @description violence(폭력과 무기), fear(무서운 것), sexual(성적인 것), self_harm(자해), hate(혐오와 놀림), pii(개인정보), risky_act(따라 하면 다치는 행동), other(그 밖) */
+            reason: components["schemas"]["SafetyReason"];
+            /** Count */
+            count: number;
+        };
         /**
          * RefreshRequest
          * @example {
@@ -1437,10 +1456,26 @@ export interface components {
             previous: components["schemas"]["PreviousTurn"] | null;
         };
         /**
+         * SafetyReason
+         * @description 걸린 이유. other 말고는 AI 서버가 주는 값과 같음.
+         * @enum {string}
+         */
+        SafetyReason: "violence" | "fear" | "sexual" | "self_harm" | "hate" | "pii" | "risky_act" | "other";
+        /**
          * SafetySummary
          * @example {
          *       "softened": 3,
-         *       "blocked": 1
+         *       "blocked": 1,
+         *       "reasons": [
+         *         {
+         *           "reason": "violence",
+         *           "count": 3
+         *         },
+         *         {
+         *           "reason": "fear",
+         *           "count": 1
+         *         }
+         *       ]
          *     }
          */
         SafetySummary: {
@@ -1454,6 +1489,11 @@ export interface components {
              * @description 다시 물어본 횟수 (지금까지 합계)
              */
             blocked: number;
+            /**
+             * Reasons
+             * @description 걸린 이유별 횟수. 많은 순서이고 0번인 이유는 없음. 이유를 세기 전의 횟수는 빠져 있어서 두 숫자의 합보다 적을 수 있음
+             */
+            reasons: components["schemas"]["ReasonCount"][];
         };
         /**
          * Scene
@@ -1643,8 +1683,11 @@ export interface components {
         SpeechConfirm: {
             /** Text */
             text: string;
-            /** Audio Url */
-            audio_url: string;
+            /**
+             * Audio Url
+             * @description `null`이면 앱이 기기 음성으로 읽음
+             */
+            audio_url: string | null;
         };
         /**
          * SpeechResult

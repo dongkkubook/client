@@ -6,7 +6,9 @@ type ChildList = paths['/v1/children']['get']['responses'][200]['content']['appl
 
 type CreateBody = paths['/v1/children']['post']['requestBody']['content']['application/json']
 type UpdateBody = paths['/v1/children/{child_id}']['patch']['requestBody']['content']['application/json']
-export type Summary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
+type SafetySummary = paths['/v1/children/{child_id}/safety-summary']['get']['responses'][200]['content']['application/json']
+/** 화면에 보여 주는 숫자 2개. 이유별 횟수(reasons)는 아직 안 씀 */
+export type Summary = Pick<SafetySummary, 'softened' | 'blocked'>
 
 /** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
 export interface ChildProfile {
