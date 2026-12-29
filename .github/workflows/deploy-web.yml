@@ -1,0 +1,78 @@
+name: 웹 배포
+
+# dev에 합치면 https://dongkkubook.mom에 올림. 설치하는 앱과는 따로임
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+
+jobs:
+  deploy:
+    name: 웹 배포
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: 의존성 설치 (package-lock.json 그대로)
+        run: npm ci
+
+      - name: 빌드
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://api.dongkkubook.mom
+
+      - name: 앱 파일에 테스트 토큰이 없는지 확인
+        run: |
+          if grep -rl dkbtest_ dist; then
+            echo "::error::웹에 올릴 파일에 테스트 토큰이 들어감"
+            exit 1
+          fi
+
+      # 저장해 둔 키 없이 들어감. 할 수 있는 일은 server 레포의 infra/deploy.tf에 있음
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ap-northeast-2
+          mask-aws-account-id: true
+
+      # 화면이 없는 파일을 찾지 않게 index.html을 마지막에 올림
+      # 옛 파일은 지우지 않음. 이미 열어 둔 화면이 계속 씀
+      - name: 올리기
+        env:
+          BUCKET: ${{ secrets.WEB_BUCKET }}
+          DISTRIBUTION: ${{ secrets.WEB_DISTRIBUTION_ID }}
+        run: |
+          # 이름에 내용 해시가 붙는 파일
+          aws s3 cp dist/assets "s3://$BUCKET/assets" --recursive --only-show-errors \
+            --exclude "*" --include "*.js" --include "*.css" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp dist "s3://$BUCKET" --recursive --only-show-errors \
+            --exclude index.html --exclude "*.js" --exclude "*.css" \
+            --cache-control "public, max-age=300"
+          aws s3 cp dist/index.html "s3://$BUCKET/index.html" --only-show-errors --cache-control no-cache
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" \
+            --query Invalidation.Status --output text
+
+      - name: 새 화면이 보이는지 확인
+        run: |
+          for _ in $(seq 1 24); do
+            if curl -fsS -m 5 https://dongkkubook.mom/ | cmp -s - dist/index.html; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::https://dongkkubook.mom에 새 화면이 보이지 않음"
+          exit 1
