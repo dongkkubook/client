@@ -80,7 +80,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     const id = desk.id()
     if (screens[id] && stage.draws(desk.def(id))) stage.play(!away && !shut && !isOver(id))
   }
-  /** 듣다가 마이크를 껐다. 큰 마이크를 누르거나 말하기를 나갔다 올 때까지 저절로 다시 켜지 않는다 */
+  /** 내 차례에서 마이크를 껐다(뒤로, 기기가 가져감). 큰 마이크를 누르거나 앱이나 말하기를 나갔다 올 때까지 저절로 다시 켜지 않는다 */
   let off = false
   let asking: Promise<MicState> | null = null
   /** 마이크를 켠다. 못 쓰면 그리기로 보낸다. 묻는 동안 큰 마이크를 눌러도 한 번만 묻고 한 번만 알린다 */
@@ -103,13 +103,13 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     asking = null
     mic.close()
   }
-  /** 마이크를 끄고 내 차례 화면으로 돌아간다 */
+  /** 마이크를 끈다. 말하는 중이었으면 내 차례로 돌아가 다시 듣는다 */
   const stopTalk = () => {
     const at = desk.id()
     const turn = turnBefore(at)
-    off ||= !!(turn || talkingAfter(at))
     shutMic()
     if (turn) desk.go(turn)
+    else off ||= !!talkingAfter(at)
   }
   /** 기기가 마이크를 가져갔거나 녹음이 가득 찼다 */
   const lost = () => { if (desk.live()) stopTalk() }
@@ -257,8 +257,9 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       away = on
       talk.hold(on)
       playStory()
-      if (on) stopTalk()
-      else listen()
+      if (on) return stopTalk()
+      off = false
+      listen()
     },
     dispose() {
       shutMic()

@@ -428,7 +428,7 @@ test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으�
   expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
 })
 
-test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 돌아와도 큰 마이크를 누를 때까지 켜지지 않는다', async () => {
+test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 나가 있는 동안에는 켜지지 않다가 돌아오면 다시 켜져 말을 듣는다', async () => {
   const { engine, press, tap, say, now, mic } = await greet()
   await tap('다 그렸어!')
   press('뒤로')
@@ -439,15 +439,20 @@ test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼
   await tap('다 그렸어!')
   engine.hold(true)
   expect(mic()).toEqual([2, false])
-  engine.hold(false)
-  await say(VOICE, 8000)
+  await say(VOICE, 3000)
   expect([now()[0], ...mic()]).toEqual([TURN, 2, false])
-  await tap('큰 마이크')
+  engine.hold(false)
+  await say(VOICE, 1500)
   expect([now()[0], ...mic()]).toEqual([TALKING, 3, true])
-  // 말하는 중에 뒤로 오면 다시 듣는다
-  await say(0, 0)
+  // 말하는 중에 나갔다 오거나 뒤로 와도 다시 듣는다
+  engine.hold(true)
+  await say(0, 1500)
+  expect([now()[0], ...mic()]).toEqual([TURN, 3, false])
+  engine.hold(false)
+  await tap('큰 마이크')
+  expect([now()[0], ...mic()]).toEqual([TALKING, 4, true])
   await tap('뒤로')
-  expect([now()[0], ...mic()]).toEqual([TURN, 4, true])
+  expect([now()[0], ...mic()]).toEqual([TURN, 5, true])
 })
 
 test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 않고 말을 시작한다. 오래 조용해도 기다리고, "다 했어요!"를 눌러야만 넘어간다', async ({ question }) => {
