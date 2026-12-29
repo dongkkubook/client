@@ -251,7 +251,7 @@ test('누르지 않아도 2초 조용하면 이름이 붙는다', async () => {
   expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', 1])
 })
 
-test('아이를 고르지 않았거나 인터넷이 끊겼으면 이름을 묻지 않고 알림만 띄운다. 붙은 이름은 그대로 둔다', async () => {
+test('아이를 고르지 않았거나 인터넷이 끊겼으면 이름을 묻지 않고 알림만 띄운다. 이미 붙은 이름은 끊겨도 보여 준다', async () => {
   const { send, tap, say, now } = await greet()
   const NOT_YET = '"내가 만들어요!"는 아직 구현하지 않았어요'
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
@@ -273,5 +273,7 @@ test('아이를 고르지 않았거나 인터넷이 끊겼으면 이름을 묻�
   await tap('바꿀래!')
   expect([...now(), usePlay.getState().toast]).toEqual([HERO_PAPER.named, '초코', '인터넷 구름이 잠시 쉬고 있어요'])
   await tap('뒤로')
-  expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.hello, '초코', 1])
+  expect(now()).toEqual([HERO_PAPER.hello, '초코'])
+  await tap('다 그렸어!')
+  expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', 1])
 })

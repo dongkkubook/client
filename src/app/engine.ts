@@ -217,8 +217,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
-        // 아이를 골랐으면 로그인과 AI 동의는 마친 것이다
-        setVar(CAN_NAME, !!childId() && navigator.onLine)
+        // 아이를 골랐으면 로그인과 AI 동의는 마친 것이다. 이미 지은 이름은 묻지 않고 보여 주므로(reroute) 끊겨도 된다
+        const { cur, hero } = usePlay.getState()
+        setVar(CAN_NAME, (cur === HERO_PAPER.hello && !!hero?.name) || (!!childId() && navigator.onLine))
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },
