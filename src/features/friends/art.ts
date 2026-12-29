@@ -7,21 +7,18 @@ import { drawnId } from './picks'
 const [SKY, YELLOW, APRICOT, GREEN] = ['p65664150fc', 'friend-light-yellow', 'friend-light-apricot', 'friend-light-green']
 /** 그림에 가장 많은 색과 잘 구별되는 크레파스 종이. 빨강·주황·분홍·살구에는 하늘, 초록에는 살구, 노랑·갈색에는 초록, 나머지와 고르기 어려울 때는 노랑 */
 const LIGHTS: Partial<Record<(typeof PEN_COLORS)[number][0], string>> = { '#E85A4F': SKY, '#F39237': SKY, '#F28FB0': SKY, '#F7C6A0': SKY, '#4DA151': APRICOT, '#F9CE56': GREEN, '#8A5A3C': GREEN }
-const PENS = PEN_COLORS.map(([hex]) => ({ light: LIGHTS[hex] ?? YELLOW, rgb: [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) }))
+const PENS = PEN_COLORS.map(([hex, color]) => ({ color, light: LIGHTS[hex] ?? YELLOW, rgb: [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) }))
 
-/** 색으로 세는 가장 옅은 자국. 형광펜 한 겹(107)도 센다 */
-const SEEN = 64
-
-/** 그림에 가장 많은 색을 보고 크레파스 종이를 고른다 */
-export function lightOf(data: Uint8ClampedArray): string {
+/** 그림에 가장 많은 색의 이름과 그 색에 맞는 크레파스 종이. 진하게 칠한 곳일수록 많이 센다. 아무것도 없으면 이름이 비어 있다 */
+export function mostOf(data: Uint8ClampedArray): { color: string; light: string } {
   const count = PENS.map(() => 0)
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < SEEN) continue
+    if (!data[i + 3]) continue
     const far = PENS.map(({ rgb }) => rgb.reduce((sum, v, axis) => sum + (v - data[i + axis]) ** 2, 0))
-    count[far.indexOf(Math.min(...far))]++
+    count[far.indexOf(Math.min(...far))] += data[i + 3]
   }
   const most = Math.max(...count)
-  return most ? PENS[count.indexOf(most)].light : YELLOW
+  return most ? PENS[count.indexOf(most)] : { color: '', light: YELLOW }
 }
 
 /** 입체 홈의 바닥에 서는 그림. 뒤에 "~<그림 번호>"가 붙는다 */
@@ -55,8 +52,8 @@ const EDGE = 120
 /** 그림 번호. 엔진을 새로 만들어도 앞의 그림과 겹치지 않게 이어서 센다 */
 let count = 0
 
-/** drawings는 지금 아이가 그린 친구들과 주인공의 그림, keep은 새로 오린 그림을 적어 두는 곳이다. hero면 이젤에서 그린 주인공이라 내 친구가 되지 않는다 */
-export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMap<string, readonly Command[]>; keep: (id: string, commands: Command[], hero: boolean) => void }) {
+/** drawings는 지금 아이가 그린 친구들과 주인공의 그림, keep은 새로 오린 그림과 그림에 가장 많은 색의 이름을 적어 두는 곳이다. hero면 이젤에서 그린 주인공이라 내 친구가 되지 않는다 */
+export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMap<string, readonly Command[]>; keep: (id: string, commands: Command[], hero: boolean, color: string) => void }) {
   let made: MadeFriend | undefined
   const cuts = new Map<string, Cutout | null>()
   const cutOf = (id: string) => {
@@ -73,9 +70,9 @@ export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMa
       const small = sheet(PAPER.w * PEEK, PAPER.h * PEEK)
       if (!cut || !small) return
       replay(small.pen, commands, small.canvas.width, small.canvas.height)
-      const light = lightOf(small.pen.getImageData(0, 0, small.canvas.width, small.canvas.height).data)
+      const { color, light } = mostOf(small.pen.getImageData(0, 0, small.canvas.width, small.canvas.height).data)
       made = { n: ++count, box: fitIn(cut, HELLO_SPOT, true), light, cut, commands: [...commands] }
-      keep(drawnId(count), made.commands, hero)
+      keep(drawnId(count), made.commands, hero, color)
       // 액자에 걸리지 않고 버린 그림은 오린 것도 버린다
       for (const id of cuts.keys()) if (!drawings().has(id)) cuts.delete(id)
       cuts.set(drawnId(count), cut)

@@ -65,10 +65,21 @@ export const storyClient: StoryClient = {
   },
 }
 
-export async function hearScene(id: string, audio: Blob, again: boolean, signal: AbortSignal) {
+function recorded(audio: Blob) {
   const body = new FormData()
   const extension = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'
   body.set('audio', audio, `speech.${extension}`)
+  return body
+}
+
+/** 이야기를 시작하기 전에 아이의 말에서 알맹이만 알아듣는다. 못 알아들으면 null */
+export async function hearStart(childId: string, audio: Blob, signal: AbortSignal) {
+  const data = await apiRequest(`${childPath(childId)}/speech`, { method: 'POST', body: recorded(audio), signal }) as Schemas['SpeechResult'] | null
+  return data?.result === 'accepted' && typeof data.keyword === 'string' ? data.keyword : null
+}
+
+export async function hearScene(id: string, audio: Blob, again: boolean, signal: AbortSignal) {
+  const body = recorded(audio)
   body.set('again', String(again))
   const data = await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }) as Schemas['SpeechResult'] | null
   if (data?.result === 'retry') return 'retry' as const

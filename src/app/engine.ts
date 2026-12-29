@@ -5,7 +5,8 @@ import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicropho
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { createEaselArt, createFriendArt, friendIds, friendOf, homeFriend, isCutting, NEW_FRIEND, withFriends } from '../features/friends'
+import { HERO_PAPER } from '../figma/ids'
+import { CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendOf, HEARING, homeFriend, isCutting, NEW_FRIEND, SPOKE, withFriends, withHeroName } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
@@ -56,7 +57,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       return hero ? new Map(drawings).set(hero.id, hero.commands) : drawings
     },
     // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다. 이젤의 주인공은 액자에 걸리지 않아 따로 적는다
-    keep: (id, commands, hero) => usePlay.setState(hero ? { hero: { id, commands } } : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+    keep: (id, commands, hero, color) => usePlay.setState(hero ? { hero: { id, commands, color, name: usePlay.getState().hero?.name } } : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
   const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
@@ -91,7 +92,21 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
-  const mic = createMicrophone(() => live.now()?.scene.status === 'waiting_input')
+  const isNaming = () => usePlay.getState().cur === HERO_PAPER.turn
+  const setVar = (id: string, value: boolean) => usePlay.setState(({ vars }) => ({ vars: { ...vars, [id]: value } }))
+  const mic = createMicrophone(
+    () => (isNaming() ? !!childId() : live.now()?.scene.status === 'waiting_input'),
+    {
+      ...HEARING,
+      spoke: (heard) => setVar(SPOKE, heard),
+      // 이야기의 말하기는 버튼으로만 넘어간다
+      hushed: () => { if (usePlay.getState().cur === HERO_PAPER.talking) guide.follow(HERO_PAPER.named, GLIDE) },
+    },
+  )
+  const keepName = (name?: string) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name } }))
+  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 남는다 */
+  const nameHero = (name = usePlay.getState().hero?.color) => keepName(name)
+  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameHero, go: (id) => guide.go(id, GLIDE) })
   const listen = async (from: string, turn: string) => {
     const now = live.now()
     if (!now || hearing) return
@@ -128,6 +143,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const cancelSpeech = () => {
     hearing?.abort()
     hearing = undefined
+    naming.cancel()
   }
   const player = createPlayer(views, {
     screens,
@@ -146,11 +162,15 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     art,
     made,
     easel,
-    faces: (def) => withFriends(screenData.screens, def, usePlay.getState().vars),
+    faces: (def) => {
+      const { vars, hero } = usePlay.getState()
+      return withHeroName(withFriends(screenData.screens, def, vars), hero?.name, naming.again())
+    },
     draw: (id) => guide.go(id, GLIDE),
-    draws: () => drawAfterTalk(usePlay.getState().vars),
+    // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
+    draws: () => (isNaming() ? HERO_PAPER.named : drawAfterTalk(usePlay.getState().vars)),
     mic,
-    noMic: () => toast(TOAST_NO_MIC),
+    noMic: () => (isNaming() ? nameHero() : toast(TOAST_NO_MIC)),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
@@ -173,6 +193,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...player,
       show(id, from, duration) {
         cancelSpeech()
+        naming.entered(id)
+        // 새 종이에 그리는 주인공은 이름을 다시 짓는다
+        if (id === HERO_PAPER.wiped) keepName()
         if (heard) {
           usePlay.setState({ toastOn: false })
         }
@@ -196,6 +219,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
+        // 아이를 골랐으면 로그인과 AI 동의는 마친 것이다. 이미 지은 이름은 묻지 않고 보여 주므로(reroute) 끊겨도 된다
+        const { cur, hero } = usePlay.getState()
+        setVar(CAN_NAME, (cur === HERO_PAPER.hello && !!hero?.name) || (!!childId() && navigator.onLine))
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },
@@ -216,7 +242,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || (hot.id === 'live-next' && !live.now()),
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
-    reads: () => !!live.now() || !!saved.now(),
+    reads: (id) => id === HERO_PAPER.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
       const to = player.resume(next)
       const turn = from && turnBefore(from)
@@ -233,7 +259,13 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
         return live.route(cloudNext(to), from, tapped)
       }
+      if (to === HERO_PAPER.named && from === HERO_PAPER.talking) {
+        void naming.listen(!tapped && !usePlay.getState().vars[SPOKE])
+        return null
+      }
       cancelSpeech()
+      // 이미 지은 이름이 있으면 다시 묻지 않는다
+      if (to === HERO_PAPER.turn && from === HERO_PAPER.hello && usePlay.getState().hero?.name) return HERO_PAPER.named
       if (turn && heard && tapped) return turn
       return live.route(saved.route(to, from), from, tapped)
     },

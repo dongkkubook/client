@@ -3,25 +3,29 @@ import type { Command } from '../../drawing-engine'
 import { FRIEND_ART } from './draw'
 import { FACE } from './picks'
 import * as cutout from '../drawing/cutout'
-import { createFriendArt, lightOf } from './art'
+import { createFriendArt, mostOf } from './art'
 
 // 화면에 적는 색 이름이 바뀌어도 고르는 종이는 그대로여야 한다
 vi.mock('../drawing/screens', async (load) => {
   const real = await load<typeof import('../drawing/screens')>()
-  return { ...real, PARTS: real.PARTS.map((one) => ({ ...one, n: '색 / 바꾼 이름' })), PEN_COLORS: real.PEN_COLORS.map(([hex]) => [hex, '바꾼 이름']) }
+  return { ...real, PARTS: real.PARTS.map((one) => ({ ...one, n: '색 / 바꾼 이름' })), PEN_COLORS: real.PEN_COLORS.map(([hex, name]) => [hex, `${name}색`]) }
 })
 const ink = (...colors: string[]) => new Uint8ClampedArray(colors.flatMap((hex) => (hex ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(255) : [0, 0, 0, 0])))
 afterEach(() => { vi.restoreAllMocks() })
 
 test('가장 많은 색과 구별되는 크레파스 종이를 고른다. 고르기 어려우면 노랑이다', () => {
   const [red, green, blue, yellow, black] = ['#E85A4F', '#4DA151', '#4A9FD8', '#F9CE56', '#3A3532']
-  expect([ink(red, red, blue), ink(green), ink(blue), ink(yellow, yellow, red), ink(black), ink('', '')].map(lightOf)).toEqual(['p65664150fc', 'friend-light-apricot', 'friend-light-yellow', 'friend-light-green', 'friend-light-yellow', 'friend-light-yellow'])
+  expect([ink(red, red, blue), ink(green), ink(blue), ink(yellow, yellow, red), ink(black), ink('', '')].map((one) => mostOf(one).light)).toEqual(['p65664150fc', 'friend-light-apricot', 'friend-light-yellow', 'friend-light-green', 'friend-light-yellow', 'friend-light-yellow'])
 })
 
 test('형광펜처럼 비치는 색도 센다', () => {
   const pale = ink('#E85A4F')
   pale[3] = 107
-  expect(lightOf(pale)).toBe('p65664150fc')
+  expect(mostOf(pale)).toMatchObject({ color: '빨강색', light: 'p65664150fc' })
+  const faint = ink('#E85A4F', '#E85A4F', '#4DA151')
+  faint[3] = faint[7] = 100
+  expect(mostOf(faint).color).toBe('초록색')
+  expect(mostOf(ink('')).color).toBe('')
 })
 
 test('오려 낸 친구는 그림마다 번호가 다르고 그림을 적어 둔다. 빈 도화지면 비운다', async () => {

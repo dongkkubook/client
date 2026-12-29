@@ -19,6 +19,9 @@
 .kid-say > p.kid-row { top: 28px; translate: -50%; }
 .kid-row > span:first-child { padding-right: 12px; }
 .kid-say .kid-row mark { margin: 0; }
+/* 이름이 붙은 뒤의 말풍선: 이름이 가장 크다. 왼쪽의 46px은 말꼬리다 */
+.kid-say > p.kid-name { inset: 0 0 12px 46px; justify-items: center; font-size: 38px; line-height: 1.2; white-space: nowrap; }
+.kid-name > mark { margin: 8px 0 0; padding: 0 25px; clip-path: polygon(12px 0, calc(100% - 9px) 2%, 100% 17%, calc(100% - 13px) 33%, 100% 50%, calc(100% - 13px) 67%, 100% 83%, calc(100% - 12px) 100%, 9px 98%, 0 83%, 13px 67%, 0 50%, 13px 33%, 0 17%); }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .say-strip > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 .say-strip > .kid-row > span:first-child { padding-right: 9px; }

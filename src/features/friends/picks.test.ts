@@ -6,7 +6,7 @@ import { freshState, usePlay } from '../../app/store'
 import { HOME } from '../home/home'
 import { DRAWN_SPOTS, HELLO } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
-import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, TALK_PAPER, withFaces, withFriend } from './picks'
+import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, PLAIN_PAPER, TALK_PAPER, withFaces, withFriend } from './picks'
 import { withLive, type Telling } from '../story/live'
 import type { Layer, Say } from '../../screen-player/types'
 import { screenData } from '../../app/screenData'
@@ -157,11 +157,11 @@ test('어느 화면에서나 정한 친구가 이름표를 달고 말한다. 종
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
   const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || /^(draw-friend|pebdf4a0a86|pick-friend)/.test(L.k ?? '')).map((L) => L.k!)
   const telling = Object.values(screens).filter((def) => talks(def).length)
-  expect(new Set(telling.flatMap(talks))).toEqual(new Set([...GUIDES, TALK_PAPER]))
+  expect(new Set(telling.flatMap(talks))).toEqual(new Set([...GUIDES, PLAIN_PAPER, TALK_PAPER]))
   for (const def of telling) {
     for (const friend of HOME_FRIENDS) {
       const keys = talks(withFriend(def, friend))
-      expect(keys).toEqual(talks(def).map((k) => (friend.key ? `${k}-${friend.key}` : k)))
+      expect(keys).toEqual(talks(def).map((k) => (friend.key && k !== PLAIN_PAPER ? `${k}-${friend.key}` : k)))
       for (const k of keys) expect(files).toContain(`${k}.webp`)
     }
     for (const L of withFriend(def, friendOf(drawnId(3))).layers.filter((one) => one.k?.endsWith('~3'))) expect(DRAWN_SPOTS[L.k!.split('~')[0]], L.k).toBeDefined()

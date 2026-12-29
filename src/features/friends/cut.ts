@@ -192,9 +192,10 @@ export function openCut(view: View, def: ScreenDef, made: MadeFriend, done: () =
   return () => { if (t >= TIME.come[0]) rate = HURRY }
 }
 
-/** 오려 낸 뒤: 빛줄기가 돌고, 색종이 조각이 친구 뒤에서 흩어져 나와 살랑거린다 */
+/** 친구 뒤의 빛줄기가 돈다 */
+export const shine = (view: View) => view.named('종이 빛줄기')?.g.classList.add('kid-rays')
+/** 오려 낸 뒤: 색종이 조각이 친구 뒤에서 흩어져 나와 살랑거린다 */
 export function greet(view: View) {
-  view.named('종이 빛줄기')?.g.classList.add('kid-rays')
   const { x, y, w, h } = view.named('살아난 그림')!.L
   view.items.filter((o) => o.L.n === '오리고 남은 종잇조각').forEach((o, i) => {
     const [dx, dy] = [x + w / 2 - o.L.x - o.L.w / 2, y + h / 2 - o.L.y - o.L.h / 2]

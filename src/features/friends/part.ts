@@ -3,7 +3,7 @@ import type { Command } from '../../drawing-engine'
 import type { Desk, ScreenPart } from '../../screen-player/part'
 import { HERO_DRAW, type DrawSet } from '../drawing'
 import type { FriendArtMaker } from './art'
-import { CUT_FADE, greet, openCut } from './cut'
+import { CUT_FADE, greet, openCut, shine } from './cut'
 import { cutPathOf, isCutting, type CutPath } from './draw'
 import { isChosenFriend, isMoving, respond } from './gestures'
 import { isBubble } from './picks'
@@ -50,7 +50,9 @@ export function createFriendsPart(desk: Desk, { made, drawn }: FriendsPartOption
       return true
     },
     attach(view, id) {
-      if (cutPathOf(id)?.hello === id) greet(view)
+      const path = cutPathOf(id)
+      if (path) shine(view)
+      if (path?.hello === id) greet(view)
     },
     // 오리기는 그리던 종이와 같은 자리에서 시작하므로, 줄어들기 전에 다 나타나게 한다
     appear: ({ next }) => (isCutting(next) ? { fade: CUT_FADE } : undefined),
