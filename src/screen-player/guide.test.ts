@@ -10,6 +10,7 @@ import { BOOK_COVER } from '../features/shelf/bookScreens'
 import type { Expr, Flow } from './types'
 import { EMPTY_SHELF } from '../features/shelf/books'
 import { HOME, HOME_INVITE, HOME_OPENING } from '../features/home/home'
+import { HERO_PAPER } from '../figma/ids'
 import { evaluate } from './expr'
 import { createGuide, FRESH_MS, initialGuideState, MASH_MS, PLAY_MS, SAME_SPOT, SAME_SPOT_MS, SAME_SPOT_PICK_MS, type GuideCustom, type GuideHost, type GuideState } from './guide'
 
@@ -183,15 +184,20 @@ test.each(HEROES)('$hero 인형을 고르면 가자!가 나오고, 뒤로를 누
   expect(state.cur).toBe(PICKED[book])
 })
 
-test.each(HEROES)('$book: 잠근 이젤은 인형을 고르기 전에도 고른 뒤에도 알림만 띄우고, 고른 인형은 그대로다', ({ hero, before, after }) => {
+test.each(HEROES)('$book: 이젤은 인형을 고르기 전에도 고른 뒤에도 고를 수 있고, "가자!"는 도화지로, 도화지의 뒤로는 그 동화의 주인공 고르기로 간다', ({ book, hero, before, after }) => {
   const guide = make()
   guide.go(before)
   tap(guide, '이젤')
-  expect(state.cur).toBe(before)
+  expect(state.cur).toBe(`${before}-easel`)
   tap(guide, hero)
-  tap(guide, '이젤')
   expect(state.cur).toBe(after)
-  expect(host.toast.mock.calls).toEqual(Array(2).fill(['주인공 그리기는 아직 구현하지 않았어요']))
+  tap(guide, '이젤')
+  tap(guide, '가자!')
+  expect(state.cur).toBe(HERO_PAPER.blank)
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(before)
+  tap(guide, '뒤로')
+  expect(state.cur).toBe(PICKED[book])
 })
 
 /** 첫 장면 → 사건, 질문 */

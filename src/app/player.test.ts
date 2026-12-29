@@ -928,15 +928,14 @@ const hotOn = (id: string, name: string): Hot => {
   return { id: L.id, n: L.n, layer: L.id, on: [] }
 }
 
-test('누르면 눌린 모습이 되고, 잠긴 이젤은 눌린 모습이 되지 않는다', async () => {
+test('누르면 눌린 모습이 된다. 옛날 동화와 "내가 만들어요!"의 이젤도 같다', async () => {
   const player = make()
   player.show(HERO_PICK, null, 0)
   player.pressed(hotOn(HERO_PICK, '뒤로'))
   expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
   await vi.advanceTimersByTimeAsync(100)
   player.pressed(hotOn(HERO_PICK, '고르기 / 이젤'))
-  expect(root.querySelectorAll('.kid-down')).toHaveLength(0)
-  // "내가 만들어요!"의 이젤은 열려 있다
+  expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
   player.show(FRIEND_HERO.before, HERO_PICK, 0)
   player.pressed(hotOn(FRIEND_HERO.before, '고르기 / 이젤'))
   expect(root.querySelectorAll('.kid-down')).toHaveLength(1)

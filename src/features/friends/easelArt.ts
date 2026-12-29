@@ -1,6 +1,6 @@
-// 이젤에 걸린 그림: 누가 나올까요로 돌아오면 그리던 주인공이 이젤의 종이에 보인다(SCR-20).
+// 이젤에 걸린 그림: 누가 나올까요로 돌아오면 그리던 주인공이 이젤의 종이에 보인다(SCR-20). "내가 만들어요!"와 옛날 동화가 같다.
 import type { Command } from '../../drawing-engine'
-import { FRIEND_HERO } from '../../figma/ids'
+import { EASEL_PICKS } from '../../figma/ids'
 import type { ScreenDef } from '../../screen-player/types'
 import { cutOut, toBlob } from '../drawing'
 import { put } from './art'
@@ -8,7 +8,7 @@ import type { DrawnSpot } from './draw'
 
 /** 그림을 거는 이젤의 그림 키. 뒤에 "~<번호>"가 붙는다 */
 const EASEL = 'xeasel'
-const SCREENS = Object.values(FRIEND_HERO)
+const SCREENS = EASEL_PICKS.flat()
 /** 이젤 그림(px)의 종이에서 테이프와 노란 크레용에 닿지 않는 자리 */
 const SPOT: DrawnSpot = { box: [367, 405, 380, 390], flat: true }
 

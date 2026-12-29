@@ -55,11 +55,11 @@ test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]
   expect(at()).toBe(HERO_DRAW.blank)
 })
 
-test('정한 친구가 빨간 모자와 같은 자리에 서고, 이젤은 자물쇠만 없고 자리는 이야기 고르기와 같다', () => {
+test('정한 친구가 빨간 모자와 같은 자리에 서고, 이젤은 이야기 고르기와 같다', () => {
   for (const [id, from] of [[before, '714:15973'], [after, '714:16246']]) {
     const { x, y, w, h, b } = layer(from, '고르기 / 빨간 모자')
     expect(layer(id, DOLL)).toMatchObject({ x, y, w, h, b })
-    expect(layer(id, '고르기 / 이젤')).toEqual({ ...layer(from, '고르기 / 이젤'), k: 'xeasel' })
+    expect(layer(id, '고르기 / 이젤')).toEqual(layer(from, '고르기 / 이젤'))
     expect(ALL.map((friend) => layer(id, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', 'pick-friend-mine~7'])
     expect(JSON.stringify([screens[id], flow.screens[id]])).not.toContain('빨간 모자')
   }

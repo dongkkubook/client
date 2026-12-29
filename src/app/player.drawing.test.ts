@@ -6,7 +6,7 @@ import { cloudOf } from '../features/story/cloudScreens'
 import { CUT_FADE } from '../features/friends/cut'
 import { CUT, FRIEND_ART, HELLO } from '../features/friends/draw'
 import { isCutting } from '../features/friends/draw'
-import { FRIEND_HERO, HERO_PAPER, SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER, SCREEN } from '../figma/ids'
 import { ART_KEY, type GuestArt } from '../features/story/guest'
 import { DRAW, DRAW_IDS, FRIEND_DRAW, HERO_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
 import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, NEW_FRIEND } from '../features/friends/picks'
@@ -550,9 +550,9 @@ test('친구 그리기에서도 새 종이와 뒤로는 먼저 묻고, 나가면
 })
 
 /** 이젤을 골라 "가자!"까지 누른다 */
-const toEasel = async (tap: Awaited<ReturnType<typeof open>>) => {
+const toEasel = async (tap: Awaited<ReturnType<typeof open>>, easel = FRIEND_HERO.easel) => {
   await tap('이젤', 1500)
-  expect(state.cur).toBe(FRIEND_HERO.easel)
+  expect(state.cur).toBe(easel)
   await tap('가자!', 1500)
 }
 const hung = () => shown().filter((key) => key.startsWith('xeasel'))
@@ -606,8 +606,9 @@ test('이젤에서 새 종이로 지우고 나갔다 와도 되돌리기로 그�
   expect(state.cur).toBe(HERO_DRAW.drawn)
 })
 
-test.each([0, 1, 2, 3])('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale) => {
-  const tap = await open(HERO_DRAW.blank, tale)
+test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
+  const tap = await open(before, tale)
+  await toEasel(tap, easel)
   await stroke()
   await wait(1000)
   await tap('다 했어요!')
@@ -616,7 +617,7 @@ test.each([0, 1, 2, 3])('이젤에서 그린 주인공을 오린 뒤 "다 그렸
   expect([state.cur, taken, heroes]).toEqual([HERO_PAPER.hello, [1], [true]])
   const friends = structuredClone(state.vars)
   await tap('다 그렸어!', 1500)
-  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.hello, [['"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.hello, [[tale ? '그린 주인공의 이야기는 아직 구현하지 않았어요' : '"내가 만들어요!"는 아직 구현하지 않았어요']]])
   // 내 친구가 되지 않는다
   expect(state.vars).toEqual(friends)
   await tap('더 그릴래!', 1500)
@@ -626,7 +627,16 @@ test.each([0, 1, 2, 3])('이젤에서 그린 주인공을 오린 뒤 "다 그렸
   await tap('다 했어요!', 7000)
   expect([state.cur, taken]).toEqual([HERO_PAPER.hello, [1, 2]])
   await tap('뒤로', 1500)
-  expect([state.cur, hung()]).toEqual([FRIEND_HERO.before, ['xeasel~2']])
+  expect([state.cur, hung()]).toEqual([before, ['xeasel~2']])
+  // 다른 누가 나올까요에도 같은 그림이 걸려 있고, 거기서 열면 거기로 돌아온다
+  const [other, , pick] = EASEL_PICKS[(tale + 1) % EASEL_PICKS.length]
+  visit(other)
+  await wait(1500)
+  expect(hung()).toEqual(['xeasel~2'])
+  await toEasel(tap, pick)
+  expect(state.cur).toBe(HERO_DRAW.drawn)
+  await tap('뒤로', 1500)
+  expect(state.cur).toBe(other)
 })
 
 test('이젤의 그림은 이야기 속 도화지로 넘어가지 않는다', async () => {

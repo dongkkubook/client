@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { screenData } from '../../app/screenData'
-import { FRIEND_HERO } from '../../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO } from '../../figma/ids'
 import type { Command } from '../../drawing-engine'
 import * as cutout from '../drawing/cutout'
 import { createEaselArt } from './easelArt'
@@ -11,16 +11,16 @@ const { screens } = screenData
 const line = (x: number): Command => ({ type: 'stroke', pen: 'crayon', color: '#E85A4F', width: 0.02, points: [x, 0.2] })
 const keyOf = (def: { layers: { n: string; k?: string }[] }) => def.layers.find((L) => L.n === '고르기 / 이젤')!.k
 
-test('그림이 달라졌을 때만 이젤의 그림을 새로 부르고, 옛날 동화의 이젤과 빈 도화지는 그대로 둔다', () => {
+test('그림이 달라졌을 때만 이젤의 그림을 새로 부르고, 빈 도화지면 그대로 둔다. 어느 누가 나올까요에서나 같은 그림이 걸린다', () => {
   const { hang } = createEaselArt()
   const [a, b] = [line(0.1), line(0.3)]
   // 첫 획을 긋는 동안
   expect(keyOf(hang(screens[FRIEND_HERO.before], []))).toBe('xeasel')
   const keys = [[a], [a], [a, b], [a]].map((commands) => keyOf(hang(screens[FRIEND_HERO.before], commands)))
   expect(keys).toEqual(['xeasel~1', 'xeasel~1', 'xeasel~2', 'xeasel~3'])
-  expect(keyOf(hang(screens[FRIEND_HERO.easel], [a]))).toBe('xeasel~3')
+  expect(EASEL_PICKS.flat()).toHaveLength(12)
+  for (const id of EASEL_PICKS.flat()) expect(keyOf(hang(screens[id], [a])), id).toBe('xeasel~3')
   expect(keyOf(hang(screens[FRIEND_HERO.before], null))).toBe('xeasel')
-  expect(keyOf(hang(screens['714:15973'], [a]))).toBe('xeasel-locked')
 })
 
 test('그린 것만 테두리 없이 종이 가운데에 얹는다. 지나간 번호면 빈 이젤이다', async () => {

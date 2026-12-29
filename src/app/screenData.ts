@@ -1,4 +1,4 @@
-import { addClouds, addEaselPicks, addLeaveAsks, addLive, addRests, addTalks, linkClouds, linkTalks, lockEasels, talkFrom } from '../features/story'
+import { addClouds, addEaselPicks, addLeaveAsks, addLive, addRests, addTalks, linkClouds, linkTalks, talkFrom } from '../features/story'
 import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, onPaper } from '../features/friends'
 import { addDrawing } from '../features/drawing'
 import { SCREEN } from '../figma/ids'
@@ -20,7 +20,6 @@ for (const def of Object.values(screenData.screens)) def.layers = def.layers.map
 screenData.flow.screens[SCREEN.homeInvite].hots = screenData.flow.screens[SCREEN.home].hots.filter((hot) => /이젤|탁자/.test(hot.n))
 addHeroFriend(screenData.screens, screenData.flow)
 addEaselPicks(screenData.screens, screenData.flow)
-lockEasels(screenData.screens, screenData.flow)
 addClouds(screenData.screens, screenData.flow)
 addLive(screenData.screens, screenData.flow)
 addLeaveAsks(screenData.screens, screenData.flow)
