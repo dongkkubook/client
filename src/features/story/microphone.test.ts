@@ -154,6 +154,12 @@ test('말한 뒤 2초 조용하면 한 번만 알리고, 그 사이에 다시 �
   await hear(0, 300)
   await hear(0, 5000)
   expect(hushed).toHaveBeenCalledTimes(1)
+  // 말하는 중 화면이 늦게 떴으면(begin) 그때부터 다시 센다
+  mic.begin()
+  await hear(0, 1900)
+  expect(hushed).toHaveBeenCalledTimes(1)
+  await hear(0, 200)
+  expect(hushed).toHaveBeenCalledTimes(2)
   mic.close()
 })
 

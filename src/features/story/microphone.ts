@@ -104,6 +104,8 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
   }
 
   const begin = () => {
+    // 말을 시작한 뒤 화면이 늦게 떴으면 조용함을 그때부터 다시 센다. 그 사이에 센 것으로는 넘어가지 않았다
+    hush = 0
     if (!waiting) return
     waiting = false
     if (!take) return
