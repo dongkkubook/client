@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createGuide, initialGuideState, type GuideState } from '../../screen-player/guide'
-import { DRAWN_SPOTS, HELLO } from './draw'
+import { DRAWN_SPOTS } from './draw'
 import { drawnId, firstFriends, FRIEND_PICK, friendIds, friendScreen, friendVars, NEW_FRIEND, callOf, homeFriend, NAME_AT, NEW_NAME } from './picks'
+import { FRIEND_PAPER } from '../../figma/ids'
 import { screenData } from '../../app/screenData'
 import { childId, freshState, usePlay } from '../../app/store'
 import { useSession } from '../../stores/session'
@@ -17,7 +18,7 @@ let tap: (name: string) => void
 /** 다음 화면의 그림이 아직 오지 않았다 */
 let late = false
 
-/** 친구가 셋인 아이가 넷째를 그려 "안녕!"까지 왔다 */
+/** 친구가 셋인 아이가 넷째를 그려 이름까지 지었다 */
 const start = (ids: string[]) => {
   vi.useFakeTimers()
   late = false
@@ -25,7 +26,7 @@ const start = (ids: string[]) => {
   Object.assign(state.vars, friendVars(ids), { [NEW_FRIEND]: NEW, [NEW_NAME]: '초코' })
   const host = { show: () => 0, joins: () => true, appears: () => null, arrive() {}, settled() {}, pressed() {}, ready: () => !late, prepare: () => new Promise<void>(() => {}), toast() {}, toggle() {}, open() {} }
   const guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
-  guide.go(HELLO)
+  guide.go(FRIEND_PAPER.named)
   tap = (name) => {
     vi.advanceTimersByTime(1000)
     guide.tap(state.hots.find((hot) => hot.name.startsWith(name))!.index)
@@ -38,7 +39,7 @@ const layers = (id: string) => withFriends(screens, screens[id], state.vars).lay
 const all = (id: string) => layers(id).flatMap((L): Layer[] => [L, ...(L.parts ?? [])])
 
 test('친구가 셋이면 바꿀 친구를 고르고, "좋아!"를 눌러야 그 자리에 새 친구가 들어간다', () => {
-  tap('다 그렸어!')
+  tap('좋아!')
   expect(state.cur).toBe(SWAP)
   tap('친구 / 퐁이')
   expect(state.cur).toBe(swapWith(1))
@@ -67,7 +68,7 @@ test('바꾼 친구의 이름은 그 아이의 목록에 함께 남는다', () =
 })
 
 test('고른 뒤에 "그대로 둘래!"나 내려온 액자를 누르면 도로 걸리고, 고르기 전에는 그림을 버리기 전에 한 번 더 묻는다', () => {
-  tap('다 그렸어!')
+  tap('좋아!')
   for (const undo of ['그대로 둘래!', '내려온 친구 / 퐁이']) {
     tap('친구 / 퐁이')
     tap(undo)
@@ -79,7 +80,7 @@ test('고른 뒤에 "그대로 둘래!"나 내려온 액자를 누르면 도로 
 
 test('뒤로는 고르기 전으로, 한 번 더 누르면 그대로 둘지 묻는 화면으로 간다. 그대로 두면 새 그림만 사라진다', () => {
   state.vars[FRIEND_PICK] = 'pung'
-  tap('다 그렸어!')
+  tap('좋아!')
   tap('친구 / 콩이')
   tap('뒤로')
   expect(state.cur).toBe(SWAP)
@@ -96,16 +97,16 @@ test('뒤로는 고르기 전으로, 한 번 더 누르면 그대로 둘지 묻�
 test('그림이 늦게 오는 사이에 또 눌러도 새 친구가 두 번 걸리거나 있던 친구가 지워지지 않는다', () => {
   start(firstFriends(2))
   late = true
-  for (const name of ['다 그렸어!', '다 그렸어!', '더 그릴래!', '다 그렸어!']) tap(name)
-  expect([state.cur, friendIds(state.vars)]).toEqual([HELLO, ['kong', 'pung', NEW]])
+  for (const name of ['좋아!', '좋아!', '바꿀래!', '뒤로', '좋아!']) tap(name)
+  expect([state.cur, friendIds(state.vars)]).toEqual([FRIEND_PAPER.named, ['kong', 'pung', NEW]])
   start(firstFriends(3))
-  tap('다 그렸어!')
+  tap('좋아!')
   tap('친구 / 콩이')
   late = true
   for (const name of ['좋아!', '친구 / 퐁이', '뒤로', '좋아!']) tap(name)
   expect([state.cur, friendIds(state.vars)]).toEqual([swapWith(0), [NEW, 'pung', 'toto']])
   start(firstFriends(3))
-  tap('다 그렸어!')
+  tap('좋아!')
   tap('뒤로')
   late = true
   tap('그대로 둘래!')

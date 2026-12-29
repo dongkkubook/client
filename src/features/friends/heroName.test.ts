@@ -2,13 +2,15 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../api/request'
 import { hearStart } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
-import { HERO_PAPER } from '../../figma/ids'
+import { FRIEND_PAPER, HERO_PAPER } from '../../figma/ids'
 import { nameSize } from '../../screen-player/say'
 import type { Action } from '../../screen-player/types'
 import { HELLO_SPOT, withFriendArt } from './draw'
 import { helloOf, nameIn, withHeroName } from './heroName'
 import { createHeroNaming } from './heroNaming'
-import { HOME_FRIENDS, withFriend } from './picks'
+import { FRIEND_DRAW } from '../drawing'
+import { friendScreen, HOME_FRIENDS, withFriend } from './picks'
+import { SWAP } from './swap'
 
 vi.mock('../../api/storyClient', () => ({ hearStart: vi.fn() }))
 afterEach(() => { vi.mocked(hearStart).mockReset() })
@@ -24,8 +26,17 @@ test('"다 그렸어!" 다음에 이름을 말하고, 말하던 것과 붙은 �
   for (const id of [turn, talking]) expect(screens[id].layers.filter((L) => /종이 틀|진행 별|주인공/.test(L.n))).toEqual([])
   expect(links(hello)['다 그렸어!']).toEqual([turn, named])
   expect(links(turn)).toEqual({ 뒤로: [hello], '큰 마이크': [talking], 음악: ['music'] })
-  expect(links(talking)).toEqual({ 뒤로: [turn], '다 했어요!': [named], 음악: ['music'] })
-  expect(links(named)).toEqual({ 뒤로: [turn, hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
+  expect(links(talking)).toEqual({ 뒤로: [hello], '다 했어요!': [named], 음악: ['music'] })
+  expect(links(named)).toEqual({ 뒤로: [hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
+})
+
+test('내 친구에서 그린 친구도 같은 차례로 이름을 짓고, "좋아!"는 빈 액자나 바꿀 친구 고르기로 간다', () => {
+  const mine = FRIEND_PAPER
+  expect(links(mine.hello)).toMatchObject({ '다 그렸어!': [mine.turn, mine.named], '더 그릴래!': [FRIEND_DRAW.drawn] })
+  expect(links(mine.turn)).toMatchObject({ 뒤로: [mine.hello], '큰 마이크': [mine.talking] })
+  expect(links(mine.talking)).toMatchObject({ 뒤로: [mine.hello], '다 했어요!': [mine.named] })
+  expect(links(mine.named)).toMatchObject({ 뒤로: [mine.hello], '바꿀래!': [mine.turn], '좋아!': [friendScreen(2, 1), friendScreen(3, 2), SWAP] })
+  for (const step of ['turn', 'talking', 'named'] as const) expect(screens[mine[step]].layers).toEqual(screens[HERO_PAPER[step]].layers)
 })
 
 test('그림은 모두 파일이 있고, 누를 곳은 모두 있는 층에 놓인다', () => {
@@ -70,7 +81,7 @@ const sound = async () => new Blob(['소리'])
 /** 말하기를 차례로 하고, 그때마다 붙은 이름과 간 화면을 적는다 */
 async function talk(turns: { hear?: string | null | Error; silent?: boolean }[], child = '아이') {
   const news: unknown[] = []
-  const naming = createHeroNaming({ child: () => child, record: sound, keep: (name) => news.push(name ?? '색'), go: (id) => { news.push(id); naming.cancel(); naming.entered(id) } })
+  const naming = createHeroNaming({ child: () => child, record: sound, keep: (name) => news.push(name ?? '색'), go: (step) => { news.push(HERO_PAPER[step]); naming.cancel(); naming.entered(HERO_PAPER[step]) } })
   for (const { hear, silent = false } of turns) {
     if (hear instanceof Error) vi.mocked(hearStart).mockRejectedValueOnce(hear)
     else if (hear !== undefined) vi.mocked(hearStart).mockResolvedValueOnce(hear)
@@ -117,5 +128,5 @@ test('기다리는 사이에 화면을 떠나면 늦게 온 이름을 쓰지 않
   vi.mocked(hearStart).mockReset().mockResolvedValue('초코')
   await naming.listen(false)
   await naming.listen(false)
-  expect([vi.mocked(hearStart).mock.calls.length, keep.mock.calls, go.mock.calls]).toEqual([1, [['초코']], [[named]]])
+  expect([vi.mocked(hearStart).mock.calls.length, keep.mock.calls, go.mock.calls]).toEqual([1, [['초코']], [['named']]])
 })

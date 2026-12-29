@@ -7,12 +7,15 @@ import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 /** Figma의 화면. "말할래!"의 연결이 내 차례를 가리키는 장면에 붙인다 */
 const TURN = SCREEN.turn
 const TALKING = SCREEN.talking
+const TURN_END = '-turn'
 const TALKING_END = '-talking'
 /** 장면 id → 그 장면의 내 차례, 말하는 중 화면 id */
-export const turnOf = (scene: string) => `${scene}-turn`
+export const turnOf = (scene: string) => `${scene}${TURN_END}`
 export const talkingOf = (scene: string) => `${scene}${TALKING_END}`
 /** 말하는 중 화면이면 그 앞의 내 차례 화면 id */
 export const turnBefore = (id: string) => (id.endsWith(TALKING_END) ? turnOf(id.slice(0, -TALKING_END.length)) : undefined)
+/** 내 차례 화면이면 그다음의 말하는 중 화면 id */
+export const talkingAfter = (id: string) => (id.endsWith(TURN_END) ? talkingOf(id.slice(0, -TURN_END.length)) : undefined)
 
 export const MIC = '큰 마이크'
 const isScene = (L: Layer) => L.p === '배경' || L.p === '장면'

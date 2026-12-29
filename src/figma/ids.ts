@@ -56,6 +56,8 @@ export const FRIEND_HERO = { before: 'friend-714:15973', after: 'friend-714:1624
 export const EASEL_PICKS = [Object.values(FRIEND_HERO), ...Object.entries(HERO_SCREENS).map(([before, after]) => [before, after, `${before}-easel`])]
 /** 이젤에서 그리는 주인공. 친구 그리기의 화면들에서 만든다 (features/friends/heroDraw.ts). turn과 talking은 이름을 말할 때와 말하는 중(SCR-60, 60B), named는 이름이 붙은 뒤(SCR-61)다 (features/friends/heroName.ts) */
 export const HERO_PAPER = { blank: 'hero-685:17601', drawn: 'hero-685:17749', confirm: 'hero-draw-confirm', wiped: 'hero-draw-wiped', cut: 'hero-685:17901', hello: 'hero-685:17988', turn: 'hero-685:17988-turn', talking: 'hero-685:17988-talking', named: '746:16871' }
+/** 내 친구에서 그린 친구를 오려 낸 뒤와 이름 말하기. named는 HERO_PAPER의 것을 그대로 베낀다 */
+export const FRIEND_PAPER = { hello: SCREEN.friendHello, turn: `${SCREEN.friendHello}-turn`, talking: `${SCREEN.friendHello}-talking`, named: 'friend-746:16871' }
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */
 export const TALE_SCREEN = {
   hood: { start: '685:19973', event: '685:19992', question: '685:20009' },

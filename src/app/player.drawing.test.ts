@@ -6,7 +6,7 @@ import { cloudOf } from '../features/story/cloudScreens'
 import { CUT_FADE } from '../features/friends/cut'
 import { CUT, FRIEND_ART, HELLO } from '../features/friends/draw'
 import { isCutting } from '../features/friends/draw'
-import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER, SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, SCREEN } from '../figma/ids'
 import { ART_KEY, type GuestArt } from '../features/story/guest'
 import { DRAW, DRAW_IDS, FRIEND_DRAW, HERO_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
 import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, NEW_FRIEND } from '../features/friends/picks'
@@ -74,7 +74,7 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
   let micOn = false
-  const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
+  const mic: Microphone = { open: async () => ((micOn = true), 'on'), begin() {}, on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
     screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, easel, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id, hurried) => guide.follow(id, undefined, hurried), arrive() {},
@@ -501,8 +501,17 @@ test('친구를 그리고 "다 했어요!"를 누르면 오린 뒤 "안녕!" 하
   await wait(6000)
   expect([state.cur, taken]).toEqual([HELLO, [1, 2]])
   // 내 친구로 나가면 그리던 도화지를 버린다
-  await tap('다 그렸어!')
-  await wait(500)
+  await tap('다 그렸어!', 1500)
+  expect([state.cur, shown().includes(`${FRIEND_ART}~2`)]).toEqual([FRIEND_PAPER.turn, true])
+  await tap('뒤로', 1500)
+  await tap('더 그릴래!', 1500)
+  expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([FRIEND_DRAW.drawn, true])
+  await tap('다 했어요!', 6000)
+  await tap('다 그렸어!', 1500)
+  await tap('큰 마이크', 1500)
+  await tap('다 했어요!', 1500)
+  expect([state.cur, shown().includes(`${FRIEND_ART}~2`)]).toEqual([FRIEND_PAPER.named, true])
+  await tap('좋아!', 1500)
   expect(state.cur).toBe(friendScreen(FRIENDS + 1, FRIENDS))
   visit(FRIEND_DRAW.blank)
   await wait(500)
@@ -666,7 +675,7 @@ test('이젤의 그림은 이야기 속 도화지로 넘어가지 않는다', as
 })
 
 test('오릴 그림 없이 오리기나 "안녕!", 이름 말하기를 열면 빈 도화지가 나온다', async () => {
-  for (const [id, blank] of [[CUT, FRIEND_DRAW.blank], [HELLO, FRIEND_DRAW.blank], ...[HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named].map((one) => [one, HERO_DRAW.blank])]) {
+  for (const [id, blank] of [[CUT, FRIEND_DRAW.blank], [HELLO, FRIEND_DRAW.blank], ...[FRIEND_PAPER.turn, FRIEND_PAPER.talking, FRIEND_PAPER.named].map((one) => [one, FRIEND_DRAW.blank]), ...[HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named].map((one) => [one, HERO_DRAW.blank])]) {
     await open(id)
     expect(state.cur).toBe(blank)
     end()

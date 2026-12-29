@@ -6,7 +6,7 @@ const SIZES: [paper: string, sizes: [number, number][]][] = [
   ['say-bubble', [[24, 32], [40, 28], [72, 24], [Infinity, 20]]],
   ['say-book', [[40, 32], [69, 28], [Infinity, 23]]],
   ['say-strip', [[12, 26], [28, 18], [Infinity, 15]]],
-  ['say-tag', [[3, 24], [5, 18], [Infinity, 13]]],
+  ['say-tag', [[3, 24], [5, 18], [6, 13], [Infinity, 10.5]]],
   ['swap-stay', [[Infinity, 32]]],
 ]
 /** 내 친구의 말풍선은 한 줄이라, 띄어쓰기와 부호를 빼고 센다 */
@@ -20,6 +20,9 @@ const add = (tag: string, text: string) => Object.assign(document.createElement(
 
 /** 이름 말풍선: "야!"까지 한 줄에 쓰면 크게, 이름만 따로 쓰면 작게 쓰고, 길수록 줄인다 */
 export const nameSize = (name: string, alone: boolean) => (alone ? (name.length <= 5 ? 58 : name.length <= 7 ? 44 : 38) : name.length <= 4 ? 84 : 68)
+
+/** 대화창의 빨간 이름표에 쓰는 이름. 세 글자까지는 play.css의 크기이고, 길수록 줄여 이름표를 넘지 않는다 */
+export const tagSize = (name: string) => (name.length > 3 ? `${Math.floor(82 / name.length)}px` : '')
 
 /** 서버의 글은 한 덩어리로 쓴다. 앱의 말은 여러 조각이고, 둘째 조각을 노란 테이프로 강조한다 */
 export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
@@ -38,6 +41,8 @@ export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
     }
     words.append(add('span', first), mark, ...rest.map((line) => add('span', line)))
   } else words.style.fontSize = `${sizeOf(key, first) * scale}px`
-  paper.append(pic, ...(name ? [add('b', name)] : []), words)
+  const tag = name ? [add('b', name)] : []
+  for (const one of tag) one.style.fontSize = tagSize(name!)
+  paper.append(pic, ...tag, words)
   return paper
 }

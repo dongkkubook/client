@@ -1,16 +1,19 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
+import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
-import { DRAW } from '../features/drawing/screens'
+import { DRAW, FRIEND_DRAW } from '../features/drawing/screens'
+import { drawnId, firstFriends, FRIEND_PICK, friendScreen, friendVars, NAME_AT, NEW_COLOR, NEW_FRIEND, NEW_NAME } from '../features/friends/picks'
+import { SWAP } from '../features/friends/swap'
 import { FIRST, SHELF } from '../features/shelf/bookScreens'
 import { PAGES, readingOf } from '../figma/pages'
 import { createEngine } from './engine'
-import { usePlay } from './store'
+import { childId, usePlay } from './store'
 import { bindInput } from '../screen-player/input'
 
 vi.mock('../screen-player/input', async (original) => ({ ...(await original<typeof import('../screen-player/input')>()), bindInput: vi.fn(() => () => {}) }))
@@ -23,11 +26,11 @@ vi.mock('../screen-player/images', async (original) => ({
 /** jsdom은 그림을 오리지 못해, 오려 둔 주인공이 있는 것으로 친다 */
 let cut: MadeFriend | undefined
 /** 더 그려서 다시 오린 것으로 친다 */
-let recut: (color: string) => void
+let recut: (color: string, hero?: boolean) => void
 vi.mock('../features/friends/art', async (original) => {
   const real = await original<typeof import('../features/friends/art')>()
   return { ...real, createFriendArt(options: Parameters<typeof real.createFriendArt>[0]) {
-    recut = (color) => options.keep('mine~2', [], true, color)
+    recut = (color, hero = true) => options.keep('mine~2', [], hero, color)
     return { ...real.createFriendArt(options), art: () => cut }
   } }
 })
@@ -181,8 +184,10 @@ async function greet() {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   let sound = 0
-  const track = { stop() {}, addEventListener() {}, removeEventListener() {} }
-  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [track] }) }, configurable: true })
+  /** 마이크를 켠 횟수와 끈 횟수 */
+  const [asked, stopped] = [vi.fn(), vi.fn()]
+  const track = { stop: stopped, addEventListener() {}, removeEventListener() {} }
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { asked(); return { getTracks: () => [track] } } }, configurable: true })
   vi.stubGlobal('DOMMatrixReadOnly', class { m42 = 0 })
   vi.stubGlobal('AudioContext', class {
     state = 'running'
@@ -226,6 +231,8 @@ async function greet() {
     tap: async (name: string) => { press(name); await wait(1500) },
     say: async (loud: number, ms: number) => { sound = loud; await wait(ms) },
     now: () => [usePlay.getState().cur, usePlay.getState().hero?.name],
+    /** 마이크를 켠 횟수와, 지금 켜져 있는지 */
+    mic: () => [asked.mock.calls.length, asked.mock.calls.length > stopped.mock.calls.length],
   }
 }
 
@@ -374,10 +381,8 @@ test.each([
   const { engine, send, tap, say, now } = await greet()
   if (why !== 'quiet') Object.defineProperty(navigator, 'mediaDevices', { value: why === 'none' ? undefined : { getUserMedia: async () => { throw new DOMException('', 'NotAllowedError') } }, configurable: true })
   await tap('다 그렸어!')
-  for (let i = 0; i < (why === 'quiet' ? 2 : 1); i++) {
-    await tap('큰 마이크')
-    await say(0, 6500)
-  }
+  // 마이크를 못 쓰면 누르지 않아도 바로 색 이름을 붙인다
+  if (why === 'quiet') for (let i = 0; i < 2; i++) await say(0, 6500)
   expect(now()).toEqual([HERO_PAPER.named, '초록'])
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
   engine.open(HERO_PAPER.hello)
@@ -387,4 +392,210 @@ test.each([
   engine.open(HERO_PAPER.wiped)
   await wait(1500)
   expect(now()).toEqual([HERO_PAPER.blank, undefined])
+})
+
+const { turn: TURN, talking: TALKING, named: NAMED } = HERO_PAPER
+const VOICE = 0.05
+
+test('큰 마이크를 누르지 않아도 말을 시작하면 듣고, 2초 조용하면 이름이 붙는다. 화면이 나온 직후의 소리로는 시작하지 않는다', async () => {
+  const { send, press, say, now, mic } = await greet()
+  press('다 그렸어!')
+  await say(VOICE, 550)
+  expect([...now(), ...mic()]).toEqual([TURN, undefined, 1, true])
+  await say(0, 3000)
+  expect(now()[0]).toBe(TURN)
+  await say(VOICE, 350)
+  expect(now()[0]).toBe(TALKING)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length, ...mic()]).toEqual([NAMED, '초코', 1, 1, false])
+})
+
+test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으면 보내지 않고 색 이름을 붙인다. 다시 물은 뒤에 말해도 된다', async () => {
+  const { send, tap, say, now, mic } = await greet()
+  const asks = () => document.body.textContent!.includes('또 듣고 싶어요!')
+  await tap('다 그렸어!')
+  await say(0, 4000)
+  expect([now()[0], asks()]).toEqual([TURN, false])
+  await say(0, 2000)
+  // 다시 묻는 동안에도 마이크를 껐다 켜지 않고 이어서 듣는다
+  expect([now()[0], asks(), ...mic()]).toEqual([TURN, true, 1, true])
+  await say(0, 6000)
+  expect([...now(), send.mock.calls.length, ...mic()]).toEqual([NAMED, '초록', 0, 1, false])
+  await tap('바꿀래!')
+  expect([now()[0], asks()]).toEqual([TURN, false])
+  await say(0, 6000)
+  expect(asks()).toBe(true)
+  await say(VOICE, 500)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
+})
+
+/** 내 친구에서 그린 친구를 오려 내 "안녕!"까지 왔다. 친구는 처음부터 count명이다 */
+async function meet(count: number) {
+  const all = await greet()
+  const id = drawnId(1)
+  usePlay.setState(({ vars }) => ({ hero: undefined, drawings: new Map([[id, []]]), vars: { ...vars, ...friendVars(firstFriends(count)), [NEW_FRIEND]: id, [NEW_COLOR]: '초록이' } }))
+  all.engine.open(FRIEND_PAPER.hello)
+  await wait(1500)
+  const vars = () => usePlay.getState().vars
+  return { ...all, id, now: () => [usePlay.getState().cur, vars()[NEW_NAME]], names: () => NAME_AT.map((at) => vars()[at]) }
+}
+
+test('내 친구에서 그린 친구도 말한 이름이 붙고, "좋아!"를 누르면 그 이름으로 액자에 걸려 정한 친구가 된다', async () => {
+  const { id, send, tap, say, now, names } = await meet(2)
+  await tap('다 그렸어!')
+  expect(now()).toEqual([FRIEND_PAPER.turn, ''])
+  await say(VOICE, 500)
+  expect(now()[0]).toBe(FRIEND_PAPER.talking)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length, shown()[0]]).toEqual([FRIEND_PAPER.named, '초코', 1, RENAMES[0]])
+  expect(document.querySelector('.kid-view:last-child .kid-name')!.textContent).toBe('안녕! 나는초코야!')
+  // 이미 지은 이름은 다시 묻지 않는다
+  await tap('뒤로')
+  expect(usePlay.getState().cur).toBe(FRIEND_PAPER.hello)
+  await tap('다 그렸어!')
+  expect(now()).toEqual([FRIEND_PAPER.named, '초코'])
+  await tap('좋아!')
+  expect([now()[0], names(), usePlay.getState().vars[FRIEND_PICK]]).toEqual([friendScreen(3, 2), ['', '', '초코'], id])
+  expect(useSession.getState().friendLists.get(childId())).toMatchObject({ names: ['', '', '초코'] })
+})
+
+test('친구가 셋이면 이름을 지은 뒤에 바꿀 친구를 고르고, 그 이름으로 부른다', async () => {
+  const { tap, say, names } = await meet(3)
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  await tap('좋아!')
+  expect(usePlay.getState().cur).toBe(SWAP)
+  expect(document.querySelector('.kid-view:last-child')!.textContent).toContain('초코가 왔어요!')
+  await tap('친구 / 퐁이')
+  await tap('좋아!')
+  expect(names()).toEqual(['', '초코', ''])
+})
+
+test('친구의 이름도 말이 없으면 한 번 다시 묻고 색으로 짓는다. 물을 수 없으면 바로 색 이름이고 "바꿀래!"가 없다', async () => {
+  const quiet = await meet(2)
+  await quiet.tap('다 그렸어!')
+  await quiet.say(0, 6000)
+  expect([quiet.now()[0], document.body.textContent!.includes('또 듣고 싶어요!')]).toEqual([FRIEND_PAPER.turn, true])
+  await quiet.say(0, 6500)
+  expect([...quiet.now(), quiet.send.mock.calls.length]).toEqual([FRIEND_PAPER.named, '초록이', 0])
+  end()
+  vi.useRealTimers()
+  const cut = await meet(2)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await cut.tap('다 그렸어!')
+  expect([...cut.now(), shown()[0], ...cut.mic()]).toEqual([FRIEND_PAPER.named, '초록이', FIXED[0], 0, false])
+  // 색으로 지은 이름은 더 그린 색을 따라 바뀐다
+  recut('파랑', false)
+  expect(cut.now()[1]).toBe('파랑이')
+})
+
+test.each([['이젤의 주인공', greet], ['내 친구', () => meet(2)]] as const)('%s의 "바꿀래!" 뒤에 말로 붙이지 못하면 있던 이름이 그대로이고, 말로 지은 이름이라 더 그려도 안 바뀐다', async (who, start) => {
+  const { send, tap, say, now } = await start()
+  const mine = who === '내 친구'
+  const named = [(mine ? FRIEND_PAPER : HERO_PAPER).named, '초코']
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  expect(now()).toEqual(named)
+  const speak = async () => { await say(VOICE, 500); await say(0, 4500) }
+  const retry = async () => Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
+  // 두 번 말이 없음, 두 번 못 알아들음, 서버가 안 됨
+  await tap('바꿀래!')
+  await say(0, 6500)
+  await say(0, 6500)
+  expect(now()).toEqual(named)
+  send.mockImplementation(retry)
+  await tap('바꿀래!')
+  await speak()
+  await speak()
+  expect([now(), send.mock.calls.length]).toEqual([named, 3])
+  send.mockRejectedValue(new TypeError('끊김'))
+  await tap('바꿀래!')
+  await speak()
+  expect(now()).toEqual(named)
+  // 마이크를 못 씀
+  Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+  await tap('바꿀래!')
+  expect(now()).toEqual(named)
+  recut('빨강', !mine)
+  expect(now()[1]).toBe('초코')
+})
+
+test('친구에게 말로 지은 이름은 색 이름과 글자가 같아도 더 그린 뒤에 그대로다', async () => {
+  const { send, tap, say, now } = await meet(2)
+  send.mockImplementation(async () => Response.json({ result: 'accepted', transcript: null, keyword: '초록이', confirm: null }))
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  recut('빨강', false)
+  expect([...now(), send.mock.calls.length]).toEqual([FRIEND_PAPER.named, '초록이', 1])
+})
+
+test('"더 그릴래!"로 고쳐 그려도 이름은 남고, 새 종이를 쓰거나 다른 친구를 그리러 오면 다시 짓는다', async () => {
+  const { engine, tap, say, now } = await meet(2)
+  const visit = async (id: string) => { engine.open(id); await wait(1500) }
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  recut('빨강', false)
+  // 되돌리기로 빈 도화지가 된 것으로 친다
+  usePlay.setState({ cur: FRIEND_DRAW.drawn })
+  await visit(FRIEND_DRAW.blank)
+  expect(now()[1]).toBe('초코')
+  await visit(FRIEND_DRAW.wiped)
+  recut('빨강', false)
+  expect(now()[1]).toBe('')
+  usePlay.setState(({ vars }) => ({ vars: { ...vars, [NEW_NAME]: '초코' } }))
+  await visit(friendScreen(2))
+  await visit(FRIEND_DRAW.blank)
+  expect(now()[1]).toBe('')
+})
+
+test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 나가 있는 동안에는 켜지지 않다가 돌아오면 다시 켜져 말을 듣는다', async () => {
+  const { engine, press, tap, say, now, mic } = await greet()
+  await tap('다 그렸어!')
+  press('뒤로')
+  expect(mic()).toEqual([1, false])
+  await say(VOICE, 1500)
+  expect([now()[0], ...mic()]).toEqual([HERO_PAPER.hello, 1, false])
+  await say(0, 0)
+  await tap('다 그렸어!')
+  engine.hold(true)
+  expect(mic()).toEqual([2, false])
+  await say(VOICE, 3000)
+  expect([now()[0], ...mic()]).toEqual([TURN, 2, false])
+  engine.hold(false)
+  await say(VOICE, 1500)
+  expect([now()[0], ...mic()]).toEqual([TALKING, 3, true])
+  // 말하는 중에 나갔다 와도 다시 듣는다
+  engine.hold(true)
+  await say(0, 1500)
+  expect([now()[0], ...mic()]).toEqual([TURN, 3, false])
+  engine.hold(false)
+  await tap('큰 마이크')
+  expect([now()[0], ...mic()]).toEqual([TALKING, 4, true])
+  // 말하는 중에 뒤로를 누르면 계속 말해도 "안녕!"에 머문다
+  await tap('뒤로')
+  await say(VOICE, 1500)
+  expect([now()[0], ...mic()]).toEqual([HERO_PAPER.hello, 4, false])
+})
+
+test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 않고 말을 시작한다. 오래 조용해도 기다리고, "다 했어요!"를 눌러야만 넘어간다', async ({ question }) => {
+  const { engine, tap, say, now, mic } = await greet()
+  engine.open(turnOf(question))
+  await wait(0)
+  usePlay.getState().stage?.onError?.()
+  await wait(1500)
+  await say(0, 100_000)
+  expect([now()[0], ...mic()]).toEqual([turnOf(question), 1, true])
+  await say(VOICE, 350)
+  expect(now()[0]).toBe(talkingOf(question))
+  await say(0, 40_000)
+  expect([now()[0], ...mic()]).toEqual([talkingOf(question), 1, true])
+  await tap('다 했어요!')
+  usePlay.getState().stage?.onError?.()
+  await wait(1500)
+  expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
 })

@@ -12,13 +12,13 @@ import type { GuestArtMaker } from './guestArt'
 import { leaveAskOf } from './leaveAsk'
 import { isLive } from './live'
 import { makeMic, micImages } from './mic'
-import type { Microphone } from './microphone'
+import type { Microphone, MicState } from './microphone'
 import { popupImages, raisePopup } from './popup'
 import { restOf } from './rest'
 import { isOver, isScenery, sceneOf, TALK_DELAY, uncover, type StoryStageControl } from './stageControl'
 import { openStory, STORY_STARTS, storyImages } from './storyOpen'
 import { bookImages, makeBooks } from './storyPick'
-import { turnBefore } from './talk'
+import { talkingAfter, turnBefore } from './talk'
 
 export type StoryPartOptions = {
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
@@ -80,12 +80,43 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     const id = desk.id()
     if (screens[id] && stage.draws(desk.def(id))) stage.play(!away && !shut && !isOver(id))
   }
-  /** 기기가 마이크를 가져가면 내 차례 화면으로 돌아간다 */
-  const lost = () => {
-    const turn = turnBefore(desk.id())
-    if (!desk.live() || !turn) return
+  /** 내 차례에서 마이크를 껐다(뒤로, 기기가 가져감). 큰 마이크를 누르거나 앱이나 말하기를 나갔다 올 때까지 저절로 다시 켜지 않는다 */
+  let off = false
+  let asking: Promise<MicState> | null = null
+  const refuse = () => {
+    noMic()
+    desk.go(draws())
+  }
+  /** 마이크를 켠다. 못 쓰면 그리기로 보낸다. 묻는 동안 큰 마이크를 눌러도 한 번만 묻고 한 번만 알린다 */
+  const ask = () => {
+    if (asking) return asking
+    const at = desk.id()
+    const mine: Promise<MicState> = mic.open(lost).then((state) => {
+      if (asking === mine) asking = null
+      if (state === 'refused' && desk.live(at)) refuse()
+      return state
+    })
+    return (asking = mine)
+  }
+  /** 내 차례가 되면 누르지 않아도 듣는다. 아이가 말을 시작하면 마이크가 알린다(app/engine.ts의 spoke) */
+  const listen = () => { if (talkingAfter(desk.id()) && !off && !away && !mic.on()) void ask() }
+  const shutMic = () => {
+    asking = null
     mic.close()
-    desk.go(turn)
+  }
+  /** 마이크를 끈다. 말하는 중이었으면 내 차례로 돌아가 다시 듣는다 */
+  const stopTalk = () => {
+    const at = desk.id()
+    const turn = turnBefore(at)
+    shutMic()
+    if (turn) desk.go(turn)
+    else off ||= !!talkingAfter(at)
+  }
+  /** 기기가 마이크를 가져갔거나 녹음이 가득 찼다. 내 차례에서 녹음기가 켜지지 않으면(broken) 마이크를 못 쓰는 것이다 */
+  const lost = (broken = false) => {
+    if (!desk.live()) return
+    if (broken && talkingAfter(desk.id())) refuse()
+    else stopTalk()
   }
 
   /** 무대가 다음 장면을 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둔다. 다음 화면이 뜨면 앞 화면과 함께 사라진다 */
@@ -114,14 +145,12 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     const turn = turnBefore(one)
     if (!turn) return
     const pictures = load()
-    const opened = await mic.open(lost)
+    const opened = await ask()
     // prepare가 끝나기 전에 go를 불러야 guide.go의 대기(waitId)가 취소되어 다시 묻지 않는다
     if (opened !== 'on') {
-      if (desk.live(at)) {
-        if (opened === 'refused') {
-          noMic()
-          desk.go(draws())
-        } else desk.go(turn)
+      if (opened === 'closed' && desk.live(at)) {
+        off = true
+        desk.go(turn)
       }
       return false
     }
@@ -141,6 +170,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     // 할 일이 없는 화면에서는 기다리지 않는다. 그림을 부르는 때가 늦어지지 않는다
     prepare: (id, load) => (starts(id) || unsettled(id) || turnBefore(id) ? prepare(id, load) : undefined),
     settled(now, near, busy) {
+      listen()
       // 이야기 밖에서는 준비하지 않는다. 그리기의 뒤로는 동화마다 다른 질문으로 가서 어느 무대가 필요할지 모른다
       const soon = stage.keeps(screens[now]) && near.find((one) => screens[one] && stage.isStaged(screens[one]))
       // 책이 펼쳐지는 동안에는 무대를 준비하지 않는다. 다 펼쳐지면 다시 불린다
@@ -148,7 +178,10 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     },
     // 나와
     enter(next, from) {
-      if (!turnBefore(next)) mic.close()
+      if (turnBefore(next)) mic.begin()
+      // 이름을 다시 물을 때는 같은 화면이라 이어서 듣는다
+      else if (next !== from) shutMic()
+      if (!talkingAfter(next)) off = false
       handing = undefined
       shownAt = performance.now()
       if (STORY_STARTS.includes(next)) standing = new Set()
@@ -210,6 +243,8 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     },
     // 눌렸어
     press(hot) {
+      // 뒤로를 누른 뒤에 들린 소리로 말하기가 시작되지 않게 한다
+      if (hot.n === '뒤로' && talkingAfter(desk.id())) stopTalk()
       if (cloudStepOf(desk.id()) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')
       if (!rider && !hot.n.startsWith('아이 그림 / ')) return
@@ -227,13 +262,12 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       away = on
       talk.hold(on)
       playStory()
-      if (!on) return
-      mic.close()
-      const turn = turnBefore(desk.id())
-      if (turn) desk.go(turn)
+      if (on) return stopTalk()
+      off = false
+      listen()
     },
     dispose() {
-      mic.close()
+      shutMic()
       talk.clear()
       stage.drop()
       art.dispose()
