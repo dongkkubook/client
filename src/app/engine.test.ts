@@ -9,6 +9,7 @@ import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
 import { ANSWER_MS, heardOf } from '../features/story/heardSign'
 import { askOf, tellOf } from '../features/story/live'
+import { photosOf, pickedOf } from '../features/story/photoPick'
 import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
 import { DRAW, FRIEND_DRAW } from '../features/drawing/screens'
@@ -629,12 +630,15 @@ test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 �
   expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
 })
 
-/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이다 */
-async function answering(...hears: { keyword: string; transcript?: string | null }[]) {
+type Heard = { keyword: string; transcript?: string | null } | 'retry' | 'silence'
+const HINTS = [{ key: 'umbrella', keyword: '우산' }, { key: 'shield', keyword: '방패' }]
+/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이고, 못 알아들었으면 retry, 말이 없었으면 silence다 */
+const answering = (...hears: Heard[]) => answeringTo(HINTS, ...hears)
+async function answeringTo(hints: typeof HINTS, ...hears: Heard[]) {
   const made = await greet()
   const uuid = (n: number) => `00000000-0000-4000-8000-00000000010${n}`
   const scene = (n: number, part: object) => ({ id: uuid(n), scene_no: n, status: 'ready', question: null, lines: ['이야기'], background: { url: null, prefab_key: 'forest', turns: [], cast: [] }, ...part })
-  const asking = scene(2, { status: 'waiting_input', lines: [], question: { text: '무엇으로 막을까?', audio_url: null, recall_cutout_url: null, hints: [] } })
+  const asking = scene(2, { status: 'waiting_input', lines: [], question: { text: '무엇으로 막을까?', audio_url: null, recall_cutout_url: null, hints } })
   let no = 1
   /** 서버에 보낸 답과, 다시 물은 뒤의 말인지 */
   const [answers, agains]: [unknown[], unknown[]] = [[], []]
@@ -646,7 +650,10 @@ async function answering(...hears: { keyword: string; transcript?: string | null
     const body = init?.body
     if (path.endsWith('/speech')) {
       agains.push((body as FormData).get('again'))
-      const { keyword, transcript = keyword } = hears.shift()!
+      const one = hears.shift()!
+      if (one === 'silence') return Response.json({ code: 'NO_SPEECH', message: '' }, { status: 422 })
+      if (one === 'retry') return Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
+      const { keyword, transcript = keyword } = one
       return Response.json({ result: 'accepted', transcript, keyword, confirm: { text: `${keyword}!`, audio_url: null } })
     }
     if (path.endsWith('/answer')) {
@@ -674,7 +681,10 @@ async function answering(...hears: { keyword: string; transcript?: string | null
   await until(turnOf(ask))
   await made.tap('큰 마이크')
   await made.tap('다 했어요!')
-  return { ...made, ask, answers, agains, said, until, sign: () => document.querySelector('.kid-view:last-child .heard-sign')?.textContent }
+  /** 말하고 "다 했어요!"를 누른다 */
+  const speak = async () => { await made.tap('큰 마이크'); await made.tap('다 했어요!') }
+  const text = (kind: string) => [...document.querySelectorAll(`.kid-view:last-child ${kind} > p`)].map((p) => p.textContent)
+  return { ...made, ask, answers, agains, said, until, speak, cards: () => text('.hint-photo'), bubble: () => text('.say-bubble')[0], sign: () => document.querySelector('.kid-view:last-child .heard-sign')?.textContent }
 }
 const HEARD = { keyword: '우산' }
 const HOOD_PICK = '714:16246'
@@ -722,4 +732,83 @@ test('서버가 순하게 바꾼 말은 묻지 않고 바로 이야기로 간다
   const { answers, said, until } = await answering({ keyword: '불꽃놀이', transcript: null })
   await until(tellOf(question))
   expect([answers, said]).toEqual([['불꽃놀이'], []])
+})
+
+test.each(['retry', 'silence'] as const)('못 알아들으면(%s) 한 번 더 듣고, 또 못 알아들으면 사진 두 장에서 누른 것으로 이야기를 이어 간다', async (miss) => {
+  const { tap, speak, ask, answers, agains, said, bubble, cards, until } = await answering(miss, miss)
+  expect([usePlay.getState().cur, bubble(), said]).toEqual([turnOf(ask), '또 듣고 싶어요!무엇으로 막을까요?', ['또 듣고 싶어요! 무엇으로 막을까요?']])
+  await speak()
+  expect([usePlay.getState().cur, bubble(), cards(), agains]).toEqual([photosOf(ask), '우산이랑 방패도 있어요!눌러 봐요!', ['우산', '방패'], ['false', 'true']])
+  expect(said.at(-1)).toBe('우산이랑 방패도 있어요! 눌러 봐요!')
+  await tap('장면 카드 오른쪽')
+  await until(tellOf(question))
+  expect(answers).toEqual(['방패'])
+})
+
+test('사진 앞에서 답이 없으면 다시 묻지 않고 친구가 첫째 사진을 골라 이어 간다. 앱을 나가 있는 동안에는 기다린다', async () => {
+  const { engine, speak, ask, answers, said, bubble, cards, until } = await answering('retry', 'retry')
+  await speak()
+  engine.hold(true)
+  await wait(ANSWER_MS * 3)
+  expect(usePlay.getState().cur).toBe(photosOf(ask))
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 100)
+  expect(usePlay.getState().cur).toBe(photosOf(ask))
+  await wait(700)
+  expect([usePlay.getState().cur, bubble(), cards(), said.at(-1)]).toEqual([pickedOf(ask), '이번에는 내가골라 볼게요!', ['우산'], '이번에는 내가 골라 볼게요!'])
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test.each<[string, Heard[], string[]]>([
+  ['또 아니라고 하면', [HEARD, { keyword: '방패' }], ['냄비 뚜껑', '베개']],
+  ['같은 말로 또 들리면', [HEARD, HEARD], ['방패', '냄비 뚜껑']],
+  ['못 알아들으면', [HEARD, 'retry'], ['방패', '냄비 뚜껑']],
+])('"아니야!" 뒤에 %s 바로 사진 두 장을 보여 주고, 아니라고 한 말은 뺀다', async (_, hears, left) => {
+  const { tap, speak, ask, answers, cards, bubble } = await answering(...hears)
+  await tap('아니야!')
+  // 처음 아니라고 했을 때는 질문을 그대로 다시 묻는다
+  expect([usePlay.getState().cur, bubble()]).toEqual([turnOf(ask), '무엇으로 막을까?'])
+  await speak()
+  if (usePlay.getState().cur === heardOf(ask)) await tap('아니야!')
+  expect([usePlay.getState().cur, cards(), answers]).toEqual([photosOf(ask), left, []])
+  await tap('뒤로')
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, answers]).toEqual([turnOf(ask), []])
+})
+
+test('질문에 맞는 사진이 없으면 사진을 보여 주지 않고 계속 듣는다', async () => {
+  const { tap, speak, ask, bubble, sign } = await answeringTo([{ key: 'map', keyword: '지도' }, { key: 'star', keyword: '별' }], 'retry', 'retry', HEARD, HEARD)
+  await speak()
+  expect([usePlay.getState().cur, bubble()]).toEqual([turnOf(ask), '또 듣고 싶어요!무엇으로 막을까요?'])
+  await speak()
+  expect(sign()).toBe('우산맞아요?')
+  await tap('아니야!')
+  await speak()
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+})
+
+test('나가 있는 동안 사진이 떠도 묻지도 고르지도 않고, 돌아오면 묻는다', async () => {
+  const { engine, tap, speak, ask, answers, said } = await answering(HEARD, { keyword: '방패' })
+  await tap('아니야!')
+  await speak()
+  engine.hold(true)
+  engine.open(photosOf(ask))
+  await wait(ANSWER_MS * 4)
+  expect([usePlay.getState().cur, said.at(-1), answers]).toEqual([photosOf(ask), '방패 맞아요?', []])
+  engine.hold(false)
+  await wait(500)
+  expect(said.at(-1)).toBe('방패랑 냄비 뚜껑도 있어요! 눌러 봐요!')
+})
+
+test('시간이 끝나는 순간에 사진을 눌러도 아이가 누른 것으로 간다', async () => {
+  const { engine, press, speak, until, answers } = await answering('retry', 'retry')
+  await speak()
+  // 나갔다 오면 처음부터 다시 센다
+  engine.hold(true)
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 50)
+  press('장면 카드 오른쪽')
+  await until(tellOf(question))
+  expect(answers).toEqual(['방패'])
 })

@@ -28,7 +28,7 @@ export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 const READ = 7
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
-const BUBBLE = '안내 친구 내레이션'
+export const BUBBLE = '안내 친구 내레이션'
 const STARS = ['p616e51697d', 'p66109b9866', 'stars-2', 'stars-3', 'stars-4']
 /** 새 친구가 서는 층. '아이 그림 / '으로 시작하면 강을 건너는 장면으로 본다 (guest.ts) */
 export const MATE = '같이 온 친구'

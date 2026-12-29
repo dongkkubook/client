@@ -5,6 +5,7 @@ import { DRAW, STORY_DRAWS } from '../drawing'
 import { linkTo } from './leaveAsk'
 import { askOf } from './live'
 import { heardOf } from './heardSign'
+import { photosOf, pickedOf } from './photoPick'
 import { talkingOf, turnOf } from './talk'
 import type { Action, Expr, Flow } from '../../screen-player/types'
 
@@ -13,7 +14,7 @@ const QUESTIONS = Object.values(TALE_SCREEN).map(({ question }) => question)
 /** 강가와 마을의 질문 화면 */
 export const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf)]
 /** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
-export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id), heardOf(id)])
+export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id), heardOf(id), photosOf(id), pickedOf(id)])
 /** "말할래!"를 누른 그리기 화면(1부터). 질문에서 바로 갔으면 0이다. 말하기의 뒤로가 이것을 보고 돌아갈 곳을 정한다 */
 const CAME_FROM = 'drawTalk'
 

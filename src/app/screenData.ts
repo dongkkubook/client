@@ -1,4 +1,4 @@
-import { addClouds, addEaselPicks, addHeardSigns, addLeaveAsks, addLive, addRests, addTalks, ASKS, linkClouds, linkTalks, talkFrom } from '../features/story'
+import { addClouds, addEaselPicks, addHeardSigns, addLeaveAsks, addLive, addPhotos, addRests, addTalks, ASKS, linkClouds, linkTalks, talkFrom } from '../features/story'
 import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, addHeroName, onPaper } from '../features/friends'
 import { addDrawing } from '../features/drawing'
 import { SCREEN } from '../figma/ids'
@@ -34,4 +34,5 @@ addRests(screenData.screens, screenData.flow)
 addStoryBook(screenData.screens, screenData.flow)
 linkClouds(screenData.flow)
 addHeardSigns(screenData.screens, screenData.flow, ASKS)
+addPhotos(screenData.screens, screenData.flow, ASKS)
 addHeroName(screenData.screens, screenData.flow)

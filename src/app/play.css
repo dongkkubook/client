@@ -30,6 +30,8 @@
 .heard-sign > .kid-lines > * { position: absolute; left: 50%; margin: 0; padding: 0; translate: -50% -50%; line-height: 1; }
 .heard-sign > .kid-lines > span { top: 213px; width: 460px; translate: -50% -100%; font-weight: 900; line-height: 1.05; white-space: normal; word-break: keep-all; text-wrap: balance; }
 .heard-sign > .kid-lines > mark { top: 278px; font-size: 46px; background: none; clip-path: none; }
+/* 빨랫줄에 건 사진(features/story/photoPick.ts)의 낱말 */
+.hint-photo > p { inset: 259px 24px 69px; text-align: center; white-space: nowrap; }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 [class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }

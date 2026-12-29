@@ -17,7 +17,7 @@ export const heardAt = (id: string | null) => (id?.endsWith(HEARD_END) ? id.slic
 /** 답이 없을 때 기다리는 시간(ms). 친구가 말을 마친 뒤부터 센다 */
 export const ANSWER_MS = 8000
 /** 답이 없으면 이만큼까지 묻고, 그다음에는 들은 말로 넘어간다 */
-const ASKS = 2
+export const SIGN_ASKS = 2
 export const askWord = (word: string) => `${word} 맞아요?`
 
 export const NO = '아니야!'
@@ -29,32 +29,30 @@ const LINE: Layer = { n: '들은 말 밑줄', id: 'heard-line', p: '화면 요�
 const AGAIN: Layer = { n: NO, id: 'heard-no', p: '화면 요소/버튼 줄', k: 'heard-no', x: 237, y: 658, w: 320, h: 132, b: [242, 659, 310, 120] }
 const SURE: Layer = { n: YES, id: 'heard-yes', p: '화면 요소/버튼 줄', k: 'heard-yes', x: 577, y: 646, w: 380, h: 157, b: [583, 647, 368, 143] }
 
+/** 말하는 중 화면에서 마이크를 걷고 그 위에 얹을 것. sure의 버튼은 "다 했어요!"가 가던 곳으로 간다 */
+type Micless = { id: string; name: string; layers: Layer[]; back: Hot['on']; no?: Layer; sure: Layer[] }
+export function micless(screens: Record<string, ScreenDef>, flow: Flow, scene: string, { id, name, layers, back, no, sure }: Micless) {
+  const talking = talkingOf(scene)
+  const { hots } = flow.screens[talking]
+  // 친구와 겹치지 않게 주인공을 뺀다. 강과 마을의 질문은 무대가 주인공을 그리므로 그대로 둔다
+  const under = screens[talking].layers.filter((L) => (L.p !== '장면' || !isLive(scene)) && !['큰 마이크', '다 했어요!'].includes(L.n))
+  const button = (L: Layer, on: Hot['on']): Hot => ({ id: L.id, n: L.n, layer: L.id, box: boxOf(L), on })
+  const done = hots.find((hot) => hot.n === '다 했어요!')!.on
+  // 아직 화면 번호가 없다
+  screens[id] = { ...screens[talking], id, code: '', name, layers: [...under, ...layers] }
+  flow.screens[id] = {
+    hots: [
+      { ...hots.find((hot) => hot.n === '뒤로')!, on: back },
+      ...hots.filter((hot) => hot.n === '음악'),
+      ...(no ? [button(no, back)] : []),
+      ...sure.map((L) => button(L, done)),
+    ],
+  }
+}
+
 /** "맞아!"는 "다 했어요!"가 가던 곳으로 간다. 그 연결을 고치는 linkClouds 다음에 부른다 */
 export function addHeardSigns(screens: Record<string, ScreenDef>, flow: Flow, scenes: readonly string[]) {
-  for (const scene of scenes) {
-    const [id, talking] = [heardOf(scene), talkingOf(scene)]
-    const { hots } = flow.screens[talking]
-    // 친구와 겹치지 않게 주인공을 뺀다. 강과 마을의 질문은 무대가 주인공을 그리므로 그대로 둔다
-    const layers = screens[talking].layers.filter((L) => (L.p !== '장면' || !isLive(scene)) && !['큰 마이크', '다 했어요!'].includes(L.n))
-    const button = (L: Layer, on: Hot['on']): Hot => ({ id: L.id, n: L.n, layer: L.id, box: boxOf(L), on })
-    const back = hots.find((hot) => hot.n === '뒤로')!
-    screens[id] = {
-      ...screens[talking],
-      id,
-      // 아직 화면 번호가 없다
-      code: '',
-      name: '들은 말 확인',
-      layers: [...layers, FRIEND, SIGN, LINE, AGAIN, SURE],
-    }
-    flow.screens[id] = {
-      hots: [
-        { ...back, on: click(go(turnOf(scene))) },
-        ...hots.filter((hot) => hot.n === '음악'),
-        button(AGAIN, click(go(turnOf(scene)))),
-        button(SURE, hots.find((hot) => hot.n === '다 했어요!')!.on),
-      ],
-    }
-  }
+  for (const scene of scenes) micless(screens, flow, scene, { id: heardOf(scene), name: '들은 말 확인', layers: [FRIEND, SIGN, LINE, AGAIN, SURE], back: click(go(turnOf(scene))), no: AGAIN, sure: [SURE] })
 }
 
 /** 팻말에 들은 말을 적고, 밑줄을 글자 폭에 맞춘다 */
@@ -70,33 +68,36 @@ export function withHeard(def: ScreenDef, word: string | undefined): ScreenDef {
   }
 }
 
-/** 소리 내어 묻고 답을 기다린다. sure는 끝까지 답이 없을 때 할 일이다 */
-export function createHeardAsk(sure: () => void) {
+/** 소리 내어 묻고 답을 기다린다 */
+type Ask = { text: string; url?: string | null; /** 끝까지 답이 없을 때 할 일 */ then: () => void; times?: number; wait?: number }
+export function createHeardAsk() {
   const timers = createTimers()
-  let now: { text: string; url: string | null; left: number } | undefined
+  let now: (Ask & { left: number }) | undefined
   let voice: AbortController | undefined
+  let held = false
   const quiet = () => {
     voice?.abort()
     timers.clear()
   }
   const ask = async () => {
     quiet()
-    if (!now) return
-    const [mine, { text, url }] = [(voice = new AbortController()), now]
+    if (!now || held) return
+    const [mine, { text, url = null, then, wait = ANSWER_MS }] = [(voice = new AbortController()), now]
     await readConfirmation(text, url, mine.signal)
     if (mine.signal.aborted) return
-    timers.after(ANSWER_MS, () => {
-      if (now && --now.left) void ask()
-      else sure()
+    timers.after(wait, () => {
+      if (now && --now.left > 0) void ask()
+      else then()
     })
   }
   return {
-    start(text: string, url: string | null) {
-      now = { text, url, left: ASKS }
+    start(one: Ask) {
+      now = { ...one, left: one.times ?? 1 }
       void ask()
     },
-    /** 화면을 보고 있지 않은 동안(true) 멈추고, 돌아오면 그 물음부터 다시 한다 */
+    /** 화면을 보고 있지 않은 동안(true) 멈추고, 돌아오면 그 물음부터 다시 한다. 그동안 새로 온 물음도 돌아온 뒤에 한다 */
     hold(on: boolean) {
+      held = on
       if (on) quiet()
       else void ask()
     },
