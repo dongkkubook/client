@@ -6,6 +6,7 @@ import { createRiver, type River } from '../../stages/story/scenes/river'
 import { createClouds, type Clouds, type CloudStep } from '../minigames/clouds'
 import { cloudStepOf, RIVER } from './cloudScreens'
 import { BOARD } from './guest'
+import { YES } from './heardSign'
 import { MIC } from './talk'
 import type { Layer, ScreenDef } from '../../screen-player/types'
 import { LAYER_BASE } from '../../figma/assets'
@@ -25,8 +26,8 @@ export const sceneOf = (id: string) => id.replace(OVER, '')
 
 const isRiver = ({ layers }: ScreenDef) => layers[0]?.k === RIVER
 const isStaged = (def: ScreenDef) => def.layers[0]?.k === BROKEN || isRiver(def)
-/** 다리가 이미 무너진 뒤의 화면: 질문과 말하기 */
-const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC)
+/** 다리가 이미 무너진 뒤의 화면: 질문과 말하기, 들은 말 확인 */
+const isAfter = ({ layers }: ScreenDef) => layers.some((L) => L.n === '그릴래!' || L.n === MIC || L.n === YES)
 
 const riverStep = (step: CloudStep) => (step === 'cloud' || step === 'last' ? 'covered' : step)
 

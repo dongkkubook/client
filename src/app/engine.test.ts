@@ -7,6 +7,8 @@ import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from 
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
+import { ANSWER_MS, heardOf } from '../features/story/heardSign'
+import { askOf, tellOf } from '../features/story/live'
 import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
 import { DRAW, FRIEND_DRAW } from '../features/drawing/screens'
@@ -625,4 +627,99 @@ test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 �
   usePlay.getState().stage?.onError?.()
   await wait(1500)
   expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
+})
+
+/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이다 */
+async function answering(...hears: { keyword: string; transcript?: string | null }[]) {
+  const made = await greet()
+  const uuid = (n: number) => `00000000-0000-4000-8000-00000000010${n}`
+  const scene = (n: number, part: object) => ({ id: uuid(n), scene_no: n, status: 'ready', question: null, lines: ['이야기'], background: { url: null, prefab_key: 'forest', turns: [], cast: [] }, ...part })
+  const asking = scene(2, { status: 'waiting_input', lines: [], question: { text: '무엇으로 막을까?', audio_url: null, recall_cutout_url: null, hints: [] } })
+  let no = 1
+  /** 서버에 보낸 답과, 다시 물은 뒤의 말인지 */
+  const [answers, agains]: [unknown[], unknown[]] = [[], []]
+  const said: string[] = []
+  vi.stubGlobal('SpeechSynthesisUtterance', class { onend?: () => void; constructor(public text: string) {} })
+  vi.stubGlobal('speechSynthesis', { speaking: false, cancel() {}, speak: (line: { text: string; onend?: () => void }) => { said.push(line.text); setTimeout(() => line.onend?.(), 1000) } })
+  made.send.mockImplementation(async (url, init) => {
+    const path = String(url instanceof Request ? url.url : url)
+    const body = init?.body
+    if (path.endsWith('/speech')) {
+      agains.push((body as FormData).get('again'))
+      const { keyword, transcript = keyword } = hears.shift()!
+      return Response.json({ result: 'accepted', transcript, keyword, confirm: { text: `${keyword}!`, audio_url: null } })
+    }
+    if (path.endsWith('/answer')) {
+      answers.push((body as FormData).get('keyword'))
+      return Response.json({ result: 'accepted' })
+    }
+    if (path.endsWith('/next')) no = 2
+    if (/scenes/.test(path)) return Response.json(answers.length ? scene(2, { lines: ['막았어요'] }) : no === 1 ? scene(1, {}) : asking)
+    return Response.json({ id: uuid(9), status: 'in_progress', outline: ['watch', 'participate', 'watch'], current_scene: { id: uuid(no), scene_no: no, kind: 'watch', status: 'ready' } })
+  })
+  const ask = askOf(question)
+  const until = async (id: string) => {
+    for (let i = 0; i < 80 && usePlay.getState().cur !== id; i++) {
+      usePlay.getState().stage?.onError?.()
+      await wait(500)
+    }
+    expect(usePlay.getState().cur).toBe(id)
+    await wait(1500)
+  }
+  made.engine.open(HOOD_PICK)
+  await wait(1500)
+  await made.tap('가자!')
+  await until(ask)
+  await made.tap('말할래!')
+  await until(turnOf(ask))
+  await made.tap('큰 마이크')
+  await made.tap('다 했어요!')
+  return { ...made, ask, answers, agains, said, until, sign: () => document.querySelector('.kid-view:last-child .heard-sign')?.textContent }
+}
+const HEARD = { keyword: '우산' }
+const HOOD_PICK = '714:16246'
+const { question } = TALE_SCREEN.hood
+
+test('알아들은 말을 팻말로 묻고, "맞아!"를 누르면 그 말로 이야기를 이어 간다', async () => {
+  const { tap, ask, answers, said, sign, until } = await answering(HEARD)
+  expect([usePlay.getState().cur, sign(), usePlay.getState().toastOn, said]).toEqual([heardOf(ask), '우산맞아요?', false, ['우산 맞아요?']])
+  await tap('맞아!')
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test('"아니야!"와 뒤로는 다시 말하기로 가고, "아니야!" 뒤에는 다시 물은 것으로 알린다', async () => {
+  const { tap, ask, answers, agains, sign } = await answering(HEARD, { keyword: '방패' })
+  await tap('아니야!')
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+  await tap('큰 마이크')
+  await tap('다 했어요!')
+  expect([sign(), agains, answers]).toEqual(['방패맞아요?', ['false', 'true'], []])
+  await tap('뒤로')
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+  // 떠난 뒤에는 묻지도, 저절로 넘어가지도 않는다
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, answers]).toEqual([turnOf(ask), []])
+})
+
+test('답이 없으면 한 번 더 묻고, 또 없으면 들은 말로 넘어간다. 앱을 나가 있는 동안에는 기다린다', async () => {
+  const { engine, ask, answers, said, until } = await answering(HEARD)
+  engine.hold(true)
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, said.length]).toEqual([heardOf(ask), 1])
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 100)
+  expect(said.length).toBe(2)
+  await wait(200)
+  expect(said.length).toBe(3)
+  await wait(1000 + ANSWER_MS - 300)
+  expect(usePlay.getState().cur).toBe(heardOf(ask))
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test('서버가 순하게 바꾼 말은 묻지 않고 바로 이야기로 간다', async () => {
+  const { answers, said, until } = await answering({ keyword: '불꽃놀이', transcript: null })
+  await until(tellOf(question))
+  expect([answers, said]).toEqual([['불꽃놀이'], []])
 })

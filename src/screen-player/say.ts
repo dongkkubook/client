@@ -16,6 +16,12 @@ export const sizeOf = (key: string, text: string) => {
   return SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
 }
 
+/** 팻말에 적는 들은 말의 한 줄 글자 수. 여덟 글자가 넘으면 띄어 쓴 곳에서 두 줄로 나눈다 */
+export const wordLine = (word: string) =>
+  word.length <= 8 ? word.length : Math.min(word.length, ...[...word.matchAll(/ /g)].map(({ index }) => Math.max(index, word.length - index - 1)))
+/** 그 크기. 길수록 줄여 팻말을 넘지 않는다 */
+export const wordSize = (word: string) => Math.min(word.length > 8 ? 60 : 126, Math.floor(460 / wordLine(word)))
+
 const add = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
 
 /** 이름 말풍선: "야!"까지 한 줄에 쓰면 크게, 이름만 따로 쓰면 작게 쓰고, 길수록 줄인다 */
@@ -39,7 +45,9 @@ export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
       words.className = 'kid-name'
       mark.style.fontSize = `${nameSize(strong, !!rest.length)}px`
     }
-    words.append(add('span', first), mark, ...rest.map((line) => add('span', line)))
+    const start = add('span', first)
+    if (key === 'heard-sign') start.style.fontSize = `${wordSize(first)}px`
+    words.append(start, mark, ...rest.map((line) => add('span', line)))
   } else words.style.fontSize = `${sizeOf(key, first) * scale}px`
   const tag = name ? [add('b', name)] : []
   for (const one of tag) one.style.fontSize = tagSize(name!)

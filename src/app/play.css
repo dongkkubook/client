@@ -25,6 +25,11 @@
 /* 이름이 붙은 뒤의 말풍선: 이름이 가장 크다. 왼쪽의 46px은 말꼬리다 */
 .kid-say > p.kid-name { inset: 0 0 12px 46px; justify-items: center; font-size: 38px; line-height: 1.2; white-space: nowrap; }
 .kid-name > mark { margin: 8px 0 0; padding: 0 25px; clip-path: polygon(12px 0, calc(100% - 9px) 2%, 100% 17%, calc(100% - 13px) 33%, 100% 50%, calc(100% - 13px) 67%, 100% 83%, calc(100% - 12px) 100%, 9px 98%, 0 83%, 13px 67%, 0 50%, 13px 33%, 0 17%); }
+/* 들은 말을 적는 팻말(features/story/heardSign.ts): 들은 말이 가장 크고, 밑줄은 따로 있는 층이다 */
+.heard-sign > p.kid-lines { inset: 0; text-align: center; }
+.heard-sign > .kid-lines > * { position: absolute; left: 50%; margin: 0; padding: 0; translate: -50% -50%; line-height: 1; }
+.heard-sign > .kid-lines > span { top: 213px; width: 460px; translate: -50% -100%; font-weight: 900; line-height: 1.05; white-space: normal; word-break: keep-all; text-wrap: balance; }
+.heard-sign > .kid-lines > mark { top: 278px; font-size: 46px; background: none; clip-path: none; }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 [class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }

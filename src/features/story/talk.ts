@@ -16,6 +16,8 @@ export const talkingOf = (scene: string) => `${scene}${TALKING_END}`
 export const turnBefore = (id: string) => (id.endsWith(TALKING_END) ? turnOf(id.slice(0, -TALKING_END.length)) : undefined)
 /** 내 차례 화면이면 그다음의 말하는 중 화면 id */
 export const talkingAfter = (id: string) => (id.endsWith(TURN_END) ? talkingOf(id.slice(0, -TURN_END.length)) : undefined)
+/** 내 차례나 말하는 중 화면을 연 장면 */
+export const talkScene = (id: string) => id.replace(/-(turn|talking)$/, '')
 
 export const MIC = '큰 마이크'
 const isScene = (L: Layer) => L.p === '배경' || L.p === '장면'
