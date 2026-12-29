@@ -244,8 +244,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       pressed(hot) {
         // 이름을 물을 수 없으면 색으로 짓는다
         if (isAt('hello') && hot.n.startsWith('다 그렸어!') && !canName()) nameMade()
-        // "바꿀래!"가 없던 화면에서는 뒤로를 눌러도 말하기로 가지 않는다
-        setVar(CAN_NAME, canName() && (!isAt('named') || renames))
+        setVar(CAN_NAME, canName())
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },

@@ -26,16 +26,16 @@ test('"다 그렸어!" 다음에 이름을 말하고, 말하던 것과 붙은 �
   for (const id of [turn, talking]) expect(screens[id].layers.filter((L) => /종이 틀|진행 별|주인공/.test(L.n))).toEqual([])
   expect(links(hello)['다 그렸어!']).toEqual([turn, named])
   expect(links(turn)).toEqual({ 뒤로: [hello], '큰 마이크': [talking], 음악: ['music'] })
-  expect(links(talking)).toEqual({ 뒤로: [turn], '다 했어요!': [named], 음악: ['music'] })
-  expect(links(named)).toEqual({ 뒤로: [turn, hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
+  expect(links(talking)).toEqual({ 뒤로: [hello], '다 했어요!': [named], 음악: ['music'] })
+  expect(links(named)).toEqual({ 뒤로: [hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
 })
 
 test('내 친구에서 그린 친구도 같은 차례로 이름을 짓고, "좋아!"는 빈 액자나 바꿀 친구 고르기로 간다', () => {
   const mine = FRIEND_PAPER
   expect(links(mine.hello)).toMatchObject({ '다 그렸어!': [mine.turn, mine.named], '더 그릴래!': [FRIEND_DRAW.drawn] })
   expect(links(mine.turn)).toMatchObject({ 뒤로: [mine.hello], '큰 마이크': [mine.talking] })
-  expect(links(mine.talking)).toMatchObject({ 뒤로: [mine.turn], '다 했어요!': [mine.named] })
-  expect(links(mine.named)).toMatchObject({ 뒤로: [mine.turn, mine.hello], '바꿀래!': [mine.turn], '좋아!': [friendScreen(2, 1), friendScreen(3, 2), SWAP] })
+  expect(links(mine.talking)).toMatchObject({ 뒤로: [mine.hello], '다 했어요!': [mine.named] })
+  expect(links(mine.named)).toMatchObject({ 뒤로: [mine.hello], '바꿀래!': [mine.turn], '좋아!': [friendScreen(2, 1), friendScreen(3, 2), SWAP] })
   for (const step of ['turn', 'talking', 'named'] as const) expect(screens[mine[step]].layers).toEqual(screens[HERO_PAPER[step]].layers)
 })
 

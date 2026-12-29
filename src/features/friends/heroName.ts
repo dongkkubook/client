@@ -85,11 +85,12 @@ function addNaming(screens: Record<string, ScreenDef>, flow: Flow, { hello, turn
     })
     flow.screens[id] = { hots }
   }
+  // 뒤로는 셋 다 "안녕!"으로 간다. 말할 때 화면으로 가면 마이크가 또 켜져 제자리로 돌아온다
   link(turn, { 뒤로: go(hello), '큰 마이크': go(talking) })
-  link(talking, { 뒤로: go(turn), '다 했어요!': go(named) })
+  link(talking, { 뒤로: go(hello), '다 했어요!': go(named) })
   const orElse = (no: Action[]): Action[] => [{ if: [{ c: ['EQUALS', `$${CAN_NAME}`, true], a: go(turn) }, { c: null, a: no }] }]
   const after = (delay: number, a: Action[]) => ({ t: { type: 'AFTER_DELAY', delay }, a })
   flow.screens[talking].hots.push({ id: talking, n: '(화면)', self: true, on: [after(HEARING.quiet, [{ if: [{ c: ['EQUALS', `$${SPOKE}`, false], a: go(named) }] }]), after(HEARING.long, go(named))] })
-  link(named, { 뒤로: once(orElse(go(hello))), '바꿀래!': once(orElse([{ toast: OFFLINE }])), '좋아!': once(ok) })
+  link(named, { 뒤로: once(go(hello)), '바꿀래!': once(orElse([{ toast: OFFLINE }])), '좋아!': once(ok) })
   for (const hot of flow.screens[hello].hots) if (hot.n.startsWith('다 그렸어!')) hot.on = click(orElse(go(named)))
 }

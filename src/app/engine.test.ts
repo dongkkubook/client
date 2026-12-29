@@ -452,7 +452,6 @@ test('내 친구에서 그린 친구도 말한 이름이 붙고, "좋아!"를 �
   expect(document.querySelector('.kid-view:last-child .kid-name')!.textContent).toBe('안녕! 나는초코야!')
   // 이미 지은 이름은 다시 묻지 않는다
   await tap('뒤로')
-  await tap('뒤로')
   expect(usePlay.getState().cur).toBe(FRIEND_PAPER.hello)
   await tap('다 그렸어!')
   expect(now()).toEqual([FRIEND_PAPER.named, '초코'])
@@ -570,15 +569,17 @@ test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼
   engine.hold(false)
   await say(VOICE, 1500)
   expect([now()[0], ...mic()]).toEqual([TALKING, 3, true])
-  // 말하는 중에 나갔다 오거나 뒤로 와도 다시 듣는다
+  // 말하는 중에 나갔다 와도 다시 듣는다
   engine.hold(true)
   await say(0, 1500)
   expect([now()[0], ...mic()]).toEqual([TURN, 3, false])
   engine.hold(false)
   await tap('큰 마이크')
   expect([now()[0], ...mic()]).toEqual([TALKING, 4, true])
+  // 말하는 중에 뒤로를 누르면 계속 말해도 "안녕!"에 머문다
   await tap('뒤로')
-  expect([now()[0], ...mic()]).toEqual([TURN, 5, true])
+  await say(VOICE, 1500)
+  expect([now()[0], ...mic()]).toEqual([HERO_PAPER.hello, 4, false])
 })
 
 test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 않고 말을 시작한다. 오래 조용해도 기다리고, "다 했어요!"를 눌러야만 넘어간다', async ({ question }) => {
