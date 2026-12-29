@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { BAR_MIN, barHeight, barLevel, barMax, BARS, follow, levelAt, type Spring, type Voice } from './micBars'
+import { BAR_MIN, barHeight, barLevel, barMax, BARS, follow, levelAt, type Spring } from './micBars'
+import type { Voice } from '../../native/microphone'
 
 /** 몇 마디 말하고 쉬는 시험용 소리 */
 const voice = (phase: number): Voice => ({

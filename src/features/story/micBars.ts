@@ -1,9 +1,5 @@
 // 말하는 중(SCR-05B) 마이크의 막대와 스프링. 소리 크기(Voice)를 받아 여덟 막대의 높이를 부드럽게 따라가게 한다.
-
-export type Voice = {
-  /** 그때(ms)의 소리 크기 0~1. 조금 지난 때도 물을 수 있다 */
-  level(t: number): number
-}
+import type { Voice } from '../../native/microphone'
 
 /** 막대 하나: 왼쪽 x, 멈춰 있을 때의 높이(Figma, 골판지 두께 포함), 색, 마이크에서 몇 번째로 가까운지 */
 export type Bar = { x: number; rest: number; color: string; far: number }
