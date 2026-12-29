@@ -7,7 +7,8 @@ export const INVITE_MS = 4200
 /** 밝아지는 시간 */
 export const INVITE_FADE = 420
 
-const WOBBLE_MS = 950
+/** 한 번 흔들리는 시간 */
+export const WOBBLE_MS = 950
 const TURN_MS = 420
 const EASEL_AT = [500, 2350]
 const TABLE_AT = [1250, 3100]

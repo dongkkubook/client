@@ -169,6 +169,24 @@ test('그림으로 된 홈의 안내에서도 이젤, 탁자, 안내 친구, 안
   expect(bright.sort()).toEqual([layerOf('이젤').n, layerOf('탁자').n, '안내 친구', '안내 띠'].sort())
 })
 
+test('그림으로 된 홈의 안내에서도 이젤과 탁자가 번갈아 두 번씩 흔들리고 제자리로 돌아온다. 누르면 하던 흔들림만 마저 한다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  for (const [touch, order] of [[false, ['이젤', '탁자', '이젤', '탁자']], [true, ['이젤']]] as const) {
+    const { home, view } = await open(HOME_INVITE, () => Promise.reject(new Error('WebGL 없음')))
+    const angle = (name: string) => parseFloat(view.named(layerOf(name).n)!.g.style.transform.match(/rotate\((.+)deg/)?.[1] ?? '0')
+    const seen: string[] = []
+    for (let t = 0; t < 5500; t += 20) {
+      await vi.advanceTimersByTimeAsync(20)
+      if (touch && t === MASH_MS + 100) home.click()
+      for (const name of ['이젤', '탁자']) if (angle(name) < -2 && seen.at(-1) !== name) seen.push(name)
+    }
+    expect(seen).toEqual(order)
+    expect([angle('이젤'), angle('탁자')].map(Math.abs)).toEqual([0, 0])
+    expect(['소파', '책장', '액자'].map((name) => view.named(layerOf(name).n)!.g.style.transform)).toEqual(['', '', ''])
+    view.destroy()
+  }
+})
+
 test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운다. 내 친구 화면에서는 모두 받아 둔다', async () => {
   const { home, stage } = await open(HOME, undefined, 0, 12, HOME_FRIENDS[1])
   expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale'])
