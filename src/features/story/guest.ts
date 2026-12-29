@@ -2,8 +2,8 @@
 // 그림이 있으면 주인공과 나란히 배를 타고, 고래면 주인공이 고래를 탄다.
 import type { Hot, Layer, ScreenDef } from '../../screen-player/types'
 
-/** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이) */
-export type GuestArt = { n: number; box: number[] }
+/** 아이 그림. n은 그림마다 다른 번호, box는 강을 건너는 장면에서의 자리(왼쪽, 위, 너비, 높이), said는 말로 답해서 AI가 그린 그림인지 */
+export type GuestArt = { n: number; box: number[]; said?: boolean }
 /** pink는 고래가 나올 때 분홍으로 바꿀지, pulled는 책장에서 꺼낸 책인지 */
 export type Guest = { art?: GuestArt; pink?: boolean; pulled?: boolean }
 
@@ -28,7 +28,7 @@ export const SPOTS: Record<string, Spot[]> = {
   p8e7280480d: [{ box: [190, 246, 131, 138] }],
 }
 export const spotsOf = (key: string) => SPOTS[key.split('-')[0]]
-/** 그림이 없으면 건너뛰는 장 */
+/** 아이가 그린 그림이 없으면 건너뛰는 장 */
 const MINE = 'p30cf561ad0'
 
 /** 화면에 새 친구를 넣는다. 고른 동화의 그림으로 바꾼(withTale) 다음에 부른다 */
@@ -39,7 +39,7 @@ export function withGuest(def: ScreenDef, { art, pink }: Guest): ScreenDef {
     layers: def.layers.flatMap((L) => {
       if (L.k && spotsOf(L.k)) return [art ? { ...L, k: `${L.k}-boat~${art.n}` } : pink && !L.k.startsWith(MINE) ? { ...L, k: `${L.k}-pink` } : L]
       // "우리가 그렸어요" 장을 건너뛰면 쪽이 둘뿐이다
-      if (!art && /^book-page-[12]$/.test(L.k ?? '')) return [{ ...L, k: L.k!.replace('page', 'half') }]
+      if ((!art || art.said) && /^book-page-[12]$/.test(L.k ?? '')) return [{ ...L, k: L.k!.replace('page', 'half') }]
       if (!rides) return [L]
       if (L.n.startsWith('아이 그림 / ')) {
         if (!art) return [pink ? { ...L, k: 'story-whale-pink' } : L]
@@ -53,4 +53,7 @@ export function withGuest(def: ScreenDef, { art, pink }: Guest): ScreenDef {
 }
 
 /** 새 친구에 따라 자리나 가는 곳이 다른 버튼. 지금 친구에 맞지 않는 것은 숨긴다 */
-export const isFor = ({ guest }: Hot, { art, pulled }: Guest) => !guest || guest === (pulled ? 'pulled' : art ? 'art' : 'whale')
+export const isFor = ({ guest }: Hot, { art, pulled }: Guest) => {
+  const mine = art && !art.said ? 'mine' : 'none'
+  return !guest || (pulled ? guest === 'pulled' : guest === mine || guest === (art ? 'art' : 'whale'))
+}

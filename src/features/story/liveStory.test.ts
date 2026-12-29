@@ -21,6 +21,9 @@ let drawing: Blob | null
 /** 서버에 있는 장면 */
 let now: Scene | null
 const toast = vi.fn()
+/** 받아 둔 그림으로 바꾸는 일 */
+const dress = vi.fn()
+const paint = vi.fn()
 const client = { start: vi.fn(), scene: vi.fn(), answer: vi.fn(), next: vi.fn() } satisfies Record<keyof StoryClient, unknown>
 let live: ReturnType<typeof createLiveStory>
 
@@ -44,7 +47,8 @@ beforeEach(async () => {
   client.next.mockImplementation(async () => story())
   client.scene.mockImplementation(async () => now)
   client.answer.mockImplementation(async () => 'accepted')
-  live = createLiveStory({ child: () => 'child', cur: () => cur, go: show, toast, drawing: async () => drawing, begin: () => {} }, client as unknown as StoryClient)
+  paint.mockImplementation(async () => dress)
+  live = createLiveStory({ child: () => 'child', cur: () => cur, go: show, toast, drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
 })
 afterEach(() => {
   live.dispose()
@@ -69,8 +73,7 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   expect([cur, toast.mock.lastCall]).toEqual([CLOUD, ['이야기를 만들고 있어요!']])
   now = scene(2, { question: asked().question, lines: ['가득 찼어요.', '친구 등장!'] })
   await vi.advanceTimersByTimeAsync(1000)
-  expect(cur).toBe(OPEN)
-  await move(PLAY, false)
+  // 강이 아닌 장면은 구름 뒤에서 바로 원래 무대로 간다
   expect([cur, live.now()?.page, live.now()?.stars]).toEqual([TELL, 0, 1])
   await move(BOOK_COVER)
   expect([cur, live.now()?.page, client.next.mock.calls.length]).toEqual([TELL, 1, 1])
@@ -98,7 +101,7 @@ test('답은 닿고 응답만 끊겼으면 같은 답을 다시 보내지 않는
   expect(toast).toHaveBeenLastCalledWith('인터넷 구름이 잠시 쉬고 있어요')
   await vi.advanceTimersByTimeAsync(3000)
   await move(OPEN)
-  expect([cur, client.answer.mock.calls.length]).toEqual([OPEN, 1])
+  expect([cur, client.answer.mock.calls.length]).toEqual([TELL, 1])
 })
 
 test('답이 닿지 않았으면 다시 이어졌을 때 한 번 더 보낸다', async () => {
@@ -108,7 +111,7 @@ test('답이 닿지 않았으면 다시 이어졌을 때 한 번 더 보낸다',
   await move(CLOUD)
   await vi.advanceTimersByTimeAsync(3000)
   await move(OPEN)
-  expect([cur, client.answer.mock.calls.length]).toEqual([OPEN, 2])
+  expect([cur, client.answer.mock.calls.length]).toEqual([TELL, 2])
 })
 
 test('다시 물어보기를 받으면 질문으로 돌아가고, 다시 답할 수 있다', async () => {
@@ -132,7 +135,7 @@ test('나가기 확인을 보는 동안에는 넘어가지 않고, 돌아오면 
   await vi.advanceTimersByTimeAsync(1000)
   expect(cur).toBe(`${CLOUD}-leave`)
   await move(CLOUD)
-  expect(cur).toBe(OPEN)
+  expect(cur).toBe(TELL)
 })
 
 test('시작하지 못하면 고르던 화면에 남아 다시 누를 수 있고, 하던 이야기를 잃으면 홈으로 간다', async () => {
@@ -159,7 +162,7 @@ test('홈으로 떠나면 하던 요청을 그만둔다', async () => {
 test('첫 장면의 그림을 받는 사이에 "가자!"를 또 눌러도 이야기를 두 번 시작하지 않는다', async () => {
   live.dispose()
   // 길잡이는 그림을 다 받을 때까지 앞 화면에 머문다
-  live = createLiveStory({ child: () => 'child', cur: () => cur, go: (id) => { setTimeout(show, 300, id) }, toast, drawing: async () => drawing, begin: () => {} }, client as unknown as StoryClient)
+  live = createLiveStory({ child: () => 'child', cur: () => cur, go: (id) => { setTimeout(show, 300, id) }, toast, drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
   client.start.mockImplementation(() => new Promise((done) => { setTimeout(() => done(story()), 400) }))
   await move(START)
   await vi.advanceTimersByTimeAsync(500)
@@ -172,4 +175,58 @@ test('첫 장면의 그림을 받는 사이에 "가자!"를 또 눌러도 이야
   cur = PICK
   await move(START)
   expect(client.start).toHaveBeenCalledTimes(2)
+})
+
+const FRIEND = (id: string) => ({ role: 'drawn' as const, bundled_key: null, asset: { asset_id: id, revision: 1, status: 'cutout_ready' as const, cutout_url: `https://s3/${id}`, coordinate_space: null, rig_url: null } })
+const RIVER = { url: null, prefab_key: 'river', turns: [], cast: [] }
+/** 말로 답한다 */
+const say = async (word: string) => {
+  live.entered(CLOUD, cur, word)
+  cur = CLOUD
+  await vi.advanceTimersByTimeAsync(0)
+}
+
+test('말로 답하면 서버가 그린 그림을 받아 두었다가, 구름이 걷힌 뒤에 바꾼다', async () => {
+  await toQuestion()
+  now = scene(2, { actors: [FRIEND('a')] })
+  await say('솜사탕')
+  expect([paint.mock.calls, dress.mock.calls.length]).toEqual([[['https://s3/a']], 0])
+  await move(OPEN)
+  expect([cur, dress.mock.calls.length]).toEqual([TELL, 1])
+  // 다음 장면에서 같은 그림을 다시 받지 않는다
+  now = scene(3, { actors: [FRIEND('a')] })
+  await move(BOOK_COVER)
+  expect([live.now()?.scene.scene_no, paint.mock.calls.length, dress.mock.calls.length]).toEqual([3, 1, 1])
+})
+
+test('늦게 그려진 그림은 다음 장면에서 나온다', async () => {
+  await toQuestion()
+  now = scene(2, { actors: [] })
+  await say('솜사탕')
+  await move(OPEN)
+  expect([cur, paint.mock.calls.length]).toEqual([TELL, 0])
+  now = scene(3, { actors: [FRIEND('a')] })
+  await move(BOOK_COVER)
+  expect([paint.mock.calls, dress.mock.calls.length]).toEqual([[['https://s3/a']], 1])
+})
+
+test('그려서 답했으면 기기에 있는 그림을 그대로 쓴다', async () => {
+  await toQuestion()
+  drawing = new Blob(['png'])
+  now = scene(2, { actors: [FRIEND('a')] })
+  await move(CLOUD)
+  await move(OPEN)
+  expect([cur, paint.mock.calls.length]).toEqual([TELL, 0])
+})
+
+test.each([
+  ['솜사탕', [FRIEND('a')], [['https://s3/a']]],
+  ['솜사탕', [], [[null]]],
+  ['큰 고래', [FRIEND('a')], []],
+])('강에서 %s라고 말하면 말하지 않은 고래가 나오지 않는다', async (word, actors, asks) => {
+  await toQuestion({ background: RIVER })
+  now = scene(2, { background: RIVER, actors })
+  await say(word)
+  await move(OPEN)
+  expect([cur, paint.mock.calls]).toEqual([OPEN, asks])
 })

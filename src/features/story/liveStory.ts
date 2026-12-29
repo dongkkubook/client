@@ -26,6 +26,8 @@ export type LiveHost = {
   toast(text: string): void
   /** 방금 그린 그림(PNG). 말로 답했으면 null */
   drawing(): Promise<Blob | null>
+  /** 말로 답한 것을 서버가 그린 그림을 받는다. 돌려준 것을 부르면 새 친구가 된다. null이면 친구 없이 간다 */
+  paint(url: string | null): Promise<() => void>
   /** 새 이야기를 시작한다 */
   begin(): void
 }
@@ -45,6 +47,11 @@ type Run = {
   page: number
   again: boolean
   book: string[]
+  /** 마지막 답이 말이면 그 말. 그려서 답했으면 비운다 */
+  said?: string
+  /** 받아 온 서버의 그림과, 화면이 바뀔 때 새 친구로 바꾸는 일 */
+  painted?: string
+  dress?: () => void
   busy: boolean
   /** 서버를 기다리느라 아직 못 간 화면 */
   wanted: string | null
@@ -87,6 +94,21 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (mine.wanted) host.toast(WAITING)
       await wait(POLL_MS, mine.left)
     }
+  }
+
+  /** 말로 답했으면 서버가 그린 그림을 미리 받아 둔다. 늦게 그려졌으면 다음 장면에서 받는다 */
+  const fetchPainted = async (mine: Run) => {
+    const { scene, said } = mine
+    if (!said || scene?.status !== 'ready') return
+    const river = isRiver(scene)
+    // 앱에 든 고래를 탄다
+    if (river && said.includes('고래')) return
+    const friend = scene.actors?.filter(({ role }) => role === 'drawn').at(-1)?.asset
+    const url = friend && friend.asset_id !== mine.painted ? friend.cutout_url : null
+    if (!url && (mine.painted || !river)) return
+    mine.dress = await host.paint(url)
+    if (url) mine.painted = friend!.asset_id
+    mine.left.signal.throwIfAborted()
   }
 
   /** 서버의 일을 하고, 그 사이에 못 간 화면이 있으면 간다 */
@@ -141,6 +163,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
         mine.wanted = mine.tale.question
         return
       }
+      Object.assign(mine, { said: drawing ? undefined : keyword, painted: undefined, dress: undefined })
       const answer = drawing ? { drawing, keyword } : { keyword: keyword! }
       let sent = false
       const result = await keep(mine, async () => {
@@ -152,7 +175,10 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
           throw error
         })
       })
-      if (result === 'accepted') return watch(mine, asked.id)
+      if (result === 'accepted') {
+        await watch(mine, asked.id)
+        return fetchPainted(mine)
+      }
       mine.again = true
       mine.wanted = mine.tale.question
     })
@@ -162,7 +188,8 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   const reveal = (mine: Run): string => {
     const { scene, tale } = mine
     if (!scene) return SCREEN.bookCover
-    Object.assign(mine, { shown: scene, page: 0, again: false })
+    mine.dress?.()
+    Object.assign(mine, { shown: scene, page: 0, again: false, dress: undefined })
     if (scene.status === 'waiting_input') return questionOf(mine, scene)
     const text = scene.lines.join(' ')
     mine.book[0] ??= text
@@ -180,8 +207,10 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (scene === shown && !mine.busy) {
         work(mine, async () => {
           const story = await keep(mine, () => client.next(mine.id, shown.scene_no, mine.left.signal))
-          if (story.current_scene) await watch(mine, story.current_scene.id)
-          else mine.scene = null
+          if (story.current_scene) {
+            await watch(mine, story.current_scene.id)
+            await fetchPainted(mine)
+          } else mine.scene = null
         })
       }
     }
@@ -199,7 +228,11 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     } else if (to === tale.event || to === SCREEN.bookCover) next = advance(mine)
     else if (step === 'open') {
       if (mine.busy) next = null
-      else reveal(mine)
+      else {
+        reveal(mine)
+        // 구름 뒤의 강은 강을 건너는 장면에만 나온다. 다른 장면은 바로 원래 무대로 간다
+        if (mine.shown && !isRiver(mine.shown)) next = tellOf(tale.question)
+      }
     } else if (step === 'play') next = shown && isRiver(shown) ? to : tellOf(tale.question)
     else if (!step && shown && to.startsWith(tale.question) && !to.startsWith(askOf(tale.question))) next = to.replace(tale.question, questionOf(mine, shown))
     mine.wanted = next ? null : to
@@ -234,7 +267,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       const { tale, shown, outline } = run
       return [...new Set(ids.flatMap((id) => {
         if (id === tale.event || id === SCREEN.bookCover) return shown.scene_no < outline.length ? [askOf(tale.question), tellOf(tale.question)] : [SCREEN.bookCover]
-        return cloudStepOf(id) === 'play' && !isRiver(shown) ? [tellOf(tale.question)] : [id]
+        return ['open', 'play'].includes(cloudStepOf(id) ?? '') && !isRiver(shown) ? [tellOf(tale.question)] : [id]
       }))]
     },
     /** 화면에 담을 장면. 정해진 이야기면 null */
