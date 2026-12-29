@@ -1,9 +1,9 @@
 name: 웹 배포
 
-# dev에 합치면 https://dongkkubook.mom에 올림. 설치하는 앱과는 따로임
+# main에 합치면 https://dongkkubook.mom에 올림. 설치하는 앱과는 따로임
 on:
   push:
-    branches: [dev]
+    branches: [main]
 
 permissions:
   contents: read

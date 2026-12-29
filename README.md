@@ -92,7 +92,7 @@ JDK 21과 Android SDK(Android Studio에 포함)가 필요하고, `JAVA_HOME`과 
 
 ## 웹 주소
 
-`dev`에 합치면 몇 분 안에 https://dongkkubook.mom 에 올라감([deploy-web.yml](.github/workflows/deploy-web.yml)). 운영 서버를 쓰고, 테스트 토큰은 들어 있지 않아 로그인해야 함.
+`main`에 합치면 몇 분 안에 https://dongkkubook.mom 에 올라감([deploy-web.yml](.github/workflows/deploy-web.yml)). 운영 서버를 쓰고, 테스트 토큰은 들어 있지 않아 로그인해야 함.
 
 ## 코드 검사
 
