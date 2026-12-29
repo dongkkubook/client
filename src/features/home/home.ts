@@ -244,7 +244,7 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
     })
   }
 
-  /** 화면을 어둡게 하고 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
+  /** 화면을 어둡게 하고 이젤, 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
   const invite = (view: View) => {
     const box = stage ? stage.canvas.parentElement! : view.root
     const dim = Object.assign(document.createElement('div'), { className: 'kid-invite-dim' })
@@ -256,7 +256,7 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
       box.append(bright)
     }
     // 그림으로 된 홈에서는 흔들지 않고 층의 순서만 올린다
-    for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
+    for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /이젤|탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
     const band = view.named('안내 띠')!
     const ask = view.pic(ASK)
     Object.assign(ask.style, { left: '-5px', width: '339px' })

@@ -161,6 +161,14 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
   }
 })
 
+test('그림으로 된 홈의 안내에서도 이젤, 탁자, 안내 친구, 안내 띠만 어두운 층 위에 남는다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { view } = await open(HOME_INVITE, () => Promise.reject(new Error('WebGL 없음')))
+  expect(view.root.querySelector('.kid-invite-dim')).not.toBeNull()
+  const bright = view.items.filter((o) => o.g.style.zIndex === '2').map((o) => o.L.n)
+  expect(bright.sort()).toEqual([layerOf('이젤').n, layerOf('탁자').n, '안내 친구', '안내 띠'].sort())
+})
+
 test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운다. 내 친구 화면에서는 모두 받아 둔다', async () => {
   const { home, stage } = await open(HOME, undefined, 0, 12, HOME_FRIENDS[1])
   expect(stage.loadFriends).toHaveBeenLastCalledWith(['whale'])
