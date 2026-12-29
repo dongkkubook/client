@@ -1,4 +1,4 @@
-// 그린 주인공과 친구의 이름 듣기: 녹음을 서버에 보내 이름을 알아듣는다. 말이 없거나 못 알아들으면 한 번만 다시 묻고, 또 안 되면 그림에 가장 많은 색으로 이름을 짓는다. 녹음과 이름은 저장하지 않는다.
+// 그린 주인공과 친구의 이름 듣기: 녹음을 서버에 보내 이름을 알아듣는다. 말이 없거나 못 알아들으면 한 번만 다시 묻고, 또 안 되면 있던 이름을 두거나 그림에 가장 많은 색으로 짓는다. 녹음과 이름은 저장하지 않는다.
 import { ApiError } from '../../api/request'
 import { hearStart } from '../../api/storyClient'
 import { nameIn, namingOf } from './heroName'
@@ -8,7 +8,7 @@ export type HeroNamingOptions = {
   child: () => string
   /** 마이크를 끄고 녹음한 것을 받는다 */
   record: () => Promise<Blob>
-  /** 말로 붙인 이름을 적는다. 없으면 색 이름을 적는다 */
+  /** 말로 붙인 이름을 적는다. 없으면 있던 이름을 두고, 그것도 없으면 색 이름을 적는다 */
   keep: (name?: string) => void
   /** 다시 묻는 화면이나 이름이 붙은 화면으로 간다 */
   go: (step: 'turn' | 'named') => void

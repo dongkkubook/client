@@ -492,6 +492,48 @@ test('친구의 이름도 말이 없으면 한 번 다시 묻고 색으로 짓�
   expect(cut.now()[1]).toBe('파랑이')
 })
 
+test.each([['이젤의 주인공', greet], ['내 친구', () => meet(2)]] as const)('%s의 "바꿀래!" 뒤에 말로 붙이지 못하면 있던 이름이 그대로이고, 말로 지은 이름이라 더 그려도 안 바뀐다', async (who, start) => {
+  const { send, tap, say, now } = await start()
+  const mine = who === '내 친구'
+  const named = [(mine ? FRIEND_PAPER : HERO_PAPER).named, '초코']
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  expect(now()).toEqual(named)
+  const speak = async () => { await say(VOICE, 500); await say(0, 4500) }
+  const retry = async () => Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
+  // 두 번 말이 없음, 두 번 못 알아들음, 서버가 안 됨
+  await tap('바꿀래!')
+  await say(0, 6500)
+  await say(0, 6500)
+  expect(now()).toEqual(named)
+  send.mockImplementation(retry)
+  await tap('바꿀래!')
+  await speak()
+  await speak()
+  expect([now(), send.mock.calls.length]).toEqual([named, 3])
+  send.mockRejectedValue(new TypeError('끊김'))
+  await tap('바꿀래!')
+  await speak()
+  expect(now()).toEqual(named)
+  // 마이크를 못 씀
+  Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+  await tap('바꿀래!')
+  expect(now()).toEqual(named)
+  recut('빨강', !mine)
+  expect(now()[1]).toBe('초코')
+})
+
+test('친구에게 말로 지은 이름은 색 이름과 글자가 같아도 더 그린 뒤에 그대로다', async () => {
+  const { send, tap, say, now } = await meet(2)
+  send.mockImplementation(async () => Response.json({ result: 'accepted', transcript: null, keyword: '초록이', confirm: null }))
+  await tap('다 그렸어!')
+  await say(VOICE, 500)
+  await say(0, 3000)
+  recut('빨강', false)
+  expect([...now(), send.mock.calls.length]).toEqual([FRIEND_PAPER.named, '초록이', 1])
+})
+
 test('"더 그릴래!"로 고쳐 그려도 이름은 남고, 새 종이를 쓰거나 다른 친구를 그리러 오면 다시 짓는다', async () => {
   const { engine, tap, say, now } = await meet(2)
   const visit = async (id: string) => { engine.open(id); await wait(1500) }

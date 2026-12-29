@@ -121,8 +121,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   let renames = false
   const nameOf = (at = paper()) => (at === FRIEND_PAPER ? String(usePlay.getState().vars[NEW_NAME]) : usePlay.getState().hero?.name)
   const keepName = (name?: string, byColor = false, at = paper()) => usePlay.setState(({ hero, vars }) => (at === FRIEND_PAPER ? { vars: { ...vars, [NEW_NAME]: name ?? '', [BY_COLOR]: byColor } } : { hero: hero && { ...hero, name, byColor } }))
-  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
+  /** 말로 붙이지 못했으면 있던 이름을 그대로 두고, 아직 없으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
   const nameMade = (name?: string) => {
+    if (!name && nameOf()) return
     const { hero, vars } = usePlay.getState()
     keepName(name ?? (paper() === FRIEND_PAPER ? String(vars[NEW_COLOR]) : hero?.color), !name)
   }
@@ -241,8 +242,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
-        // 이름을 물을 수 없으면 색으로 짓는다. 이미 지은 이름은 그대로 둔다
-        if (isAt('hello') && hot.n.startsWith('다 그렸어!') && !canName() && !nameOf()) nameMade()
+        // 이름을 물을 수 없으면 색으로 짓는다
+        if (isAt('hello') && hot.n.startsWith('다 그렸어!') && !canName()) nameMade()
         // "바꿀래!"가 없던 화면에서는 뒤로를 눌러도 말하기로 가지 않는다
         setVar(CAN_NAME, canName() && (!isAt('named') || renames))
         if (hot.n === '다음 이야기') narration.stop()
