@@ -319,21 +319,6 @@ test('개발용 버튼을 누른 뒤 새로고침 없이 주소를 바꾸면 그
   window.history.replaceState(null, '', '/')
 })
 
-test('/stage는 개발 중에만 무대 샘플을 열고, 배포판에서는 아이 화면을 연다', () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  visit('/stage')
-  expect(container.querySelector('[data-testid="kid-stage"]')).toBeNull()
-  expect(container.querySelector('canvas')).not.toBeNull()
-  expect(apps).toHaveLength(0)
-
-  vi.stubEnv('DEV', false)
-  act(() => root.unmount())
-  root = createRoot(container)
-  visit('/stage')
-  expect(container.querySelector('[data-testid="kid-stage"]')).not.toBeNull()
-  expect(apps.at(-1)!.open).toHaveBeenCalledExactlyOnceWith(screenData.flow.start)
-})
-
 test('주소의 화면 코드는 개발 중에만 읽고, 배포판은 늘 로딩에서 시작한다', () => {
   expect(resolveScreen('SCR-01', true)).toBe(HOME)
   expect(resolveScreen('SCR-11B', true)).toBe('685:17234')

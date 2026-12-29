@@ -83,7 +83,7 @@
 .kid-shelf { position: absolute; overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: 70px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .kid-shelf::-webkit-scrollbar { display: none; }
 .kid-book { position: absolute; border-radius: 10px; scroll-snap-align: start; cursor: pointer; transition: scale .42s var(--kid-spring), translate .42s var(--kid-spring); }
-.kid-book > img { position: absolute; left: -14px; top: -8px; width: 292px; height: 286px; max-width: none; }
+.kid-book > .kid-cover { inset: -8px auto auto -14px; width: 292px; height: 286px; }
 .kid-book:active { z-index: 1; scale: 1.045; translate: 0 -9px; }
 /* 책을 꺼내 비어 보이는 자리 */
 .kid-hole::before { content: ''; position: absolute; inset: 8px 4px 2px; border-radius: 6px; background: rgb(59 40 27 / .2); box-shadow: inset 8px 8px 0 rgb(59 40 27 / .16); }
@@ -106,15 +106,13 @@
 .kid-badge { position: absolute; left: 80px; top: 5px; display: grid; place-items: center; width: 48px; height: 48px; rotate: 4deg; background: center / contain no-repeat; color: #3d2819; font-weight: 800; line-height: 1; }
 /* 홈 안내: 이젤, 탁자, 안내 친구, 안내 띠만 이 위에 남는다 */
 .kid-invite-dim { position: absolute; inset: 0; z-index: 1; background: var(--bg-dim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-/* 저장한 책: 표지 그림 위에 제목을 얹는다 */
-/* 책장에서 꺼내면 커지므로 글자와 여백도 책 너비에 맞춘다 */
-.kid-saved-book { overflow: hidden; container-type: inline-size; border-radius: 4%; background: var(--paper-cream); }
-.kid-saved-book > img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kid-saved-book > span {
-  position: absolute; inset: auto 3.1cqw 4.7cqw; padding: .3em .4em;
-  border-radius: .5em; background: var(--paper-cream); color: var(--text-primary);
-  font-size: 8.2cqw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+/* 책 표지(screen-player/cover.ts): 틀, 그림, 아이 그림, 제목. 책이 커지면 함께 커지게 모두 표지 너비에 맞춘다 */
+.kid-cover { position: absolute; inset: 0; container-type: inline-size; }
+.kid-cover > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+.kid-cover > .kid-cover-art { left: 19.164%; top: 10.441%; width: 68.732%; height: 58.088%; object-fit: cover; }
+.kid-cover > .kid-cover-drawing { left: 20.89%; top: 13.64%; width: 63.7%; height: 51.05%; object-fit: contain; }
+.kid-cover > .kid-cover-guest { left: 50%; top: 30.07%; width: 41.1%; height: 41.26%; object-position: right bottom; filter: drop-shadow(0 1cqw .7cqw rgb(59 40 27 / .35)); }
+.kid-cover > p { position: absolute; left: 24.7%; top: 71.5%; width: 57%; height: 11.2%; margin: 0; overflow: hidden; color: var(--text-primary); font: 800 calc(7.4cqw * var(--fit, 1))/11cqw var(--font-family-kid); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 /* 그리기: 그린 것은 도화지 안에서만 보이고, 그 위의 투명한 층이 손길을 받는다 */
 .kid-draw-art { overflow: hidden; border-radius: 6px; }
 .kid-draw-input { touch-action: none; cursor: crosshair; }

@@ -181,7 +181,7 @@ function SessionMain({ contentSession, profiles, toKid, client = profileClient, 
               </button>
               <button className="flex w-[196px] items-center gap-2 rounded-[18px] bg-[var(--parent-badge-sand)] px-4"
                 aria-label={'아이 전환, ' + active.nickname + ' ' + active.age + '세'} onClick={() => setPage('profiles')}>
-                <ChildAvatar avatar={active.avatar} sizeClass="size-9 shrink-0" />
+                <ChildAvatar sizeClass="size-9 shrink-0" />
                 <span className="truncate">{active.nickname}</span>
                 <span className="shrink-0">· {active.age}세  ›</span>
               </button>

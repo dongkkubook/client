@@ -32,10 +32,11 @@ export const SCREEN = {
   cloudLast: '685:18506',
   cloudOpen: '685:18569',
   cloudPlay: '685:18617',
-  /** 완성 책: 표지(SCR-08A), 첫 장을 읽어 주는 중(SCR-08B), 책장에 꽂기(SCR-08F) */
+  /** 완성 책: 표지(SCR-08A), 첫 장을 읽어 주는 중(SCR-08B), 책장에 꽂기(SCR-08F), 책장에 쏙(SCR-08G) */
   bookCover: '685:18700',
   bookFirst: '685:18741',
   bookSlot: '685:18876',
+  bookShelved: '685:18918',
   /** 내 책장(SCR-14), 빈 책장(SCR-17) */
   shelf: '685:17483',
   bareShelf: '685:19100',

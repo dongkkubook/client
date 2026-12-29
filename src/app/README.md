@@ -243,6 +243,6 @@ WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`features/hom
 
 ## 완성 책의 동화
 
-책의 표지, 그림, 글은 고른 동화의 주인공(빨간 모자, 막내 돼지, 거북이)으로 바뀜(`features/shelf/bookScreens.ts`의 `withTale`). 화면은 한 벌이고 그림 이름 뒤에만 `-hood`, `-pig`, `-turtle`이 붙음. 개발 중에는 `/SCR-08A?tale=1`처럼 붙여 빨간 모자(1), 막내 돼지(2), 거북이(3)의 책을 볼 수 있음.
+책의 표지, 그림, 글은 고른 동화로 바뀜(`features/shelf/bookScreens.ts`의 `withTale`). 화면은 한 벌이고 펼친 책의 그림은 이름 뒤에 `-hood`, `-pig`, `-turtle`이 붙음. 표지는 책장과 같은 책 틀에 마지막 장면을 담음(`screen-player/cover.ts`, `features/story/bookPicture.ts`). 개발 중에는 `/SCR-08A?tale=1`처럼 붙여 빨간 모자(1), 막내 돼지(2), 거북이(3)의 책을 볼 수 있음.
 
 도와준 새 친구는 아이가 그린 그림이고, 없으면 고래임("아이가 그린 친구").

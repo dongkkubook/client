@@ -7,7 +7,7 @@ import { useSession } from '../../../stores/session'
 import { profileClient, type ChildProfile, type ProfileClient } from '../../../api/profileClient'
 import { ChildProfiles } from './ChildProfiles'
 
-const child: ChildProfile = { id: 'a', nickname: '토끼', age: 5, avatar: 'rabbit', filterLevel: 'respect_imagination' }
+const child: ChildProfile = { id: 'a', nickname: '토끼', age: 5, filterLevel: 'respect_imagination' }
 let root: Root
 let node: HTMLDivElement
 beforeEach(() => {
