@@ -1,6 +1,5 @@
 export { addClouds, cloudNext, cloudStepOf, linkClouds } from './cloudScreens'
 export { drawAfterTalk, linkTalks, previousDrawing, TALK_IDS, talkFrom } from './drawTalk'
-export { isEaselLocked, lockEasels } from './easelLock'
 export { addEaselPicks } from './easelPick'
 export { withGuest, type Guest } from './guest'
 export { createGuestArt, type GuestArtMaker } from './guestArt'

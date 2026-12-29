@@ -7,7 +7,6 @@ import type { Item } from '../../screen-player/view'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
 import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
-import { isEaselLocked } from './easelLock'
 import { isFor, type Guest } from './guest'
 import type { GuestArtMaker } from './guestArt'
 import { leaveAskOf } from './leaveAsk'
@@ -210,7 +209,6 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!stage.keeps(screens[id])) stage.drop()
     },
     // 눌렸어
-    inert: isEaselLocked,
     press(hot) {
       if (cloudStepOf(desk.id()) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')

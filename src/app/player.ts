@@ -1,7 +1,7 @@
 // 화면 담당 엮기: 화면 바꾸는 쪽(screen-player/switcher.ts)에 기능마다의 담당과 화면을 꾸미는 순서를 건넨다. 기능을 아는 곳은 여기뿐이다. React를 모른다.
 import type { ShelfBook } from '../api/booksClient'
-import { createDrawingPart, withNote } from '../features/drawing'
-import { createFriendsPart, CUT, HELLO, respond, withFriend, withFriendArt, type FriendArtMaker, type HomeFriend } from '../features/friends'
+import { createDrawingPart, DRAW, HERO_DRAW, withNote } from '../features/drawing'
+import { createFriendsPart, CUT, HELLO, respond, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
 import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type Microphone, type StoryStageControl } from '../features/story'
@@ -23,8 +23,10 @@ export type PlayerOptions = {
   tell?: (def: ScreenDef) => ScreenDef
   /** 아이 그림을 이야기와 책에 넘겨주는 곳 */
   art: GuestArtMaker
-  /** 친구 그리기에서 오려 낸 친구 */
+  /** 친구 그리기나 이젤에서 오려 낸 그림 */
   made: FriendArtMaker
+  /** 그리던 주인공을 이젤에 거는 곳 */
+  easel?: EaselArtMaker
   /** 액자에 지금 아이의 친구들을 건다 */
   faces?: (def: ScreenDef) => ScreenDef
   /** 그림에 맞는 그리기 화면으로 간다 */
@@ -54,14 +56,14 @@ export type PlayerOptions = {
   arrive: (id: string, hurried: boolean) => void
 }
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, resting, go, arrive }: PlayerOptions) {
   const { desk, start } = createSwitcher(root, { screens, images, music, resting, go })
   // 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다
   const board = createDrawingPart({ draw, refresh, keeps: [...TALK_IDS, CUT, HELLO] })
   const shelf = createShelfPart(desk, { books, openBook, loadBook, home: HOME, isHome: (one) => home.ids.includes(one) })
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (shelf.pulled() ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
-  const tale = createStoryPart(desk, { stage: story, mic, noMic, draws, art, drawn: board.drawn, guest, music, arrive, respond })
+  const tale = createStoryPart(desk, { stage: story, mic, noMic, draws, art, drawn: () => board.drawn(DRAW), guest, music, arrive, respond })
   return {
     ...start({
       // 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴다
@@ -71,7 +73,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         (def) => withTale(def, hero()), // 완성 책의 동화
         (def) => withNote(def, hero()), // 도화지의 쪽지
         (def) => withGuest(def, guest()), // 이야기의 손님(아이 그림)
-        (def) => withFriendArt(def, made.art()), // 오린 친구
+        (def) => withFriendArt(def, made.art()), // 오린 그림
+        (def) => easel?.hang(def, board.drawn(HERO_DRAW)) ?? def, // 이젤의 그림
         tell, // 서버 글
       ],
       // 홈을 치운 뒤에 무대를 준비하고, 책장이 꺼낸 책을 내려놓은 뒤에 이야기가 화면을 읽는다
@@ -80,5 +83,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     syncShelf: shelf.sync,
     rub: tale.rub,
     rubs: tale.rubs,
+    resume: board.resume,
   }
 }

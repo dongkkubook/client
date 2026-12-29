@@ -11,6 +11,7 @@ import { BOOKS, type ShelfEntry } from '../features/shelf/books'
 import { askOf, tellOf } from '../features/story/live'
 import { MIC, talkingOf, turnOf } from '../features/story/talk'
 import { restOf } from '../features/story/rest'
+import { FRIEND_HERO } from '../figma/ids'
 import { createFriendArt } from '../features/friends/art'
 import { createGuestArt } from '../features/story/guestArt'
 import type { ImageCache } from '../screen-player/images'
@@ -927,14 +928,17 @@ const hotOn = (id: string, name: string): Hot => {
   return { id: L.id, n: L.n, layer: L.id, on: [] }
 }
 
-test('누르면 눌린 모습이 되고, 잠긴 이젤은 눌린 모습이 되지 않는다', async () => {
+test('누르면 눌린 모습이 된다. 옛날 동화와 "내가 만들어요!"의 이젤도 같다', async () => {
   const player = make()
   player.show(HERO_PICK, null, 0)
   player.pressed(hotOn(HERO_PICK, '뒤로'))
   expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
   await vi.advanceTimersByTimeAsync(100)
   player.pressed(hotOn(HERO_PICK, '고르기 / 이젤'))
-  expect(root.querySelectorAll('.kid-down')).toHaveLength(0)
+  expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
+  player.show(FRIEND_HERO.before, HERO_PICK, 0)
+  player.pressed(hotOn(FRIEND_HERO.before, '고르기 / 이젤'))
+  expect(root.querySelectorAll('.kid-down')).toHaveLength(1)
   player.dispose()
 })
 

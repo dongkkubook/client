@@ -1,11 +1,8 @@
 // 주인공 고르기에서 이젤을 고른 화면. Figma에는 없어서, 인형을 고른 화면에서 고른 것만 이젤로 바꿔 만든다.
-import { HERO_SCREENS } from '../../figma/ids'
+import { EASEL_PICKS } from '../../figma/ids'
 import type { Flow, Layer, Reaction, ScreenDef } from '../../screen-player/types'
 
 const EASEL = '고르기 / 이젤'
-/** 고르기 전 화면 id → 이젤을 고른 화면 id */
-export const easelPickOf = (before: string) => `${before}-easel`
-
 /** 이젤을 고르면 달라지는 층. 이젤은 인형과 같은 비율로 커지고 같은 바닥을 딛는다 */
 const PICKED: Record<string, Partial<Layer>> = {
   '누가 나올까 무대': { k: 'xstage-easel' },
@@ -18,8 +15,7 @@ const PICKED: Record<string, Partial<Layer>> = {
 }
 
 export function addEaselPicks(screens: Record<string, ScreenDef>, flow: Flow) {
-  for (const [before, after] of Object.entries(HERO_SCREENS)) {
-    const id = easelPickOf(before)
+  for (const [before, after, id] of EASEL_PICKS) {
     // Figma에서는 고른 것만 취소된다. 고른 뒤에도 뒤로는 고르기 전처럼 책 고르기로 간다
     const [from, to] = [before, after].map((one) => flow.screens[one].hots.find((hot) => hot.n === '뒤로')!)
     to.on = from.on

@@ -1,5 +1,5 @@
-import { addClouds, addEaselPicks, addLeaveAsks, addLive, addRests, addTalks, linkClouds, linkTalks, lockEasels, talkFrom } from '../features/story'
-import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroFriend, onPaper } from '../features/friends'
+import { addClouds, addEaselPicks, addLeaveAsks, addLive, addRests, addTalks, linkClouds, linkTalks, talkFrom } from '../features/story'
+import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, onPaper } from '../features/friends'
 import { addDrawing } from '../features/drawing'
 import { SCREEN } from '../figma/ids'
 import flowFile from '../figma/flow.json'
@@ -18,9 +18,8 @@ export const screenData = {
 for (const def of Object.values(screenData.screens)) def.layers = def.layers.map(onPaper)
 // 빈 책장에서 온 홈(SCR-01A)에서는 홈의 이젤과 탁자만 누를 수 있다
 screenData.flow.screens[SCREEN.homeInvite].hots = screenData.flow.screens[SCREEN.home].hots.filter((hot) => /이젤|탁자/.test(hot.n))
-addEaselPicks(screenData.screens, screenData.flow)
-lockEasels(screenData.screens, screenData.flow)
 addHeroFriend(screenData.screens, screenData.flow)
+addEaselPicks(screenData.screens, screenData.flow)
 addClouds(screenData.screens, screenData.flow)
 addLive(screenData.screens, screenData.flow)
 addLeaveAsks(screenData.screens, screenData.flow)
@@ -28,6 +27,7 @@ addFriendPicks(screenData.screens, screenData.flow)
 addFriendSwap(screenData.screens, screenData.flow)
 addDrawing(screenData.screens, screenData.flow, talkFrom)
 addFriendDrawing(screenData.screens, screenData.flow)
+addHeroDrawing(screenData.screens, screenData.flow)
 addTalks(screenData.screens, screenData.flow)
 linkTalks(screenData.flow)
 addRests(screenData.screens, screenData.flow)

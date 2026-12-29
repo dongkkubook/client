@@ -18,11 +18,13 @@ export type PlayState = GuideState & {
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
+  /** 이젤에서 그려 오려 낸 주인공. 그 이야기에만 나와, 내 친구에 넣지도 아이의 것으로 기억하지도 않는다 */
+  hero?: { id: string; commands: readonly Command[] }
   /** 앱이 스스로 이어 고른 아이 (app/useSavedChild.ts) */
   resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), resumed: undefined })
+const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), hero: undefined, resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''

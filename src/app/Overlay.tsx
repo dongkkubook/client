@@ -1,5 +1,4 @@
 // 그림 층 위에 얹는 React UI: 누를 수 있는 곳, 준비 글, 알림
-import { isEaselLocked } from '../features/story'
 import { labelOf } from '../features/friends'
 import { usePlay } from './store'
 import { calm } from '../screen-player/calm'
@@ -14,7 +13,7 @@ export function HotSpots() {
   return (
     <div className="pointer-events-none absolute inset-0 isolate">
       {readingOrder(hots).map(({ index, name, box: [left, top, width, height], layer }) => {
-        const locked = isHomeLocked(name) || isEaselLocked(name)
+        const locked = isHomeLocked(name)
         return (
           <button
             key={name}

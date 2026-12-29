@@ -5,14 +5,17 @@ import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { CUT_FADE } from '../features/friends/cut'
 import { CUT, FRIEND_ART, HELLO } from '../features/friends/draw'
+import { isCutting } from '../features/friends/draw'
+import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER, SCREEN } from '../figma/ids'
 import { ART_KEY, type GuestArt } from '../features/story/guest'
-import { DRAW, DRAW_IDS, FRIEND_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
+import { DRAW, DRAW_IDS, FRIEND_DRAW, HERO_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
 import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, NEW_FRIEND } from '../features/friends/picks'
 import { heroOf, TALE } from '../features/shelf/bookScreens'
 import { turnOf } from '../features/story/talk'
 import type { Layer } from '../screen-player/types'
 import { createGuide, initialGuideState, type GuideState } from '../screen-player/guide'
 import type { FriendArtMaker } from '../features/friends/art'
+import type { EaselArtMaker } from '../features/friends/easelArt'
 import type { GuestArtMaker } from '../features/story/guestArt'
 import type { ImageCache } from '../screen-player/images'
 import type { Microphone } from '../features/story/microphone'
@@ -46,13 +49,18 @@ const art: GuestArtMaker = {
 }
 /** 오려 낸 친구. 여기서도 몇 획인지만 적는다 */
 let cut: ReturnType<FriendArtMaker['art']>
+/** 오려 낸 것이 이젤의 주인공이었는지 */
+const heroes: boolean[] = []
+/** 이젤에 마지막으로 건 그림. 몇 획인지만 적는다 */
+const easel: EaselArtMaker = { hang: (def, commands) => ({ ...def, layers: def.layers.map((L) => (L.k === 'xeasel' ? { ...L, k: `xeasel~${commands?.length ?? 0}` } : L)) }) }
 const friendArt: FriendArtMaker = {
   art: () => cut,
-  take(commands) {
+  take(commands, hero = false) {
     taken.push(commands && commands.length)
+    heroes.push(hero)
     const edge = [[10, 10], [90, 10], [90, 90], [10, 90]].flatMap(([x, y]) => Array.from({ length: 20 }, () => [x, y] as [number, number]))
     const image = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
-    if (commands) state.vars[NEW_FRIEND] = `mine~${taken.length}`
+    if (commands && !hero) state.vars[NEW_FRIEND] = `mine~${taken.length}`
     cut = commands ? { n: taken.length, box: [400, 220, 400, 400], light: 'friend-light-green', commands, cut: { image, w: 80, h: 80, scale: 1, pad: 10, joined: { x: 300, y: 200, paper: image, edge } } } : undefined
   },
 }
@@ -67,11 +75,11 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   let micOn = false
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
-    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
+    screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, easel, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id, hurried) => guide.follow(id, undefined, hurried), arrive() {},
   })
   hurry = player.hurry
-  const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, leads: (id) => id === CUT, host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  const guide = createGuide({ screens, flow, shuts: player.shuts, hides: player.hides, leads: isCutting, reroute: (to) => player.resume(to), host: { ...player, toast, toggle, open() {} }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   end = () => { guide.dispose(); player.dispose() }
   visit = guide.go
   guide.go(first)
@@ -101,6 +109,7 @@ beforeEach(() => {
   guest = undefined
   cut = undefined
   taken.length = 0
+  heroes.length = 0
   toast.mockClear()
   toggle.mockClear()
 })
@@ -538,6 +547,111 @@ test('친구 그리기에서도 새 종이와 뒤로는 먼저 묻고, 나가면
   await tap('나갈래!')
   await wait(500)
   expect(state.cur).toBe(FRIENDS_SCREEN)
+})
+
+/** 이젤을 골라 "가자!"까지 누른다 */
+const toEasel = async (tap: Awaited<ReturnType<typeof open>>, easel = FRIEND_HERO.easel) => {
+  await tap('이젤', 1500)
+  expect(state.cur).toBe(easel)
+  await tap('가자!', 1500)
+}
+const hung = () => shown().filter((key) => key.startsWith('xeasel'))
+
+test('이젤에서 그리다가 뒤로 가면 묻지 않고 누가 나올까요로 오고, 그림이 이젤에 걸려 있고, 다시 누르면 이어 그린다', async () => {
+  const tap = await open(FRIEND_HERO.before)
+  expect(hung()).toEqual(['xeasel~0'])
+  await toEasel(tap)
+  expect(state.cur).toBe(HERO_DRAW.blank)
+  expect(item('.kid-pen[data-on]').style.color).toBe('rgb(232, 90, 79)')
+  await stroke()
+  await stroke()
+  await tap('색 / 파랑')
+  await wait(1000)
+  await tap('뒤로', 1500)
+  expect([state.cur, hung()]).toEqual([FRIEND_HERO.before, ['xeasel~2']])
+  // 홈과 내 친구에 다녀와도 그대로다
+  await tap('뒤로', 1500)
+  expect(state.cur).toBe(SCREEN.home)
+  visit(FRIEND_DRAW.blank)
+  await wait(1500)
+  expect(state.cur).toBe(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  visit(FRIEND_HERO.before)
+  await wait(1500)
+  expect(hung()).toEqual(['xeasel~2'])
+  await toEasel(tap)
+  expect([state.cur, item('.kid-pen[data-on]').style.color, root.querySelectorAll('canvas').length]).toEqual([HERO_DRAW.drawn, 'rgb(74, 159, 216)', 2])
+  // 되돌리기도 이어진다. 다 되돌리면 이젤이 빈다
+  await tap('되돌리기')
+  await tap('되돌리기', 1000)
+  expect(state.cur).toBe(HERO_DRAW.blank)
+  await tap('뒤로', 1500)
+  expect([state.cur, hung()]).toEqual([FRIEND_HERO.before, ['xeasel~0']])
+})
+
+test('이젤에서 새 종이로 지우고 나갔다 와도 되돌리기로 그림이 돌아온다', async () => {
+  const tap = await open(HERO_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('새 종이', 1500)
+  expect(state.cur).toBe(HERO_DRAW.confirm)
+  await tap('지울래!', 1500)
+  expect(state.cur).toBe(HERO_DRAW.wiped)
+  await tap('뒤로', 1500)
+  expect(hung()).toEqual(['xeasel~0'])
+  await toEasel(tap)
+  expect(state.cur).toBe(HERO_DRAW.wiped)
+  await tap('되돌리기', 1000)
+  expect(state.cur).toBe(HERO_DRAW.drawn)
+})
+
+test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
+  const tap = await open(before, tale)
+  await toEasel(tap, easel)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!')
+  expect([state.cur, state.hots]).toEqual([HERO_PAPER.cut, []])
+  await wait(6000)
+  expect([state.cur, taken, heroes]).toEqual([HERO_PAPER.hello, [1], [true]])
+  const friends = structuredClone(state.vars)
+  await tap('다 그렸어!', 1500)
+  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.hello, [[tale ? '그린 주인공의 이야기는 아직 구현하지 않았어요' : '"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  // 내 친구가 되지 않는다
+  expect(state.vars).toEqual(friends)
+  await tap('더 그릴래!', 1500)
+  expect(state.cur).toBe(HERO_DRAW.drawn)
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!', 7000)
+  expect([state.cur, taken]).toEqual([HERO_PAPER.hello, [1, 2]])
+  await tap('뒤로', 1500)
+  expect([state.cur, hung()]).toEqual([before, ['xeasel~2']])
+  // 다른 누가 나올까요에도 같은 그림이 걸려 있고, 거기서 열면 거기로 돌아온다
+  const [other, , pick] = EASEL_PICKS[(tale + 1) % EASEL_PICKS.length]
+  visit(other)
+  await wait(1500)
+  expect(hung()).toEqual(['xeasel~2'])
+  await toEasel(tap, pick)
+  expect(state.cur).toBe(HERO_DRAW.drawn)
+  await tap('뒤로', 1500)
+  expect(state.cur).toBe(other)
+})
+
+test('이젤의 그림은 이야기 속 도화지로 넘어가지 않는다', async () => {
+  const tap = await open(HERO_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  await tap('뒤로', 1500)
+  visit(DRAW.blank)
+  await wait(1500)
+  expect([state.cur, state.hots.some(({ name }) => name === '되돌리기')]).toEqual([DRAW.blank, false])
+  await stroke()
+  await stroke()
+  await wait(1000)
+  await tap('다 했어요!', 1500)
+  expect(taken).toEqual([2])
 })
 
 test('오릴 그림 없이 오리기나 "안녕!"을 열면 빈 도화지가 나온다', async () => {

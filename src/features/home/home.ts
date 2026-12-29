@@ -3,7 +3,7 @@ import type { Layer, ScreenDef } from '../../screen-player/types'
 import { OPENING_SCREENS, SCREEN } from '../../figma/ids'
 import { MASH_MS } from '../../screen-player/guide'
 import type { HomeStage, HomeTarget } from '../../stages/home/homeStage'
-import { INVITE_FADE, INVITE_MS } from '../../stages/home/invite'
+import { INVITE_FADE, INVITE_MS, inviteAt, WOBBLE_MS } from '../../stages/home/invite'
 import { badgeFont, shelfLook } from '../../stages/home/shelfLook'
 import { calm } from '../../screen-player/calm'
 import { feelOf } from '../../screen-player/kind'
@@ -244,6 +244,26 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
     })
   }
 
+  /** 그림으로 된 홈에서도 입체 홈과 같은 때에 이젤과 탁자가 흔들린다. 돌려준 함수를 부르면 하던 흔들림만 마저 한다 */
+  const sway = (view: View) => {
+    const from = performance.now()
+    let until = Infinity
+    const tick = () => {
+      const t = performance.now() - from
+      const { easel, table } = inviteAt(t, until)
+      for (const { L, g } of view.items) {
+        const target = targetOf(L.n)
+        const look = target === '내가 만들어요!' ? easel : target === '이야기 고르기' ? table : undefined
+        // 바닥의 가운데를 딛고 기운다
+        if (look) g.style.transform = `translateY(${L.h / 2 - look.lift}px) rotate(${-look.tilt}deg) translateY(${-L.h / 2}px)`
+      }
+      if (t < until + WOBBLE_MS) frame = requestAnimationFrame(tick)
+    }
+    let frame = requestAnimationFrame(tick)
+    view.onDestroy.push(() => cancelAnimationFrame(frame))
+    return () => { until = performance.now() - from }
+  }
+
   /** 화면을 어둡게 하고 이젤, 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
   const invite = (view: View) => {
     const box = stage ? stage.canvas.parentElement! : view.root
@@ -255,8 +275,9 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
       bright.style.zIndex = '1'
       box.append(bright)
     }
-    // 그림으로 된 홈에서는 흔들지 않고 층의 순서만 올린다
+    // 그림으로 된 홈에서는 층의 순서를 올린다
     for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /이젤|탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
+    const stopSway = stage || calm ? undefined : sway(view)
     const band = view.named('안내 띠')!
     const ask = view.pic(ASK)
     Object.assign(ask.style, { left: '-5px', width: '339px' })
@@ -266,6 +287,7 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
     const end = (byTouch: boolean) => {
       endInvite = null
       stage?.stopInvite()
+      stopSway?.()
       dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 0 : INVITE_FADE, easing: 'ease-in', fill: 'forwards' })
       timers.push(
         setTimeout(flip, FLIP_DELAY, ask, band.i),
