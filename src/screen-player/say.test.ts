@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import type { Layer } from './types'
-import { sizeOf } from './say'
+import { sizeOf, tagSize } from './say'
 import { View } from './view'
 
 const layer = (lines: string[], name = '콩이'): Layer => ({ n: '말풍선', id: 'say', k: 'board', x: 0, y: 0, w: 756, h: 241, say: { name, lines } })
@@ -33,4 +33,10 @@ test('종이와 이름이 같으면 말만 바뀌고, 이름이 바뀌면 종이
 
 test('내 친구의 말풍선은 글자가 많을수록 작게 쓴다', () => {
   expect(['나 춤 잘 춰요!', '나 높이 뛰어요!', '나랑 책 만들까요?'].map((txt) => sizeOf('say-friend', txt))).toEqual([32, 29.5, 25.5])
+})
+
+test('여덟 글자 이름도 액자의 이름표와 대화창의 빨간 이름표를 넘지 않는다', () => {
+  const names = ['초코', '무지개', '반짝이공주', '아이스크림대장님']
+  expect(names.map((name) => sizeOf('say-tag', name))).toEqual([24, 24, 18, 10.5])
+  expect(names.map(tagSize)).toEqual(['', '', '16px', '10px'])
 })

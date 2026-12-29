@@ -1,5 +1,5 @@
 name: 기능
-description: 새 기능이나 작업 ([Docs], [Chore], [Test], [CI] 이슈도 이 폼에서 제목 머릿말만 바꿔 씀)
+description: 새 기능이나 작업 ([Refactor], [Docs], [Chore], [Test], [CI] 이슈도 이 폼에서 제목 머릿말만 바꿔 씀)
 title: "[Feat] "
 body:
   - type: textarea

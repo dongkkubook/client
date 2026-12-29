@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { setFriendPick, useSession } from '../../stores/session'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../../screen-player/guide'
 import { freshState, usePlay } from '../../app/store'
+import { FRIEND_PAPER } from '../../figma/ids'
 import { HOME } from '../home/home'
-import { DRAWN_SPOTS, HELLO } from './draw'
+import { DRAWN_SPOTS } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
 import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, PLAIN_PAPER, TALK_PAPER, withFaces, withFriend, NEW_NAME, friendsOf } from './picks'
 import { withLive, type Telling } from '../story/live'
@@ -215,9 +216,8 @@ test('그린 친구는 빈 액자에 들어가 바로 정한 친구가 된다. �
   for (const count of [1, 2]) {
     const tap = home(count)
     state.vars[NEW_FRIEND] = drawnId(7)
-    state.cur = HELLO
-    guide.go(HELLO)
-    tap('다 그렸어!')
+    guide.go(FRIEND_PAPER.named)
+    tap('좋아!')
     expect(state).toMatchObject({ cur: friendScreen(count + 1, count), vars: { [FRIEND_PICK]: 'mine~7' } })
     expect(friendIds(state.vars)).toEqual([...firstFriends(count), 'mine~7'])
     expect(homeFriend(state.vars)).toMatchObject({ name: '내 친구', key: 'mine~7' })

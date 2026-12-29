@@ -15,6 +15,7 @@ import { restOf } from '../features/story/rest'
 import { FRIEND_HERO } from '../figma/ids'
 import { createFriendArt } from '../features/friends/art'
 import { createGuestArt } from '../features/story/guestArt'
+import { imagesOf } from '../screen-player/cover'
 import type { ImageCache } from '../screen-player/images'
 import { createMicrophone, type Microphone } from '../features/story/microphone'
 import type { StageProps } from '../stages/story/StoryStage'
@@ -30,7 +31,7 @@ import type { Hot, Layer, Say, ScreenDef } from '../screen-player/types'
 import type { View } from '../screen-player/view'
 
 const { screens } = screenData
-const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
+const keysOf = (id: string) => screens[id].layers.flatMap((L) => (L.k ? imagesOf(L.k) : []))
 let root: HTMLElement
 /** 다 온 그림 */
 let came: Set<string>
@@ -50,7 +51,7 @@ const prepareHome = vi.fn(async () => { homeReady = true })
 const releaseHome = vi.fn()
 const fakeMic = (): Microphone => {
   let on = false
-  return { open: async () => ((on = true), 'on'), on: () => on, level: () => 0, close: () => { on = false } }
+  return { open: async () => ((on = true), 'on'), begin() {}, on: () => on, level: () => 0, close: () => { on = false } }
 }
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
@@ -700,7 +701,7 @@ test('책장에서 꺼낸 책은 배경이 같아도 이어 그리지 않고, �
   expect(go).toHaveBeenCalledExactlyOnceWith(FIRST)
   player.show(FIRST, SHELF, 300)
   expect(root.querySelector('.kid-pulled')).toBeNull()
-  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('shelf-cover-red')
+  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('book-body-red')
   // 내레이션은 책이 다 펼쳐진 뒤에 올라온다
   const { calls, contexts } = vi.mocked(Element.prototype.animate).mock
   const last = (part: (el: Element) => boolean) => calls[contexts.map((el) => part(el as Element)).lastIndexOf(true)][1] as KeyframeAnimationOptions
@@ -797,7 +798,7 @@ test('마이크가 켜지기 전에는 말하는 중을 띄우지 않고, 거절
   let on = false
   let allow!: (v: 'on' | 'refused' | 'closed') => void
   const open = vi.fn(() => new Promise<'on' | 'refused' | 'closed'>((r) => { allow = r }))
-  const app = playTalk({ open, on: () => on, level: () => 0, close: () => { on = false } }, new Set(keysOf(DRAW.blank)))
+  const app = playTalk({ open, begin() {}, on: () => on, level: () => 0, close: () => { on = false } }, new Set(keysOf(DRAW.blank)))
   const q = '685:20009'
   app.guide.go(q); await vi.advanceTimersByTimeAsync(0); stage!.onEnd!(); await vi.advanceTimersByTimeAsync(1000)
   await app.tap('말할래!')
@@ -830,7 +831,7 @@ test('마이크가 켜지기 전에는 말하는 중을 띄우지 않고, 거절
   app.end(); vi.restoreAllMocks()
 })
 
-test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼지고, hold(true) 뒤에는 내 차례에 머물며 다시 묻지 않는다', async () => {
+test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼지고, 내 차례로 돌아오면 다시 켜진다', async () => {
   const listeners = new Set<() => void>()
   const stop = vi.fn()
   const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop, addEventListener: (_: string, fn: () => void) => listeners.add(fn), removeEventListener: (_: string, fn: () => void) => listeners.delete(fn) }] }))
@@ -854,19 +855,41 @@ test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼�
   const calls = getUserMedia.mock.calls.length
   app.player.hold(true); await vi.advanceTimersByTimeAsync(200)
   expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
-  app.player.hold(false); await vi.advanceTimersByTimeAsync(500)
-  expect([app.state().cur, getUserMedia.mock.calls.length]).toEqual([turnOf(q), calls])
+  expect(getUserMedia).toHaveBeenCalledTimes(calls)
   // 권한을 묻는 동안 앱을 나갔으면, 뒤늦게 허락해도 켜지 않는다
   let allow!: () => void
   const once = getUserMedia.getMockImplementation()!
   getUserMedia.mockImplementationOnce(() => new Promise((done) => { allow = () => void once().then(done) }))
-  await app.tap('큰 마이크'); app.player.hold(true); app.player.hold(false); allow(); await vi.advanceTimersByTimeAsync(1000)
+  app.player.hold(false); app.player.hold(true); allow(); await vi.advanceTimersByTimeAsync(1000)
   expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
-  await enterTalking(); for (const fn of [...listeners]) fn(); await vi.advanceTimersByTimeAsync(200)
+  app.player.hold(false); await vi.advanceTimersByTimeAsync(500)
+  expect([app.state().cur, mic.on()]).toEqual([turnOf(q), true])
+  const lose = async () => { for (const fn of [...listeners]) fn(); await vi.advanceTimersByTimeAsync(1000) }
+  await enterTalking(); await lose()
+  expect([app.state().cur, mic.on()]).toEqual([turnOf(q), true])
+  // 기다리는 중에 또 꺼지면 켰다 껐다 되풀이하지 않는다. 큰 마이크를 누르면 켜진다
+  await lose()
   expect([app.state().cur, mic.on()]).toEqual([turnOf(q), false])
   await enterTalking(); app.end()
-  expect([mic.on(), stop.mock.calls.length]).toEqual([false, 6])
+  expect([mic.on(), stop.mock.calls.length]).toEqual([false, getUserMedia.mock.calls.length])
   vi.unstubAllGlobals(); vi.restoreAllMocks()
+})
+
+test('내 차례에서 녹음기를 다시 켜지 못하면 거절한 때처럼 알리고 도화지로 간다. 말하는 중이면 내 차례로 돌아가 다시 켠다', async () => {
+  let on = false
+  let lost!: (broken?: boolean) => void
+  const open = vi.fn(async (fn: typeof lost) => { lost = fn; on = true; return 'on' as const })
+  const app = playTalk({ open, begin() {}, on: () => on, level: () => 0, close: () => { on = false } })
+  const q = '685:20009'
+  const fail = async () => { on = false; lost(true); await vi.advanceTimersByTimeAsync(1000) }
+  app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('큰 마이크')
+  expect(app.state().cur).toBe(talkingOf(q))
+  await fail()
+  expect([app.state().cur, on, noMic.mock.calls.length]).toEqual([turnOf(q), true, 0])
+  await fail()
+  expect([app.state().cur, on, noMic.mock.calls.length]).toEqual([DRAW.blank, false, 1])
+  app.end(); vi.restoreAllMocks()
 })
 
 /** 부른 그림을 세는 그림 창고. extra는 준비해 둔 장수보다 더 꺼내 쓴 그림 */
@@ -1091,7 +1114,7 @@ test('홈에서 누른 물건은 홈에 알리고, 손을 떼는 것은 홈을 �
 
 test('마이크를 묻는 동안 뒤로 갔으면, 늦게 거절돼도 도화지로 끌려가지 않는다', async () => {
   let answer!: (v: 'refused') => void
-  const app = playTalk({ open: () => new Promise((done) => { answer = done }), on: () => false, level: () => 0, close() {} })
+  const app = playTalk({ open: () => new Promise((done) => { answer = done }), begin() {}, on: () => false, level: () => 0, close() {} })
   const q = '685:20009'
   app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
   await app.tap('큰 마이크')

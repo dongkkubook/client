@@ -2,6 +2,7 @@ import { CLOUD_STEPS } from '../minigames/clouds'
 import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
+import { imagesOf } from '../../screen-player/cover'
 import { cloudOf } from './cloudScreens'
 import { isFor, SPOTS, withGuest, type Guest } from './guest'
 import { withTale } from '../shelf/bookScreens'
@@ -13,7 +14,7 @@ const BOOKS = ['685:18700', '685:18741', '685:18773', '685:18808', '685:18842', 
 
 test.each<[string, Guest]>([['아이 그림', ART], ['파란 고래', {}], ['분홍 고래', { pink: true }]])('새 친구가 %s일 때 세 동화의 강과 책에 쓰는 그림 파일이 모두 있다', (_, guest) => {
   for (const hero of ['hood', 'pig', 'turtle']) {
-    const keys = [...RIVERS, ...BOOKS].flatMap((id) => withGuest(withTale(screens[id], hero), guest).layers.flatMap(({ k }) => k ?? []))
+    const keys = [...RIVERS, ...BOOKS].flatMap((id) => withGuest(withTale(screens[id], hero), guest).layers.flatMap(({ k }) => (k ? imagesOf(k) : [])))
     for (const key of keys.filter((one) => !one.startsWith('story-art~'))) expect(existsSync(`public/assets/kid/layers/${key.split('~')[0]}.webp`), key).toBe(true)
     for (const art of Object.keys(SPOTS)) expect(keys.some((key) => key.startsWith(art) && key.endsWith('~3')), art).toBe(!!guest.art)
   }

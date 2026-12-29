@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
+import { coverImages, imagesOf } from '../../screen-player/cover'
 import { View } from '../../screen-player/view'
+import { shelfImages } from '../shelf/shelf'
 import { bookImages, GROW, makeBooks, PICKED, PICKED_ART } from './storyPick'
 
 const { screens } = screenData
@@ -42,14 +44,19 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'animate')
 })
 
-test('실제 자료: 고르지 않은 책은 네 화면에서 같은 그림, 같은 자리이고, 고른 책은 짝이 되는 큰 그림이다', () => {
+test('실제 자료: 고르지 않은 책은 네 화면에서 같은 그림, 같은 자리이고, 고른 책도 그림은 같다', () => {
   for (const id of PICKS) {
     for (const name of Object.values(BOOK)) {
       const [small, now] = [layer(NONE, name), layer(id, name)]
-      if (name === BOOK[id]) expect(now.k, id).toBe(PICKED_ART[small.k!])
-      else expect([now.k, now.x, now.y, now.w, now.h], `${id} ${name}`).toEqual([small.k, small.x, small.y, small.w, small.h])
+      expect(now.k, `${id} ${name}`).toBe(small.k)
+      if (name !== BOOK[id]) expect([now.k, now.x, now.y, now.w, now.h], `${id} ${name}`).toEqual([small.k, small.x, small.y, small.w, small.h])
     }
   }
+})
+
+test('이야기 고르기와 내 책장은 같은 책 틀과 그림을 쓴다', () => {
+  const shelf = shelfImages(['pigs', 'red', 'hare'])
+  for (const id of [NONE, ...PICKS]) for (const name of Object.values(BOOK)) expect(shelf, `${id} ${name}`).toEqual(expect.arrayContaining(imagesOf(layer(id, name).k!)))
 })
 
 // 세로는 Figma의 상자(b)가 그림 속 책과 어긋나 있어 견주지 않는다. 그 자리(INSET.y)는 두 그림을 겹쳐 쟀다
@@ -97,8 +104,7 @@ test('고른 화면을 바로 열어도 책은 같은 자리에 있고, 움직�
 })
 
 test('책이 있는 화면은 고르기 전후의 그림을 모두 미리 부른다', () => {
-  const [small, big] = Object.entries(PICKED_ART)[0]
-  for (const id of [NONE, ...PICKS]) expect(bookImages(screens[id].layers).filter((k) => k === small || k === big).sort(), id).toEqual([small, big, big].sort())
+  for (const id of [NONE, ...PICKS]) expect(new Set(bookImages(screens[id].layers)), id).toEqual(new Set([...(['pigs', 'red', 'hare'] as const).flatMap((tale) => coverImages(tale)), PICKED_ART]))
   expect(bookImages(screens['685:17038'].layers)).toEqual([])
 })
 

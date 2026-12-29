@@ -1,13 +1,14 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
+import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALK_IDS, turnBefore, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { HERO_PAPER, LAYER } from '../figma/ids'
-import { callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, NEW_FRIEND, NEW_NAME, SPOKE, withFriends, withHeroName } from '../features/friends'
-import { DRAW_IDS, keepsFirst } from '../features/drawing'
+import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../figma/ids'
+import { BY_COLOR, callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, namingOf, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends, withHeroName } from '../features/friends'
+import { DRAW_IDS, FRIEND_DRAW, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
 import { childId, freshState, usePlay } from './store'
@@ -16,7 +17,7 @@ import { browserIo, createImageCache } from '../screen-player/images'
 import { bindInput, bindRub } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
-import { createHomeScreen, HOME } from '../features/home'
+import { createHomeScreen, HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -36,6 +37,9 @@ export type EngineOptions = {
   views: HTMLElement
   onOpenParentGate: () => void
 }
+
+/** 홈에 들어가기 전의 화면. 첫 화면이 뜨기 전은 null */
+const BEFORE_HOME = [null, loadingScreen, loadedScreen, startScreen]
 
 export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) {
   const { screens, flow } = screenData
@@ -60,10 +64,17 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     keep: (id, commands, hero, color) => usePlay.setState(hero
       // 색으로 지은 이름은 더 그려서 가장 많은 색이 바뀌면 함께 바뀐다
       ? ({ hero: old }) => ({ hero: { ...old, id, commands, color, name: old?.byColor ? color : old?.name } })
-      : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_NAME]: callOf(color) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+      : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_COLOR]: callOf(color), ...(vars[BY_COLOR] && { [NEW_NAME]: callOf(color) }) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
-  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (pictures.handles(key) ? pictures : key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const pictures = createBookPictures({
+    screen: screens[tellOf(TALES[0].question)],
+    scene: () => live.now()?.scene,
+    dress: art.dress,
+    read: readEnding,
+    ready: (id, url) => player.pictured(id, url),
+  })
   const friend = () => homeFriend(usePlay.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
@@ -96,25 +107,39 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
-  const isNaming = () => usePlay.getState().cur === HERO_PAPER.turn
+  /** 지금 이름을 짓는 차례. 이젤의 주인공이나 내 친구에서 그린 친구다 */
+  const paper = () => namingOf(usePlay.getState().cur ?? '')
+  const isAt = (step: 'hello' | 'turn' | 'talking' | 'named') => usePlay.getState().cur === paper()?.[step]
   const setVar = (id: string, value: boolean) => usePlay.setState(({ vars }) => ({ vars: { ...vars, [id]: value } }))
   const mic = createMicrophone(
-    () => (isNaming() ? !!childId() : live.now()?.scene.status === 'waiting_input'),
+    () => (isAt('turn') ? !!childId() : live.now()?.scene.status === 'waiting_input'),
     {
       ...HEARING,
-      spoke: (heard) => setVar(SPOKE, heard),
+      deaf: () => !!window.speechSynthesis?.speaking,
+      spoke: (heard) => {
+        setVar(SPOKE, heard)
+        const talking = heard && talkingAfter(usePlay.getState().cur ?? '')
+        if (talking) guide.follow(talking, GLIDE)
+      },
       // 이야기의 말하기는 버튼으로만 넘어간다
-      hushed: () => { if (usePlay.getState().cur === HERO_PAPER.talking) guide.follow(HERO_PAPER.named, GLIDE) },
+      hushed: () => { if (isAt('talking')) guide.follow(paper()!.named, GLIDE) },
+      // 이야기는 말할 때까지 기다린다
+      silent: () => { if (isAt('turn')) void naming.listen(true) },
     },
   )
   /** 말로 이름을 붙일 수 있는지. 아이를 골랐으면 로그인과 AI 동의는 마친 것이다 */
   const canName = () => !!childId() && navigator.onLine
   /** 이름이 붙은 화면에 "바꿀래!"가 있는지. 들어올 때 정해, 보는 동안 인터넷이 끊기거나 이어져도 버튼이 사라지거나 나타나지 않는다 */
   let renames = false
-  const keepName = (name?: string, byColor = false) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name, byColor } }))
-  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
-  const nameHero = (name?: string) => keepName(name ?? usePlay.getState().hero?.color, !name)
-  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameHero, go: (id) => guide.go(id, GLIDE) })
+  const nameOf = (at = paper()) => (at === FRIEND_PAPER ? String(usePlay.getState().vars[NEW_NAME]) : usePlay.getState().hero?.name)
+  const keepName = (name?: string, byColor = false, at = paper()) => usePlay.setState(({ hero, vars }) => (at === FRIEND_PAPER ? { vars: { ...vars, [NEW_NAME]: name ?? '', [BY_COLOR]: byColor } } : { hero: hero && { ...hero, name, byColor } }))
+  /** 말로 붙이지 못했으면 있던 이름을 그대로 두고, 아직 없으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
+  const nameMade = (name?: string) => {
+    if (!name && nameOf()) return
+    const { hero, vars } = usePlay.getState()
+    keepName(name ?? (paper() === FRIEND_PAPER ? String(vars[NEW_COLOR]) : hero?.color), !name)
+  }
+  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameMade, go: (step) => guide.go(paper()![step], GLIDE) })
   const listen = async (from: string, turn: string) => {
     const now = live.now()
     if (!now || hearing) return
@@ -163,7 +188,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const leaf = saved.now()
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
-      const shown = withLive(def, now, art.art())
+      const shown = withEnding(withLive(def, now, art.art()), now, art.art())
       if (def.id !== retryTurn || now?.scene !== retryScene) return shown
       return { ...shown, layers: shown.layers.map(layer => layer.n === '안내 친구 내레이션' ? { ...layer, say: SPEAK_AGAIN, txt: SPEAK_AGAIN } : layer) }
     },
@@ -171,14 +196,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     made,
     easel,
     faces: (def) => {
-      const { cur, vars, hero } = usePlay.getState()
-      return withHeroName(withFriends(screenData.screens, def, vars), hero?.name, naming.again(), cur === HERO_PAPER.named ? renames : canName())
+      const { vars } = usePlay.getState()
+      return withHeroName(withFriends(screenData.screens, def, vars), nameOf(namingOf(def.id)), naming.again(), isAt('named') ? renames : canName())
     },
     draw: (id) => guide.go(id, GLIDE),
     // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
-    draws: () => (isNaming() ? HERO_PAPER.named : drawAfterTalk(usePlay.getState().vars)),
+    draws: () => (isAt('turn') ? paper()!.named : drawAfterTalk(usePlay.getState().vars)),
     mic,
-    noMic: () => (isNaming() ? nameHero() : toast(TOAST_NO_MIC)),
+    noMic: () => (isAt('turn') ? nameMade() : toast(TOAST_NO_MIC)),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
@@ -189,6 +214,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     loadBook: saved.open,
+    picture: pictures.of,
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
@@ -202,9 +228,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       show(id, from, duration) {
         cancelSpeech()
         naming.entered(id)
-        // 새 종이에 그리는 주인공은 이름을 다시 짓는다
-        if (id === HERO_PAPER.wiped) keepName()
-        if (id === HERO_PAPER.named) renames = canName()
+        // 새 종이에 그리면 이름을 다시 짓는다. 친구는 그릴 때마다 새 종이다
+        if (id === HERO_PAPER.wiped) keepName(undefined, false, HERO_PAPER)
+        if (id === FRIEND_DRAW.wiped || (id === FRIEND_DRAW.blank && from !== FRIEND_DRAW.drawn)) keepName(undefined, false, FRIEND_PAPER)
+        if (id === namingOf(id)?.named) renames = canName()
         if (heard) {
           usePlay.setState({ toastOn: false })
         }
@@ -228,11 +255,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
-        const { cur, hero } = usePlay.getState()
-        // 이름을 물을 수 없으면 색으로 짓는다. 이미 지은 이름은 그대로 둔다
-        if (cur === HERO_PAPER.hello && hot.n.startsWith('다 그렸어!') && !canName() && !hero?.name) nameHero()
-        // "바꿀래!"가 없던 화면에서는 뒤로를 눌러도 말하기로 가지 않는다
-        setVar(CAN_NAME, canName() && (cur !== HERO_PAPER.named || renames))
+        // 이름을 물을 수 없으면 색으로 짓는다
+        if (isAt('hello') && hot.n.startsWith('다 그렸어!') && !canName()) nameMade()
+        setVar(CAN_NAME, canName())
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },
@@ -253,7 +278,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || (hot.id === LAYER.rename && !renames) || (hot.id === 'live-next' && !live.now()),
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
-    reads: (id) => id === HERO_PAPER.talking || !!live.now() || !!saved.now(),
+    reads: (id) => id === namingOf(id)?.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
       const to = player.resume(next)
       const turn = from && turnBefore(from)
@@ -270,13 +295,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
         return live.route(cloudNext(to), from, tapped)
       }
-      if (to === HERO_PAPER.named && from === HERO_PAPER.talking) {
+      const at = namingOf(to)
+      if (at && to === at.named && from === at.talking) {
         void naming.listen(!tapped && !usePlay.getState().vars[SPOKE])
         return null
       }
       cancelSpeech()
       // 이미 지은 이름이 있으면 다시 묻지 않는다
-      if (to === HERO_PAPER.turn && from === HERO_PAPER.hello && usePlay.getState().hero?.name) return HERO_PAPER.named
+      if (at && to === at.turn && from === at.hello && nameOf(at)) return at.named
       if (turn && heard && tapped) return turn
       return live.route(saved.route(to, from), from, tapped)
     },
@@ -318,6 +344,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       books = next
       usePlay.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
       home.setBooks(next.length)
+      // 로딩에서 표지까지 만들면 시작 버튼이 늦게 나온다. 홈에 들어가면 목록을 다시 읽으므로 그때 만든다
+      if (!BEFORE_HOME.includes(usePlay.getState().cur)) pictures.set(next.filter((book) => typeof book !== 'string'))
       player.syncShelf()
     },
     dispose() {
@@ -331,6 +359,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       narration.stop()
       live.dispose()
       saved.dispose()
+      pictures.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

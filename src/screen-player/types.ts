@@ -1,6 +1,6 @@
 // 화면 자료(screens.json)와 연결 자료(flow.json)의 모양. 둘 다 Figma에서 뽑은 것이다.
 
-/** 층 하나. x·y·w·h는 화면 기준 자리(그림자 포함), b는 그림자를 뺀 자리, k는 그림 키(public/assets/kid/layers/<k>.webp) */
+/** 층 하나. x·y·w·h는 화면 기준 자리(그림자 포함), b는 그림자를 뺀 자리, k는 그림 키(public/assets/kid/layers/<k>.webp, 책 표지만 cover.ts의 이름) */
 export type Layer = {
   n: string
   id: string
@@ -20,6 +20,8 @@ export type Layer = {
   after?: number
   /** 그림을 기다리거나 받지 못한 동안 보이는 바탕(CSS background). 코드에서만 쓴다 */
   under?: string
+  /** 그림이 기운 정도(도). 양수가 시계 방향이다. 코드에서만 쓴다 */
+  turn?: number
   /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */
   page?: number
   /** 이 층에 붙어 함께 움직이는 그림. 자리는 이 층의 왼쪽 위부터 잰다. 코드에서만 쓴다 */

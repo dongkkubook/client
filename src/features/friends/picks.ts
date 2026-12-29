@@ -22,8 +22,11 @@ export const FRIEND_AT = ['friend0', 'friend1', 'friend2']
 export const NAME_AT = ['friendName0', 'friendName1', 'friendName2']
 /** 방금 그려 오려 낸 친구의 고유 번호 */
 export const NEW_FRIEND = 'newFriend'
-/** 방금 그린 친구의 이름. 그림에 가장 많은 색으로 짓는다("초록이", art.ts) */
+/** 방금 그린 친구의 이름. 아이가 말로 붙이거나 그림에 가장 많은 색으로 짓는다("초록이"). 짓기 전에는 빈 글자다 */
 export const NEW_NAME = 'newFriendName'
+/** 방금 그린 친구의 그림에 가장 많은 색으로 부르는 이름과, 지금 이름이 그 이름인지. 색으로 지은 이름은 더 그리면 함께 바뀐다 */
+export const NEW_COLOR = 'newFriendColor'
+export const BY_COLOR = 'newFriendByColor'
 /** 새 친구를 slot 자리에 걸고 정한 친구로 삼는다. 친구가 바뀔 때 이름까지 기억하므로(app/store.ts) 이름을 먼저 적는다 */
 export const hangNew = (slot: number): Action[] => [{ set: NAME_AT[slot], v: `$${NEW_NAME}` }, { set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, { set: NEW_FRIEND, v: '' }]
 /** 새 친구가 아직 액자에 걸리지 않았을 때만 한다. 그림이 늦게 오는 사이에 또 누른 것에 두 번 걸리거나 있던 친구가 지워지지 않게 한다 */
@@ -231,8 +234,9 @@ export const labelOf = (name: string, vars: Vars) => {
 }
 
 export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
-  const strings = { [FRIEND_PICK]: '정한 친구', [NEW_FRIEND]: '방금 그린 친구', [NEW_NAME]: '방금 그린 친구의 이름', ...Object.fromEntries(NAME_AT.map((at, slot) => [at, `액자 ${slot + 1}의 이름`])), ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, `액자 ${slot + 1}의 친구`])) }
+  const strings = { [FRIEND_PICK]: '정한 친구', [NEW_FRIEND]: '방금 그린 친구', [NEW_NAME]: '방금 그린 친구의 이름', [NEW_COLOR]: '방금 그린 친구의 색 이름', ...Object.fromEntries(NAME_AT.map((at, slot) => [at, `액자 ${slot + 1}의 이름`])), ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, `액자 ${slot + 1}의 친구`])) }
   for (const [id, name] of Object.entries(strings)) flow.vars[id] = { name, type: 'STRING', def: firstFriends(FRIENDS)[FRIEND_AT.indexOf(id)] ?? '' }
+  flow.vars[BY_COLOR] = { name: '방금 그린 친구의 이름을 색으로 지었는지', type: 'BOOLEAN', def: false }
   const go = (id: string, d: number): Action => ({ go: id, tr: { type: 'SMART_ANIMATE', d, e: 'EASE_OUT' } })
   const moved: { c: Expr; a: Action[] }[] = []
 

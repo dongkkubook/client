@@ -1,6 +1,7 @@
 import { ApiError, apiRequest } from './request'
 import type { components, paths } from './schema'
 import { childPath, uuid } from './profileClient'
+import type { Scene } from './storyClient'
 
 export interface ShelfBook {
   id: string
@@ -38,6 +39,20 @@ export async function readBook(id: string, signal: AbortSignal): Promise<BookPag
     .filter(({ text }) => text)
   if (!pages.length) throw new ApiError('INVALID_RESPONSE')
   return pages
+}
+
+/** 책의 마지막 장면과, 거기에 나오는 아이 그림의 주소 */
+export type Ending = { scene: Scene; drawing: string }
+/** 책의 마지막 장. 아이 그림이 나오지 않으면 null */
+export async function readEnding({ id }: ShelfBook, signal: AbortSignal): Promise<Ending | null> {
+  if (!uuid.test(id)) throw new ApiError('INVALID_REQUEST')
+  const data = await apiRequest(`/v1/stories/${id}/book`, { signal }) as components['schemas']['Book'] | null
+  const page = data?.pages?.at(-1)
+  if (!Array.isArray(page?.lines) || !page.background || !Array.isArray(page.actors)) throw new ApiError('INVALID_RESPONSE')
+  // 이야기에서처럼 가장 나중에 그린 그림을 쓴다
+  const drawing = coverUrl(page.actors.filter(({ role }) => role === 'drawn').at(-1)?.asset?.cutout_url ?? null)
+  const { scene_id, scene_no, lines, background, actors } = page
+  return drawing ? { drawing, scene: { id: scene_id, scene_no, status: 'ready', question: null, lines, background, actors } } : null
 }
 
 export const booksClient: BooksClient = {
