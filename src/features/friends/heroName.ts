@@ -1,4 +1,5 @@
 // 이젤에서 그린 주인공에게 말로 이름 붙이기: 말할 때(SCR-60) → 말하는 중(SCR-60B) → 이름이 붙은 뒤(SCR-61). 앞의 두 장은 "안녕!" 하는 화면(SCR-25) 위에 이야기의 마이크를 얹어 만든다.
+import { OFFLINE } from '../../api/offline'
 import { boxOf, click, go } from '../../screen-player/actions'
 import { HERO_PAPER } from '../../figma/ids'
 import { NO_STORY } from './heroDraw'
@@ -35,10 +36,21 @@ export function nameIn(heard: string): string | undefined {
 
 /** 마이크를 켠 뒤로 아이의 목소리가 들렸는지 (story/microphone.ts) */
 export const SPOKE = 'spoke'
-/** 마이크를 켜고 이만큼(초) 조용하면 말하지 않은 것으로 본다 */
-const QUIET = 6
-/** 이만큼(초) 말하면 "다 했어요!"를 누른 것으로 본다. 녹음은 30초에 끊긴다 */
-const LONG = 28
+/** 이름을 물을 수 있는지. 아이를 고르지 않았거나(로그인과 AI 동의 전) 인터넷이 끊겼으면 묻지 않는다 */
+export const CAN_NAME = 'canName'
+
+/** 이름 말하기에서 말을 듣는 기준. 태블릿에서 다듬는다. voice는 말로 세는 소리 크기(0~1), 나머지는 초 */
+export const HEARING = {
+  voice: 0.35,
+  /** 이만큼 이어져야 말을 시작한 것이다 */
+  start: 0.2,
+  /** 말한 뒤 이만큼 조용하면 "다 했어요!"를 누르지 않아도 넘어간다 */
+  done: 2,
+  /** 마이크를 켜고 한마디도 없이 이만큼 지나면 말하지 않은 것이다 */
+  quiet: 6,
+  /** 이만큼 말하면 "다 했어요!"를 누른 것으로 본다. 녹음은 30초에 끊긴다 */
+  long: 28,
+}
 
 /** 말하기 화면을 만든(addTalks) 다음에 부른다 */
 export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
@@ -58,8 +70,11 @@ export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
   }
   link(turn, { 뒤로: go(hello), '큰 마이크': go(talking) })
   link(talking, { 뒤로: go(turn), '다 했어요!': go(named) })
+  flow.vars[CAN_NAME] = { name: '이름을 물을 수 있는지', type: 'BOOLEAN', def: true }
+  const orElse = (no: Action[]): Action[] => [{ if: [{ c: ['EQUALS', `$${CAN_NAME}`, true], a: go(turn) }, { c: null, a: no }] }]
   const after = (delay: number, a: Action[]) => ({ t: { type: 'AFTER_DELAY', delay }, a })
   flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
-  flow.screens[talking].hots.push({ id: talking, n: '(화면)', self: true, on: [after(QUIET, [{ if: [{ c: ['EQUALS', `$${SPOKE}`, false], a: go(named) }] }]), after(LONG, go(named))] })
-  link(named, { 뒤로: go(turn), '바꿀래!': go(turn), '좋아!': NO_STORY })
+  flow.screens[talking].hots.push({ id: talking, n: '(화면)', self: true, on: [after(HEARING.quiet, [{ if: [{ c: ['EQUALS', `$${SPOKE}`, false], a: go(named) }] }]), after(HEARING.long, go(named))] })
+  link(named, { 뒤로: orElse(go(hello)), '바꿀래!': orElse([{ toast: OFFLINE }]), '좋아!': NO_STORY })
+  for (const hot of flow.screens[hello].hots) if (hot.n.startsWith('다 그렸어!')) hot.on = click(orElse(NO_STORY))
 }

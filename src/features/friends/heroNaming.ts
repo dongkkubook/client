@@ -33,8 +33,8 @@ export function createHeroNaming({ child, record, keep, go }: HeroNamingOptions)
       } catch (error) {
         retry &&= error instanceof ApiError && error.code === 'NO_SPEECH'
       }
+      // 화면이 바뀔 때(cancel)까지 듣는 중으로 두어, 그 사이에 또 눌러도 두 번 보내지 않는다
       if (request.signal.aborted) return
-      hearing = undefined
       if (!name && retry) {
         again = true
         return go(HERO_PAPER.turn)

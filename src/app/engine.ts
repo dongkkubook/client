@@ -6,7 +6,7 @@ import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
 import { HERO_PAPER } from '../figma/ids'
-import { createEaselArt, createFriendArt, createHeroNaming, friendIds, friendOf, homeFriend, isCutting, NEW_FRIEND, SPOKE, withFriends, withHeroName } from '../features/friends'
+import { CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendOf, HEARING, homeFriend, isCutting, NEW_FRIEND, SPOKE, withFriends, withHeroName } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
@@ -93,9 +93,15 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
   })
   const isNaming = () => usePlay.getState().cur === HERO_PAPER.turn
+  const setVar = (id: string, value: boolean) => usePlay.setState(({ vars }) => ({ vars: { ...vars, [id]: value } }))
   const mic = createMicrophone(
     () => (isNaming() ? !!childId() : live.now()?.scene.status === 'waiting_input'),
-    (spoke) => usePlay.setState(({ vars }) => ({ vars: { ...vars, [SPOKE]: spoke } })),
+    {
+      ...HEARING,
+      spoke: (heard) => setVar(SPOKE, heard),
+      // 이야기의 말하기는 버튼으로만 넘어간다
+      hushed: () => { if (usePlay.getState().cur === HERO_PAPER.talking) guide.follow(HERO_PAPER.named, GLIDE) },
+    },
   )
   const keepName = (name?: string) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name } }))
   const naming = createHeroNaming({ child: childId, record: mic.finish, keep: keepName, go: (id) => guide.go(id, GLIDE) })
@@ -211,6 +217,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
+        // 아이를 골랐으면 로그인과 AI 동의는 마친 것이다
+        setVar(CAN_NAME, !!childId() && navigator.onLine)
         if (hot.n === '다음 이야기') narration.stop()
         player.pressed(hot)
       },

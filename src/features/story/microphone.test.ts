@@ -103,7 +103,7 @@ test('음량은 0~1로 바뀌고, 지난 시각을 물으면 그때의 값을 �
 
 test('큰 소리가 한동안 이어져야 말한 것으로 보고, 마이크를 다시 켜면 처음부터 듣는다', async () => {
   const spoke = vi.fn()
-  const mic = createMicrophone(undefined, spoke)
+  const mic = createMicrophone(undefined, { voice: 0.35, start: 0.2, done: 2, spoke, hushed() {} })
   const hear = (loud: number, from: number, to: number) => { for (let t = from; t <= to; t += 16) { signal = loud; mic.level(t) } }
   await mic.open(() => {})
   hear(0.002, 0, 2000)
@@ -116,5 +116,23 @@ test('큰 소리가 한동안 이어져야 말한 것으로 보고, 마이크를
   mic.close()
   await mic.open(() => {})
   expect(spoke).toHaveBeenLastCalledWith(false)
+  mic.close()
+})
+
+test('말한 뒤 2초 조용하면 한 번만 알리고, 그 사이에 다시 말하면 처음부터 센다. 말하기 전의 조용함은 세지 않는다', async () => {
+  const hushed = vi.fn()
+  const mic = createMicrophone(undefined, { voice: 0.35, start: 0.2, done: 2, spoke() {}, hushed })
+  let t = 0
+  const hear = (loud: number, ms: number) => { signal = loud; for (const end = t + ms; t < end; t += 16) mic.level(t) }
+  await mic.open(() => {})
+  hear(0, 5000)
+  hear(0.05, 400)
+  hear(0, 1800)
+  hear(0.05, 50)
+  hear(0, 1800)
+  expect(hushed).not.toHaveBeenCalled()
+  hear(0, 300)
+  hear(0, 5000)
+  expect(hushed).toHaveBeenCalledTimes(1)
   mic.close()
 })

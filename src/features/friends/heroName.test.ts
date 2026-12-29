@@ -25,7 +25,7 @@ test('"다 그렸어!" 다음에 이름을 말하고, 말하던 것과 붙은 �
   expect(links(hello)['다 그렸어!']).toEqual([turn])
   expect(links(turn)).toEqual({ 뒤로: [hello], '큰 마이크': [talking], 음악: ['music'] })
   expect(links(talking)).toEqual({ 뒤로: [turn], '다 했어요!': [named], 음악: ['music'] })
-  expect(links(named)).toEqual({ 뒤로: [turn], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
+  expect(links(named)).toEqual({ 뒤로: [turn, hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
 })
 
 test('그림은 모두 파일이 있고, 누를 곳은 모두 있는 층에 놓인다', () => {
@@ -64,7 +64,7 @@ const sound = async () => new Blob(['소리'])
 /** 말하기를 차례로 하고, 그때마다 붙은 이름과 간 화면을 적는다 */
 async function talk(turns: { hear?: string | null | Error; silent?: boolean }[], child = '아이') {
   const news: unknown[] = []
-  const naming = createHeroNaming({ child: () => child, record: sound, keep: (name) => news.push(name ?? '색'), go: (id) => { news.push(id); naming.entered(id) } })
+  const naming = createHeroNaming({ child: () => child, record: sound, keep: (name) => news.push(name ?? '색'), go: (id) => { news.push(id); naming.cancel(); naming.entered(id) } })
   for (const { hear, silent = false } of turns) {
     if (hear instanceof Error) vi.mocked(hearStart).mockRejectedValueOnce(hear)
     else if (hear !== undefined) vi.mocked(hearStart).mockResolvedValueOnce(hear)
@@ -89,7 +89,7 @@ test('말이 없거나 못 알아들으면 한 번만 다시 묻고, 또 안 되
   expect(await talk([{ hear: null }, { hear: '초코' }])).toEqual([[turn, '초코', named], 2, false])
 })
 
-test('로그인, 동의, 인터넷이 안 되면 다시 묻지 않고 색 이름을 붙인다', async () => {
+test('말한 뒤에 로그인, 동의, 인터넷이 안 되는 것을 알면 다시 묻지 않고 색 이름을 붙인다', async () => {
   for (const code of ['CONSENT_REQUIRED', 'LOGIN_REQUIRED', 'NETWORK_ERROR', 'TIMEOUT', 'STT_UNAVAILABLE']) expect((await talk([{ hear: new ApiError(code) }]))[0], code).toEqual(['색', named])
   vi.mocked(hearStart).mockClear()
   expect(await talk([{}], '')).toEqual([['색', named], 0, false])
@@ -107,4 +107,9 @@ test('기다리는 사이에 화면을 떠나면 늦게 온 이름을 쓰지 않
   answer('초코')
   await heard
   expect([keep.mock.calls, go.mock.calls]).toEqual([[], []])
+  // 이름을 붙이고 화면이 바뀌기 전에 눌러도 다시 보내거나 이름을 바꾸지 않는다
+  vi.mocked(hearStart).mockReset().mockResolvedValue('초코')
+  await naming.listen(false)
+  await naming.listen(false)
+  expect([vi.mocked(hearStart).mock.calls.length, keep.mock.calls, go.mock.calls]).toEqual([1, [['초코']], [[named]]])
 })
