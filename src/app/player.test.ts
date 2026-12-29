@@ -50,7 +50,7 @@ const prepareHome = vi.fn(async () => { homeReady = true })
 const releaseHome = vi.fn()
 const fakeMic = (): Microphone => {
   let on = false
-  return { open: async () => ((on = true), 'on'), on: () => on, level: () => 0, close: () => { on = false } }
+  return { open: async () => ((on = true), 'on'), begin() {}, on: () => on, level: () => 0, close: () => { on = false } }
 }
 
 /** 그림이 왔다고 알리고, 밀린 일을 끝낸다 */
@@ -797,7 +797,7 @@ test('마이크가 켜지기 전에는 말하는 중을 띄우지 않고, 거절
   let on = false
   let allow!: (v: 'on' | 'refused' | 'closed') => void
   const open = vi.fn(() => new Promise<'on' | 'refused' | 'closed'>((r) => { allow = r }))
-  const app = playTalk({ open, on: () => on, level: () => 0, close: () => { on = false } }, new Set(keysOf(DRAW.blank)))
+  const app = playTalk({ open, begin() {}, on: () => on, level: () => 0, close: () => { on = false } }, new Set(keysOf(DRAW.blank)))
   const q = '685:20009'
   app.guide.go(q); await vi.advanceTimersByTimeAsync(0); stage!.onEnd!(); await vi.advanceTimersByTimeAsync(1000)
   await app.tap('말할래!')
@@ -1091,7 +1091,7 @@ test('홈에서 누른 물건은 홈에 알리고, 손을 떼는 것은 홈을 �
 
 test('마이크를 묻는 동안 뒤로 갔으면, 늦게 거절돼도 도화지로 끌려가지 않는다', async () => {
   let answer!: (v: 'refused') => void
-  const app = playTalk({ open: () => new Promise((done) => { answer = done }), on: () => false, level: () => 0, close() {} })
+  const app = playTalk({ open: () => new Promise((done) => { answer = done }), begin() {}, on: () => false, level: () => 0, close() {} })
   const q = '685:20009'
   app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
   await app.tap('큰 마이크')

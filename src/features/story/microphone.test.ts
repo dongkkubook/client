@@ -36,7 +36,7 @@ beforeEach(() => {
     createAnalyser = () => ({ fftSize: 8, getFloatTimeDomainData: (buf: Float32Array) => buf.fill(signal) })
   })
 })
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 test('두 번 열어도 스트림은 하나만 열고, suspended면 resume하며, 스피커에는 잇지 않는다', async () => {
   state = 'suspended'
@@ -101,38 +101,114 @@ test('음량은 0~1로 바뀌고, 지난 시각을 물으면 그때의 값을 �
   mic.close()
 })
 
+/** 마이크를 켜고 듣는다. hear는 그 크기의 소리를 ms 동안 들려준다 */
+async function listen(record = false) {
+  vi.useFakeTimers()
+  const takes: { from: number; state: string }[] = []
+  vi.stubGlobal('MediaRecorder', class {
+    static isTypeSupported = () => true
+    state = 'inactive'; mimeType = 'audio/webm'; from = 0
+    ondataavailable?: (e: { data: Blob }) => void
+    onstop?: () => void
+    start() { this.state = 'recording'; this.from = performance.now(); takes.push(this) }
+    stop() { this.state = 'inactive'; queueMicrotask(() => { this.ondataavailable?.({ data: new Blob([`${this.from}`]) }); this.onstop?.() }) }
+  })
+  let speaking = false
+  const news = { spoke: vi.fn(), hushed: vi.fn(), silent: vi.fn(), lost: vi.fn() }
+  const mic = createMicrophone(() => record, { voice: 0.35, settle: 0.5, start: 0.2, done: 2, quiet: 6, deaf: () => speaking, ...news })
+  const open = () => mic.open(news.lost)
+  await open()
+  return {
+    ...news, mic, open, takes,
+    hear: async (loud: number, ms: number) => { signal = loud; await vi.advanceTimersByTimeAsync(ms) },
+    speaking: (on: boolean) => { speaking = on },
+    /** 지금 녹음하고 있는 것이 몇 ms 전부터인지 */
+    kept: () => takes.filter((one) => one.state === 'recording').map((one) => performance.now() - one.from),
+  }
+}
+const VOICE = 0.05
+
 test('큰 소리가 한동안 이어져야 말한 것으로 보고, 마이크를 다시 켜면 처음부터 듣는다', async () => {
-  const spoke = vi.fn()
-  const mic = createMicrophone(undefined, { voice: 0.35, start: 0.2, done: 2, spoke, hushed() {} })
-  const hear = (loud: number, from: number, to: number) => { for (let t = from; t <= to; t += 16) { signal = loud; mic.level(t) } }
-  await mic.open(() => {})
-  hear(0.002, 0, 2000)
-  hear(0.2, 2016, 2100)
-  hear(0, 2116, 3000)
-  for (let t = 3016; t < 12000; t += 600) { hear(0.2, t, t + 48); hear(0, t + 64, t + 590) }
+  const { spoke, mic, open, hear } = await listen()
+  await hear(0.002, 2000)
+  await hear(0.2, 100)
+  await hear(0, 900)
+  for (let i = 0; i < 15; i++) { await hear(0.2, 50); await hear(0, 550) }
   expect(spoke.mock.calls).toEqual([[false]])
-  hear(0.05, 12016, 12400)
+  await hear(VOICE, 300)
   expect(spoke.mock.calls).toEqual([[false], [true]])
   mic.close()
-  await mic.open(() => {})
+  await open()
   expect(spoke).toHaveBeenLastCalledWith(false)
   mic.close()
 })
 
 test('말한 뒤 2초 조용하면 한 번만 알리고, 그 사이에 다시 말하면 처음부터 센다. 말하기 전의 조용함은 세지 않는다', async () => {
-  const hushed = vi.fn()
-  const mic = createMicrophone(undefined, { voice: 0.35, start: 0.2, done: 2, spoke() {}, hushed })
-  let t = 0
-  const hear = (loud: number, ms: number) => { signal = loud; for (const end = t + ms; t < end; t += 16) mic.level(t) }
-  await mic.open(() => {})
-  hear(0, 5000)
-  hear(0.05, 400)
-  hear(0, 1800)
-  hear(0.05, 50)
-  hear(0, 1800)
+  const { hushed, mic, hear } = await listen()
+  await hear(0, 5000)
+  await hear(VOICE, 400)
+  await hear(0, 1800)
+  await hear(VOICE, 50)
+  await hear(0, 1800)
   expect(hushed).not.toHaveBeenCalled()
-  hear(0, 300)
-  hear(0, 5000)
+  await hear(0, 300)
+  await hear(0, 5000)
   expect(hushed).toHaveBeenCalledTimes(1)
   mic.close()
+})
+
+test('마이크를 켠 직후와 앱이 말하는 동안의 소리로는 시작하지 않고, 앱의 목소리는 녹음에도 남기지 않는다', async () => {
+  const { spoke, mic, hear, speaking, kept } = await listen(true)
+  await hear(VOICE, 450)
+  await hear(0, 1000)
+  speaking(true)
+  await hear(VOICE, 3000)
+  expect([spoke.mock.calls, kept()]).toEqual([[[false]], []])
+  speaking(false)
+  await hear(VOICE, 450)
+  expect(spoke).toHaveBeenCalledTimes(1)
+  await hear(VOICE, 350)
+  expect(spoke).toHaveBeenLastCalledWith(true)
+  // 앱이 말을 마친 뒤의 소리만 들어 있다
+  expect(kept()).toHaveLength(1)
+  expect(kept()[0]).toBeLessThanOrEqual(800)
+  mic.close()
+})
+
+test('오래 기다려도 녹음이 끊기지 않고, 말을 시작하면 그 앞의 1~2초부터 이어서 녹음한다', async () => {
+  for (const wait of [700, 1950, 2050, 95_300, 95_800]) {
+    const { spoke, lost, mic, hear, kept, takes } = await listen(true)
+    await hear(0, wait)
+    expect(kept().length, String(wait)).toBeLessThanOrEqual(2)
+    await hear(VOICE, 300)
+    expect([spoke.mock.lastCall, lost.mock.calls.length], String(wait)).toEqual([[true], 0])
+    expect(kept()).toHaveLength(1)
+    // 말은 300ms 전에 시작했다
+    const [before] = kept().map((ms) => ms - 300)
+    expect(before, String(wait)).toBeGreaterThanOrEqual(Math.min(wait, 700))
+    expect(before, String(wait)).toBeLessThanOrEqual(2100)
+    const from = takes.find((one) => one.state === 'recording')!.from
+    await hear(VOICE, 5000)
+    expect(kept()).toHaveLength(1)
+    expect(await (await mic.finish()).text()).toBe(String(from))
+    expect([mic.on(), kept()]).toEqual([false, []])
+    vi.useRealTimers()
+  }
+})
+
+test('큰 마이크를 누르면(begin) 바로 이어서 녹음하고, 서버가 받는 30초를 넘기 전에 끝낸다. 말이 없으면 6초마다 알린다', async () => {
+  const { spoke, hushed, silent, lost, mic, hear, kept } = await listen(true)
+  await hear(0, 6400)
+  expect(silent).not.toHaveBeenCalled()
+  await hear(0, 200)
+  expect(silent).toHaveBeenCalledTimes(1)
+  await hear(0, 6000)
+  expect([silent.mock.calls.length, spoke.mock.calls]).toEqual([2, [[false]]])
+  mic.begin()
+  const [before] = kept()
+  await hear(VOICE, 29400 - before)
+  expect([kept(), lost.mock.calls.length]).toEqual([[29400], 0])
+  await hear(VOICE, 200)
+  // 다 말했다고 먼저 알리고, 아무도 녹음을 가져가지 않으면 마이크를 끈다
+  expect([hushed.mock.calls.length, lost.mock.calls.length, mic.on(), kept()]).toEqual([1, 1, false, []])
 })

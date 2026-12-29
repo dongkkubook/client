@@ -73,7 +73,7 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
   let micOn = false
-  const mic: Microphone = { open: async () => ((micOn = true), 'on'), on: () => micOn, level: () => 0, close: () => { micOn = false } }
+  const mic: Microphone = { open: async () => ((micOn = true), 'on'), begin() {}, on: () => micOn, level: () => 0, close: () => { micOn = false } }
   const player = createPlayer(root, {
     screens, images, home, friend: () => friend, hero: () => heroOf(state.vars), art, made: friendArt, easel, draw: (id) => guide.go(id), draws: () => drawAfterTalk(state.vars), mic, noMic: () => toast('no-mic'), refresh: () => { refreshed(); guide.refresh() }, story: createStoryStageControl((next) => { stage = next }, (key) => key),
     books: () => [], openBook() {}, music: () => true, resting: () => false, go: (id, hurried) => guide.follow(id, undefined, hurried), arrive() {},

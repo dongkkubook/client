@@ -1,7 +1,7 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALK_IDS, turnBefore, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, talkingAfter, TALK_IDS, turnBefore, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -101,9 +101,16 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     () => (isNaming() ? !!childId() : live.now()?.scene.status === 'waiting_input'),
     {
       ...HEARING,
-      spoke: (heard) => setVar(SPOKE, heard),
+      deaf: () => !!window.speechSynthesis?.speaking,
+      spoke: (heard) => {
+        setVar(SPOKE, heard)
+        const talking = heard && talkingAfter(usePlay.getState().cur ?? '')
+        if (talking) guide.follow(talking, GLIDE)
+      },
       // 이야기의 말하기는 버튼으로만 넘어간다
       hushed: () => { if (usePlay.getState().cur === HERO_PAPER.talking) guide.follow(HERO_PAPER.named, GLIDE) },
+      // 이야기는 말할 때까지 기다린다
+      silent: () => { if (isNaming()) void naming.listen(true) },
     },
   )
   /** 말로 이름을 붙일 수 있는지. 아이를 골랐으면 로그인과 AI 동의는 마친 것이다 */

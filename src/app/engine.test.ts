@@ -1,10 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
+import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
 import { DRAW } from '../features/drawing/screens'
 import { FIRST, SHELF } from '../features/shelf/bookScreens'
@@ -181,8 +182,10 @@ async function greet() {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
   let sound = 0
-  const track = { stop() {}, addEventListener() {}, removeEventListener() {} }
-  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [track] }) }, configurable: true })
+  /** 마이크를 켠 횟수와 끈 횟수 */
+  const [asked, stopped] = [vi.fn(), vi.fn()]
+  const track = { stop: stopped, addEventListener() {}, removeEventListener() {} }
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { asked(); return { getTracks: () => [track] } } }, configurable: true })
   vi.stubGlobal('DOMMatrixReadOnly', class { m42 = 0 })
   vi.stubGlobal('AudioContext', class {
     state = 'running'
@@ -226,6 +229,8 @@ async function greet() {
     tap: async (name: string) => { press(name); await wait(1500) },
     say: async (loud: number, ms: number) => { sound = loud; await wait(ms) },
     now: () => [usePlay.getState().cur, usePlay.getState().hero?.name],
+    /** 마이크를 켠 횟수와, 지금 켜져 있는지 */
+    mic: () => [asked.mock.calls.length, asked.mock.calls.length > stopped.mock.calls.length],
   }
 }
 
@@ -374,10 +379,8 @@ test.each([
   const { engine, send, tap, say, now } = await greet()
   if (why !== 'quiet') Object.defineProperty(navigator, 'mediaDevices', { value: why === 'none' ? undefined : { getUserMedia: async () => { throw new DOMException('', 'NotAllowedError') } }, configurable: true })
   await tap('다 그렸어!')
-  for (let i = 0; i < (why === 'quiet' ? 2 : 1); i++) {
-    await tap('큰 마이크')
-    await say(0, 6500)
-  }
+  // 마이크를 못 쓰면 누르지 않아도 바로 색 이름을 붙인다
+  if (why === 'quiet') for (let i = 0; i < 2; i++) await say(0, 6500)
   expect(now()).toEqual([HERO_PAPER.named, '초록'])
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
   engine.open(HERO_PAPER.hello)
@@ -387,4 +390,80 @@ test.each([
   engine.open(HERO_PAPER.wiped)
   await wait(1500)
   expect(now()).toEqual([HERO_PAPER.blank, undefined])
+})
+
+const { turn: TURN, talking: TALKING, named: NAMED } = HERO_PAPER
+const VOICE = 0.05
+
+test('큰 마이크를 누르지 않아도 말을 시작하면 듣고, 2초 조용하면 이름이 붙는다. 화면이 나온 직후의 소리로는 시작하지 않는다', async () => {
+  const { send, press, say, now, mic } = await greet()
+  press('다 그렸어!')
+  await say(VOICE, 550)
+  expect([...now(), ...mic()]).toEqual([TURN, undefined, 1, true])
+  await say(0, 3000)
+  expect(now()[0]).toBe(TURN)
+  await say(VOICE, 350)
+  expect(now()[0]).toBe(TALKING)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length, ...mic()]).toEqual([NAMED, '초코', 1, 1, false])
+})
+
+test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으면 보내지 않고 색 이름을 붙인다. 다시 물은 뒤에 말해도 된다', async () => {
+  const { send, tap, say, now, mic } = await greet()
+  const asks = () => document.body.textContent!.includes('또 듣고 싶어요!')
+  await tap('다 그렸어!')
+  await say(0, 4000)
+  expect([now()[0], asks()]).toEqual([TURN, false])
+  await say(0, 2000)
+  // 다시 묻는 동안에도 마이크를 껐다 켜지 않고 이어서 듣는다
+  expect([now()[0], asks(), ...mic()]).toEqual([TURN, true, 1, true])
+  await say(0, 6000)
+  expect([...now(), send.mock.calls.length, ...mic()]).toEqual([NAMED, '초록', 0, 1, false])
+  await tap('바꿀래!')
+  expect([now()[0], asks()]).toEqual([TURN, false])
+  await say(0, 6000)
+  expect(asks()).toBe(true)
+  await say(VOICE, 500)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
+})
+
+test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 돌아와도 큰 마이크를 누를 때까지 켜지지 않는다', async () => {
+  const { engine, press, tap, say, now, mic } = await greet()
+  await tap('다 그렸어!')
+  press('뒤로')
+  expect(mic()).toEqual([1, false])
+  await say(VOICE, 1500)
+  expect([now()[0], ...mic()]).toEqual([HERO_PAPER.hello, 1, false])
+  await say(0, 0)
+  await tap('다 그렸어!')
+  engine.hold(true)
+  expect(mic()).toEqual([2, false])
+  engine.hold(false)
+  await say(VOICE, 8000)
+  expect([now()[0], ...mic()]).toEqual([TURN, 2, false])
+  await tap('큰 마이크')
+  expect([now()[0], ...mic()]).toEqual([TALKING, 3, true])
+  // 말하는 중에 뒤로 오면 다시 듣는다
+  await say(0, 0)
+  await tap('뒤로')
+  expect([now()[0], ...mic()]).toEqual([TURN, 4, true])
+})
+
+test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 않고 말을 시작한다. 오래 조용해도 기다리고, "다 했어요!"를 눌러야만 넘어간다', async ({ question }) => {
+  const { engine, tap, say, now, mic } = await greet()
+  engine.open(turnOf(question))
+  await wait(0)
+  usePlay.getState().stage?.onError?.()
+  await wait(1500)
+  await say(0, 100_000)
+  expect([now()[0], ...mic()]).toEqual([turnOf(question), 1, true])
+  await say(VOICE, 350)
+  expect(now()[0]).toBe(talkingOf(question))
+  await say(0, 40_000)
+  expect([now()[0], ...mic()]).toEqual([talkingOf(question), 1, true])
+  await tap('다 했어요!')
+  usePlay.getState().stage?.onError?.()
+  await wait(1500)
+  expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
 })
