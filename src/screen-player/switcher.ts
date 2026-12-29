@@ -1,5 +1,6 @@
 // 화면 바꾸기: 길잡이(guide.ts)가 시키는 대로 층을 그리고, 손길 느낌을 얹는다. 기능을 모른다. 기능이 할 일은 담당(part.ts)에게 묻고 시킨다. React를 모른다.
 import { calm } from './calm'
+import { imagesOf } from './cover'
 import type { Guide, GuideHost, GuideOptions } from './guide'
 import type { ImageCache } from './images'
 import { bindFeel } from './input'
@@ -71,7 +72,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
     const own = ask((part) => part.needs?.(screenId))
     if (own) return own
     const layers = (ask((part) => part.group?.(screenId)) ?? [screenId]).flatMap((one) => drawn(one).layers).flatMap((L) => [L, ...(L.parts ?? [])])
-    return [...layers.flatMap((L) => (L.k ? [L.k] : [])), ...musicOffImages(layers), ...parts.flatMap((part) => part.images?.(layers, screenId) ?? [])]
+    return [...layers.flatMap((L) => (L.k ? imagesOf(L.k) : [])), ...musicOffImages(layers), ...parts.flatMap((part) => part.images?.(layers, screenId) ?? [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */

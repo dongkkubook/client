@@ -1,7 +1,8 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
+import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, talkingAfter, TALK_IDS, turnBefore, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -63,7 +64,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_COLOR]: callOf(color), ...(vars[BY_COLOR] && { [NEW_NAME]: callOf(color) }) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
-  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (pictures.handles(key) ? pictures : key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const pictures = createBookPictures({
+    screen: screens[tellOf(TALES[0].question)],
+    scene: () => live.now()?.scene,
+    dress: art.dress,
+    read: readEnding,
+    ready: (id, url) => player.pictured(id, url),
+  })
   const friend = () => homeFriend(usePlay.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
@@ -177,7 +185,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const leaf = saved.now()
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
-      const shown = withLive(def, now, art.art())
+      const shown = withEnding(withLive(def, now, art.art()), now, art.art())
       if (def.id !== retryTurn || now?.scene !== retryScene) return shown
       return { ...shown, layers: shown.layers.map(layer => layer.n === '안내 친구 내레이션' ? { ...layer, say: SPEAK_AGAIN, txt: SPEAK_AGAIN } : layer) }
     },
@@ -203,6 +211,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     loadBook: saved.open,
+    picture: pictures.of,
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
@@ -332,6 +341,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       books = next
       usePlay.setState(({ vars }) => ({ vars: { ...vars, [EMPTY_SHELF]: !next.length } }))
       home.setBooks(next.length)
+      pictures.set(next.filter((book) => typeof book !== 'string'))
       player.syncShelf()
     },
     dispose() {
@@ -345,6 +355,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       narration.stop()
       live.dispose()
       saved.dispose()
+      pictures.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

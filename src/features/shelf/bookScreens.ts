@@ -1,6 +1,7 @@
 // 완성 책(SCR-08): 표지를 누르면 책이 열리고, 다 읽은 장에서만 귀퉁이가 나온다.
 // Figma에는 읽어 주는 중인 화면이 첫 장에만 있어, 나머지 장은 다 읽은 화면에서 귀퉁이를 빼고 만든다.
 import { go } from '../../screen-player/actions'
+import type { Tale } from '../../screen-player/cover'
 import type { Vars } from '../../screen-player/expr'
 import { SCREEN, VARIABLE } from '../../figma/ids'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
@@ -24,12 +25,20 @@ export const isNewOnly = (id: string) => id === readingOf(PAGES[2]) || id === BO
 
 /** Figma 변수 "고른 동화"(1 빨간 모자, 2 아기돼지, 3 토끼와 거북이). 4는 책장의 "공룡과 파란 고래"를 꺼냈을 때만 쓴다 */
 export const TALE = VARIABLE.tale
-/** 동화마다 주인공이 다른 그림: 표지, 뒤의 장면 카드, 펼친 책 세 장, 책장에 꽂는 책 둘, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
-export const TALE_ART = ['pb63f6666e8', 'pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'pd2fe5c42f9', 'p8e7280480d', 'p16174c3fe4', 'pfdbd8f2059']
+/** 동화마다 주인공이 다른 그림: 뒤의 장면 카드, 펼친 책 세 장, 첫 장과 둘째 장의 글. 이름 뒤에 -pig, -hood, -turtle이 붙는다 */
+export const TALE_ART = ['pe703dacf30', 'p807abc60ae', 'p5c7f6b3fce', 'p30cf561ad0', 'p16174c3fe4', 'pfdbd8f2059']
 /** 고른 동화의 주인공. 동화를 고르지 않고 주소로 열면 빨간 모자다 */
 export const heroOf = (vars: Vars) => ({ 2: 'pig', 3: 'turtle', 4: 'dino' })[Number(vars[TALE])] ?? 'hood'
-/** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다 */
-export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
+/** 주인공 → 표지 */
+const COVER: Record<string, Tale> = { hood: 'red', pig: 'pigs', turtle: 'hare', dino: 'whale' }
+/** 막 완성한 책이 놓이는 자리. 책장의 표지와 같은 그림을 써서, 그림자까지 든 크기로 적는다 */
+const MINE: Record<string, Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'turn'>> = {
+  [BOOK_COVER]: { x: 372.4, y: 167.3, w: 462.2, h: 452.7 },
+  [BOOK_SLOT]: { x: 47.8, y: 274.6, w: 379, h: 371.2, turn: -5 },
+  [SCREEN.bookShelved]: { x: 455, y: 198, w: 292, h: 286 },
+}
+/** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다. 막 완성한 책은 책장에 꽂히는 표지를 쓴다 */
+export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.n === '내 책' && MINE[def.id] ? { ...L, ...MINE[def.id], k: `shelf-cover-${COVER[hero]}` } : L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
 /** 서버의 책에서 지금 보이는 장. at은 0부터 센다 */
 export type Leaf = { at: number; text: string; river: boolean }
 /** 첫 장과 둘째 장의 화면에 서버의 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */

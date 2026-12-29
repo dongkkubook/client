@@ -61,7 +61,7 @@ test('캔버스를 못 쓰거나 책에 얹지 못해도 멈추지 않고, 고�
   finish[0]()
   await taking
   vi.stubGlobal('createImageBitmap', async () => { throw new Error() })
-  expect(await (await guest.dress(`pb63f6666e8-hood-boat~${guest.art()!.n}`, file)).text()).toBe('파일')
+  expect(await (await guest.dress(`book-art-red~${guest.art()!.n}`, file)).text()).toBe('파일')
 })
 
 test('서버가 그린 그림은 부를 때 바뀌고, 못 받으면 고래 대신 빈자리가 된다', async () => {

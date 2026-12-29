@@ -18,16 +18,15 @@ const board = (L: Layer): Layer => ({ ...L, x: L.x + BOARD[0], y: L.y + BOARD[1]
 
 /** 책 그림(px)에서 아이 그림이 놓이는 곳. turn은 시계 방향으로 기운 정도(도), flat은 오리지 않고 종이에 그린 그대로 */
 export type Spot = { box: [x: number, y: number, w: number, h: number]; turn?: number; flat?: boolean }
-/** 표지, 뒤의 장면 카드, 둘째 장, "내가 그린 친구", 책장에 꽂는 책 둘 */
+/** 뒤의 장면 카드, 둘째 장, "내가 그린 친구", 책 표지 */
 export const SPOTS: Record<string, Spot[]> = {
-  pb63f6666e8: [{ box: [299, 389, 206, 217] }],
   pc4b4b8f8aa: [{ box: [345, 232, 336, 262], turn: 7, flat: true }],
   p5c7f6b3fce: [{ box: [382, 469, 420, 356] }],
   p30cf561ad0: [{ box: [830, 482, 280, 336] }, { box: [360, 377, 430, 270], turn: -2, flat: true }],
-  pd2fe5c42f9: [{ box: [272, 358, 169, 178], turn: -5 }],
-  p8e7280480d: [{ box: [190, 246, 131, 138] }],
+  // 책 표지(book-art-*). 이야기의 장면으로 그림을 만들지 못했을 때만 쓴다 (bookPicture.ts)
+  'book-art': [{ box: [350, 262, 260, 240] }],
 }
-export const spotsOf = (key: string) => SPOTS[key.split('-')[0]]
+export const spotsOf = (key: string) => SPOTS[key.startsWith('book-art-') ? 'book-art' : key.split('-')[0]]
 /** 아이가 그린 그림이 없으면 건너뛰는 장 */
 const MINE = 'p30cf561ad0'
 
@@ -37,6 +36,7 @@ export function withGuest(def: ScreenDef, { art, pink }: Guest): ScreenDef {
   return {
     ...def,
     layers: def.layers.flatMap((L) => {
+      if (L.n === '내 책' && L.k?.startsWith('shelf-cover-')) return [art ? { ...L, k: `${L.k}~${art.n}` } : L]
       if (L.k && spotsOf(L.k)) return [art ? { ...L, k: `${L.k}-boat~${art.n}` } : pink && !L.k.startsWith(MINE) ? { ...L, k: `${L.k}-pink` } : L]
       // "우리가 그렸어요" 장을 건너뛰면 쪽이 둘뿐이다
       if ((!art || art.said) && /^book-page-[12]$/.test(L.k ?? '')) return [{ ...L, k: L.k!.replace('page', 'half') }]

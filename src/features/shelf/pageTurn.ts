@@ -76,15 +76,9 @@ function openCover(cover: Layer, spread: Item, pic: View['pic'], duration = OPEN
 }
 
 /** 책장에서 꺼낸 책(cover)이 그 자리에서 펼쳐진다. 책은 비치지 않게 두고 배경만 책장 위에 나타난다. 내레이션은 다 펼쳐진 뒤에 올라온다 */
-export function openPulled(view: View, cover: Layer, out?: HTMLElement | null) {
-  let face: HTMLElement | undefined
-  // 서버의 책은 표지 그림이 따로 없어, 꺼낸 책의 모습을 그대로 넘긴다
-  if (!cover.k && out) {
-    face = document.createElement('div')
-    face.className = 'kid-saved-book'
-    face.append(...out.childNodes)
-  }
-  openCover(cover, view.named(SPREAD)!, view.pic, PULLED_MS, face)
+export function openPulled(view: View, cover: Layer, out: HTMLElement) {
+  // 꺼낸 책의 표지(아이 그림과 제목까지)를 그대로 넘긴다
+  openCover(cover, view.named(SPREAD)!, view.pic, PULLED_MS, out.querySelector<HTMLElement>('.kid-cover')!)
   for (const o of view.items) {
     const kind = kindOf(o.L)
     if (kind === 'still') o.m.fade(o, 0)
@@ -100,7 +94,7 @@ function land(o: Item, was: Layer, view: View) {
   const { L, i: old } = o
   o.m.stop()
   o.change = undefined
-  o.i = view.pic(L.k!)
+  o.i = view.face(L.k!)
   o.g.prepend(o.i)
   Object.assign(o.g.style, rectOf(L), { transition: '' })
   old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: 'both' }).finished.then(() => old.remove(), () => old.remove())
@@ -131,7 +125,7 @@ export function bindBook(view: View) {
     } else if (o.L.n === MINE && view.named('종이 빛줄기')) o.leave = () => {
       const spread = view.named(SPREAD)
       // 새 층이 나타나는 움직임이 걸린 다음에 책을 연다
-      if (spread) queueMicrotask(() => openCover(o.L, spread, view.pic))
+      if (spread) queueMicrotask(() => openCover(o.L, spread, view.pic, OPEN_MS, view.face(o.L.k!)))
       o.g.remove()
     }
   }
