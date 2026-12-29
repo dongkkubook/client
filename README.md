@@ -90,6 +90,10 @@ JDK 21과 Android SDK(Android Studio에 포함)가 필요하고, `JAVA_HOME`과 
 - 화면 코드를 고치면 2번부터 다시 함. `android/`에 복사된 화면은 커밋되지 않음
 - 이렇게 만든 앱에는 테스트 토큰이 들어 있으므로 팀 밖에 주지 않음
 
+## 웹 주소
+
+`main`에 합치면 몇 분 안에 https://dongkkubook.mom 에 올라감([deploy-web.yml](.github/workflows/deploy-web.yml)). 운영 서버를 쓰고, 테스트 토큰은 들어 있지 않아 로그인해야 함.
+
 ## 코드 검사
 
 PR과 main 푸시에서 .nvmrc 기준으로 `npm ci` 후 아래 명령을 순서대로 실행합니다.
