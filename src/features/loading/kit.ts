@@ -3,12 +3,11 @@ import { HOME_BASE, LAYER_BASE } from '../../figma/assets'
 
 const BASE = '/assets/kid/loading/'
 /** 그림마다 높이 ÷ 너비 */
-const TALL = {
+export const TALL = {
   desk: 0.2467, book: 0.6121, cart: 0.4646, note: 0.7204, rings: 0.7204, jar: 1.2639, pot: 1.4844, tree: 1.1184, house: 0.9413, light: 1.0389, boat: 0.9678,
   tent: 1.0149, rocket: 1.4172, star: 0.956, tulip: 1.7, bush: 0.55, butterfly: 0.7802, cloud: 0.4394, 'pin-yellow': 2.4615, 'pin-red': 2.4615, 'pin-blue': 2.4615,
 }
 export type Prop = keyof typeof TALL
-export const tallOf = (name: Prop) => TALL[name]
 export const urlOf = (name: string) => (name === 'cloud' ? `${HOME_BASE}cloud.webp` : `${BASE}${name}.webp`)
 export const crayonOf = (color: string) => urlOf(`crayon-${color.slice(1).toLowerCase()}`)
 const [SKY, HILLS] = [`${HOME_BASE}sky.webp`, `${HOME_BASE}hills.webp`]
@@ -54,7 +53,7 @@ export const lines = (parent: Element, className: string, css: Css, width: numbe
   return svg
 }
 
-/** 하늘과 언덕, 풀밭과 그 위의 물건 */
+/** 하늘과 언덕, 풀밭과 책상, 그 위의 물건 */
 export function field(parent: Element) {
   picture(parent, SKY, { left: 0, top: 0, width: 1194, height: 834 }, 'kl-sky')
   picture(parent, HILLS, { left: -250, top: 300, width: 1694 })
@@ -63,8 +62,8 @@ export function field(parent: Element) {
   prop(parent, 'bush', -40, FLOOR, 190, 1)
   prop(parent, 'pot', 1000, 622, 96, 4)
   prop(parent, 'jar', 1092, 622, 72, 4)
+  picture(parent, urlOf('desk'), { left: -23, top: 600, width: 1240, zIndex: 3 }, 'kl-desk')
 }
-export const desk = (parent: Element) => picture(parent, urlOf('desk'), { left: -23, top: 600, width: 1240, zIndex: 3 }, 'kl-desk')
 
 /** 아이가 고른 친구. ratio는 그림의 높이 ÷ 너비 */
 export type Mascot = { name: string; src: string; ratio: number }

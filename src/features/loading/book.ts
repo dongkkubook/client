@@ -1,5 +1,5 @@
 // 책 붙이기: 빨랫줄에 걸린 색종이 조각을 한 조각씩 펼친 책에 붙이고, 다 붙이면 책장을 넘긴다.
-import { box, desk, field, FLOOR, lines, picture, prop, rest, tallOf, urlOf, type Prop, type Words } from './kit'
+import { box, field, FLOOR, lines, picture, prop, rest, TALL, urlOf, type Prop, type Words } from './kit'
 
 const TALK: Words[] = [['이야기를', '만들고 있어요!'], ['책에', '붙이고 있어요!']]
 /** 조각마다 책 안의 자리: 가운데 x, 바닥 y, 너비 */
@@ -27,7 +27,7 @@ const place = ({ dx, dy, s }: Hung, turn = 0) => `translate(${dx}px,${dy}px) rot
 
 function hang(parent: Element, [name, px, py, pw]: Piece, i: number): Hung {
   const w = pw * BOOK.size
-  const h = w * tallOf(name)
+  const h = w * TALL[name]
   const [x, y] = [BOOK.x + px * BOOK.size, BOOK.y + py]
   const el = box(parent, 'kl-piece kl-hang', { left: x - w / 2, top: y - h, width: w, height: h, zIndex: 6 })
   picture(el, urlOf(name), {})
@@ -79,7 +79,6 @@ export function openBook(parent: Element) {
   lines(parent, 'kl-line', { zIndex: 1 }, 1194, 834, [[LINE, '#946640', 7], [LINE, '#FFF6E2', 2, '7 7']])
   prop(parent, 'book', BOOK.x, FLOOR, 660, 2)
   const turn = paper(parent)
-  desk(parent)
   return async (say: (words: Words) => void, signal: AbortSignal) => {
     for (let n = 0; !signal.aborted; n++) {
       say(TALK[n % TALK.length])

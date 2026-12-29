@@ -1,7 +1,7 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
 // 서버가 장면을 만드는 동안에는 로딩창을 띄운다(app/engine.ts의 wait). 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
-import { OFFLINE, passing } from '../../api/offline'
+import { OFFLINE, passing, patiently } from '../../api/offline'
 import { SCREEN } from '../../figma/ids'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
@@ -91,16 +91,6 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       }
     }
   }
-  /** 시작이 늦을 뿐이면(TIMEOUT) 될 때까지 다시 부른다. 같은 id라 이야기가 두 개 생기지 않는다. 인터넷이 끊겼으면 고르던 화면에서 다시 누르게 둔다 */
-  const open = async (mine: Run) => {
-    for (;;) {
-      try {
-        return await client.start(host.child(), mine.id, mine.tale.classic, mine.left.signal)
-      } catch (error) {
-        if (mine.left.signal.aborted || !(error instanceof ApiError) || error.code !== 'TIMEOUT') throw error
-      }
-    }
-  }
   /** 장면이 다 만들어질 때까지 본다 */
   const watch = async (mine: Run, id: string) => {
     for (;;) {
@@ -175,7 +165,9 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     run = mine
     host.begin()
     work(mine, async () => {
-      const story = await open(mine)
+      const { signal } = mine.left
+      // 같은 id라 이야기가 두 개 생기지 않는다. 인터넷이 끊겼으면 고르던 화면에서 다시 누르게 둔다
+      const story = await patiently(() => client.start(host.child(), mine.id, tale.classic, signal), signal)
       mine.outline = story.outline
       await watch(mine, story.current_scene!.id)
     })

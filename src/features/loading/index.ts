@@ -1,2 +1,1 @@
-export { createLoading, type LoadingKind } from './window'
-export type { Mascot } from './kit'
+export { createLoading } from './window'

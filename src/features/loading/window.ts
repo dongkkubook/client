@@ -176,10 +176,6 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     },
     /** 준비되지 않은 채 닫는다 (뒤로, 다시 묻기, 오류) */
     close() { if (run) void clear(run, FADE_OUT) },
-    dispose() {
-      if (run) void clear(run, 0)
-      files = []
-    },
+    dispose() { if (run) void clear(run, 0) },
   }
 }
-export type Loading = ReturnType<typeof createLoading>

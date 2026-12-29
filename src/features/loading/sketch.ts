@@ -1,13 +1,17 @@
-// 스케치북: 크레파스가 빈 종이에 그림을 한 획씩 그린다. 정해 둔 그림(pictures.ts)을 앱의 그리기 엔진으로 칠한다.
+// 스케치북: 크레파스가 빈 종이에 그림을 한 획씩 그린다. 정해 둔 그림(pictures.json)을 앱의 그리기 엔진으로 칠한다.
 import { PAPER, paintLine, type Command } from '../../drawing-engine'
-import { box, crayonOf, desk, field, FLOOR, picture, prop, rest, SPARK, tallOf, urlOf, type Words } from './kit'
-import { PEN_LIST, pictures } from './pictures'
+import { box, crayonOf, field, FLOOR, picture, prop, rest, SPARK, TALL, urlOf, type Words } from './kit'
+import drawings from './pictures.json'
+
+/** 아이가 그린 것처럼 떨리는 선으로 된 그림 세 장: 집, 배, 로켓. 도화지의 그리기 명령 그대로다 */
+const PICTURES = drawings as Stroke[][]
+const CRAYONS = [...new Set(PICTURES.flat().map(({ color }) => color))].map(crayonOf)
 
 const TALK: Words[] = [['이야기를', '만들고 있어요!'], ['그림을', '그리고 있어요!']]
 /** 스케치북의 자리와, 그림에서 종이가 있는 곳의 비율(왼쪽, 위, 오른쪽, 아래) */
 const NOTE = { x: 350, w: 620 }
 const INSIDE = [0.0852, 0.1967, 0.9138, 0.8937]
-const TOP = FLOOR - Math.round(NOTE.w * tallOf('note'))
+const TOP = FLOOR - Math.round(NOTE.w * TALL.note)
 const [LEFT, UP, RIGHT, DOWN] = INSIDE.map((v, i) => (i % 2 ? TOP + v * (FLOOR - TOP) : NOTE.x + v * NOTE.w))
 /** 도화지와 같은 비율로 그리는 곳 */
 const ART = { h: DOWN - UP - 30, top: 24 }
@@ -17,8 +21,6 @@ const ART_X = (RIGHT - LEFT - ART_W) / 2
 /** 한 장에서 선을 긋는 시간과, 다음 선으로 옮겨 가는 시간(ms). 그림이 자세해도 이 안에서 나눠 쓴다 */
 const DRAW_MS = 9600
 const MOVE_MS = 3600
-const LIFT_MAX = 230
-const LINE_MIN = 170
 
 type Stroke = Extract<Command, { type: 'stroke' }>
 type Spot = [number, number]
@@ -59,8 +61,7 @@ export function openSketch(parent: Element) {
   })
   const clear = (pen: CanvasRenderingContext2D | null) => pen?.clearRect(0, 0, PAPER.w, PAPER.h)
   prop(parent, 'rings', NOTE.x, FLOOR, NOTE.w, 5)
-  const crayon = picture(parent, crayonOf(PEN_LIST[0]), { left: 0, top: 0, width: 46 }, 'kl-crayon')
-  desk(parent)
+  const crayon = picture(parent, CRAYONS[0], { left: 0, top: 0, width: 46 }, 'kl-crayon')
   /** 크레파스의 끝을 도화지의 이 자리에 댄다. up은 종이에서 들린 정도 */
   const put = ([x, y]: Spot, up = 0) => {
     const k = ART_W / PAPER.w
@@ -68,10 +69,10 @@ export function openSketch(parent: Element) {
   }
 
   /** 한 장을 그린다. 이야기가 준비되면 그리던 그대로 멈춘다 */
-  const trace = async (commands: Command[], signal: AbortSignal) => {
-    const strokes = commands.flatMap((one) => (one.type === 'stroke' ? measure(one) : []))
+  const trace = async (commands: Stroke[], signal: AbortSignal) => {
+    const strokes = commands.map(measure)
     const all = strokes.reduce((sum, { length }) => sum + length, 0)
-    const lift = Math.min(LIFT_MAX, MOVE_MS / strokes.length)
+    const lift = Math.min(230, MOVE_MS / strokes.length)
     let at = strokes[0].spots[0]
     crayon.src = crayonOf(strokes[0].command.color)
     put(at)
@@ -83,7 +84,7 @@ export function openSketch(parent: Element) {
       const [from, to] = [at, spots[0]]
       crayon.src = crayonOf(command.color)
       await tween(lift, signal, (u) => put([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], Math.sin(u * Math.PI)))
-      await tween(Math.max(LINE_MIN, (length / all) * DRAW_MS), signal, (u) => {
+      await tween(Math.max(170, (length / all) * DRAW_MS), signal, (u) => {
         const n = Math.max(1, far.filter((one) => one <= length * u).length)
         clear(live)
         if (live) paintLine(live, { ...command, points: command.points.slice(0, n * 2) }, PAPER.w, PAPER.h)
@@ -99,11 +100,10 @@ export function openSketch(parent: Element) {
   }
 
   return async (say: (words: Words) => void, signal: AbortSignal, hop: () => void) => {
-    const all = pictures()
     await rest(350, signal)
     for (let n = 0; !signal.aborted; n++) {
       say(TALK[n % TALK.length])
-      await trace(all[n % all.length], signal)
+      await trace(PICTURES[n % PICTURES.length], signal)
       if (signal.aborted) return
       art.classList.add('kl-alive')
       hop()
@@ -126,4 +126,4 @@ export function openSketch(parent: Element) {
     }
   }
 }
-export const SKETCH_FILES = PEN_LIST.map(crayonOf).concat(urlOf('note'))
+export const SKETCH_FILES = [...CRAYONS, urlOf('note')]

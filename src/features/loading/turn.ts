@@ -1,6 +1,5 @@
 // 다 됐을 때 화면 전체가 책의 한 장이 되어 넘어간다. 앞면은 로딩창의 오른쪽 반, 뒷면은 다음 장면의 왼쪽 반이다.
-import { clamp01, io } from '../../stages/math'
-import { box } from './kit'
+import { box, rest } from './kit'
 
 export const TURN_MS = 1150
 /** 이만큼 넘기면 다음 장면의 조각이 일어서기 시작하고, 이만큼 넘기면 종이가 다 누웠다 */
@@ -37,23 +36,11 @@ export function turnPage(root: Element, window: HTMLElement, next: HTMLElement[]
   const [front, back] = [side(597, 'kl-front', [snap(window)]), side(0, 'kl-under', next)]
   // 남은 왼쪽 반은 종이가 덮을 때까지 그대로 있다
   window.style.clipPath = 'inset(0 50% 0 0)'
-  const draw = (t: number) => {
-    const angle = io(t) * 180
-    page.style.transform = `rotateY(${-angle}deg)`
-    front.style.opacity = String(0.34 * clamp01(angle / 90))
-    back.style.opacity = String(0.34 * clamp01((180 - angle) / 90))
-    right.style.opacity = String(0.4 * (1 - clamp01(angle / 100)))
-    left.style.opacity = String(angle > 90 ? 0.4 * Math.sin(((angle - 90) / 90) * Math.PI) : 0)
-  }
-  draw(0)
-  return new Promise<void>((done) => {
-    const start = performance.now()
-    const tick = (now: number) => {
-      const t = clamp01((now - start) / TURN_MS)
-      if (signal.aborted || t >= FLAT) return done()
-      draw(t)
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  })
+  const turn = (el: Element, frames: Keyframe[]) => el.animate(frames, { duration: TURN_MS, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' })
+  turn(page, [{ transform: 'rotateY(0)' }, { transform: 'rotateY(-180deg)' }])
+  turn(front, [{ opacity: 0 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0.34 }])
+  turn(back, [{ opacity: 0.34 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0 }])
+  turn(right, [{ opacity: 0.4 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }])
+  turn(left, [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 0.4, offset: 0.75 }, { opacity: 0 }])
+  return rest(TURN_MS * FLAT, signal)
 }
