@@ -25,7 +25,7 @@ export function ParentLoginPanel({ screen, children, illustration }: { illustrat
                 </div>
               ))}
             </div>
-            {illustration ?? <img alt="동꾸북 토끼" className="pointer-events-none absolute left-[77px] top-[227px] h-[348px] w-[242px] max-w-none object-contain" src="/assets/parent/book-rabbit.png" />}
+            {illustration ?? <img alt="동꾸북 토끼" className="pointer-events-none absolute left-[77px] top-[227px] h-[348px] w-[242px] max-w-none object-contain" src="/assets/parent/book-rabbit.webp" />}
           </div>
           {children}
         </div>

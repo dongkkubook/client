@@ -4,12 +4,11 @@ import type { ChildProfile } from '../../../api/profileClient'
 import { ParentLoginPanel } from '../login/ParentLoginPanel'
 import { StageBackdrop } from '../ParentSurface'
 
-export function ChildAvatar({ avatar, sizeClass }: { avatar: ChildProfile['avatar']; sizeClass: string }) {
-  const isRabbit = avatar !== 'dino'
+export function ChildAvatar({ sizeClass }: { sizeClass: string }) {
   return (
-    <div className={`relative overflow-clip rounded-full ${isRabbit ? 'bg-[#fff0be]' : 'bg-[#e6f3d8]'} ${sizeClass}`}>
-      <div className={`absolute ${isRabbit ? 'left-[13%] top-[8%] h-[142%] w-full' : 'left-[5%] top-[2%] h-[106%] w-[90%]'}`}>
-        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src={isRabbit ? '/assets/parent/book-rabbit.png' : '/assets/samples/dinosaur.png'} />
+    <div className={`relative overflow-clip rounded-full bg-[#fff0be] ${sizeClass}`}>
+      <div className="absolute left-[13%] top-[8%] h-[142%] w-full">
+        <img alt="" className="pointer-events-none absolute inset-0 size-full max-w-none object-contain" src="/assets/parent/book-rabbit.webp" />
       </div>
     </div>
   )
@@ -40,7 +39,7 @@ export function ProfileList({ profiles, onSelect, onEdit, onExit, onCancel, pend
           {profiles.map(child => <div key={child.id} className="h-[362px] w-[284px] rounded-[30px] border-2 border-dashed border-[var(--paper-stitch)] bg-[var(--paper-cream)]">
             <button disabled={pendingDeletes.has(child.id)} aria-label={child.nickname + ' 프로필 열기'} onClick={() => onSelect(child)}
               className={`flex w-full flex-col items-center gap-3 rounded-[30px] px-4 pt-6 focus-visible:outline-offset-[-4px] ${pendingDeletes.has(child.id) ? 'pb-1 opacity-50' : 'pb-4'}`}>
-              <ChildAvatar avatar={child.avatar} sizeClass="size-[138px] border-4 border-white" />
+              <ChildAvatar sizeClass="size-[138px] border-4 border-white" />
               <span className="max-w-full truncate text-[28px] font-black">{child.nickname}</span>
               <span className="w-[118px] rounded-full bg-[var(--parent-badge-mint)] text-xl leading-[34px]">{child.age}세</span>
             </button>
@@ -95,7 +94,7 @@ export function ProfileEditor({ child, first, deleting, pending, failed, deleteU
   return <>
     <div aria-hidden={deleting} inert={deleting} className="size-full">
       <ParentLoginPanel screen="W-20" illustration={<div className="absolute left-[86px] top-[232px]">
-        <ChildAvatar avatar={child?.avatar ?? 'rabbit'} sizeClass="size-[224px] border-4 border-white" />
+        <ChildAvatar sizeClass="size-[224px] border-4 border-white" />
       </div>}>
         <form className="absolute left-[473.5px] top-[33px] w-[526px] text-xl font-bold text-[var(--text-primary)]"
           onSubmit={event => {

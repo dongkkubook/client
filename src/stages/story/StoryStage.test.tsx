@@ -1,11 +1,9 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import App from '../../app/App'
-import { sampleScene } from './scenes/sample'
 import { createStage, type StageScene } from './stage'
 import StoryStage from './StoryStage'
+import { testScene } from './testScene'
 
 vi.mock('./stage')
 
@@ -62,13 +60,13 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
   const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360)
 
-  act(() => root.render(<StrictMode><MemoryRouter initialEntries={['/stage']}><App /></MemoryRouter></StrictMode>))
+  act(() => root.render(<StrictMode><StoryStage scene={testScene} /></StrictMode>))
 
   const canvas = host.querySelector('canvas')
   expect(host.querySelectorAll('canvas')).toHaveLength(1)
   expect(createStage).toHaveBeenLastCalledWith(canvas)
   expect(stage.loadScene).toHaveBeenCalledTimes(2)
-  expect(stage.loadScene).toHaveBeenLastCalledWith(sampleScene)
+  expect(stage.loadScene).toHaveBeenLastCalledWith(testScene)
   expect(observe).toHaveBeenLastCalledWith(canvas?.parentElement)
   expect(disconnect).toHaveBeenCalledTimes(1)
   expect(stage.dispose).toHaveBeenCalledTimes(1)
@@ -87,9 +85,8 @@ test('무대는 StrictMode에서도 캔버스 하나에 연결되고 크기 변�
 test('WebGL2 초기화 실패 시 무대 오류 안내가 보인다', () => {
   vi.mocked(createStage).mockImplementationOnce(() => { throw new Error('WebGL2 is unavailable') })
 
-  act(() => root.render(<MemoryRouter initialEntries={['/stage']}><App /></MemoryRouter>))
+  act(() => root.render(<StoryStage scene={testScene} />))
 
-  expect(host.querySelector('main')).not.toBeNull()
   expect(host.querySelector('[role="status"]')?.textContent).toBe('이 브라우저에서 동화 무대를 열 수 없어요.')
 })
 
@@ -98,9 +95,9 @@ test('장면 불러오기가 실패하면 안내를 보이고 새 장면을 불�
   const stage = makeStage()
   stage.loadScene.mockRejectedValueOnce(new Error('load failed'))
   vi.mocked(createStage).mockReturnValue(stage)
-  const next: StageScene = { ...sampleScene }
+  const next: StageScene = { ...testScene }
 
-  await act(async () => root.render(<StoryStage scene={sampleScene} />))
+  await act(async () => root.render(<StoryStage scene={testScene} />))
   expect(host.querySelector('[role="status"]')?.textContent).toBe('그림을 불러오지 못했어요.')
   expect(stage.playAction).not.toHaveBeenCalled()
 
@@ -114,9 +111,9 @@ test('언마운트하거나 장면을 바꾼 뒤 늦게 도착한 거부는 무�
   const rejects: ((reason: unknown) => void)[] = []
   stage.loadScene.mockImplementation(() => new Promise<void>((_, reject) => { rejects.push(reject) }))
   vi.mocked(createStage).mockReturnValue(stage)
-  const next: StageScene = { ...sampleScene }
+  const next: StageScene = { ...testScene }
 
-  act(() => root.render(<StoryStage scene={sampleScene} />))
+  act(() => root.render(<StoryStage scene={testScene} />))
   act(() => root.render(<StoryStage scene={next} />))
   await act(async () => rejects[0](new DOMException('aborted', 'AbortError')))
   expect(host.querySelector('[role="status"]')).toBeNull()
@@ -132,7 +129,7 @@ test('장면이 준비되면 동작을 한 번 재생하고 중단돼도 안내�
   stage.playAction.mockRejectedValue(new DOMException('aborted', 'AbortError'))
   vi.mocked(createStage).mockReturnValue(stage)
 
-  await act(async () => root.render(<StoryStage scene={sampleScene} />))
+  await act(async () => root.render(<StoryStage scene={testScene} />))
   expect(stage.playAction).toHaveBeenCalledOnce()
   expect(host.querySelector('[role="status"]')).toBeNull()
 })
@@ -148,11 +145,11 @@ test('준비됨과 재생 끝을 차례로 한 번씩 알리고, 알림 함수�
   const onEnd = vi.fn()
   const onError = vi.fn()
 
-  await act(async () => root.render(<StoryStage scene={sampleScene} onReady={onReady} onEnd={oldEnd} onError={onError} />))
+  await act(async () => root.render(<StoryStage scene={testScene} onReady={onReady} onEnd={oldEnd} onError={onError} />))
   expect(onReady).toHaveBeenCalledOnce()
   expect(oldEnd).not.toHaveBeenCalled()
 
-  await act(async () => root.render(<StoryStage scene={sampleScene} onReady={onReady} onEnd={onEnd} onError={onError} />))
+  await act(async () => root.render(<StoryStage scene={testScene} onReady={onReady} onEnd={onEnd} onError={onError} />))
   expect(stage.loadScene).toHaveBeenCalledOnce()
   await act(async () => finish())
   expect(onEnd).toHaveBeenCalledOnce()
@@ -169,7 +166,7 @@ test('그림을 못 불러오거나 무대를 열 수 없으면 실패만 알린
   const onReady = vi.fn()
   const onEnd = vi.fn()
   const onError = vi.fn()
-  const view = <StoryStage scene={sampleScene} onReady={onReady} onEnd={onEnd} onError={onError} />
+  const view = <StoryStage scene={testScene} onReady={onReady} onEnd={onEnd} onError={onError} />
 
   await act(async () => root.render(view))
   expect(onError).toHaveBeenCalledOnce()
@@ -197,14 +194,14 @@ test('장면을 바꾸거나 언마운트하면 이전 장면의 알림은 오�
   const onError = vi.fn()
   const show = (scene: StageScene) => root.render(<StoryStage scene={scene} onReady={onReady} onEnd={onEnd} onError={onError} />)
 
-  act(() => show(sampleScene))
+  act(() => show(testScene))
   await act(async () => loads[0].resolve())
   expect(onReady).toHaveBeenCalledOnce()
 
   // 새 그림을 받는 동안에는 이전 장면이 계속 재생되다가 끝날 수 있다
-  act(() => show({ ...sampleScene }))
+  act(() => show({ ...testScene }))
   await act(async () => plays[0].resolve())
-  act(() => show({ ...sampleScene }))
+  act(() => show({ ...testScene }))
   await act(async () => loads[1].resolve())
   act(() => root.render(null))
   await act(async () => loads[2].reject(new Error('late')))
@@ -221,8 +218,8 @@ test('언마운트하거나 장면을 바꾼 뒤 늦게 준비되면 재생하�
   stage.loadScene.mockImplementation(() => new Promise<void>((resolve) => { resolves.push(resolve) }))
   vi.mocked(createStage).mockReturnValue(stage)
 
-  act(() => root.render(<StoryStage scene={sampleScene} />))
-  act(() => root.render(<StoryStage scene={{ ...sampleScene }} />))
+  act(() => root.render(<StoryStage scene={testScene} />))
+  act(() => root.render(<StoryStage scene={{ ...testScene }} />))
   await act(async () => resolves[0]())
   act(() => root.render(null))
   await act(async () => resolves[1]())
@@ -233,9 +230,9 @@ test('장면을 바꾸면 무대를 다시 만들지 않고 장면만 다시 불
   stubResizeObserver()
   const stage = makeStage()
   vi.mocked(createStage).mockReturnValue(stage)
-  const next: StageScene = { ...sampleScene }
+  const next: StageScene = { ...testScene }
 
-  act(() => root.render(<StoryStage scene={sampleScene} />))
+  act(() => root.render(<StoryStage scene={testScene} />))
   act(() => root.render(<StoryStage scene={next} />))
 
   expect(createStage).toHaveBeenCalledTimes(1)
@@ -249,7 +246,7 @@ test('처음부터 멈춘 상태면 장면을 불러오기 전에 루프를 멈�
   const stage = makeStage()
   vi.mocked(createStage).mockReturnValue(stage)
 
-  act(() => root.render(<StoryStage scene={sampleScene} paused />))
+  act(() => root.render(<StoryStage scene={testScene} paused />))
 
   expect(stage.pauseLoop).toHaveBeenCalledOnce()
   expect(stage.pauseLoop.mock.invocationCallOrder[0]).toBeLessThan(stage.loadScene.mock.invocationCallOrder[0])
@@ -260,15 +257,15 @@ test('paused가 바뀌면 무대와 장면은 그대로 두고 멈춤·재개만
   const stage = makeStage()
   vi.mocked(createStage).mockReturnValue(stage)
 
-  act(() => root.render(<StoryStage scene={sampleScene} />))
+  act(() => root.render(<StoryStage scene={testScene} />))
   stage.pauseLoop.mockClear()
   stage.resumeLoop.mockClear()
 
-  act(() => root.render(<StoryStage scene={sampleScene} paused />))
+  act(() => root.render(<StoryStage scene={testScene} paused />))
   expect(stage.pauseLoop).toHaveBeenCalledOnce()
   expect(stage.resumeLoop).not.toHaveBeenCalled()
 
-  act(() => root.render(<StoryStage scene={sampleScene} paused={false} />))
+  act(() => root.render(<StoryStage scene={testScene} paused={false} />))
   expect(stage.pauseLoop).toHaveBeenCalledOnce()
   expect(stage.resumeLoop).toHaveBeenCalledOnce()
 

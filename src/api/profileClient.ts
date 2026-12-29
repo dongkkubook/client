@@ -10,12 +10,11 @@ type SafetySummary = paths['/v1/children/{child_id}/safety-summary']['get']['res
 /** 화면에 보여 주는 숫자 2개. 이유별 횟수(reasons)는 아직 안 씀 */
 export type Summary = Pick<SafetySummary, 'softened' | 'blocked'>
 
-/** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑하고, 아바타가 없으면 기본 토끼를 표시한다. */
+/** 화면 모델. API 연동 시 filter_level을 filterLevel로 매핑한다. 프로필 그림은 늘 토끼다. */
 export interface ChildProfile {
   readonly id: string
   readonly nickname: string
   readonly age: 5 | 6 | 7
-  readonly avatar?: 'rabbit' | 'dino'
   readonly filterLevel: SafetyLevel
 }
 export type Fields = Pick<ChildProfile, 'nickname' | 'age'>
