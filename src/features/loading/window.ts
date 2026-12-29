@@ -98,7 +98,7 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     back.setAttribute('aria-label', '뒤로')
     picture(back, BACK, {})
     back.onclick = () => { if (!mine.ending) mine.back() }
-    // 골판지 틀은 넘어가지 않고 그대로 있다
+    // 좌우 골판지 띠는 넘어가지 않고 그대로 있다
     picture(mine.root, FRAME, { left: 0, top: 0, width: 1194, height: 834, zIndex: 20 }, 'kl-frame')
     Object.assign(mine, { say, hop })
     mine.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN, easing: 'ease-out' })
