@@ -13,10 +13,15 @@ const LOUD_DB = -20
 /** 이만큼(ms) 지난 소리는 잊는다. 먼 막대가 늦게 따라오는 시간보다 길어야 한다 */
 const KEEP = 800
 
+/** 말로 세는 크기(0~1)와, 그 크기로 이어져야 하는 시간(ms). 톡톡 두드리는 소리는 세지 않는다 */
+const VOICE = 0.35
+const VOICE_MS = 200
+
 const stopTracks = (s: MediaStream | null) => { for (const track of s?.getTracks() ?? []) track.stop() }
 const closeContext = (ctx: AudioContext | null) => { try { void Promise.resolve(ctx?.close()).catch(() => {}) } catch { /* 이미 닫힘 */ } }
 
-export function createMicrophone(record?: () => boolean) {
+/** spoke는 마이크를 켤 때 false, 목소리가 들리면 true로 부른다 */
+export function createMicrophone(record?: () => boolean, spoke: (heard: boolean) => void = () => {}) {
   let recorder: MediaRecorder | null = null
   let limit: ReturnType<typeof setTimeout> | undefined
   let stream: MediaStream | null = null
@@ -28,6 +33,7 @@ export function createMicrophone(record?: () => boolean) {
   let cancel: (() => void) | null = null
   let unlisten: (() => void)[] = []
   let samples: { t: number; level: number }[] = []
+  let voiced = 0
   let gen = 0
 
   const close = () => {
@@ -69,6 +75,8 @@ export function createMicrophone(record?: () => boolean) {
     open(lost: () => void): Promise<MicState> {
       if (pending) return pending
       samples = []
+      voiced = 0
+      spoke(false)
       const media = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices
       if (!media?.getUserMedia) return Promise.resolve('refused')
       const mine = ++gen
@@ -117,6 +125,10 @@ export function createMicrophone(record?: () => boolean) {
       const last = samples[samples.length - 1]
       if (!last || t > last.t) {
         const v = read()
+        if (last && voiced < VOICE_MS) {
+          voiced = v >= VOICE ? voiced + Math.min(50, t - last.t) : Math.max(0, voiced - (t - last.t) / 2)
+          if (voiced >= VOICE_MS) spoke(true)
+        }
         samples.push({ t, level: v })
         while (samples.length > 1 && samples[0].t < t - KEEP) samples.shift()
         return v

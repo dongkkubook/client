@@ -77,8 +77,8 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         (def) => easel?.hang(def, board.drawn(HERO_DRAW)) ?? def, // 이젤의 그림
         tell, // 서버 글
       ],
-      // 홈을 치운 뒤에 무대를 준비하고, 책장이 꺼낸 책을 내려놓은 뒤에 이야기가 화면을 읽는다
-      parts: [createHomePart(desk, { home, inStory: tale.inStory }), shelf, tale, board, createFriendsPart(desk, { made, drawn: board.drawn })],
+      // 홈을 치운 뒤에 무대를 준비하고, 책장이 꺼낸 책을 내려놓은 뒤에 이야기가 화면을 읽는다. 오려 낸 주인공이 있는지 본 뒤에 이름을 들을 마이크를 켠다
+      parts: [createHomePart(desk, { home, inStory: tale.inStory }), shelf, createFriendsPart(desk, { made, drawn: board.drawn }), tale, board],
     }),
     syncShelf: shelf.sync,
     rub: tale.rub,

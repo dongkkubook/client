@@ -10,25 +10,28 @@ import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-pla
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
 export const CUT = SCREEN.friendCut
 export const HELLO = SCREEN.friendHello
-/** 그린 것을 오리는 차례: 도화지, 오리기, "안녕!". 친구 그리기와 이젤의 주인공 그리기(heroDraw.ts)가 같은 차례를 밟는다 */
-export type CutPath = { draw: DrawSet; cut: string; hello: string }
-const PATHS: CutPath[] = [{ draw: FRIEND_DRAW, cut: CUT, hello: HELLO }, { draw: HERO_DRAW, cut: HERO_PAPER.cut, hello: HERO_PAPER.hello }]
-/** 오리기나 "안녕!" 화면이 든 차례 */
-export const cutPathOf = (id: string) => PATHS.find(({ cut, hello }) => id === cut || id === hello)
+/** 그린 것을 오리는 차례: 도화지, 오리기, "안녕!", 오려 낸 그림이 이어서 나오는 화면. 친구 그리기와 이젤의 주인공 그리기(heroDraw.ts)가 같은 차례를 밟는다 */
+export type CutPath = { draw: DrawSet; cut: string; hello: string; after: string[] }
+const PATHS: CutPath[] = [{ draw: FRIEND_DRAW, cut: CUT, hello: HELLO, after: [] }, { draw: HERO_DRAW, cut: HERO_PAPER.cut, hello: HERO_PAPER.hello, after: [HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named] }]
+/** 오려 낸 그림이 있어야 열리는 화면이 든 차례 */
+export const cutPathOf = (id: string) => PATHS.find(({ cut, hello, after }) => [cut, hello, ...after].includes(id))
 export const isCutting = (id: string) => PATHS.some(({ cut }) => id === cut)
 
 /** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (art.ts) */
 export const FRIEND_ART = 'friend-art'
 /** "안녕!" 하는 친구가 서는 자리: 가운데 x, 가운데 y, 너비, 높이 */
 export const HELLO_SPOT: [number, number, number, number] = [597, 418, 408, 411]
+/** 이름이 붙은 뒤에는 왼쪽으로 가며 이만큼 작아진다: 가운데 x, 가운데 y, 크기 */
+const NAMED_SPOT = [411, 395.5, 0.876]
 /** 오려 낸 친구. n은 그림마다 다른 번호, box는 SCR-25에서의 자리(왼쪽, 위, 너비, 높이), light는 뒤에 두는 크레파스 종이의 그림 키 */
 export type FriendArt = { n: number; box: number[]; light: string }
 
 const isMade = (L: Layer) => L.n.startsWith('살아난 그림')
-/** 오리기와 "안녕!"에 오려 낸 친구와, 그 친구에게 어울리는 색종이를 넣는다 */
+/** 오리기, "안녕!", 이름 말하기에 오려 낸 친구와, 그 친구에게 어울리는 색종이를 넣는다 */
 export const withFriendArt = (def: ScreenDef, art?: FriendArt): ScreenDef => {
   if (!art || !cutPathOf(def.id)) return def
-  const [x, y, w, h] = art.box
+  const [cx, cy, size] = def.id === HERO_PAPER.named ? NAMED_SPOT : [HELLO_SPOT[0], HELLO_SPOT[1], 1]
+  const [x, y, w, h] = [cx + (art.box[0] - HELLO_SPOT[0]) * size, cy + (art.box[1] - HELLO_SPOT[1]) * size, art.box[2] * size, art.box[3] * size]
   return { ...def, layers: def.layers.map((L) => (isMade(L) ? { ...L, k: `${FRIEND_ART}~${art.n}`, x, y, w, h, b: undefined } : L.n === '둥근 종이 빛' ? { ...L, k: art.light } : L)) }
 }
 

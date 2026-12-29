@@ -606,7 +606,7 @@ test('이젤에서 새 종이로 지우고 나갔다 와도 되돌리기로 그�
   expect(state.cur).toBe(HERO_DRAW.drawn)
 })
 
-test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
+test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"를 누르면 이름을 말하고, "좋아!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
   const tap = await open(before, tale)
   await toEasel(tap, easel)
   await stroke()
@@ -617,7 +617,17 @@ test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공�
   expect([state.cur, taken, heroes]).toEqual([HERO_PAPER.hello, [1], [true]])
   const friends = structuredClone(state.vars)
   await tap('다 그렸어!', 1500)
-  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.hello, [[tale ? '그린 주인공의 이야기는 아직 구현하지 않았어요' : '"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  expect([state.cur, root.querySelectorAll('.kid-rays').length, shown().includes(`${FRIEND_ART}~1`)]).toEqual([HERO_PAPER.turn, 1, true])
+  await tap('큰 마이크', 1500)
+  expect(state.cur).toBe(HERO_PAPER.talking)
+  await tap('다 했어요!', 1500)
+  expect([state.cur, shown().includes(`${FRIEND_ART}~1`)]).toEqual([HERO_PAPER.named, true])
+  await tap('좋아!', 1500)
+  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.named, [[tale ? '그린 주인공의 이야기는 아직 구현하지 않았어요' : '"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  await tap('바꿀래!', 1500)
+  expect(state.cur).toBe(HERO_PAPER.turn)
+  await tap('뒤로', 1500)
+  expect(state.cur).toBe(HERO_PAPER.hello)
   // 내 친구가 되지 않는다
   expect(state.vars).toEqual(friends)
   await tap('더 그릴래!', 1500)
@@ -654,10 +664,10 @@ test('이젤의 그림은 이야기 속 도화지로 넘어가지 않는다', as
   expect(taken).toEqual([2])
 })
 
-test('오릴 그림 없이 오리기나 "안녕!"을 열면 빈 도화지가 나온다', async () => {
-  for (const id of [CUT, HELLO]) {
+test('오릴 그림 없이 오리기나 "안녕!", 이름 말하기를 열면 빈 도화지가 나온다', async () => {
+  for (const [id, blank] of [[CUT, FRIEND_DRAW.blank], [HELLO, FRIEND_DRAW.blank], ...[HERO_PAPER.turn, HERO_PAPER.talking, HERO_PAPER.named].map((one) => [one, HERO_DRAW.blank])]) {
     await open(id)
-    expect(state.cur).toBe(FRIEND_DRAW.blank)
+    expect(state.cur).toBe(blank)
     end()
     document.body.replaceChildren()
   }
