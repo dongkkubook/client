@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { screenData } from './screenData'
-import { HERO_PAPER } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, HERO_PAPER } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
@@ -215,6 +215,7 @@ async function greet() {
   const guide = vi.mocked(bindInput).mock.lastCall![1]
   const press = (name: string) => guide.tap(usePlay.getState().hots.find((hot) => hot.name.startsWith(name))!.index)
   return {
+    engine,
     send,
     press,
     tap: async (name: string) => { press(name); await wait(1500) },
@@ -276,4 +277,39 @@ test('아이를 고르지 않았거나 인터넷이 끊겼으면 이름을 묻�
   expect(now()).toEqual([HERO_PAPER.hello, '초코'])
   await tap('다 그렸어!')
   expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', 1])
+})
+
+test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. 알림과 돌아가는 곳만 다르다', async () => {
+  const { engine, send, tap, say, now } = await greet()
+  /** 그 이젤에서 도화지를 열어 다 오린 것으로 친다 */
+  const from = async (easel: string) => {
+    engine.open(easel)
+    await wait(1500)
+    await tap('가자!')
+    engine.open(HERO_PAPER.hello)
+    await wait(1500)
+  }
+  const toast = () => usePlay.getState().toast
+  const [before, , easel] = EASEL_PICKS[1]
+  const NO_STORY = '그린 주인공의 이야기는 아직 구현하지 않았어요'
+  await from(easel)
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await tap('다 그렸어!')
+  expect([...now(), toast()]).toEqual([HERO_PAPER.hello, undefined, NO_STORY])
+  online.mockReturnValue(true)
+  await tap('다 그렸어!')
+  await tap('큰 마이크')
+  await say(0.05, 500)
+  await say(0, 3000)
+  usePlay.setState({ toast: '' })
+  await tap('좋아!')
+  expect([...now(), toast()]).toEqual([HERO_PAPER.named, '초코', NO_STORY])
+  engine.open(HERO_PAPER.hello)
+  await wait(1500)
+  await tap('뒤로')
+  expect(now()).toEqual([before, '초코'])
+  await from(FRIEND_HERO.easel)
+  await tap('다 그렸어!')
+  await tap('좋아!')
+  expect([...now(), toast(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', '"내가 만들어요!"는 아직 구현하지 않았어요', 1])
 })
