@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { hasLogin, subscribeToSessionEnd } from '../api/access'
 import StoryStage from '../stages/story/StoryStage'
 import { Play } from './Play'
 import { ParentMode } from '../features/parent'
@@ -14,6 +15,9 @@ export default function App() {
   const popupRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const closingRef = useRef(false)
+  /** 로그인하지 않고 "먼저 동화 들어 보기"를 골랐다 */
+  const lookingRef = useRef(false)
+  const needsLogin = useCallback(() => !hasLogin() && !lookingRef.current, [])
 
   function openParentGate() {
     if (parentOpen) return
@@ -28,6 +32,8 @@ export default function App() {
     closingRef.current = true
     navigate(-1)
   }
+
+  useEffect(() => subscribeToSessionEnd(() => { lookingRef.current = false }), [])
 
   useEffect(() => {
     closingRef.current = false
@@ -59,10 +65,13 @@ export default function App() {
         path="/*"
         element={
           <>
-            <Play onOpenParentGate={openParentGate} covered={parentOpen} />
+            <Play onOpenParentGate={openParentGate} needsLogin={needsLogin} covered={parentOpen} />
             {parentOpen && (
               <div ref={popupRef} role="dialog" aria-modal="true" aria-label="부모 모드" tabIndex={-1} className="parent-popup fixed inset-0 z-30 outline-none">
-                <ParentMode onClose={closeParentGate} />
+                <ParentMode onClose={closeParentGate} onLookAround={() => {
+                  lookingRef.current = true
+                  closeParentGate()
+                }} />
               </div>
             )}
           </>

@@ -14,6 +14,8 @@ import { voiceClient } from './voice/voiceClient'
 
 export interface ParentModeProps {
   onClose: () => void
+  /** 로그인하지 않고 먼저 둘러보기로 했을 때 */
+  onLookAround?: () => void
   loginClient?: ParentLoginClient
 }
 
@@ -50,7 +52,7 @@ function forgetChild(id: string) {
   setFriendPick(id, null)
 }
 
-export function ParentMode({ onClose, loginClient }: ParentModeProps) {
+export function ParentMode({ onClose, onLookAround = onClose, loginClient }: ParentModeProps) {
   const [entry, setEntry] = useState<Entry>({ screen: 'gate' })
   const previous = useSession(s => (s.profile as ChildProfile | null)?.id) ?? savedChildId()
   const gate = () => setEntry({ screen: 'gate' })
@@ -89,7 +91,7 @@ export function ParentMode({ onClose, loginClient }: ParentModeProps) {
 
   return <ParentGateLoginFlow key={entry.screen} initialScreen={entry.screen === 'login' ? 'W-19' : 'W-18'}
     onVerified={provider ? onboarding : undefined} loginClient={loginClient}
-    onPreviewStory={onClose} onExitToKidMode={onClose}
+    onPreviewStory={onLookAround} onExitToKidMode={onClose}
     onLoginSuccess={({ accessToken, refreshToken, provider }) => {
       if (!startSession(accessToken, providerNames[provider], refreshToken)) return gate()
       onboarding()

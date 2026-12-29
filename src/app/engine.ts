@@ -16,7 +16,7 @@ import { browserIo, createImageCache } from '../screen-player/images'
 import { bindInput, bindRub } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
-import { createHomeScreen, HOME } from '../features/home'
+import { createHomeScreen, HOME, startScreen } from '../features/home'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
 const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
@@ -35,9 +35,11 @@ export type EngineOptions = {
   /** 화면을 그려 넣는 곳 (무대 안) */
   views: HTMLElement
   onOpenParentGate: () => void
+  /** 시작하기 전에 부모가 로그인해야 하는지 */
+  needsLogin?: () => boolean
 }
 
-export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) {
+export function createEngine({ stage, views, onOpenParentGate, needsLogin = () => false }: EngineOptions) {
   const { screens, flow } = screenData
   let books: readonly ShelfEntry[] = []
   const fresh = freshState()
@@ -268,6 +270,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: (id) => id === namingOf(id)?.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
+      if (from === startScreen && tapped && needsLogin()) {
+        onOpenParentGate()
+        return null
+      }
       const to = player.resume(next)
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {

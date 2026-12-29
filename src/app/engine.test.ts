@@ -12,6 +12,7 @@ import { drawnId, firstFriends, FRIEND_PICK, friendScreen, friendVars, NAME_AT, 
 import { SWAP } from '../features/friends/swap'
 import { FIRST, SHELF } from '../features/shelf/bookScreens'
 import { PAGES, readingOf } from '../figma/pages'
+import { startScreen } from '../features/home'
 import { createEngine } from './engine'
 import { childId, usePlay } from './store'
 import { bindInput } from '../screen-player/input'
@@ -58,6 +59,23 @@ test('그리기의 확인에서 두 버튼을 함께 누르면 그림을 지키�
     expect([wins(stay, lose), wins(lose, stay)]).toEqual([true, false])
   }
   engine.dispose()
+})
+
+test.each([[true, 1], [false, 0]])('로그인이 필요할 때(%s)만 시작 대신 부모 확인이 열린다', async (needed, opened) => {
+  vi.useFakeTimers()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  const stage = document.createElement('div')
+  const onOpenParentGate = vi.fn()
+  const engine = createEngine({ stage, views: stage.appendChild(document.createElement('div')), onOpenParentGate, needsLogin: () => needed })
+  end = engine.dispose
+  engine.open(startScreen)
+  await wait(3000)
+  const start = screenData.flow.screens[startScreen].hots.findIndex(({ on }) => JSON.stringify(on).includes('"go"'))
+  vi.mocked(bindInput).mock.lastCall![1].tap(start)
+  await wait(12000)
+  expect(onOpenParentGate).toHaveBeenCalledTimes(opened)
+  expect(usePlay.getState().cur === startScreen).toBe(needed)
 })
 
 const RIVER = cloudOf('685:20009', 'play')

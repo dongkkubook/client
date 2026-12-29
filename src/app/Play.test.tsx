@@ -160,6 +160,23 @@ test('먼저 동화 들어 보기로 닫으면 뒤로 가기에서 W-18이 보�
   expect(container.querySelector('[data-screen="W-19"]')).toBeNull()
 })
 
+test('로그인하기 전에는 시작을 막고, 둘러보기를 고르거나 로그인하면 푼다', () => {
+  visit('/')
+  const { needsLogin, onOpenParentGate } = vi.mocked(createEngine).mock.lastCall![0]
+  const press = (label: string) => act(() => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label)!.click())
+  expect(needsLogin!()).toBe(true)
+  act(() => onOpenParentGate())
+  for (const ch of GATE_PROBLEMS.find((p) => container.textContent!.includes(p.prompt))!.answer) press(ch)
+  press('확인')
+  press('먼저 동화 들어 보기')
+  expect(needsLogin!()).toBe(false)
+
+  act(() => void startSession('token', '카카오'))
+  expect(needsLogin!()).toBe(false)
+  act(() => endSession(sessionRevision()))
+  expect(needsLogin!()).toBe(true)
+})
+
 test('‘아이 모드로’를 빠르게 두 번 눌러도 한 단계만 물러난다', () => {
   const Path = () => <output>{useLocation().pathname}</output>
   act(() => root.render(<MemoryRouter initialEntries={['/before', '/']} initialIndex={1}><App /><Path /></MemoryRouter>))
