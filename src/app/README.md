@@ -36,6 +36,53 @@
 - 돌아올 때 여는 화면: 별도 주소(`/draw`)로 떠나면 `Play`가 내려가고 `/`로 돌아올 때 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기거나, 부모 모드처럼 팝업으로 띄워 아이 화면을 유지할지 함께 정함
 - 넘겨줄 값: 고른 이야기나 그린 그림은 주소에 넣지 않고 `src/stores/`에 둠
 
+## 그림 화면 붙이는 방법
+
+화면을 바꾸는 코드(`screen-player/switcher.ts`)는 기능을 모름. 기능이 화면에서 할 일은 그 기능 폴더의 담당(`features/<기능>/part.ts`)이 맡고, `app/player.ts`가 담당 목록(`parts`)과 화면을 꾸미는 순서(`dress`)로 엮음. 화면 바꾸는 코드에 기능을 가져오면 lint에서 실패함.
+
+| 때 | 담당이 받는 신호 | 뜻 |
+| --- | --- | --- |
+| 준비해 | `needs` `group` `images` `waits` `strict` `skips` `trim` `ready` `prepare` `settled` | 받아 둘 그림, 띄워도 되는지, 띄우기 전에 할 일 |
+| 나와 | `enter` `shown` `alone` `redraws` `follows` `join` `mount` `attach` `appear` `painted` | 이어 그릴지 새로 띄울지, 어떻게 그리고 나타날지 |
+| 눌렸어 | `inert` `hover` `hold` `press` `shuts` `hides` | 손길 |
+| 들어가 | `pause` `dispose` | 멈추고 치우기 |
+
+모두 선택이라 필요한 것만 적음. 뜻은 `screen-player/part.ts`의 주석에 있음.
+
+### 예시: 스티커 화면 붙이기
+
+아직 없는 코드임.
+
+1. `features/stickers/part.ts`에 담당을 만듦
+
+   ```ts
+   export function createStickersPart(desk: Desk, { stick }: { stick: (name: string) => void }) {
+     return {
+       // 준비해: 층에 없는 그림을 미리 받음
+       images: (_layers, id) => (id === STICKERS ? STICKER_IMAGES : []),
+       // 나와: 화면을 그릴 때마다 불림. fresh면 새로 띄운 화면임
+       attach(view, id, fresh) {
+         if (id === STICKERS && fresh) putStickers(view)
+       },
+       // 눌렸어
+       press(hot) {
+         if (desk.id() === STICKERS && hot.n.startsWith('스티커 / ')) stick(hot.n)
+       },
+     } satisfies ScreenPart
+   }
+   ```
+
+2. `features/stickers/index.ts`에서 `createStickersPart`를 내보냄
+3. `app/player.ts`의 `parts`에 넣음. 화면 자료를 바꿔 담아야 하면 `dress`에 한 줄을 더함
+
+   ```ts
+   parts: [createHomePart(…), shelf, tale, board, createFriendsPart(…), createStickersPart(desk, { stick })],
+   ```
+
+- 담당은 `parts`의 순서대로 불림. 홈을 치운 뒤에 무대를 준비하고, 책장이 꺼낸 책을 내려놓은 뒤에 이야기가 화면을 읽어야 해서 홈, 책장, 이야기가 앞에 있음.
+- 다른 기능의 코드는 가져오지 못함(`eslint.config.js`). 다른 담당의 것이 필요하면 `app/player.ts`가 넘겨줌(도화지의 `drawn`을 이야기와 내 친구에 넘기는 것처럼).
+- 화면 바꾸는 쪽에 묻거나 시킬 것은 `desk`로 함: 지금 화면(`id`, `view`), 꾸민 화면(`def`), 다른 화면으로 가기(`go`), 기다린 뒤에도 그 화면인지(`live`).
+
 ## 내 친구의 친구 수
 
 처음에는 누구에게나 예시 친구 2명(콩이, 퐁이)이 보임(`features/friends/picks.ts`의 `FRIENDS`). 개발 중에는 주소 뒤에 `?friends=1`처럼 붙여 1~3명을 볼 수 있음.
@@ -61,11 +108,11 @@
 | 장면의 그림과 움직임 | `src/stages/story/scenes/brokenBridge.ts`(사건, 질문), 같은 폴더의 `river.ts`(장면 꾸미기) |
 | 구름 놀이. 뒤에 무엇이 있는지 모르므로 다른 장면도 덮을 수 있음 | `src/features/minigames/clouds` |
 | 무대를 언제 준비하고, 멈추고, 치울지 | `features/story/stageControl.ts` |
-| 무대가 그리는 층을 빼고 나머지를 그림 | `app/player.ts`의 `drawn` |
+| 무대가 그리는 층을 빼고 나머지를 그림 | `features/story/part.ts`의 `trim` |
 
 - 첫 장면(SCR-45)의 책이 다 펼쳐지면 홈의 3D 캔버스를 먼저 치운 뒤 이야기 무대를 멈춘 채 준비함. 나가기 확인이 열리면 홈을 뒤에서 여러 프레임에 나눠 다시 짓고(멈춤 커튼에서는 짓지 않음), 이야기로 돌아가면 다시 치움. 사건으로 넘어갈 때 첫 장면의 그림만 걷어 내고 질문도 같은 무대를 이어 씀.
-- 구름 화면은 `features/story/cloudScreens.ts`가 동화 세 편마다 네 장(`<질문 id>-cloud`, `-last`, `-open`, `-play`)씩 만듦. 네 장이 구름으로 덮은 `river.ts`의 한 장면을 이어 쓰고, 손길(`screen-player/input.ts`의 `bindRub`, `app/player.ts`의 `rub`)이 장면의 모습을 바꿈. 구름이 없는 곳만 만져도 가까운 구름이 하나씩 걷혀 막히지 않음.
-- 다른 무대에서 구름으로 갈 때는 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둠(`app/player.ts`의 `cover`).
+- 구름 화면은 `features/story/cloudScreens.ts`가 동화 세 편마다 네 장(`<질문 id>-cloud`, `-last`, `-open`, `-play`)씩 만듦. 네 장이 구름으로 덮은 `river.ts`의 한 장면을 이어 쓰고, 손길(`screen-player/input.ts`의 `bindRub`, `features/story/part.ts`의 `rub`)이 장면의 모습을 바꿈. 구름이 없는 곳만 만져도 가까운 구름이 하나씩 걷혀 막히지 않음.
+- 다른 무대에서 구름으로 갈 때는 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둠(`features/story/part.ts`의 `cover`).
 - 구름의 12초는 그림이 준비되는 시간을 흉내 낸 값임. 서버가 그림을 만들면 `features/story/cloudScreens.ts`의 `WAIT.cloud` 대신 준비됐다는 소식으로 바꾸면 됨. 도와주러 온 친구는 아래 "아이가 그린 친구"를 따름.
 - 강(`-play`)은 화면보다 816px 더 넓고, 주인공이나 새 친구를 만질 때마다 나아감. 만지지 않아도 물살을 따라 약 15초면 건너편에 닿음. 닿으면 주인공이 뭍에 내리고 `onLand`가 책으로 넘김(`app/engine.ts`). 그동안 길잡이는 시간을 세지 않음(`screen-player/guide.ts`의 `leads`). 무대를 열지 못했을 때만 좁은 강의 그림으로 8초 뒤에 넘어감. 빠르기는 `river.ts`의 `PUSH`, `DRIFT`에서 바꿈.
 - 나가기 확인이 떠 있는 동안에는 무대가 멈춤. 태블릿을 세워 들거나 앱을 나가 있는 동안에는 첫 장면부터 질문까지 저절로 넘어가는 시간과 글도 함께 멈추고, 돌아오면 남은 만큼 이어 감(`app/Play.tsx`의 `away`). 이야기를 떠나면 새 화면이 다 덮은 뒤에 치움.
@@ -145,7 +192,7 @@ Figma 유저 플로우 `937:61064`(SCR-49)는 두 그림 후보를 고르는 화
 
 ## 홈을 그림으로 보여 주는 때
 
-로딩 막대는 나머지 그림보다 먼저 나와 준비를 기다림. 마을 그림, 홈, 시작 화면의 그림이 모두 준비돼야 끝까지 차고 시작 버튼이 나옴(`app/player.ts`의 `waitsFor`, `features/home/loading.ts`).
+로딩 막대는 나머지 그림보다 먼저 나와 준비를 기다림. 마을 그림, 홈, 시작 화면의 그림이 모두 준비돼야 끝까지 차고 시작 버튼이 나옴(`features/home/part.ts`의 `waits`, `features/home/loading.ts`).
 
 WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`features/home/home.ts`의 `PREPARE_TIMEOUT`) 안에 준비되지 않으면 three.js 대신 Figma 그림으로 된 홈을 보여 줌.
 

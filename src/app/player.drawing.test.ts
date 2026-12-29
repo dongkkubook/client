@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StageProps } from '../stages/story/StoryStage'
 import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
+import { CUT_FADE } from '../features/friends/cut'
 import { CUT, FRIEND_ART, HELLO } from '../features/friends/draw'
 import { ART_KEY, type GuestArt } from '../features/story/guest'
 import { DRAW, DRAW_IDS, FRIEND_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
@@ -546,4 +547,29 @@ test('오릴 그림 없이 오리기나 "안녕!"을 열면 빈 도화지가 나
     end()
     document.body.replaceChildren()
   }
+})
+
+test('오리기는 종이가 줄어들기 전에 빠르게 나타나고, "안녕!"에서는 종이 빛줄기가 돈다', async () => {
+  const tap = await open(FRIEND_DRAW.blank)
+  await stroke()
+  await wait(1000)
+  const animate = vi.mocked(Element.prototype.animate)
+  animate.mockClear()
+  await tap('다 했어요!')
+  expect(state.cur).toBe(CUT)
+  const fades = animate.mock.calls.flatMap(([, timing], i) => ((animate.mock.contexts[i] as Element).matches('.kid-view') ? [(timing as KeyframeAnimationOptions).duration] : []))
+  expect(fades).toEqual([CUT_FADE])
+  await wait(5000)
+  expect([state.cur, root.querySelectorAll('.kid-rays').length]).toEqual([HELLO, 1])
+})
+
+test('구름에 갔다가 돌아와 다시 가면, 도화지가 그대로여도 그림을 다시 넘겨받는다', async () => {
+  const [, question] = STORIES[0]
+  await open(turnOf(question))
+  for (const id of [cloudOf(question, 'cloud'), turnOf(question), cloudOf(question, 'cloud')]) {
+    visit(id)
+    await settle()
+    expect(state.cur).toBe(id)
+  }
+  expect(taken).toEqual([null, null])
 })
