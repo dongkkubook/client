@@ -52,11 +52,15 @@ type Run = {
   /** 받아 온 서버의 그림과, 화면이 바뀔 때 새 친구로 바꾸는 일 */
   painted?: string
   dress?: () => void
+  /** 답한 장면들과, 거기에 나온 앞 답의 그림들 */
+  answered: string[]
+  old: Set<string>
   busy: boolean
   /** 서버를 기다리느라 아직 못 간 화면 */
   wanted: string | null
 }
 
+const picturesOf = ({ actors }: Scene) => actors?.flatMap(({ role, asset }) => (role === 'drawn' && asset ? asset : [])) ?? []
 const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
@@ -96,6 +100,18 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     }
   }
 
+  /** 앞에서 답한 그림인지. 서버는 새 그림이 없으면 앞 그림을 준다. 늦게 온 그림도 제 장면에 붙으므로 그 장면을 다시 읽는다 */
+  const isOld = async (mine: Run, id: string) => {
+    if (mine.old.has(id)) return true
+    try {
+      const before = await Promise.all(mine.answered.slice(0, -1).map((one) => client.scene(one, mine.left.signal)))
+      before.flatMap(picturesOf).forEach((one) => mine.old.add(one.asset_id))
+      return mine.old.has(id)
+    } catch {
+      // 모르면 틀린 그림보다 없는 쪽이 낫다. 다음 장면에서 다시 본다
+      return true
+    }
+  }
   /** 말로 답했으면 서버가 그린 그림을 미리 받아 둔다. 늦게 그려졌으면 다음 장면에서 받는다 */
   const fetchPainted = async (mine: Run) => {
     const { scene, said } = mine
@@ -103,8 +119,9 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     const river = isRiver(scene)
     // 앱에 든 고래를 탄다
     if (river && said.includes('고래')) return
-    const friend = scene.actors?.filter(({ role }) => role === 'drawn').at(-1)?.asset
-    const url = friend && friend.asset_id !== mine.painted ? friend.cutout_url : null
+    const friend = picturesOf(scene).at(-1)
+    const url = friend && friend.asset_id !== mine.painted && !(await isOld(mine, friend.asset_id)) ? friend.cutout_url : null
+    mine.left.signal.throwIfAborted()
     if (!url && (mine.painted || !river)) return
     mine.dress = await host.paint(url)
     if (url) mine.painted = friend!.asset_id
@@ -142,7 +159,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
 
   const start = (tale: Tale, from: string | null) => {
     stop()
-    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, book: [], busy: false, wanted: null }
+    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, book: [], answered: [], old: new Set(), busy: false, wanted: null }
     run = mine
     host.begin()
     work(mine, async () => {
@@ -176,6 +193,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
         })
       })
       if (result === 'accepted') {
+        mine.answered.push(asked.id)
         await watch(mine, asked.id)
         return fetchPainted(mine)
       }

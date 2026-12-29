@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../../api/request'
 import type { Scene, StoryClient } from '../../api/storyClient'
 import { BOOK_COVER } from '../shelf/bookScreens'
@@ -229,4 +229,83 @@ test.each([
   await say(word)
   await move(OPEN)
   expect([cur, paint.mock.calls]).toEqual([OPEN, asks])
+})
+
+describe('두 번째 답의 그림', () => {
+  /** 서버에 있는 장면들. 다시 물어보면 늦게 붙은 그림도 들어 있다 */
+  let made: Record<string, Scene>
+  const put = (one: Scene) => { made[one.id] = now = one }
+  /** 첫 답을 하고 두 번째 질문까지 간다 */
+  const toSecond = async (first: Scene, answer: () => Promise<void>, part?: Partial<Scene>) => {
+    made = {}
+    client.scene.mockImplementation(async (id: string) => made[id] ?? now)
+    client.start.mockImplementation(async () => ({ ...story(), outline: ['watch', 'participate', 'participate', 'watch'] }))
+    await toQuestion()
+    put(first)
+    await answer()
+    await move(OPEN)
+    put({ ...asked(part), id: 'scene-3', scene_no: 3 })
+    await move(BOOK_COVER)
+    paint.mockClear()
+    dress.mockClear()
+  }
+  const second = (actors: Scene['actors'], part?: Partial<Scene>) => scene(3, { actors, ...part })
+  const byHand = async () => {
+    drawing = new Blob(['png'])
+    await move(CLOUD)
+    drawing = null
+  }
+
+  test.each([
+    ['말로 답한', () => say('자전거')],
+    ['직접 그린', byHand],
+  ])('아직 없으면 첫 답에서 %s 그림을 다시 꺼내지 않는다', async (_, answer) => {
+    await toSecond(scene(2, { actors: [FRIEND('a')] }), answer)
+    put(second([FRIEND('a')]))
+    await say('사탕 나무')
+    await move(OPEN)
+    expect([cur, paint.mock.calls.length, dress.mock.calls.length]).toEqual([TELL, 0, 0])
+    // 다음 장면에 제 그림이 오면 그때 나온다
+    put(scene(4, { actors: [FRIEND('b')] }))
+    await move(BOOK_COVER)
+    expect([paint.mock.calls, dress.mock.calls.length]).toEqual([[['https://s3/b']], 1])
+  })
+
+  test('첫 답의 그림이 두 번째 답 뒤에야 와도 두 번째 장면에 나오지 않는다', async () => {
+    await toSecond(scene(2, { actors: [] }), () => say('자전거'))
+    // 늦은 그림은 제 장면에 붙고, 다음 장면은 가장 최근 그림이라 그것을 받는다
+    made['scene-2'] = scene(2, { actors: [FRIEND('a')] })
+    put(second([FRIEND('a')]))
+    await say('사탕 나무')
+    await move(OPEN)
+    expect([cur, paint.mock.calls.length]).toEqual([TELL, 0])
+  })
+
+  test('제 그림이 있으면 그것이 나온다', async () => {
+    await toSecond(scene(2, { actors: [FRIEND('a')] }), () => say('자전거'))
+    put(second([FRIEND('a'), FRIEND('b')]))
+    await say('사탕 나무')
+    await move(OPEN)
+    expect(paint.mock.calls).toEqual([['https://s3/b']])
+  })
+
+  test('강에서는 앞 그림도 고래도 나오지 않는다', async () => {
+    await toSecond(scene(2, { actors: [FRIEND('a')] }), () => say('자전거'), { background: RIVER })
+    put(second([FRIEND('a')], { background: RIVER }))
+    await say('사탕 나무')
+    await move(OPEN)
+    expect([cur, paint.mock.calls]).toEqual([OPEN, [[null]]])
+  })
+
+  test('앞 장면을 다시 읽지 못하면 그림 없이 이야기를 이어 간다', async () => {
+    await toSecond(scene(2, { actors: [FRIEND('a')] }), () => say('자전거'))
+    put(second([FRIEND('b')]))
+    client.scene.mockImplementation(async (id: string) => {
+      if (id === 'scene-2') throw offline()
+      return now
+    })
+    await say('사탕 나무')
+    await move(OPEN)
+    expect([cur, live.now()?.scene.scene_no, paint.mock.calls.length]).toEqual([TELL, 3, 0])
+  })
 })
