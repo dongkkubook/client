@@ -18,7 +18,7 @@ export type PlayState = GuideState & {
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
-  /** 이젤에서 그려 오려 낸 주인공. 그 이야기에만 나와, 내 친구에 넣지도 아이의 것으로 기억하지도 않는다. color는 그림에 가장 많은 색의 이름, name은 아이가 말로 붙인 이름이다 */
+  /** 이젤에서 그려 오려 낸 주인공. 그 이야기에만 나와, 내 친구에 넣지도 아이의 것으로 기억하지도 않는다. color는 그림에 가장 많은 색의 이름, name은 아이가 말로 붙였거나 색으로 지은 이름이다 */
   hero?: { id: string; commands: readonly Command[]; color: string; name?: string }
   /** 앱이 스스로 이어 고른 아이 (app/useSavedChild.ts) */
   resumed?: string

@@ -104,7 +104,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     },
   )
   const keepName = (name?: string) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name } }))
-  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: keepName, go: (id) => guide.go(id, GLIDE) })
+  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 남는다 */
+  const nameHero = (name = usePlay.getState().hero?.color) => keepName(name)
+  const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameHero, go: (id) => guide.go(id, GLIDE) })
   const listen = async (from: string, turn: string) => {
     const now = live.now()
     if (!now || hearing) return
@@ -162,13 +164,13 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     easel,
     faces: (def) => {
       const { vars, hero } = usePlay.getState()
-      return withHeroName(withFriends(screenData.screens, def, vars), hero?.name ?? hero?.color, naming.again())
+      return withHeroName(withFriends(screenData.screens, def, vars), hero?.name, naming.again())
     },
     draw: (id) => guide.go(id, GLIDE),
     // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
     draws: () => (isNaming() ? HERO_PAPER.named : drawAfterTalk(usePlay.getState().vars)),
     mic,
-    noMic: () => (isNaming() ? keepName() : toast(TOAST_NO_MIC)),
+    noMic: () => (isNaming() ? nameHero() : toast(TOAST_NO_MIC)),
     refresh: () => guide.refresh(),
     story,
     books: () => books,
@@ -262,7 +264,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         return null
       }
       cancelSpeech()
-      // 말로 붙인 이름이 있으면 다시 묻지 않는다
+      // 이미 지은 이름이 있으면 다시 묻지 않는다
       if (to === HERO_PAPER.turn && from === HERO_PAPER.hello && usePlay.getState().hero?.name) return HERO_PAPER.named
       if (turn && heard && tapped) return turn
       return live.route(saved.route(to, from), from, tapped)

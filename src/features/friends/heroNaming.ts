@@ -9,7 +9,7 @@ export type HeroNamingOptions = {
   child: () => string
   /** 마이크를 끄고 녹음한 것을 받는다 */
   record: () => Promise<Blob>
-  /** 말로 붙인 이름을 적는다. 없으면 색 이름을 쓴다 */
+  /** 말로 붙인 이름을 적는다. 없으면 색 이름을 적는다 */
   keep: (name?: string) => void
   go: (id: string) => void
 }

@@ -313,3 +313,26 @@ test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름
   await tap('좋아!')
   expect([...now(), toast(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', '"내가 만들어요!"는 아직 구현하지 않았어요', 1])
 })
+
+test.each([
+  ['두 번 말하지 않은 뒤', 'quiet', true],
+  ['마이크를 쓸 수 없던 뒤', 'none', true],
+  ['마이크를 거절하고 인터넷이 끊긴 뒤', 'refused', false],
+])('색으로 지은 이름도 %s 다시 들어오면 묻지 않고 보여 준다. 새 종이를 쓰면 사라진다', async (_, why, online) => {
+  const { engine, send, tap, say, now } = await greet()
+  if (why !== 'quiet') Object.defineProperty(navigator, 'mediaDevices', { value: why === 'none' ? undefined : { getUserMedia: async () => { throw new DOMException('', 'NotAllowedError') } }, configurable: true })
+  await tap('다 그렸어!')
+  for (let i = 0; i < (why === 'quiet' ? 2 : 1); i++) {
+    await tap('큰 마이크')
+    await say(0, 6500)
+  }
+  expect(now()).toEqual([HERO_PAPER.named, '초록'])
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+  engine.open(HERO_PAPER.hello)
+  await wait(1500)
+  await tap('다 그렸어!')
+  expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초록', 0])
+  engine.open(HERO_PAPER.wiped)
+  await wait(1500)
+  expect(now()).toEqual([HERO_PAPER.blank, undefined])
+})
