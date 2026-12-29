@@ -103,11 +103,11 @@ test('보고 있지 않은 동안 이야기는 저절로 넘어가지 않고, �
   guide.dispose()
 })
 
-test.each([['이젤', '내가 만들어요!'], ['소파', '같이 만들어요!']])('잠근 %s은(는) 알림만 띄우고 홈에 머문다', (word, name) => {
+test('잠근 소파는 알림만 띄우고 홈에 머문다', () => {
   const guide = make()
   guide.go(HOME)
-  tap(guide, word)
-  expect(host.toast).toHaveBeenCalledExactlyOnceWith(`"${name}"는 아직 구현하지 않았어요`)
+  tap(guide, '소파')
+  expect(host.toast).toHaveBeenCalledExactlyOnceWith('"같이 만들어요!"는 아직 구현하지 않았어요')
   expect(state.cur).toBe(HOME)
 })
 
@@ -149,7 +149,7 @@ test('빈 책장의 첫 책이나 손가락을 누르면 홈 안내로 간다. �
     guide.tap(index)
     vi.advanceTimersByTime(300)
     expect(state.cur).toBe(HOME_INVITE)
-    expect(state.hots.map((h) => h.name)).toEqual([expect.stringContaining('탁자')])
+    expect(state.hots.map((h) => h.name)).toEqual([expect.stringContaining('탁자'), expect.stringContaining('이젤')])
     vi.advanceTimersByTime(SAME_SPOT_MS)
     guide.tap(spot('탁자'))
     guide.arrive(HOME)

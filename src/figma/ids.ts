@@ -50,6 +50,8 @@ export const OPENING_SCREENS = ['685:19319', '685:19321', '685:19323']
 export const PAGE_SCREENS = ['685:18773', '685:18808', '685:18842']
 /** 주인공 고르기: 고르기 전 → 인형을 고른 뒤 */
 export const HERO_SCREENS = { '714:15973': '714:16246', '726:14963': '726:15233', '726:15818': '726:16086' }
+/** "내가 만들어요!"의 주인공 고르기(SCR-13, SCR-19). 빨간 모자의 두 화면에서 만든다 (features/friends/heroPick.ts) */
+export const FRIEND_HERO = { before: 'friend-714:15973', after: 'friend-714:16246' }
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */
 export const TALE_SCREEN = {
   hood: { start: '685:19973', event: '685:19992', question: '685:20009' },

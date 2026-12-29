@@ -29,9 +29,9 @@ const OPEN_TIMEOUT = 9000
 const PREPARE_TIMEOUT = OPEN_TIMEOUT
 
 /** 아직 구현하지 않아 잠가 둔 물건. 흐리게 하고 자물쇠를 붙이며, 누르면 알림만 뜬다(figma/flow.patch.json) */
-const HOME_LOCKED: HomeTarget[] = ['내가 만들어요!', '같이 만들어요!']
+const HOME_LOCKED: HomeTarget[] = ['같이 만들어요!']
 /** 그림으로 보여 줄 때 자물쇠를 놓는 자리 */
-const LOCK_FLAT: Partial<Record<HomeTarget, [number, number]>> = { '내가 만들어요!': [249, 534], '같이 만들어요!': [826, 566] }
+const LOCK_FLAT: Partial<Record<HomeTarget, [number, number]>> = { '같이 만들어요!': [826, 566] }
 
 const TARGETS: Record<string, HomeTarget> = { 탁자: '이야기 고르기', 이젤: '내가 만들어요!', 소파: '같이 만들어요!', 책장: '내 책', 액자: '내 친구' }
 /** 층이나 누를 곳의 이름(예: 놀이 / 내 책장 (책장))이 가리키는 물건 */
@@ -244,7 +244,7 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
     })
   }
 
-  /** 화면을 어둡게 하고 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
+  /** 화면을 어둡게 하고 이젤, 탁자, 안내 친구, 안내 띠만 밝게 남긴다. 저절로 또는 무엇이든 누르면 밝아진다 */
   const invite = (view: View) => {
     const box = stage ? stage.canvas.parentElement! : view.root
     const dim = Object.assign(document.createElement('div'), { className: 'kid-invite-dim' })
@@ -256,7 +256,7 @@ export function createHomeScreen({ def: figma, friend, friends, load, arrive, sc
       box.append(bright)
     }
     // 그림으로 된 홈에서는 흔들지 않고 층의 순서만 올린다
-    for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
+    for (const o of view.items) if (o.L.n === '안내 띠' || (!stage && /이젤|탁자|^안내 친구/.test(o.L.n))) o.g.style.zIndex = '2'
     const band = view.named('안내 띠')!
     const ask = view.pic(ASK)
     Object.assign(ask.style, { left: '-5px', width: '339px' })

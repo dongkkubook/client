@@ -55,8 +55,14 @@ export const homeFriend = (vars: Vars): HomeFriend => {
   return friendOf(ids.find((id) => id === vars[FRIEND_PICK]) ?? ids[FIRST])
 }
 
+/** 누가 나올까요의 종이 받침에 선 친구와, 글이 없는 안내 띠 (heroPick.ts) */
+export const HERO_DOLL = 'pick-friend'
+export const HERO_BAND = 'say-strip'
+/** 띠의 가운데 x와, 이름이 두 글자일 때와 "내 친구"일 때의 너비 */
+const BAND_X = 601
+const BAND_W = [280, 312]
 /** 콩이가 서 있는 안내 그림. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
-export const GUIDES = ['draw-friend', 'pebdf4a0a86']
+export const GUIDES = ['draw-friend', 'pebdf4a0a86', HERO_DOLL]
 /** 친구가 그려진 대화창 종이. 이것도 이름 뒤에 -key가 붙는다 */
 export const TALK_PAPER = 'say-bubble'
 /** Figma에서는 말이 글자까지 그려진 그림이다. 종이만 그림으로 쓰고, 말은 층의 txt를 텍스트로 얹는다 (screen-player/say.ts) */
@@ -65,6 +71,11 @@ export const onPaper = (L: Layer): Layer => (L.n.endsWith('내레이션') ? { ..
 export const withFriend = (def: ScreenDef, { key, name }: HomeFriend): ScreenDef => {
   const own = (k: string) => (key ? `${k}-${key}` : k)
   const speak = (L: Layer): Layer => {
+    if (L.k === HERO_BAND) {
+      const w = BAND_W[+(name === MINE)]
+      const lines = [`${name}랑`, '갈까요?']
+      return { ...L, x: BAND_X - w / 2, w, b: undefined, txt: lines.join(' / '), say: { lines, at: w / 2 } }
+    }
     if (L.k === TALK_PAPER) return { ...L, k: own(L.k), say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
     return L.k && GUIDES.includes(L.k) ? { ...L, k: own(L.k) } : L
   }

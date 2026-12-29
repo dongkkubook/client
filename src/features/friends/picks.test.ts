@@ -155,7 +155,7 @@ test('위아래 순서는 누구를 골라도 같다: 테두리는 모든 액자
 
 test('어느 화면에서나 정한 친구가 이름표를 달고 말한다. 종이만 그림이고 이름과 말은 텍스트다', () => {
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
-  const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || /^(draw-friend|pebdf4a0a86)/.test(L.k ?? '')).map((L) => L.k!)
+  const talks = (def: (typeof screens)[string]) => def.layers.filter((L) => L.n.endsWith('내레이션') || /^(draw-friend|pebdf4a0a86|pick-friend)/.test(L.k ?? '')).map((L) => L.k!)
   const telling = Object.values(screens).filter((def) => talks(def).length)
   expect(new Set(telling.flatMap(talks))).toEqual(new Set([...GUIDES, TALK_PAPER]))
   for (const def of telling) {

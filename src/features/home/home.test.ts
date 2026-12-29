@@ -52,7 +52,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, 벗어나면 돌아온다. 잠근 이젤과 소파는 가만히 있다', async () => {
+test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, 벗어나면 돌아온다. 잠근 소파는 가만히 있다', async () => {
   const { home, stage, touched } = await open(HOME)
   home.hover(layerOf('탁자').id)
   expect(touched()).toEqual({ '이야기 고르기': 'hover' })
@@ -61,16 +61,16 @@ test('물건에 마우스를 올리면 들리고, 누르는 동안 눌리고, �
   home.hold(null)
   home.hover(layerOf('책장').id)
   expect(touched()).toEqual({ '내 책': 'hover' })
-  for (const word of ['이젤', '소파']) {
-    home.hover(layerOf(word).id)
-    home.hold(layerOf(word).id)
-    expect(touched()).toEqual({})
-    home.press(layerOf(word).n)
-  }
+  home.hover(layerOf('이젤').id)
+  expect(touched()).toEqual({ '내가 만들어요!': 'hover' })
+  home.hover(layerOf('소파').id)
+  home.hold(layerOf('소파').id)
+  expect(touched()).toEqual({})
+  home.press(layerOf('소파').n)
   expect(stage.press).not.toHaveBeenCalled()
   home.press(layerOf('탁자').n)
   expect(stage.press).toHaveBeenCalledWith('이야기 고르기')
-  expect(stage.lock.mock.calls.map(([target]) => target)).toEqual(['내가 만들어요!', '같이 만들어요!'])
+  expect(stage.lock.mock.calls.map(([target]) => target)).toEqual(['같이 만들어요!'])
   expect(stage.setScale).toHaveBeenCalledWith(0.5)
 })
 
@@ -99,15 +99,15 @@ test('화면이 가려져 그리기가 멈춰도 9초 뒤에는 홈에 닿고, �
   expect(left.stage.stop).toHaveBeenCalledOnce()
 })
 
-test('입체 홈을 못 쓰면 그림으로 보여 준다. 이젤과 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {
+test('입체 홈을 못 쓰면 그림으로 보여 준다. 소파에는 자물쇠가 붙고, 액자 속 친구는 액자와 함께 움직인다', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const { stage, home, view, arrive } = await open(HOME_OPENING[0], () => Promise.reject(new Error('WebGL을 쓸 수 없음')))
   expect(stage.dispose).toHaveBeenCalledOnce()
   expect(home.ready()).toBe(true)
   expect(view.items).toHaveLength(def.layers.length)
-  expect(view.root.querySelectorAll('img[src="/home/lock-flat.webp"]')).toHaveLength(2)
+  expect(view.root.querySelectorAll('img[src="/home/lock-flat.webp"]')).toHaveLength(1)
   expect(home.inert(layerOf('소파').n)).toBe(true)
-  expect(home.inert(layerOf('이젤').n)).toBe(true)
+  expect(home.inert(layerOf('이젤').n)).toBe(false)
   expect(home.inert(layerOf('탁자').n)).toBe(false)
   expect(view.named('액자 속 안내 친구')!.g.parentElement).toBe(view.items.find((o) => o.L.n.includes('(액자)'))!.g)
   vi.advanceTimersByTime(0)
@@ -159,6 +159,14 @@ test('안내하는 홈은 어두운 층 위에 밝은 그림과 띠를 두고, 4
     expect(view.root.querySelector('.kid-invite-dim, img[alt="band-make"]')).toBeNull()
     expect(view.root.querySelectorAll('canvas')).toHaveLength(1)
   }
+})
+
+test('그림으로 된 홈의 안내에서도 이젤, 탁자, 안내 친구, 안내 띠만 어두운 층 위에 남는다', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { view } = await open(HOME_INVITE, () => Promise.reject(new Error('WebGL 없음')))
+  expect(view.root.querySelector('.kid-invite-dim')).not.toBeNull()
+  const bright = view.items.filter((o) => o.g.style.zIndex === '2').map((o) => o.L.n)
+  expect(bright.sort()).toEqual([layerOf('이젤').n, layerOf('탁자').n, '안내 친구', '안내 띠'].sort())
 })
 
 test('정한 친구의 그림이 온 뒤에 홈을 열고 그 친구를 세운다. 내 친구 화면에서는 모두 받아 둔다', async () => {

@@ -80,9 +80,8 @@ const TARGETS = {
   '내 친구': ['frame', 'l_frame'],
 } as const
 export type HomeTarget = keyof typeof TARGETS
-/** 자물쇠를 붙일 조각과 그 조각의 그림 안 자리: [조각, x, y, z, 크기]. 화면에서 이젤은 다리를 뺀 그림판, 소파는 전체의 가운데로 보이게 맞춘 값이다. 잠글 물건이 늘면 여기에 자리를 더한다 */
+/** 자물쇠를 붙일 조각과 그 조각의 그림 안 자리: [조각, x, y, z, 크기]. 화면에서 전체의 가운데로 보이게 맞춘 값이다. 잠글 물건이 늘면 여기에 자리를 더한다 */
 const LOCK_AT: Partial<Record<HomeTarget, [string, number, number, number, number]>> = {
-  '내가 만들어요!': ['easel', -9, 165, 18, 1.3],
   '같이 만들어요!': ['sofa', 12, 117, 18, 1.33],
 }
 /** 자물쇠의 색종이를 뒤에서부터: [조각, 앞으로 띄운 만큼, 두께, 옆면 색] */
@@ -546,9 +545,9 @@ export function createHomeStage({ base, books = 0, calm = false, dress = (_, loa
       }
       clouds.push({ ...c, sp, o: offset })
     }
-    // 안내할 때 밝게 남는 것: 탁자, 안내 친구. 바닥 그림자는 어두운 층 아래에 둔다
+    // 안내할 때 밝게 남는 것: 이젤, 탁자, 안내 친구. 바닥 그림자는 어두운 층 아래에 둔다
     sun.layers.enable(BRIGHT)
-    for (const group of [table, P.l_table.g]) brighten(group)
+    for (const group of [table, P.l_table.g, P.easel.g, P.l_easel.g]) brighten(group)
   }
 
   // ---- 펼쳐지는 움직임 (순서와 시간은 unfold.ts) ----
@@ -595,11 +594,16 @@ export function createHomeStage({ base, books = 0, calm = false, dress = (_, loa
   /** 어두운 층 위에 얹는 캔버스. 같은 장면에서 밝게 남길 것만 한 번 더 그린다 */
   const bright = canvas2d(W, H, false)
   bright.c.style.cssText = canvas.style.cssText
-  const poseInvite = ({ tilt, lift }: InviteLook) => {
-    const { q, s } = P.l_table
-    q.rotation.z = table.rotation.z = tilt * R
-    q.position.y += lift / s
-    table.position.y += lift
+  const poseInvite = ({ easel, table: desk, friend }: InviteLook) => {
+    for (const [p, look] of [[P.easel, easel], [P.l_easel, easel], [P.l_table, desk]] as const) {
+      p.q.rotation.z = look.tilt * R
+      p.q.position.y += look.lift / p.s
+    }
+    table.rotation.z = desk.tilt * R
+    table.position.y += desk.lift
+    P.friend.q.scale.x *= friend.x
+    P.friend.q.scale.y *= friend.y
+    P.friend.q.position.y = friend.lift / P.friend.s
   }
   const drawBright = () => {
     if (!renderer) return
