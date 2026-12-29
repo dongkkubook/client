@@ -75,8 +75,20 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
   return el
 }
 
-/** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다. 서버의 책은 load로 속 장을 받은 다음에 열고, 표지에 picture를 담는다 */
-export function mountShelf(view: View, books: readonly ShelfEntry[], spot: ShelfSpot, open: (book: ShelfEntry) => void, pulledOut: () => void, load: (book: ShelfBook) => Promise<boolean> = async () => false, picture: (id: string) => string | undefined = () => undefined) {
+/** 꺼낸 책이 제목을 다 보여 주도록 속 장이 오지 않았을 때 띄우는 로딩창 (features/loading) */
+export type Fetching = {
+  /** 창을 띄운다. cover는 꺼낸 책의 표지, back은 뒤로를 눌렀을 때 하는 일이다. 돌려준 것을 부르면 책이 왔다고 말하고 창을 걷는다. 다 걷히면 true, 그 전에 닫혔으면 false */
+  show(cover: Element, back: () => void): () => Promise<boolean>
+  close(): void
+  /** 책을 도로 꽂았다 */
+  putBack(): void
+}
+const NONE: Fetching = { show: () => async () => true, close() {}, putBack() {} }
+/** 가져오지 못한 책이 제자리로 돌아가는 시간(ms) */
+const BACK_MS = 360
+
+/** open은 책을 눌렀을 때, pulledOut은 꺼낸 책이 제목까지 보여 준 뒤에 부른다. 서버의 책은 꺼내는 동안 load로 속 장을 받고, 표지에 picture를 담는다 */
+export function mountShelf(view: View, books: readonly ShelfEntry[], spot: ShelfSpot, open: (book: ShelfEntry) => void, pulledOut: () => void, load: (book: ShelfBook) => Promise<boolean> = async () => false, picture: (id: string) => string | undefined = () => undefined, fetching = NONE) {
   // 책의 귀퉁이를 두 번 누르고 돌아왔을 때, 그 자리의 책이 바로 나오지 않게 한다
   const pressableFrom = performance.now() + (spot.left === null ? FRESH_MS : SAME_SPOT_MS)
   const shelf = box('div', 'kid-shelf', [CLIP.x, CLIP.y, CLIP.w, CLIP.h])
@@ -94,8 +106,8 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
   let pulling: ReturnType<typeof setTimeout> | undefined
   view.onDestroy.push(() => clearTimeout(pulling))
 
-  /** 책을 가운데로 꺼낸다. 꽂혀 있던 자리는 비고 나머지는 어두워진다 */
-  const pull = (button: HTMLElement, x: number, y: number) => {
+  /** 책을 가운데로 꺼낸다. 꽂혀 있던 자리는 비고 나머지는 어두워진다. coming은 속 장이 다 오면 풀린다. 못 받으면 false */
+  const pull = (button: HTMLElement, x: number, y: number, coming?: Promise<boolean>) => {
     const L = PULLED
     const out = box('button', 'kid-item kid-hot kid-pulled', [L.x, L.y, L.w, L.h])
     out.type = 'button'
@@ -120,14 +132,49 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
     // 기다리는 동안 숨 쉬듯 살짝 커졌다가 돌아온다
     out.animate([1, 1.035, 1].map((scale) => ({ transform: `scale(${scale})`, easing: 'ease-in-out' })), { duration: TITLE_MS / BREATHS, iterations: BREATHS, delay: PRESS_MS + outMs })
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: outMs, easing: 'ease-out' })
-    SPARKLES.forEach(([left, top, width, height], i) => {
+    const stars = SPARKLES.map(([left, top, width, height], i) => {
       const star = box('div', 'kid-item', [left, top, width, height])
       star.style.pointerEvents = 'none'
       star.append(view.pic(SPARKLE))
       view.root.append(star)
       star.animate([{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'none' }], { duration: 460, delay: PRESS_MS + outMs + i * 110, easing: SPRING, fill: 'backwards' })
+      return star
     })
-    pulling = setTimeout(pulledOut, PRESS_MS + outMs + TITLE_MS)
+    let arrived = !coming
+    let gone = false
+    /** 책을 제자리에 도로 꽂는다 */
+    const putBack = () => {
+      if (gone || !shelf.isConnected) return
+      gone = true
+      out.onclick = null
+      clearTimeout(pulling)
+      fetching.close()
+      for (const star of stars) star.remove()
+      out.animate([{ transform: 'none' }, { transform: from(0, 1) }], { duration: BACK_MS, easing: GLIDE, fill: 'forwards' })
+      dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BACK_MS, easing: 'ease-out', fill: 'forwards' })
+      pulling = setTimeout(() => {
+        button.append(...out.childNodes)
+        button.classList.remove('kid-hole')
+        out.remove()
+        dim.remove()
+        button.focus({ preventScroll: true })
+        spot.left = null
+        pulling = undefined
+        fetching.putBack()
+      }, BACK_MS)
+    }
+    /** 제목을 다 보여 줬다. 속 장이 왔으면 펼치고, 아직이면 로딩창에서 기다린다 */
+    const spread = () => {
+      if (arrived) return pulledOut()
+      out.onclick = null
+      const done = fetching.show(out.querySelector('.kid-cover')!, putBack)
+      void coming!.then(async (ok) => { if (ok && !gone && (await done()) && !gone) pulledOut() })
+    }
+    void coming?.then((ok) => {
+      arrived = ok
+      if (!ok) putBack()
+    })
+    pulling = setTimeout(spread, PRESS_MS + outMs + TITLE_MS)
     // 나오는 도중에 누른 것은 세지 않는다. 책을 두 번 톡톡 눌러도 제목을 보고 넘어간다
     const opensFrom = performance.now() + PRESS_MS + outMs
     out.onclick = () => {
@@ -135,7 +182,7 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
       out.onclick = null
       clearTimeout(pulling)
       out.animate([{ transform: getComputedStyle(out).transform }, { transform: 'scale(.96)' }, { transform: 'none' }], { duration: TAP_MS, easing: 'ease-out' })
-      pulling = setTimeout(pulledOut, TAP_MS)
+      pulling = setTimeout(spread, TAP_MS)
     }
   }
 
@@ -153,13 +200,8 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
       if (x < shelf.scrollLeft - 1) slide(x - LEFT)
       else if (x + BOOK.w > shelf.scrollLeft + CLIP.w + 1) slide(Math.ceil((x + BOOK.w - CLIP.w) / PITCH) * PITCH)
       else {
-        const take = () => {
-          open(book)
-          if (insideOf(book)) pull(button, x, ROWS[i % 2])
-        }
-        if (typeof book === 'string') take()
-        // 기다리는 사이에 책장을 다시 그렸거나 떠났으면 꺼내지 않는다
-        else void load(book).then((ok) => { if (ok && !pulling && shelf.isConnected) take() })
+        open(book)
+        if (insideOf(book)) pull(button, x, ROWS[i % 2], typeof book === 'string' ? undefined : load(book))
       }
     }
     track.append(button)

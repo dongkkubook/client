@@ -37,16 +37,20 @@ export type StoryPartOptions = {
   guest: () => Guest
   /** 음악을 켰는지 */
   music: () => boolean
+  /** 서버와 만드는 이야기인지. 그때는 답을 보낼 때(app/engine.ts) 그림을 넘겨받는다 */
+  live?: () => boolean
+  /** 로딩창이 아직 화면을 가리고 있는 시간(ms). 일어서는 조각은 이만큼 더 기다린다 */
+  lead?: () => number
   /** 스스로 움직이던 화면이 자리를 잡았다. 이제 누를 곳을 놓는다 */
   arrive: (id: string, hurried: boolean) => void
   /** 무대를 열지 못해 층으로 그린 주인공과 친구를 누르면 하는 몸짓 */
   respond: (o: Item) => void
 }
 
-export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
+export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, live = () => false, lead = () => 0, arrive, respond }: StoryPartOptions) {
   const { screens, images } = desk
-  /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
-  const starts = (id: string) => !!cloudStepOf(id) && !cloudStepOf(sceneOf(desk.id()))
+  /** 답을 마치고 강이나 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
+  const starts = (id: string) => !live() && !!cloudStepOf(id) && !cloudStepOf(sceneOf(desk.id()))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
   const lastLine = () => drawn()?.at(-1) ?? null
   let handing: { line: ReturnType<typeof lastLine>; done: boolean; wait: Promise<void> } | undefined
@@ -132,6 +136,19 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     at.root.prepend(fill)
   }
 
+  /** 무대가 층 뒤에서 그리는 배경과 주인공을 같은 모습의 그림으로 만든다. 층이 다 그리는 화면이면 null */
+  const still = async () => {
+    const def = desk.def(desk.id())
+    if (!stage.draws(def)) return null
+    const scene = staticLayers(def.layers).filter((L) => L.k && isScenery(L.p))
+    await images.ensure(scene.map((L) => L.k!))
+    const fill = document.createElement('div')
+    fill.className = 'kid-story-fill'
+    const view = desk.view()
+    if (view) fill.append(...scene.map((L) => view.make(L).g))
+    return fill
+  }
+
   /** 그림을 넘겨받고, 무대를 열고, 마이크를 켠다. 마이크를 묻는 동안 그림을 함께 받는다 */
   const prepare = async (one: string, load: () => Promise<unknown>) => {
     const at = desk.id()
@@ -160,6 +177,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   }
 
   return {
+    still,
     // 준비해
     /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
     trim: (def) => ({ ...def, layers: stage.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }),
@@ -224,14 +242,14 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
         const hurried = ended()
         if (!music()) dressMusic(view, false, false)
         arrive(next, hurried)
-      }))
+      }, lead()))
       return true
     },
     attach(view, _id, fresh) {
       if (fresh) {
         silent = ''
         makeBooks(view)
-        standing = raisePopup(view, standing)
+        standing = raisePopup(view, standing, lead())
       }
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())
@@ -282,5 +300,5 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!step || !clouds || !view || away || shut) return 0
       return rubCloud(view, clouds, step, x, y, start, performance.now() - shownAt, () => desk.go(cloudNext(desk.id())))
     },
-  } satisfies ScreenPart & { inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
+  } satisfies ScreenPart & { still(): Promise<HTMLElement | null>; inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
 }

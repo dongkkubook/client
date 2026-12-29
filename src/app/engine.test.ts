@@ -3,7 +3,7 @@ import { endSession, sessionRevision, startSession } from '../api/access'
 import { readEnding, type ShelfBook } from '../api/booksClient'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, HERO_SCREENS, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
@@ -23,7 +23,7 @@ vi.mock('../api/booksClient', async (original) => ({ ...(await original<typeof i
 // 그림은 모두 받은 것으로 친다
 vi.mock('../screen-player/images', async (original) => ({
   ...(await original<typeof import('../screen-player/images')>()),
-  createImageCache: () => ({ take: () => document.createElement('img'), ready: () => true, ensure: async () => {}, keep() {}, clear() {} }),
+  createImageCache: () => ({ take: () => document.createElement('img'), ready: () => true, ensure: async () => {}, retryFailed: async () => {}, keep() {}, clear() {} }),
 }))
 
 /** jsdom은 그림을 오리지 못해, 오려 둔 주인공이 있는 것으로 친다 */
@@ -203,6 +203,45 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   await wait(4000)
   await tap('다음 장 (귀퉁이)')
   expect(cur()).toBe(SHELF)
+})
+
+test('"가자!"를 누른 뒤 늦으면 로딩창을 띄우고, 다 되면 뒤에서 첫 장면으로 바꾼 다음 걷는다. 뒤로를 누르면 고르던 화면에 남는다', async () => {
+  const [child, story, sceneId] = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
+  let status = 'generating'
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (url) => Response.json(
+    String(url).endsWith('/stories')
+      ? { id: story, status: 'in_progress', outline: ['watch', 'participate', 'watch'], current_scene: { id: sceneId } }
+      : { id: sceneId, scene_no: 1, status, question: null, lines: ['길을 걸어가요.'], background: { url: null, prefab_key: 'village' } },
+  )))
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+  startSession('synthetic', '팀 테스트')
+  useSession.setState({ profile: { id: child } })
+  vi.useFakeTimers()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  const stage = document.body.appendChild(document.createElement('div'))
+  const engine = createEngine({ stage, views: stage.appendChild(document.createElement('div')), onOpenParentGate() {} })
+  end = engine.dispose
+  const PICK = Object.values(HERO_SCREENS)[0]
+  engine.open(PICK)
+  await wait(1500)
+  const guide = vi.mocked(bindInput).mock.lastCall![1]
+  const { cur, start } = { cur: () => usePlay.getState().cur, start: async () => { guide.tap(usePlay.getState().hots.find((hot) => hot.name.startsWith('가자!'))!.index); await wait(1300) } }
+  const say = () => stage.querySelector('.kl-text')?.textContent
+  await start()
+  expect([cur(), say(), usePlay.getState().toastOn]).toEqual([PICK, '이야기를 만들고 있어요!', false])
+  stage.querySelector<HTMLButtonElement>('.kl-back')!.click()
+  await wait(400)
+  expect([cur(), stage.querySelector('.kl-root')]).toEqual([PICK, null])
+
+  await start()
+  status = 'ready'
+  for (let i = 0; i < 100 && say() !== '이야기가 다 됐어요!'; i++) await wait(50)
+  expect(cur()).toBe(PICK)
+  await wait(700)
+  expect([cur(), !!stage.querySelector('.kl-window')]).toEqual([TALE_SCREEN.hood.start, true])
+  await wait(2000)
+  expect([cur(), stage.querySelector('.kl-root'), stage.querySelector('[inert]')]).toEqual([TALE_SCREEN.hood.start, null, null])
 })
 
 /** 이젤에서 그린 주인공이 "안녕!" 하는 화면을 연다. 서버는 이름을 0.5초 뒤에 알려 준다 */
@@ -624,5 +663,5 @@ test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 �
   await tap('다 했어요!')
   usePlay.getState().stage?.onError?.()
   await wait(1500)
-  expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
+  expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'open'), 1, false])
 })

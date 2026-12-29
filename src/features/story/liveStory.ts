@@ -1,5 +1,5 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
-// 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
+// 서버가 장면을 만드는 동안에는 로딩창을 띄운다(app/engine.ts의 wait). 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
 import { OFFLINE, passing } from '../../api/offline'
 import { SCREEN } from '../../figma/ids'
@@ -12,18 +12,20 @@ import { isOver, sceneOf } from './stageControl'
 /** 만드는 중인 장면을 다시 물어보는 간격과, 인터넷이 끊겼을 때 다시 해 보는 간격(ms) */
 const POLL_MS = 1000
 const RETRY_MS = 3000
-/** 이만큼(ms) 기다리면 만드는 중이라고 알린다 */
-const LATE_MS = 800
 
-const WAITING = '이야기를 만들고 있어요!'
 const NO_CONSENT = '어른에게 먼저 물어봐 주세요'
 const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
+
+/** 무엇을 기다리는지: first 첫 장면, answer 아이의 답으로 만드는 장면, between 묻지 않고 이어지는 장면 */
+export type Waiting = 'first' | 'answer' | 'between'
 
 export type LiveHost = {
   child(): string
   cur(): string | null
   go(id: string): void
   toast(text: string): void
+  /** 서버를 기다리기 시작했다. place는 기다리다 뒤로를 누르면 나가기를 물을 장면이고, now면 이미 기다리던 중이다. null이면 더 기다리지 않는다 */
+  wait(what: Waiting | null, place?: string, now?: boolean): void
   /** 방금 그린 그림(PNG). 말로 답했으면 null */
   drawing(): Promise<Blob | null>
   /** 말로 답한 것을 서버가 그린 그림을 받는다. 돌려준 것을 부르면 새 친구가 된다. null이면 친구 없이 간다 */
@@ -95,7 +97,6 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       const scene = await keep(mine, () => client.scene(id, mine.left.signal))
       mine.scene = scene
       if (scene.status !== 'generating') return
-      if (mine.wanted) host.toast(WAITING)
       await wait(POLL_MS, mine.left)
     }
   }
@@ -131,28 +132,29 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   /** 서버의 일을 하고, 그 사이에 못 간 화면이 있으면 간다 */
   const work = (mine: Run, job: () => Promise<void>) => {
     mine.busy = true
-    const late = setTimeout(() => { if (run === mine && mine.wanted) host.toast(WAITING) }, LATE_MS)
-    job()
-      .then(
-        () => {
-          mine.busy = false
-          if (run === mine) land(mine)
-        },
-        (error: unknown) => {
-          if (run !== mine) return
-          stop()
-          host.toast(messageOf(error))
-          if (mine.shown) host.go(SCREEN.home)
-        },
-      )
-      .finally(() => clearTimeout(late))
+    job().then(
+      () => {
+        mine.busy = false
+        if (run === mine) land(mine)
+      },
+      (error: unknown) => {
+        if (run !== mine) return
+        stop()
+        host.wait(null)
+        host.toast(messageOf(error))
+        if (mine.shown) host.go(SCREEN.home)
+      },
+    )
   }
   const land = (mine: Run) => {
     const at = host.cur()
     // 나가기 확인이나 커튼 뒤에 있으면, 이야기로 돌아올 때 간다
     if (!mine.wanted || !at || isOver(at)) return
     // 기다리는 사이에 다른 주인공을 골랐다
-    if (!mine.shown && at !== mine.from) return stop()
+    if (!mine.shown && at !== mine.from) {
+      host.wait(null)
+      return stop()
+    }
     const next = decide(mine, mine.wanted)
     if (next) host.go(next)
   }
@@ -235,6 +237,16 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     return mine.busy ? null : reveal(mine)
   }
 
+  /** 아직 못 간 화면이 있으면 기다린다고 알린다 */
+  const announce = (mine: Run, from: string | null, now = false) => {
+    const { tale, shown, wanted } = mine
+    if (!wanted) return
+    if (wanted === tale.start) host.wait('first')
+    // 답은 질문에서 했다. 그리기나 말하기에서 나가도 질문에서 묻는다
+    else if (cloudStepOf(wanted)) host.wait('answer', questionOf(mine, shown!), now)
+    else host.wait('between', sceneOf(from!), now)
+  }
+
   /** 이야기의 연결이 가리키는 화면을 서버의 장면에 맞는 화면으로 바꾼다. 아직 갈 수 없으면 null */
   const decide = (mine: Run, to: string): string | null => {
     const { tale, shown } = mine
@@ -248,7 +260,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (mine.busy) next = null
       else {
         reveal(mine)
-        // 구름 뒤의 강은 강을 건너는 장면에만 나온다. 다른 장면은 바로 원래 무대로 간다
+        // 강은 강을 건너는 장면에만 나온다. 다른 장면은 바로 원래 무대로 간다
         if (mine.shown && !isRiver(mine.shown)) next = tellOf(tale.question)
       }
     } else if (step === 'play') next = shown && isRiver(shown) ? to : tellOf(tale.question)
@@ -257,9 +269,13 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     return next
   }
 
+  const answer = (mine: Run, keyword?: string) => {
+    if (mine.shown?.status === 'waiting_input' && !mine.busy) send(mine, mine.shown, keyword)
+  }
+
   return {
     /** 길잡이가 화면을 옮기기 전에 묻는다 (screen-player/guide.ts의 reroute) */
-    route(to: string, from: string | null, tapped: boolean): string | null {
+    route(to: string, from: string | null, keyword?: string): string | null {
       if (to === SCREEN.home) stop()
       const tale = TALES.find(({ start: first }) => first === to)
       const over = !!from && isOver(from)
@@ -268,16 +284,27 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       // 나가기 확인이나 커튼을 여는 동안에도 가려던 화면은 잊지 않는다
       if (!run || isOver(to)) return to
       // 나가기 확인이나 커튼에서 이야기로 돌아왔다. 그동안 준비된 화면이 있으면 바로 그리 간다
-      if (over && to === sceneOf(from)) return (run.wanted && decide(run, run.wanted)) || to
-      const waiting = !!run.wanted
+      if (over && to === sceneOf(from)) {
+        const next = run.wanted && decide(run, run.wanted)
+        announce(run, to, true)
+        return next || to
+      }
+      // "다 했어요!"를 눌렀다. 답을 보내고 기다린다
+      if (cloudStepOf(to) === 'open' && !cloudStepOf(from ?? '')) answer(run, keyword)
       const next = decide(run, to)
-      if (!next && ((tapped && waiting) || cloudStepOf(to))) host.toast(WAITING)
+      if (!next) announce(run, from)
       return next
     },
-    /** 화면이 바뀐다. 구름에 막 들어왔으면 그림이나 말로 답한 것이다 */
+    /** 화면이 자리를 잡았다. 나가기 확인에서 돌아오는 사이에 다 만들어졌으면 이어서 간다 */
+    settled() {
+      if (run?.wanted && !run.busy) land(run)
+    },
+    /** 아이가 기다리다 그만뒀다 */
+    quit: stop,
+    /** 구름 놀이(minigames)를 다시 이으면 쓴다. 화면이 바뀐다. 구름에 막 들어왔으면 그림이나 말로 답한 것이다 */
     entered(id: string, from: string | null, keyword?: string) {
       if (!run || cloudStepOf(id) !== 'cloud' || (from && cloudStepOf(sceneOf(from)))) return
-      if (run.shown?.status === 'waiting_input' && !run.busy) send(run, run.shown, keyword)
+      answer(run, keyword)
     },
     /** 다음에 갈 수 있는 화면들. 그림을 미리 받는 데 쓴다 */
     ahead(ids: string[]): string[] {

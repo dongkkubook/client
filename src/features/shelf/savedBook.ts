@@ -1,11 +1,10 @@
 // 책장에서 꺼낸 서버의 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
 import { OFFLINE, passing } from '../../api/offline'
+import { ApiError } from '../../api/request'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
 import { type Leaf, SHELF } from './bookScreens'
 
-/** 이만큼(ms) 기다리면 가져오는 중이라고 알린다 */
-const LATE_MS = 800
 const [FIRST_READ, SECOND_READ] = PAGES
 const SECOND = readingOf(SECOND_READ)
 
@@ -22,22 +21,30 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
     at = to = 0
   }
 
+  /** 늦을 뿐이면(TIMEOUT) 올 때까지 다시 부른다. 그동안 로딩창이 떠 있다 */
+  const fetchBook = async (id: string, signal: AbortSignal): Promise<BookPage[]> => {
+    for (;;) {
+      try {
+        return await read(id, signal)
+      } catch (error) {
+        if (signal.aborted || !(error instanceof ApiError) || error.code !== 'TIMEOUT') throw error
+      }
+    }
+  }
+
   return {
     /** 책을 받아 온다. 못 받았거나 그사이 책장을 떠났으면 false */
     async open({ id }: ShelfBook): Promise<boolean> {
       close()
       const { signal } = (request = new AbortController())
-      const late = setTimeout(() => { if (!signal.aborted) toast('책을 가져오고 있어요!') }, LATE_MS)
       try {
-        const got = await read(id, signal)
+        const got = await fetchBook(id, signal)
         if (signal.aborted) return false
         pages = got
         return true
       } catch (error) {
         if (!signal.aborted) toast(passing(error) ? OFFLINE : '이 책은 펼칠 수 없어요')
         return false
-      } finally {
-        clearTimeout(late)
       }
     },
     /** 완성 책의 연결은 두 장짜리다. 장 수에 맞게 갈 화면을 바꾼다 */
@@ -59,6 +66,8 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
       if (pageOf(id) < 0) close()
       else at = to
     },
+    /** 가져오던 책을 그만 받는다 */
+    close,
     now: (): Leaf | null => (pages[to] ? { at: to, ...pages[to] } : null),
     dispose: close,
   }

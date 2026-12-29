@@ -17,7 +17,7 @@ test.each(Object.entries(QUESTIONS))('%s의 말하기 두 장에는 그 동화�
   expect([turnBefore(talking), turnBefore(turn), turnBefore(question)]).toEqual([turn, undefined, undefined])
   expect(links(question)['말할래!']).toEqual([turn])
   expect(links(turn)).toEqual({ 뒤로: [...DRAWS, question], '큰 마이크': [talking], 음악: ['music'] })
-  expect(links(talking)).toEqual({ 뒤로: [...DRAWS, question], '다 했어요!': [`${question}-cloud`], 음악: ['music'] })
+  expect(links(talking)).toEqual({ 뒤로: [...DRAWS, question], '다 했어요!': [`${question}-open`], 음악: ['music'] })
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
   for (const id of [turn, talking]) {
     expect(heroes(id)).toEqual(heroes(question))

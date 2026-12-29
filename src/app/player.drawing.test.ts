@@ -71,7 +71,7 @@ async function open(first: string, story = 1, friend = HOME_FRIENDS[0]) {
   state = initialGuideState(flow)
   Object.assign(state.vars, friendVars(firstFriends(FRIENDS)), { [TALE]: story })
   root = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
-  const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
+  const images = { take: (key: string) => Object.assign(document.createElement('img'), { alt: key }), ready: () => true, ensure: async () => {}, retryFailed: async () => {}, keep() {}, clear() {} } as unknown as ImageCache
   const home = { ids: [], ready: () => true, prepare: async () => {}, release() {}, hold() {} } as unknown as HomeScreen
   let micOn = false
   const mic: Microphone = { open: async () => ((micOn = true), 'on'), begin() {}, on: () => micOn, level: () => 0, close: () => { micOn = false } }
@@ -209,7 +209,7 @@ test('그린 것이 있으면 뒤로를 누를 때 묻고, 나갔다 오면 새 
   expect(item('.kid-size[data-on] path[stroke-width="9"]')).not.toBeNull()
 })
 
-test.each(STORIES)('동화 %i의 그림을 그리고 "다 했어요!"를 누르면 그 동화의 구름으로 간다. 동화를 다시 시작하면 빈 종이다', async (story, question) => {
+test.each(STORIES)('동화 %i의 그림을 그리고 "다 했어요!"를 누르면 그 동화의 강으로 간다. 동화를 다시 시작하면 빈 종이다', async (story, question) => {
   const tap = await open(DRAW.blank, story)
   await stroke()
   await wait(1000)
@@ -217,7 +217,7 @@ test.each(STORIES)('동화 %i의 그림을 그리고 "다 했어요!"를 누르�
   stage!.onReady?.()
   stage!.onEnd?.()
   await wait(1000)
-  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([cloudOf(question, 'cloud'), 0])
+  expect([state.cur, root.querySelectorAll('canvas').length]).toEqual([cloudOf(question, 'open'), 0])
   visit(question)
   await wait()
   stage!.onEnd!()
@@ -261,7 +261,7 @@ test.each(STORIES)('동화 %i을(를) 그리다가 "말할래!"로 그 동화의
   expect([state.cur, state.hots.some((hot) => hot.name === '새 종이')]).toEqual([DRAW.blank, false])
 })
 
-test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STORIES[0][1], 'cloud')]])('"%s"를 누르고 화면이 바뀌기 전에 다시 그으면 그리기에 남고, 다 그은 뒤 다시 누르면 간다', async (word, next) => {
+test.each([['말할래!', turnOf(STORIES[0][1])], ['다 했어요!', cloudOf(STORIES[0][1], 'open')]])('"%s"를 누르고 화면이 바뀌기 전에 다시 그으면 그리기에 남고, 다 그은 뒤 다시 누르면 간다', async (word, next) => {
   const tap = await open(DRAW.blank)
   await stroke()
   await wait(1000)
@@ -298,7 +298,7 @@ test('그림을 넘겨받는 사이에 "다 했어요!"를 계속 눌러도 한 
   expect(state.cur).toBe(DRAW.drawn)
   await wait(1000)
   await settle()
-  expect([state.cur, slow.mock.calls.length]).toEqual([cloudOf(STORIES[0][1], 'cloud'), 1])
+  expect([state.cur, slow.mock.calls.length]).toEqual([cloudOf(STORIES[0][1], 'open'), 1])
 })
 
 test('"다 했어요!"는 손을 떼고 쉰 뒤에 나오고, 확인에 다녀와도 그대로 있고, 다 되돌리면 숨는다', async () => {
@@ -343,7 +343,7 @@ test('아직 알아볼 수 없는 그림을 두고 말하기에 가도 말하기
   stage!.onReady?.()
   stage!.onEnd?.()
   await wait(1000)
-  expect(state.cur).toBe(cloudOf(STORIES[0][1], 'cloud'))
+  expect(state.cur).toBe(cloudOf(STORIES[0][1], 'open'))
 })
 
 test('아이 화면을 닫으면 그림을 판단하려고 기다리던 것도 멈춘다', async () => {
@@ -379,14 +379,14 @@ test('그린 그림은 배를 타고 강을 건너고 책의 마지막 장에 �
     }
     await tap('다 했어요!')
     await settle()
-    expect(state.cur).toBe(cloudOf(question, 'cloud'))
+    expect(state.cur).toBe(cloudOf(question, 'open'))
     expect(taken.at(-1)).toBe(1)
     expect(river()).toEqual(['story-boat', `${ART_KEY}~${taken.length}`])
     // 나가기 확인에 다녀와도 그림을 다시 넘겨받지 않는다
     const count = taken.length
     await tap('홈')
     await wait(1000)
-    visit(cloudOf(question, 'cloud'))
+    visit(cloudOf(question, 'open'))
     await wait(1000)
     expect([taken.length, river().length]).toEqual([count, 2])
 

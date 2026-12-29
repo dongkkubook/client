@@ -2,12 +2,12 @@
 import { ApiError } from '../api/request'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, isOver, leaveAskOf, sceneOf, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
 import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../figma/ids'
-import { BY_COLOR, callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, namingOf, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends, withHeroName } from '../features/friends'
+import { BY_COLOR, callOf, CAN_NAME, createEaselArt, createFriendArt, createHeroNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, isDrawn, namingOf, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, standUrl, withFriends, withHeroName } from '../features/friends'
 import { DRAW_IDS, FRIEND_DRAW, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
@@ -17,6 +17,7 @@ import { browserIo, createImageCache } from '../screen-player/images'
 import { bindInput, bindRub } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
+import { createLoading } from '../features/loading'
 import { createHomeScreen, HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 
 const TOAST_MISSING = '이 화면은 아직 넣지 않았어요'
@@ -38,6 +39,8 @@ export type EngineOptions = {
   onOpenParentGate: () => void
 }
 
+/** 콩이의 그림 */
+const KONG = { k: 'p812730c6de', w: 552, h: 650 }
 /** 홈에 들어가기 전의 화면. 첫 화면이 뜨기 전은 null */
 const BEFORE_HOME = [null, loadingScreen, loadedScreen, startScreen]
 
@@ -86,6 +89,45 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     scale: () => stage.getBoundingClientRect().width / W || 1,
     base: HOME_BASE,
   })
+  const loading = createLoading({
+    stage,
+    views,
+    friend() {
+      const { id, name, flat } = friend()
+      const drawing = isDrawn(id) && usePlay.getState().drawings.get(id)
+      // 처음 친구 콩이는 입체 홈에만 서 있어 그림이 따로 적혀 있지 않다
+      const { k, w, h } = { ...KONG, ...flat }
+      return { name, src: (drawing && standUrl(drawing)) || `${LAYER_BASE}${k}.webp`, ratio: h / w }
+    },
+  })
+  /** 로딩창을 걷고 갈 화면. 그림을 받는 중이거나 다 됐다고 말하는 중이다 */
+  let landing: { id: string } | undefined
+  /** 그 화면으로 가다가 나가기를 물었다. "더 볼래!"를 누르면 이어서 간다 */
+  let left: { id: string; again: () => void } | undefined
+  /** 답을 보낸 질문 */
+  let asked: Scene | undefined
+  /** 하던 로딩창을 바로 다시 띄운다 */
+  let resumeLoading = () => {}
+  /** 로딩창 뒤에서 그림까지 준비한 다음에 창을 걷으며 간다 */
+  const land = async (id: string) => {
+    const mine = (landing = { id })
+    while (!player.ready(id)) {
+      await player.prepare(id)
+      if (landing !== mine) return
+    }
+    // 못 알아들어 다시 물을 때는 다 됐다고 하지 않는다
+    if (asked && live.now()?.scene === asked) {
+      landing = undefined
+      loading.close()
+      return guide.go(id, GLIDE)
+    }
+    if (!(await loading.finish()) || landing !== mine) return
+    guide.go(id, GLIDE)
+    landing = undefined
+    await loading.leave(await player.still())
+    // 낭독은 창이 다 걷힌 뒤에 시작한다
+    if (usePlay.getState().cur === id && !loading.active() && !player.opening()) narration.read(id, live.now())
+  }
   let confirmAfter = 0
   let hearing: AbortController | undefined
   let heard: string | null = null
@@ -95,9 +137,35 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
-    go: (id) => guide.go(id, GLIDE),
+    go: (id) => (loading.active() ? void land(id) : guide.go(id, GLIDE)),
     toast,
-    drawing: art.png,
+    wait(what, place = '', now = false) {
+      if (!what) return loading.close()
+      asked = what === 'answer' ? live.now()?.scene : undefined
+      if (asked) {
+        // 들은 말을 확인하던 알림을 내린다
+        clearTimeout(toastTimer)
+        usePlay.setState({ toastOn: false })
+        heard = null
+        retryScene = undefined
+      }
+      const again = () => loading.begin(what, () => {
+        if (what !== 'first') return guide.go(leaveAskOf(place), GLIDE)
+        landing = undefined
+        live.quit()
+        loading.close()
+      }, { now })
+      resumeLoading = () => {
+        now = true
+        again()
+      }
+      again()
+    },
+    async drawing() {
+      // 도화지는 화면을 떠나면 비워지므로 기다리기 전에 읽는다
+      await art.take(player.drawn())
+      return art.png()
+    },
     paint: art.paint,
     begin: () => void art.take(null),
   })
@@ -214,6 +282,22 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       else toast('이 책은 아직 펼칠 수 없어요')
     },
     loadBook: saved.open,
+    fetching: {
+      show(cover, back) {
+        loading.begin('fetch', () => {
+          saved.close()
+          back()
+        }, { now: true, cover })
+        return async () => {
+          if (!(await loading.finish())) return false
+          await loading.leave()
+          return true
+        }
+      },
+      close: loading.close,
+    },
+    live: () => !!live.now(),
+    lead: loading.lead,
     picture: pictures.of,
     resting: (index, at, when) => guide.resting(index, at, when),
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
@@ -227,6 +311,15 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...player,
       show(id, from, duration) {
         cancelSpeech()
+        if (isOver(id)) {
+          // 기다리다 나가기를 묻는다. 갈 곳은 잊지 않는다
+          left = landing && { id: landing.id, again: resumeLoading }
+          if (loading.active()) loading.close()
+          landing = undefined
+        } else {
+          left = undefined
+          if (landing && landing.id !== id) landing = undefined
+        }
         naming.entered(id)
         // 새 종이에 그리면 이름을 다시 짓는다. 친구는 그릴 때마다 새 종이다
         if (id === HERO_PAPER.wiped) keepName(undefined, false, HERO_PAPER)
@@ -252,7 +345,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       },
       settled(id, around) {
         player.settled(id, live.ahead(around))
-        if (!player.opening()) narration.read(id, live.now())
+        if (childId() && !BEFORE_HOME.includes(id)) loading.prepare()
+        if (!player.opening() && !loading.active()) narration.read(id, live.now())
+        live.settled()
       },
       pressed(hot) {
         // 이름을 물을 수 없으면 색으로 짓는다
@@ -280,20 +375,31 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: (id) => id === namingOf(id)?.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
+      if (left && from && isOver(from) && next === sceneOf(from)) {
+        const { id, again } = left
+        left = undefined
+        again()
+        void land(id)
+        return null
+      }
+      // 로딩창 뒤의 화면은 저절로 넘어가지 않는다
+      if (loading.waiting()) return null
       const to = player.resume(next)
+      const scene = live.now()?.scene
+      const word = heard ?? (drawingWord && drawingWord.scene === scene ? drawingWord.keyword : undefined)
       const turn = from && turnBefore(from)
-      if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
+      if (turn && from && live.now() && cloudStepOf(to)) {
         if (heard) {
           if (Date.now() < confirmAfter) return null
           cancelSpeech()
-          return previousDrawing(usePlay.getState().vars) ?? live.route(to, from, tapped)
+          return previousDrawing(usePlay.getState().vars) ?? live.route(to, from, word)
         }
         void listen(from, turn)
         return null
       }
       // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
       if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
-        return live.route(cloudNext(to), from, tapped)
+        return live.route(cloudNext(to), from)
       }
       const at = namingOf(to)
       if (at && to === at.named && from === at.talking) {
@@ -304,7 +410,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       // 이미 지은 이름이 있으면 다시 묻지 않는다
       if (at && to === at.turn && from === at.hello && nameOf(at)) return at.named
       if (turn && heard && tapped) return turn
-      return live.route(saved.route(to, from), from, tapped)
+      return live.route(saved.route(to, from), from, word)
     },
     calm,
   })
@@ -358,6 +464,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       cancelSpeech()
       narration.stop()
       live.dispose()
+      landing = undefined
+      loading.dispose()
       saved.dispose()
       pictures.dispose()
       guide.dispose()

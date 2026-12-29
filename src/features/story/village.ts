@@ -50,6 +50,28 @@ export const VILLAGE = [
 /** 움직이지 않는 바닥. 넘어가는 책장의 뒷면에도 한 벌 더 놓는다 */
 export const GROUND = VILLAGE.filter((p) => p.wave < 0)
 
+/** wait(ms)만큼 기다렸다가 일으킨다. 뷰를 치우면 그만둔다 */
+export function raise(stand: (ms: number) => void, wait: number, onDestroy: (() => void)[]) {
+  let t = -wait
+  let last = performance.now()
+  let frame = 0
+  const tick = (time: number) => {
+    // 가려졌다 돌아온 창에서 한꺼번에 지나가지 않게 한다
+    t += Math.min(time - last, 100)
+    last = time
+    stand(t)
+    if (t < VILLAGE_MS) frame = requestAnimationFrame(tick)
+  }
+  stand(t)
+  frame = requestAnimationFrame(tick)
+  onDestroy.push(() => cancelAnimationFrame(frame))
+}
+/** wave 차례에 일어나는 것이 ms일 때의 모습 */
+export const riseAt = (ms: number, wave: number) => {
+  const t = ms - wave * GAP
+  return { transform: fold(seg(t, 0, RISE)), opacity: String(seg(t, 0, 50)) }
+}
+
 /** 조각을 놓는다. still은 처음부터 서 있는 조각이다. stand(ms)는 일어나기 시작한 뒤 그만큼 지난 모습을 보여 준다 */
 export function buildVillage(pic: (key: string) => HTMLImageElement, pieces = VILLAGE, still = (p: Piece) => p.wave < 0) {
   const root = document.createElement('div')

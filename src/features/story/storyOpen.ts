@@ -6,7 +6,7 @@ import type { Layer, ScreenDef } from '../../screen-player/types'
 import { calm } from '../../screen-player/calm'
 import type { View } from '../../screen-player/view'
 import { CENTER, coverAt, fold, heroAt, near, OPEN, zoomAt, type Spot } from './storyMath'
-import { buildVillage, GROUND, VILLAGE, VILLAGE_MS } from './village'
+import { buildVillage, GROUND, raise, riseAt, VILLAGE, VILLAGE_MS } from './village'
 
 /** 첫 장면마다 주인공 그림 안의 발끝 자리와, 그림자를 뺀 몸의 크기. 고르는 화면에서 바닥에 서 있지 않으면 그 자리(doll)도 적는다 */
 const HEROES: Record<string, { foot: [number, number]; body: [number, number]; doll?: Spot }> = {
@@ -29,6 +29,8 @@ const FRONT = 896 / 754
 const CLOSED = { x: CENTER.x, y: -20.5, w: 768 * FRONT, h: 896 }
 /** 넘어가는 동안 표지가 펼친 책의 왼쪽 쪽 너비로 줄어드는 비율 */
 const NARROW = (CENTER.x - OPENED.x) / CLOSED.w
+/** 마을의 소품이 일어나는 차례에서 주인공이 서는 때 */
+const HERO_WAVE = 4
 /** 움직이는 동안 화면을 누르면 이만큼 빨라진다 */
 const HURRY = 3.2
 
@@ -36,13 +38,25 @@ const isActor = (L: Layer) => L.n === '그림자' || L.n.startsWith('주인공 /
 const isScene = (L: Layer) => isActor(L) || /^배경/.test(L.p ?? '') || L.n === '종이 틀'
 const doll = (def?: ScreenDef) => def?.layers.find((L) => /^고르기 \/ (?!이젤)/.test(L.n))
 
-/** 첫 장면을 그린다. 주인공을 고르고 왔으면 책이 열리는 것부터 보여 주고, 다 열리면 done을 부른다. 그때까지 부를 수 있는 hurry를 돌려준다 */
-export function openStory(view: View, def: ScreenDef, from: ScreenDef | undefined, done: () => void): (() => void) | null {
+/** 첫 장면을 그린다. 주인공을 고르고 왔으면 책이 열리는 것부터 보여 주고, 다 열리면 done을 부른다. 그때까지 부를 수 있는 hurry를 돌려준다. later(ms)가 있으면 로딩창이 넘어가며 드러나므로, 책은 열지 않고 그만큼 기다렸다가 마을과 주인공만 세운다 */
+export function openStory(view: View, def: ScreenDef, from: ScreenDef | undefined, done: () => void, later = 0): (() => void) | null {
   const village = buildVillage(view.pic)
-  const start = calm ? undefined : doll(from)
+  const start = calm || later ? undefined : doll(from)
   if (!start) {
     view.fill(def)
     view.items[0].g.after(village.root)
+    if (later) {
+      const actors = view.items.filter((o) => isActor(o.L))
+      const { foot } = HEROES[def.id]
+      for (const { g } of actors) g.style.transformOrigin = `${foot[0]}px ${foot[1]}px`
+      raise((ms) => {
+        village.stand(ms)
+        for (const { g, L } of actors) {
+          const { transform, opacity } = riseAt(ms, HERO_WAVE)
+          Object.assign(g.style, { opacity, transform: L.n === '그림자' ? '' : transform })
+        }
+      }, later, view.onDestroy)
+    }
     return null
   }
 

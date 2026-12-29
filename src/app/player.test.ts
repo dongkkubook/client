@@ -66,7 +66,7 @@ const make = (mic: Microphone = fakeMic(), over: Partial<PlayerOptions> = {}) =>
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
     ready,
     ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
-    keep, clear: vi.fn(),
+    retryFailed: async () => {}, keep, clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => { stage = next })
@@ -471,7 +471,7 @@ test('이야기 첫 장면이 다 열리면 무대 준비 전에 홈을 치우�
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
     ready,
     ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else waiting.push({ keys, done }) }),
-    keep: vi.fn(), clear: vi.fn(),
+    retryFailed: async () => {}, keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [HOME], images: () => [], ready: () => homeReady, prepare: prepareHome, release: releaseHome, hold: vi.fn(), hover: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) } as unknown as HomeScreen
   const story = createStoryStageControl((next) => {
@@ -780,7 +780,7 @@ function playTalk(mic: Microphone, blocked = new Set<string>()) {
   const images = {
     take: (key: string) => Object.assign(document.createElement('img'), { alt: key }),
     ready, ensure: (keys: string[]) => new Promise<void>((done) => { if (ready(keys)) done(); else pending.push({ keys, done }) }),
-    keep: vi.fn(), clear: vi.fn(),
+    retryFailed: async () => {}, keep: vi.fn(), clear: vi.fn(),
   } as unknown as ImageCache
   const home = { ids: [], images: () => [], ready: () => true, prepare: async () => {}, release() {}, hold() {}, hover() {}, mount() {} } as unknown as HomeScreen
   const player = createPlayer(root, {
@@ -850,7 +850,7 @@ test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼�
     expect([app.state().cur, mic.on()]).toEqual([talkingOf(q), true])
   }
   await enterTalking(); await app.tap('뒤로'); expect([app.state().cur, mic.on()]).toEqual([q, false])
-  await enterTalking(); await app.tap('다 했어요!'); stage?.onReady?.(); await vi.advanceTimersByTimeAsync(1000); expect([app.state().cur, mic.on()]).toEqual([cloudOf(q, 'cloud'), false])
+  await enterTalking(); await app.tap('다 했어요!'); stage?.onReady?.(); await vi.advanceTimersByTimeAsync(1000); expect([app.state().cur, mic.on()]).toEqual([cloudOf(q, 'open'), false])
   await enterTalking()
   const calls = getUserMedia.mock.calls.length
   app.player.hold(true); await vi.advanceTimersByTimeAsync(200)

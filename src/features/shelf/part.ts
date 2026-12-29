@@ -7,7 +7,7 @@ import type { View } from '../../screen-player/view'
 import { FIRST, isNewOnly, SHELF } from './bookScreens'
 import { insideOf, type ShelfEntry } from './books'
 import { bindBook, bindBookDrag, openPulled, spreadImages } from './pageTurn'
-import { BARE_SHELF, mountShelf, PULLED, shelfImages, type ShelfSpot } from './shelf'
+import { BARE_SHELF, mountShelf, PULLED, shelfImages, type Fetching, type ShelfSpot } from './shelf'
 
 /** 책장을 보는 동안 만들어진 표지 그림이 나타나는 시간(ms) */
 const PICTURE_MS = 400
@@ -22,6 +22,8 @@ export type ShelfPartOptions = {
   openBook: (book: ShelfEntry) => void
   /** 서버의 책을 받아 온다. 펼칠 수 있으면 true */
   loadBook?: (book: ShelfBook) => Promise<boolean>
+  /** 제목을 다 보여 줬는데도 책이 오지 않으면 띄우는 로딩창 */
+  fetching?: Omit<Fetching, 'putBack'>
   /** 이야기의 장면으로 만든 표지 그림. 아직 만들지 않았으면 undefined */
   picture?: (id: string) => string | undefined
   /** 책장이 비면 돌아갈 화면 */
@@ -30,7 +32,7 @@ export type ShelfPartOptions = {
   isHome: (id: string) => boolean
 }
 
-export function createShelfPart(desk: Desk, { books, openBook, loadBook, picture, home, isHome }: ShelfPartOptions) {
+export function createShelfPart(desk: Desk, { books, openBook, loadBook, fetching, picture, home, isHome }: ShelfPartOptions) {
   /** 떠 있는 책장에 꽂힌 책과, 그 책장을 치우는 함수 */
   let shelved = ''
   let clearShelf = () => {}
@@ -47,11 +49,31 @@ export function createShelfPart(desk: Desk, { books, openBook, loadBook, picture
       openBook(book)
       if (!insideOf(book)) return
       pulled = PULLED
-      void desk.images.ensure(desk.needs(FIRST))
-    }, () => desk.go(FIRST), loadBook, picture)
+      if (typeof book === 'string') void desk.images.ensure(desk.needs(FIRST))
+    }, () => desk.go(FIRST), loadBook && (async (book) => {
+      // 첫 장의 그림까지 와야 바로 펼쳐진다
+      if (!(await loadBook(book))) return false
+      await desk.images.ensure(desk.needs(FIRST))
+      return true
+    }), picture, fetching && {
+      ...fetching,
+      putBack: () => {
+        pulled = undefined
+        sync()
+      },
+    })
   }
   /** 책장에서 꺼낸 책이 펼쳐지는 때. 배경이 같아도 이어 그리지 않고, 새 화면 위에서 책을 연다 */
   const pulls = (from: string | null, next: string) => from === SHELF && next === FIRST && !!pulled
+
+  const sync = () => {
+    const [id, view] = [desk.id(), desk.view()]
+    if (id === BARE_SHELF && books().length) return desk.go(SHELF)
+    if (id !== SHELF || !view || pulled || shelved === shelfKey(books())) return
+    if (!books().length) return desk.go(home)
+    clearShelf()
+    putBooks(view)
+  }
 
   return {
     images: (layers, id) => [...spreadImages(layers), ...(id === SHELF ? shelfImages(books()) : [])],
@@ -83,13 +105,6 @@ export function createShelfPart(desk: Desk, { books, openBook, loadBook, picture
       if (cover) showPicture(cover, url, PICTURE_MS)
     },
     /** 책장 화면이 떠 있을 때 책 목록이 달라졌으면 다시 그리고, 비었으면 홈으로 돌아간다. 빈 책장에 책이 도착하면 내 책장으로 간다 */
-    sync() {
-      const [id, view] = [desk.id(), desk.view()]
-      if (id === BARE_SHELF && books().length) return desk.go(SHELF)
-      if (id !== SHELF || !view || pulled || shelved === shelfKey(books())) return
-      if (!books().length) return desk.go(home)
-      clearShelf()
-      putBooks(view)
-    },
+    sync,
   } satisfies ScreenPart & { pulled(): Layer | undefined; pictured(id: string, url: string): void; sync(): void }
 }

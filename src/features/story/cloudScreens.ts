@@ -32,6 +32,9 @@ const STORIES: { question: string; rider: Rider; txt: string }[] = [
   { question: TALE_SCREEN.turtle.question, rider: { n: '주인공 / 거북이', k: 'story-turtle', x: 557, y: 211.4, w: 266, h: 212.8, b: [578, 254, 224, 164] }, txt: '거북이가 새 친구랑 / 강을 건너요!' },
 ]
 
+/** "다 했어요!"를 누르면 가는 단계 */
+const STEP: CloudStep = 'open'
+
 export const cloudOf = (question: string, step: CloudStep) => `${question}-${step}`
 /** 구름 화면이면 어느 단계인지. 나가기 확인과 멈춤은 아니다 */
 export const cloudStepOf = (id: string) => CLOUD_STEPS.find((step) => STORIES.some(({ question }) => id === cloudOf(question, step)))
@@ -99,16 +102,16 @@ export function addClouds(screens: Record<string, ScreenDef>, flow: Flow) {
   }
 }
 
-/** "다 했어요!"를 고른 동화의 구름에 잇는다. 말하기는 질문마다 화면이 있고, 그리기는 세 동화가 한 화면을 쓴다. 화면을 모두 만든 뒤에 부른다 */
+/** "다 했어요!"를 고른 동화의 강에 잇는다. 구름 놀이(cloud, last)는 화면만 두고 잇지 않는다. 놀이를 다시 넣으면 STEP을 'cloud'로 바꾼다. 말하기는 질문마다 화면이 있고, 그리기는 세 동화가 한 화면을 쓴다. 화면을 모두 만든 뒤에 부른다 */
 export function linkClouds(flow: Flow) {
   const [first] = STORIES
-  const picks: { c: Expr | null; a: Action[] }[] = STORIES.map(({ question }, i) => ({ c: ['EQUALS', STORY, i + 1], a: go(cloudOf(question, 'cloud')) }))
+  const picks: { c: Expr | null; a: Action[] }[] = STORIES.map(({ question }, i) => ({ c: ['EQUALS', STORY, i + 1], a: go(cloudOf(question, STEP)) }))
   const relink = (id: string, actions: Action[]): Action[] =>
     actions.flatMap((a): Action[] => {
       if ('if' in a) return [{ if: a.if.map((branch) => ({ ...branch, a: relink(id, branch.a) })) }]
       if (!('go' in a) || (a.go !== FIGMA.cloud && a.go !== THINKING)) return [a]
       const own = STORIES.find(({ question }) => id.startsWith(question))
-      return own ? go(cloudOf(own.question, 'cloud')) : [{ if: [...picks, { c: null, a: go(cloudOf(first.question, 'cloud')) }] }]
+      return own ? go(cloudOf(own.question, STEP)) : [{ if: [...picks, { c: null, a: go(cloudOf(first.question, STEP)) }] }]
     })
   // 말하기 화면들은 누를 곳 하나를 함께 쓰므로 고치지 않고 새로 만든다
   for (const [id, screen] of Object.entries(flow.screens)) screen.hots = screen.hots.map((hot) => ({ ...hot, on: hot.on.map((on) => ({ ...on, a: relink(id, on.a) })) }))

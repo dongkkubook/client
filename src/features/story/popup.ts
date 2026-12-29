@@ -5,7 +5,7 @@ import type { Scene } from '../../api/storyClient'
 import { ROWS, type Row } from './popupStages'
 import { fold } from './storyMath'
 import { CAST, DRAWN, HERO_POSES, type Actor } from './cast'
-import { buildVillage, VILLAGE_MS, type Piece } from './village'
+import { buildVillage, raise, VILLAGE_MS, type Piece } from './village'
 
 export type PopupStage = {
   /** 바탕 그림 */
@@ -99,12 +99,13 @@ export const popupImages = (layers: { n?: string; k?: string }[]) => layers.flat
   return now ? [...(now.one?.pieces ?? []).map((p) => p.key), ...(now.one?.dark ? [now.one.dark] : []), ...now.cast.map((one) => one.key)] : []
 })
 
-/** 새로 띄운 화면의 배경 위에 무대를 세우고 인물을 올린다. up은 앞 무대에 있던 것이고, 지금 있는 것을 돌려준다 */
-export function raisePopup(view: View, up: ReadonlySet<string>): ReadonlySet<string> {
+/** 새로 띄운 화면의 배경 위에 무대를 세우고 인물을 올린다. up은 앞 무대에 있던 것이고, 지금 있는 것을 돌려준다. later(ms)만큼 더 기다렸다가 세운다 */
+export function raisePopup(view: View, up: ReadonlySet<string>, later = 0): ReadonlySet<string> {
   const back = view.named('무대 배경')
   const now = stageOf(back?.L.k)
   if (!back || !now) return up
   const { one, cast } = now
+  const lead = LEAD + later
   const stage = one?.pieces ?? []
   const rising = stage.some((p) => !up.has(p.key))
   const names = new Set([...stage.map((p) => p.key), ...(one?.dark ? [one.dark] : []), ...cast.map(({ name }) => name)])
@@ -116,12 +117,12 @@ export function raisePopup(view: View, up: ReadonlySet<string>): ReadonlySet<str
   const show = (el: Element, frames: Keyframe[], duration: number, delay: number, easing = 'ease-out') => {
     if (!calm) el.animate(frames, { duration, delay, easing, fill: 'backwards' })
   }
-  if (dark && !up.has(one.dark!)) show(dark, [{ opacity: 0 }, { opacity: 1 }], DUSK, rising ? LEAD + VILLAGE_MS * 0.6 : 0, 'ease-in-out')
+  if (dark && !up.has(one.dark!)) show(dark, [{ opacity: 0 }, { opacity: 1 }], DUSK, rising ? lead + VILLAGE_MS * 0.6 : later, 'ease-in-out')
   for (const { name, ...actor } of cast) {
     const el = village.root.insertBefore(stand(view, actor), actor.under ? at(actor.under) : null)
     if (up.has(name)) continue
     // 무대가 다 선 뒤에 나온다
-    const wait = LEAD + (rising ? VILLAGE_MS * 0.75 : 0)
+    const wait = lead + (rising ? VILLAGE_MS * 0.75 : 0)
     if (actor.enter === 'fade') show(el, [{ opacity: 0 }, { opacity: 1 }], 500, wait)
     else if (actor.enter) show(el, [{ opacity: 0, translate: `${actor.enter}px 0` }, { opacity: 1, offset: 0.2 }, { opacity: 1, translate: '0 0' }], 620, wait, 'cubic-bezier(.2,.7,.3,1)')
     else show(el, POP, 600, wait)
@@ -130,19 +131,7 @@ export function raisePopup(view: View, up: ReadonlySet<string>): ReadonlySet<str
     village.stand(VILLAGE_MS)
     return names
   }
-  let t = -LEAD
-  let last = performance.now()
-  let frame = 0
-  const tick = (time: number) => {
-    // 가려졌다 돌아온 창에서 한꺼번에 지나가지 않게 한다
-    t += Math.min(time - last, 100)
-    last = time
-    village.stand(t)
-    if (t < VILLAGE_MS) frame = requestAnimationFrame(tick)
-  }
-  village.stand(t)
-  frame = requestAnimationFrame(tick)
-  view.onDestroy.push(() => cancelAnimationFrame(frame))
+  raise(village.stand, lead, view.onDestroy)
   return names
 }
 

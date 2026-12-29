@@ -260,13 +260,13 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   expect(state.cur).toBe(talkingOf(question))
   tap(guide, '뒤로')
   expect(state.cur).toBe(question)
-  // 말을 마치면 그 동화의 구름으로 간다
+  // 말을 마치면 그 동화의 강으로 간다
   tap(guide, '말할래!')
   vi.advanceTimersByTime(1000)
   tap(guide, '큰 마이크')
   vi.advanceTimersByTime(1000)
   tap(guide, '다 했어요!')
-  expect(state.cur).toBe(cloudOf(question, 'cloud'))
+  expect(state.cur).toBe(cloudOf(question, 'open'))
   expect(host.toast).not.toHaveBeenCalled()
   tap(guide, '홈')
   tap(guide, '그만 볼래!')

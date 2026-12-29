@@ -174,34 +174,57 @@ test('저장한 옛날 동화는 정해진 표지 앞에 아이 그림을 붙이
   view.destroy()
 })
 
-test('저장 책은 속 장을 받은 다음에 그 모습 그대로 꺼내고, 받지 못했거나 책장을 떠났으면 꺼내지 않는다', async () => {
+/** 서버의 책 하나를 꺼내 놓는다. arrive를 부르면 속 장이 온다 */
+const pullSaved = () => {
   const saved: ShelfBook = { id: 'book-a', title: '무지개 다리', date: '', cover: null, voiceId: null }
-  const load = vi.fn<(book: ShelfBook) => Promise<boolean>>()
+  let arrive!: (ok: boolean) => void
+  const load = vi.fn(() => new Promise<boolean>((done) => { arrive = done }))
+  const fetching = { show: vi.fn<(cover: Element, back: () => void) => () => Promise<boolean>>(() => async () => true), close: vi.fn(), putBack: vi.fn() }
   const view = new View(document.body, pic)
-  mountShelf(view, [saved], spot, opened, pulledOut, load)
+  mountShelf(view, [saved], { left: null }, opened, pulledOut, load, undefined, fetching)
   vi.advanceTimersByTime(FRESH_MS)
   const button = view.root.querySelector<HTMLButtonElement>('.kid-book')!
-  const press = async (ok: boolean) => {
-    load.mockResolvedValueOnce(ok)
-    button.click()
-    await vi.advanceTimersByTimeAsync(0)
-  }
+  button.click()
   const out = () => view.root.querySelector<HTMLElement>('.kid-pulled')
-  await press(false)
-  expect([opened.mock.calls.length, out()]).toEqual([0, null])
-  await press(true)
-  expect(opened).toHaveBeenCalledExactlyOnceWith(saved)
-  expect([out()!.textContent, out()!.getAttribute('aria-label'), button.childElementCount]).toEqual(['무지개 다리', '무지개 다리', 0])
-  view.destroy()
+  return { view, saved, button, out, load, fetching, arrive: async (ok: boolean) => { arrive(ok); await vi.advanceTimersByTimeAsync(0) } }
+}
 
-  opened.mockClear()
-  const left = new View(document.body, pic)
-  mountShelf(left, [saved], spot, opened, pulledOut, async () => true)
-  vi.advanceTimersByTime(SAME_SPOT_MS)
-  left.root.querySelector<HTMLButtonElement>('.kid-book')!.click()
-  left.destroy()
-  await vi.advanceTimersByTimeAsync(0)
-  expect(opened).not.toHaveBeenCalled()
+test('저장 책은 바로 꺼내 제목을 보여 주고, 그 사이에 속 장이 오면 로딩창 없이 펼친다', async () => {
+  const { view, saved, button, out, load, fetching, arrive } = pullSaved()
+  expect([opened.mock.calls, load.mock.calls]).toEqual([[[saved]], [[saved]]])
+  expect([out()!.textContent, out()!.getAttribute('aria-label'), button.childElementCount]).toEqual(['무지개 다리', '무지개 다리', 0])
+  await arrive(true)
+  expect(pulledOut).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect([pulledOut.mock.calls.length, fetching.show.mock.calls.length]).toEqual([1, 0])
+  view.destroy()
+})
+
+test.each([['제목을 다 보여 줬을 때', false], ['커진 책을 한 번 더 눌렀을 때', true]])('%s 속 장이 아직이면 로딩창을 띄우고, 오면 펼친다', async (_when, taps) => {
+  const { view, out, fetching, arrive } = pullSaved()
+  if (taps) {
+    await vi.advanceTimersByTimeAsync(1500)
+    out()!.click()
+    await vi.advanceTimersByTimeAsync(200)
+  } else await vi.advanceTimersByTimeAsync(5000)
+  expect([fetching.show.mock.calls.length, fetching.show.mock.lastCall![0], pulledOut.mock.calls.length]).toEqual([1, out()!.querySelector('.kid-cover'), 0])
+  await arrive(true)
+  expect(pulledOut).toHaveBeenCalledOnce()
+  view.destroy()
+})
+
+test('속 장을 받지 못했거나 로딩창에서 뒤로를 누르면 책을 제자리에 꽂고, 다시 꺼낼 수 있다', async () => {
+  const { view, button, out, fetching, arrive } = pullSaved()
+  await arrive(false)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect([out(), button.childElementCount, button.classList.contains('kid-hole'), fetching.putBack.mock.calls.length]).toEqual([null, 1, false, 1])
+  button.click()
+  await vi.advanceTimersByTimeAsync(5000)
+  fetching.show.mock.lastCall![1]()
+  await arrive(false)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect([out(), button.childElementCount, fetching.putBack.mock.calls.length, pulledOut.mock.calls.length]).toEqual([null, 1, 2, 0])
+  view.destroy()
 })
 
 test('책을 누르면 그 자리가 비고 가운데로 나와, 제목을 보여 준 뒤 한 번만 펼친다. 꺼내는 동안 다른 책은 눌리지 않는다', () => {
