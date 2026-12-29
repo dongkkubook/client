@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { logout } from '../../api/authClient'
 import { ApiError, apiRequest } from '../../api/request'
 import { currentProvider, endSession, sessionRevision, startSession, subscribeToSessionEnd } from '../../api/access'
 import { savedChildId, setFriendPick, setPendingBookDelete, setPendingProfileDelete, setPendingSafety, useSession } from '../../stores/session'
@@ -22,7 +23,7 @@ type Entry = { screen: 'gate' | 'login' | 'onboarding' }
 const providerNames = { kakao: '카카오', google: 'Google', naver: '네이버' }
 // 매 렌더마다 새 객체를 만들면 설정 화면이 열린 확인창을 닫는다.
 const settingsClient: SettingsClient = {
-  logout: async () => {},
+  logout,
   async clearContents(signal) {
     const result = await apiRequest('/v1/me/contents', { method: 'DELETE', signal })
     if (result !== undefined) throw new ApiError('INVALID_RESPONSE')
@@ -89,8 +90,8 @@ export function ParentMode({ onClose, loginClient }: ParentModeProps) {
   return <ParentGateLoginFlow key={entry.screen} initialScreen={entry.screen === 'login' ? 'W-19' : 'W-18'}
     onVerified={provider ? onboarding : undefined} loginClient={loginClient}
     onPreviewStory={onClose} onExitToKidMode={onClose}
-    onLoginSuccess={({ accessToken, provider }) => {
-      if (!startSession(accessToken, providerNames[provider])) return gate()
+    onLoginSuccess={({ accessToken, refreshToken, provider }) => {
+      if (!startSession(accessToken, providerNames[provider], refreshToken)) return gate()
       onboarding()
     }} />
 }

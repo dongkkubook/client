@@ -47,6 +47,7 @@ npm run dev
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |
 | `src/api` | OpenAPI 타입, API 요청 래퍼, 책·자녀 프로필·동의 요청, 고유 번호 만들기, 개발용 테스트 토큰을 둡니다. | - |
+| `src/native` | 기기 기능을 씁니다. 소셜 로그인 창과 암호화된 로그인 저장소가 있습니다. | - |
 | `src/stores` | 공용 Zustand 세션 상태와 이어서 할 아이를 고르는 규칙을 둡니다. | - |
 | `src/styles` | Tailwind 진입점, 팝업 스타일, Figma 디자인 토큰을 둡니다. | - |
 
@@ -61,13 +62,12 @@ npm run dev
 아래 빈 폴더(`.gitkeep`)는 기능 추가 시 사용할 자리입니다.
 
 - `src/features/relay`: 로컬 릴레이 동화 화면과 기능을 둡니다.
-- `src/native`: Capacitor 네이티브 브릿지(OAuth, 음성 녹음 등)를 둡니다.
 
 ## 서버 테스트 토큰
 
 `.env.local`에 `VITE_API_BASE_URL`을 설정합니다. 로컬 서버는 `http://localhost:8000`, 배포 서버는 팀에서 확인한 HTTPS 주소만 사용합니다. `/v1`이나 Swagger 경로는 붙이지 않습니다. 변경 후 개발 서버를 재시작합니다. 공유 계정에서 삭제를 시험하지 않습니다.
 
-로그인을 만들기 전까지 서버는 팀이 함께 쓰는 토큰으로 잠겨 있음. `.env.example`을 `.env.local`로 복사해 토큰을 적고, 코드에서는 `src/api/testToken.ts`를 씀.
+로그인하지 않고 더미 데이터로 볼 때는 팀이 함께 쓰는 토큰을 씀. `.env.example`을 `.env.local`로 복사해 토큰을 적고, 코드에서는 `src/api/testToken.ts`를 씀.
 
 - 이 레포는 공개라서 코드에 적으면 바로 노출됨. 커밋 훅과 CI가 찾아서 막음
 - `npm run build`로 만든 앱에는 토큰이 들어가지 않음. 팀 태블릿에서 확인할 때만 `npm run build:team`을 쓰고, 그 앱은 팀 밖에 주지 않음

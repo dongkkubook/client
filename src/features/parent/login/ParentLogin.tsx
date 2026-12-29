@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { defaultParentLoginClient, type LoginProvider, type LoginSessionResult, type ParentLoginClient } from './loginClient'
+import { LoginCancelled, type LoginProvider, type LoginSessionResult, type ParentLoginClient } from './loginClient'
 import { ParentLoginView } from './ParentLoginView'
+import { socialLogin } from './socialLogin'
 import type { LoginScreen } from '../parentScreen'
 
 export interface ParentLoginProps {
@@ -13,7 +14,7 @@ export interface ParentLoginProps {
 
 export function ParentLogin({
   initialScreen = 'W-19',
-  loginClient = defaultParentLoginClient,
+  loginClient = socialLogin,
   onBack,
   onPreviewStory,
   onLoginSuccess,
@@ -34,8 +35,8 @@ export function ParentLogin({
       (result) => {
         if (!controller.signal.aborted) onLoginSuccess?.(result)
       },
-      () => {
-        if (!controller.signal.aborted) setScreen('W-19C')
+      (error) => {
+        if (!controller.signal.aborted) setScreen(error instanceof LoginCancelled ? 'W-19D' : 'W-19C')
       },
     )
   }

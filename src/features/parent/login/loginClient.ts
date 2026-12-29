@@ -4,13 +4,12 @@ export type LoginProvider = 'kakao' | 'google' | 'naver'
 export interface LoginSessionResult {
   readonly provider: LoginProvider
   readonly accessToken: string
+  readonly refreshToken?: string
 }
 
 export interface ParentLoginClient {
   startLogin: (provider: LoginProvider, signal: AbortSignal) => Promise<LoginSessionResult>
 }
 
-// shortcut: 실제 로그인이 없어 항상 실패 화면(W-19C)으로 보낸다. 카카오·구글·네이버 연동 때 교체.
-export const defaultParentLoginClient: ParentLoginClient = {
-  startLogin: () => Promise.reject(new Error('로그인이 아직 연결되지 않았습니다.')),
-}
+/** 보호자가 로그인 창을 닫거나 동의하지 않음. 실패(W-19C)가 아니라 취소(W-19D)로 보여 준다 */
+export class LoginCancelled extends Error {}

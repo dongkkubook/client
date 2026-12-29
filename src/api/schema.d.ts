@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/v1/auth/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 소셜 로그인 시작
+         * @description W-19. fetch가 아니라 **브라우저 창으로 여는 주소**. 소셜 로그인 화면으로 넘어감.
+         *
+         *     1. 앱이 무작위 글자 `verifier`를 만들어 갖고 있고, 해시한 값을 `challenge`로 보냄
+         *     2. 보호자가 로그인하면 `return_to?code=…`로 돌아옴
+         *     3. 앱이 `code`와 `verifier`를 `POST /v1/auth/login`에 보내 토큰을 받음. 2분 안에 보내야 함
+         *
+         *     로그인하지 못하면 `return_to?error=…`로 돌아옴
+         *
+         *     | error | 뜻 |
+         *     | --- | --- |
+         *     | `LOGIN_CANCELLED` | 보호자가 취소함 |
+         *     | `SOCIAL_LOGIN_FAILED` | 소셜이 거절했거나 10분이 지남 |
+         *     | `SOCIAL_LOGIN_UNAVAILABLE` | 소셜 서버가 응답하지 않거나 아직 등록하지 않은 소셜 |
+         */
+        get: operations["start_social_login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 소셜 로그인에서 돌아오기
+         * @description 소셜 서버가 부름. 앱은 부르지 않음. 처음 로그인하면 계정도 만들어짐.
+         */
+        get: operations["finish_social_login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -15,7 +67,7 @@ export interface paths {
         put?: never;
         /**
          * 로그인
-         * @description W-19. 앱이 소셜에서 받은 토큰을 확인하고 우리 토큰을 줌. 처음이면 계정도 만들어짐.
+         * @description W-19. 소셜 로그인에서 받아 온 `code`를 우리 토큰으로 바꿈.
          *
          *     이어서 자녀 목록이 비어 있으면 `child-ai` 동의를 받고 W-20으로 감.
          */
@@ -59,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * 로그아웃
-         * @description 갱신 토큰을 못 쓰게 함.
+         * @description 갱신 토큰을 못 쓰게 함. 이미 받은 access_token은 만료될 때까지(1시간) 쓸 수 있음.
          */
         post: operations["logout"];
         delete?: never;
@@ -421,6 +473,8 @@ export interface paths {
          *
          *     - 부드럽게 바꿔서 진행한 경우도 `accepted`. 아이에게 따로 알리지 않음
          *     - 검사 서비스가 응답하지 않아도 `accepted`. 서버가 안전 문장과 배경으로 바꿔서 진행
+         *     - `drawing` 없이 말로만 답하면 AI가 그려서 이 장면의 `actors`에 `drawn`으로 넣음. 늦으면
+         *       장면이 `ready`가 된 뒤에 붙이고 `scene.updated`를 한 번 더 보냄. 못 그리면 넣지 않음
          */
         post: operations["create_answer"];
         delete?: never;
@@ -1229,17 +1283,21 @@ export interface components {
         /**
          * LoginRequest
          * @example {
-         *       "provider": "kakao",
-         *       "token": "social-token"
+         *       "code": "login-code",
+         *       "verifier": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
          *     }
          */
         LoginRequest: {
-            provider: components["schemas"]["SocialProvider"];
             /**
-             * Token
-             * @description 카카오·구글은 ID 토큰, 네이버는 접근 토큰
+             * Code
+             * @description 소셜 로그인을 마치고 앱으로 돌아온 주소에 든 값
              */
-            token: string;
+            code: string;
+            /**
+             * Verifier
+             * @description 로그인을 시작할 때 앱이 만든 무작위 글자
+             */
+            verifier: string;
         };
         /** Mascot */
         Mascot: {
@@ -1988,6 +2046,100 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    start_social_login: {
+        parameters: {
+            query: {
+                /** @description 앱이 만든 `verifier`의 SHA-256을 base64url로 적은 값 (`=` 없이) */
+                challenge: string;
+                /** @description 끝나고 돌아올 앱 주소. 서버에 등록된 것만 됨 */
+                return_to: string;
+            };
+            header?: never;
+            path: {
+                provider: components["schemas"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finish_social_login: {
+        parameters: {
+            query: {
+                state: string;
+                code?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path: {
+                provider: components["schemas"]["SocialProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SOCIAL_LOGIN_FAILED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_REQUEST */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -2021,15 +2173,6 @@ export interface operations {
             };
             /** @description INVALID_REQUEST */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description TOO_MANY_REQUESTS */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
