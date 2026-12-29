@@ -19,6 +19,9 @@
 .kid-say > p.kid-row { top: 28px; translate: -50%; }
 .kid-row > span:first-child { padding-right: 12px; }
 .kid-say .kid-row mark { margin: 0; }
+/* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
+.say-strip > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
+.say-strip > .kid-row > span:first-child { padding-right: 9px; }
 /* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
 .kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 /* 멈춘 화면의 커튼(features/story/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */
@@ -95,7 +98,7 @@
 @keyframes kid-glow { to { filter: brightness(1.18) drop-shadow(0 0 14px var(--paper-cushion)); scale: 1.03; } }
 /* 홈 "내 책"의 숫자 (그림으로 된 홈) */
 .kid-badge { position: absolute; left: 80px; top: 5px; display: grid; place-items: center; width: 48px; height: 48px; rotate: 4deg; background: center / contain no-repeat; color: #3d2819; font-weight: 800; line-height: 1; }
-/* 홈 안내: 탁자, 안내 친구, 안내 띠만 이 위에 남는다 */
+/* 홈 안내: 이젤, 탁자, 안내 친구, 안내 띠만 이 위에 남는다 */
 .kid-invite-dim { position: absolute; inset: 0; z-index: 1; background: var(--bg-dim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 /* 저장한 책: 표지 그림 위에 제목을 얹는다 */
 /* 책장에서 꺼내면 커지므로 글자와 여백도 책 너비에 맞춘다 */

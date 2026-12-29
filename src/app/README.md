@@ -12,14 +12,14 @@
 
 시작 화면과 홈의 자물쇠는 `parentGate`를 통해 매번 보호자 확인을 아이 화면 위 팝업으로 연다. 팝업이 열린 동안 아이 화면은 계속 움직이지만 눌리지 않으며, 닫히면 다시 불러오지 않고 원래 화면으로 바로 돌아간다.
 
-## 예시: 홈의 "내가 만들어요!"에서 React 그림판 열기
+## 예시: 홈의 "같이 만들어요!"에서 React 그림판 열기
 
 아직 없는 코드임. 이름과 주소(`drawing`, `/draw`)는 그림판을 붙이는 PR에서 정함.
 
-1. `figma/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 이젤 연결을 바꾸고, `features/home/home.ts`의 `HOME_LOCKED`에서 `내가 만들어요!`를 뺌
+1. `figma/flow.patch.json`의 `replace`에서 홈(`685:17038`)의 소파 연결을 바꾸고, `features/home/home.ts`의 `HOME_LOCKED`에서 `같이 만들어요!`를 뺌
 
    ```json
-   "685:17044": [{ "t": { "type": "ON_CLICK" }, "a": [{ "open": "drawing" }] }]
+   "685:17042": [{ "t": { "type": "ON_CLICK" }, "a": [{ "open": "drawing" }] }]
    ```
 
 2. `screen-player/types.ts`와 `screen-player/guide.ts`의 `open` 타입에 `'drawing'`을 더함
@@ -35,6 +35,14 @@
 
 - 돌아올 때 여는 화면: 별도 주소(`/draw`)로 떠나면 `Play`가 내려가고 `/`로 돌아올 때 로딩부터 시작함. 홈으로 바로 돌아오려면 처음 열 화면을 넘기거나, 부모 모드처럼 팝업으로 띄워 아이 화면을 유지할지 함께 정함
 - 넘겨줄 값: 고른 이야기나 그린 그림은 주소에 넣지 않고 `src/stores/`에 둠
+
+## "내가 만들어요!"
+
+홈의 이젤을 누르면 누가 나올까요(SCR-13, SCR-19)가 나오고, 정한 친구(내 친구)를 고를 수 있음. 지금은 "가자!"를 누르면 알림만 나오고 이야기로 이어지지 않음.
+
+- 두 화면은 빨간 모자의 주인공 고르기에서 인형과 띠, 연결만 바꿔 만듦(`features/friends/heroPick.ts`). 이젤, 무대, 인형의 크기와 자리는 빨간 모자의 화면을 따라감
+- 어느 친구인지와 띠의 이름은 화면을 꾸밀 때 정함(`features/friends/picks.ts`의 `withFriend`). 띠의 글은 그림이 아니라 텍스트임
+- 이젤(직접 그리기)은 아직 잠겨 있음(`features/story/easelLock.ts`)
 
 ## 그림 화면 붙이는 방법
 

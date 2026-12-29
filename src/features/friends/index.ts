@@ -1,6 +1,7 @@
 export { createFriendArt, standUrl, type FriendArtMaker } from './art'
 export { addFriendDrawing, CUT, HELLO, withFriendArt } from './draw'
 export { respond } from './gestures'
+export { addHeroFriend } from './heroPick'
 export { createFriendsPart } from './part'
 export { addFriendPicks, demoFriends, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, friendVars, homeFriend, isDrawn, labelOf, NEW_FRIEND, onPaper, withFriend, type HomeFriend } from './picks'
 export { addFriendSwap, withFriends } from './swap'
