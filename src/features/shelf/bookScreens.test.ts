@@ -5,6 +5,7 @@ import { withGuest } from '../story/guest'
 import { BOOKS, insideOf } from './books'
 import { BOOK_COVER, BOOK_SLOT, demoTale, heroOf, isCorner, isNewOnly, isReading, SHELF, TALE, TALE_ART, withLeaf, withTale } from './bookScreens'
 import { readingOf } from '../../figma/pages'
+import { imagesOf } from '../../screen-player/cover'
 import type { Action } from '../../screen-player/types'
 
 const { screens, flow } = screenData
@@ -82,7 +83,7 @@ test('동화를 고르고 출발하면 그 동화의 주인공이 책에 나온�
 test('책에는 고른 동화의 주인공이 나오고, 공룡 책 그림은 남지 않는다', () => {
   const all = [BOOK_COVER, ...[FIRST, SECOND, MINE].flatMap((page) => [readingOf(page), page]), BOOK_SLOT, IN_SHELF]
   for (const hero of ['hood', 'pig', 'turtle']) {
-    const keys = all.flatMap((id) => withTale(screens[id], hero).layers.map((L) => L.k!))
+    const keys = all.flatMap((id) => withTale(screens[id], hero).layers.flatMap((L) => imagesOf(L.k!)))
     for (const art of TALE_ART) expect(keys).toContain(`${art}-${hero}`)
     for (const key of keys) expect(existsSync(`public/assets/kid/layers/${key}.webp`), key).toBe(true)
   }
@@ -114,4 +115,14 @@ test('서버의 책은 장면의 배경에 맞는 그림과 서버의 글을 쓰
     expect(layers.some((L) => L.n === '쪽 표시')).toBe(false)
   }
   expect(withLeaf(screens[SHELF], { at: 0, text: '글', river: false })).toBe(screens[SHELF])
+})
+
+test('막 완성한 책은 책장에 꽂히는 표지와 같고, 꽂힌 책은 옆 책과 크기가 같다', () => {
+  for (const [hero, tale] of [['hood', 'red'], ['pig', 'pigs'], ['turtle', 'hare']]) for (const id of [BOOK_COVER, BOOK_SLOT, IN_SHELF]) {
+    const { layers } = withTale(screens[id], hero)
+    const mine = layers.find((L) => L.n === '내 책')!
+    expect(mine.k).toBe(`shelf-cover-${tale}`)
+    const next = layers.find((L) => L.n === '아기돼지 삼형제 책')
+    if (id === IN_SHELF) expect([mine.y, mine.w, mine.h]).toEqual([next!.y, next!.w, next!.h])
+  }
 })

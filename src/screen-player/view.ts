@@ -1,6 +1,7 @@
 // 화면 한 장: 층을 절대 위치로 놓고 기본 움직임을 건다. 배경이 같은 화면으로 갈 때는 이름이 같은 층을 이어서 쓴다.
 import type { Layer, ScreenDef } from './types'
 import { calm } from './calm'
+import { coverOf } from './cover'
 import { isFriend, kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
 import { writeOn } from './say'
@@ -38,14 +39,15 @@ export class View {
     Object.assign(g.style, rect(L))
     if (L.under) g.style.background = L.under
     const i = L.k ? this.face(L.k, L.say) : g
+    if (L.turn) i.style.rotate = `${L.turn}deg`
     if (i !== g) g.append(i)
     g.append(...(L.parts ?? []).map((part) => this.make(part).g))
     return { g, i, L, m: new Motion(), wait: 0 }
   }
 
-  /** 층의 그림. 말이 있으면 그 위에 쓴다 */
-  private face(key: string, say?: Layer['say']) {
-    return say ? writeOn(this.pic(key), key, say) : this.pic(key)
+  /** 층의 그림. 말이 있으면 그 위에 쓰고, 책 표지면 틀과 그림과 제목을 겹친다 */
+  face(key: string, say?: Layer['say']): HTMLElement {
+    return say ? writeOn(this.pic(key), key, say) : (coverOf(this.pic, key) ?? this.pic(key))
   }
 
   find(id: string) {

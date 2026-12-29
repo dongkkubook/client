@@ -86,7 +86,8 @@ export const stageKey = (fallback: string | undefined, { stage, cast }: Place) =
   const base = STAGES[stage]?.base ?? fallback
   return STAGES[stage] || others.length ? `${base}~${[stage, ...others].join('+')}` : base
 }
-const readKey = (key = '') => {
+/** 그림 이름에 적힌 무대와 인물 */
+export const stageOf = (key = '') => {
   const [stage, ...cast] = key.split('~')[1]?.split('+') ?? []
   const one = STAGES[stage] as PopupStage | undefined
   return one || cast.length ? { one, cast: cast.map((name) => ({ name, ...CAST[name] })) } : null
@@ -94,14 +95,14 @@ const readKey = (key = '') => {
 
 /** 무대가 층 말고 더 쓰는 그림 */
 export const popupImages = (layers: { n?: string; k?: string }[]) => layers.flatMap(({ n, k }) => {
-  const now = n === '무대 배경' ? readKey(k) : null
+  const now = n === '무대 배경' ? stageOf(k) : null
   return now ? [...(now.one?.pieces ?? []).map((p) => p.key), ...(now.one?.dark ? [now.one.dark] : []), ...now.cast.map((one) => one.key)] : []
 })
 
 /** 새로 띄운 화면의 배경 위에 무대를 세우고 인물을 올린다. up은 앞 무대에 있던 것이고, 지금 있는 것을 돌려준다 */
 export function raisePopup(view: View, up: ReadonlySet<string>): ReadonlySet<string> {
   const back = view.named('무대 배경')
-  const now = readKey(back?.L.k)
+  const now = stageOf(back?.L.k)
   if (!back || !now) return up
   const { one, cast } = now
   const stage = one?.pieces ?? []

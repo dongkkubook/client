@@ -15,6 +15,7 @@ import { restOf } from '../features/story/rest'
 import { FRIEND_HERO } from '../figma/ids'
 import { createFriendArt } from '../features/friends/art'
 import { createGuestArt } from '../features/story/guestArt'
+import { imagesOf } from '../screen-player/cover'
 import type { ImageCache } from '../screen-player/images'
 import { createMicrophone, type Microphone } from '../features/story/microphone'
 import type { StageProps } from '../stages/story/StoryStage'
@@ -30,7 +31,7 @@ import type { Hot, Layer, Say, ScreenDef } from '../screen-player/types'
 import type { View } from '../screen-player/view'
 
 const { screens } = screenData
-const keysOf = (id: string) => screens[id].layers.map((L) => L.k!)
+const keysOf = (id: string) => screens[id].layers.flatMap((L) => (L.k ? imagesOf(L.k) : []))
 let root: HTMLElement
 /** 다 온 그림 */
 let came: Set<string>
@@ -700,7 +701,7 @@ test('책장에서 꺼낸 책은 배경이 같아도 이어 그리지 않고, �
   expect(go).toHaveBeenCalledExactlyOnceWith(FIRST)
   player.show(FIRST, SHELF, 300)
   expect(root.querySelector('.kid-pulled')).toBeNull()
-  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('shelf-cover-red')
+  expect(root.querySelector<HTMLImageElement>('.kid-leaf img')!.alt).toBe('book-body-red')
   // 내레이션은 책이 다 펼쳐진 뒤에 올라온다
   const { calls, contexts } = vi.mocked(Element.prototype.animate).mock
   const last = (part: (el: Element) => boolean) => calls[contexts.map((el) => part(el as Element)).lastIndexOf(true)][1] as KeyframeAnimationOptions

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../api/booksClient'
 import { BOOKS, demoBooks } from './books'
 import { FRESH_MS, SAME_SPOT_MS } from '../../screen-player/guide'
+import { showPicture } from '../../screen-player/cover'
 import { View } from '../../screen-player/view'
 import { mountShelf, shelfImages, shelfWidth, type ShelfSpot } from './shelf'
 
@@ -139,20 +140,37 @@ test('저장 책은 제목을 텍스트로 보여 주고, 표지가 없거나 �
     { id: 'book-a', title: '<img src=x onerror=alert(1)>', date: '', cover: 'https://covers.example/a.webp', voiceId: null },
     { id: 'book-b', title: '<img src=x onerror=alert(1)>', date: '', cover: null, cutout: null, voiceId: null },
   ]
-  expect(shelfImages([...saved, 'whale'])).toEqual(['shelf-cover-whale', 'shelf-hint-arrow', 'shelf-hint-finger', 'shelf-sparkle', 'shelf-sparkle'])
+  expect(shelfImages([...saved, 'whale'])).toEqual(['book-body-yellow', 'book-body-blue', 'book-art-whale', 'book-body-blue', 'book-art-whale', 'shelf-hint-arrow', 'shelf-hint-finger', 'shelf-sparkle', 'shelf-sparkle'])
   const view = new View(document.body, pic)
   mountShelf(view, saved, spot, opened, pulledOut)
   const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.kid-book')]
   vi.advanceTimersByTime(FRESH_MS)
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(saved.map((b) => b.title))
   expect(buttons[0].textContent).toBe(saved[0].title)
-  expect(buttons[0].querySelectorAll('img')).toHaveLength(1)
-  const firstImg = buttons[0].querySelector('img')!
-  expect(firstImg.src).toBe(saved[0].cover)
-  expect(firstImg.referrerPolicy).toBe('no-referrer')
-  expect(buttons[1].querySelector('img')!.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
-  firstImg.onerror?.(new Event('error'))
-  expect(firstImg.getAttribute('src')).toBe('/assets/kid/home/cover.webp')
+  const look = (b: HTMLElement) => [...b.querySelectorAll('img')].map((img) => img.alt || img.src)
+  expect(buttons.map(look)).toEqual([['book-body-yellow', saved[0].cover], ['book-body-blue', 'book-art-whale']])
+  const scene = buttons[0].querySelectorAll('img')[1]
+  expect(scene.referrerPolicy).toBe('no-referrer')
+  scene.onerror?.(new Event('error'))
+  expect(look(buttons[0])).toEqual(['book-body-blue', 'book-art-whale'])
+  expect(buttons[0].textContent).toBe(saved[0].title)
+  view.destroy()
+})
+
+test('저장한 옛날 동화는 정해진 표지 앞에 아이 그림을 붙이고, 자유 동화는 노란 틀에 담는다. 그림이 깨진 옛날 동화는 정해진 표지 그대로다', () => {
+  const cutout = 'https://covers.example/me.png'
+  const book = (id: string, title: string, classic: ShelfBook['classic'], drawing: string | null): ShelfBook => ({ id, title, classic, date: '', cover: null, cutout: drawing, voiceId: null })
+  const saved = [book('a', '빨간 모자', 'red_hood', cutout), book('b', '빨간 모자', 'red_hood', null), book('c', '문어의 바다 여행', null, cutout)]
+  const view = new View(document.body, pic)
+  mountShelf(view, saved, spot, opened, pulledOut)
+  const looks = () => [...view.root.querySelectorAll('.kid-book')].map((b) => [...b.querySelectorAll('img')].map((img) => img.alt || img.className))
+  expect(looks()).toEqual([
+    ['book-body-red', 'book-art-red', 'kid-cover-drawing kid-cover-guest'],
+    ['book-body-red', 'book-art-red'],
+    ['book-body-yellow', 'kid-cover-drawing'],
+  ])
+  view.root.querySelector<HTMLImageElement>('.kid-cover-guest')!.onerror?.(new Event('error'))
+  expect(looks()[0]).toEqual(looks()[1])
   view.destroy()
 })
 
@@ -191,7 +209,7 @@ test('책을 누르면 그 자리가 비고 가운데로 나와, 제목을 보�
   vi.advanceTimersByTime(FRESH_MS)
   books[0].click()
   const out = view.root.querySelector<HTMLElement>('.kid-pulled')!
-  expect(out.querySelector('img')!.alt).toBe('shelf-cover-whale')
+  expect(out.querySelector('img')!.alt).toBe('book-body-blue')
   expect([books[0].childElementCount, books[0].classList.contains('kid-hole')]).toEqual([0, true])
   books[2].click()
   books[0].click()
@@ -285,4 +303,25 @@ test('먼 책일수록 오래 걸려, 어느 책이든 같은 빠르기로 나�
   const [near, far, farther] = [2, 0, 1].map(time)
   expect(near).toBeLessThan(far)
   expect(far).toBeLessThan(farther)
+})
+
+test('이야기의 장면으로 만든 그림이 있으면 그것만 담고, 못 받으면 정해진 표지로 돌아간다. 책장을 보는 동안 만들어진 그림은 앞 그림 위로 나타난다', () => {
+  const book: ShelfBook = { id: 'a', title: '빨간  모자', classic: 'red_hood', date: '', cover: null, cutout: 'https://covers.example/me.png', voiceId: null }
+  const view = new View(document.body, pic)
+  mountShelf(view, [book], spot, opened, pulledOut, undefined, () => 'blob:scene')
+  const cover = view.root.querySelector<HTMLElement>('.kid-cover')!
+  const looks = () => [...cover.querySelectorAll('img')].map((img) => img.alt || img.src)
+  expect(looks()).toEqual(['book-body-red', 'blob:scene'])
+  // 이야기 고르기에서 본 제목 그대로다
+  expect(cover.textContent).toBe('빨간 모자')
+  cover.querySelectorAll('img')[1].onerror?.(new Event('error'))
+  expect(looks()).toEqual(['book-body-red', 'book-art-red', book.cutout])
+  expect(cover.textContent).toBe('빨간 모자')
+
+  vi.mocked(Element.prototype.animate).mockReturnValue({ finished: { then: (done: () => void) => done() } } as never)
+  showPicture(cover, 'blob:late', 400)
+  expect(looks()).toEqual(['book-body-red', 'book-art-red', book.cutout, 'blob:late'])
+  cover.querySelectorAll('img')[3].onload?.(new Event('load'))
+  expect(looks()).toEqual(['book-body-red', 'blob:late'])
+  view.destroy()
 })
