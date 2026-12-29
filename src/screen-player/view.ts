@@ -11,6 +11,9 @@ export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
 
+/** 이름표에 쓴 이름 */
+const nameOf = ({ say }: Layer) => (typeof say === 'object' ? say.name : undefined)
+
 /** 내 친구의 그림은 통통 튀며 커지고 작아진다 */
 const growEasing = (L: Layer) => (isFriend(L) ? SPRING : OUT)
 
@@ -110,28 +113,36 @@ export class View {
     Object.assign(o.g.style, rect(L))
   }
 
-  /** 그림이 바뀌는 층(글이 바뀌는 안내 띠와 책의 말풍선): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다 */
+  /** 그림이 바뀌는 층(글이 바뀌는 안내 띠와 책의 말풍선): 앞 그림이 먼저 사라진 뒤 새 그림이 톡 나타난다. 두 글이 겹쳐 보이지 않는다. 종이와 이름이 같으면 말만 바뀐다 */
   private swap(o: Item, was: Layer, key: string, duration: number, delay: number) {
-    const { L, i: old } = o
-    o.m.quiet()
-    o.i = this.face(key, L.say)
+    const { L } = o
+    const paper = o.i
+    const next = this.face(key, L.say)
+    const same = key === was.k && !!L.say && !!was.say && nameOf(L) === nameOf(was)
+    // 종이 위의 말은 마지막 요소다 (say.ts)
+    const [old, fresh] = same ? [paper.lastElementChild as HTMLElement, next.lastElementChild as HTMLElement] : [paper, next]
+    if (!same) {
+      o.m.quiet()
+      o.i = next
+    }
     Object.assign(o.g.style, rect(L))
     if (duration && !calm) {
       const timing = { duration: Math.max(duration, 320), delay, fill: 'backwards' as const }
       const gone = () => old.remove()
-      Object.assign(old.style, rect({ ...was, x: was.x - L.x, y: was.y - L.y }))
-      o.g.append(o.i)
+      if (!same) Object.assign(old.style, rect({ ...was, x: was.x - L.x, y: was.y - L.y }))
+      old.after(fresh)
       old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)', offset: 0.3 }, { opacity: 0 }], { ...timing, fill: 'both' }).finished.then(gone, gone)
-      o.i.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 0, transform: 'scale(.9)', offset: 0.33 }, { opacity: 1, transform: 'scale(1.04)', offset: 0.72 }, { opacity: 1, transform: 'none' }], timing)
-    } else o.g.replaceChildren(o.i)
-    this.idle(o, kindOf(L))
+      fresh.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 0, transform: 'scale(.9)', offset: 0.33 }, { opacity: 1, transform: 'scale(1.04)', offset: 0.72 }, { opacity: 1, transform: 'none' }], timing)
+    } else if (same) old.replaceWith(fresh)
+    else o.g.replaceChildren(o.i)
+    if (!same) this.idle(o, kindOf(L))
   }
 
   /** 새 그림을 앞 그림 위에 얹고, 앞 그림을 치우는 함수를 돌려준다. 빠르게 거듭 바꾸면 그 앞 그림이 아직 남아 있을 수 있어 함께 치운다 */
   private cover(o: Item, key: string) {
     const old = o.i
     for (const el of [...o.g.children]) if (el !== old) el.remove()
-    o.i = this.pic(key)
+    o.i = this.face(key, o.L.say)
     o.g.append(o.i)
     return () => old.remove()
   }

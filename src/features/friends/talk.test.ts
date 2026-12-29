@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { friendScreen } from './picks'
 import type { ScreenDef } from '../../screen-player/types'
-import { ASKS, createFriendTalk, HELLOS, talkImages } from './talk'
+import { ASKS, createFriendTalk, HELLOS } from './talk'
 import { DANCE, HOP } from './gestures'
 import { HOME } from '../home/home'
 
@@ -10,7 +10,8 @@ const { screens } = screenData
 const home = screens[HOME]
 const mine = (now = 0) => screens[friendScreen(3, 0, now)]
 const said = (def: ScreenDef) => def.layers.find((L) => L.n.startsWith('친구의 말풍선'))!.txt!
-const texts = (list: { txt: string }[]) => list.map(({ txt }) => txt).sort()
+const hellos = HELLOS.map(({ txt }) => txt).sort()
+const asks = [...ASKS].sort()
 
 test('들어올 때마다 인사가 바뀌고 네 가지가 모두 나온다. 처음 누르면 말한 움직임을 먼저 한다', () => {
   const talk = createFriendTalk()
@@ -20,7 +21,7 @@ test('들어올 때마다 인사가 바뀌고 네 가지가 모두 나온다. �
     if (txt.includes('뛰어요')) expect(talk.order()[0]).toBe(HOP)
     return txt
   })
-  expect([...new Set(heard)].sort()).toEqual(texts(HELLOS))
+  expect([...new Set(heard)].sort()).toEqual(hellos)
   heard.slice(1).forEach((txt, i) => expect(txt).not.toBe(heard[i]))
 })
 
@@ -28,13 +29,13 @@ test('다른 친구를 고를 때마다 묻는 말이 바뀌고, 들어올 때�
   const talk = createFriendTalk()
   const hello = said(talk.say(mine(), home))
   const heard = Array.from({ length: 60 }, (_, i) => said(talk.say(mine(1 + (i % 2)), mine(i ? 2 - (i % 2) : 0))))
-  expect([...new Set(heard)].sort()).toEqual(texts(ASKS))
+  expect([...new Set(heard)].sort()).toEqual(asks)
   heard.slice(1).forEach((txt, i) => expect(txt).not.toBe(heard[i]))
   expect(said(talk.say(mine(), mine(2)))).toBe(hello)
 })
 
 test('고른 친구를 다시 누를 때마다 인사나 묻는 말이 바뀌고, 인사는 말한 움직임을 먼저 한다', () => {
-  for (const [def, list] of [[mine(), HELLOS], [mine(1), ASKS]] as const) {
+  for (const [def, list] of [[mine(), hellos], [mine(1), asks]] as const) {
     const talk = createFriendTalk()
     let bubble = talk.say(def, home).layers.find((L) => L.n.startsWith('친구의 말풍선'))!
     const heard = Array.from({ length: 60 }, () => {
@@ -45,14 +46,14 @@ test('고른 친구를 다시 누를 때마다 인사나 묻는 말이 바뀌고
       if (bubble.txt!.includes('뛰어요')) expect(talk.order()[0]).toBe(HOP)
       return bubble.txt!
     })
-    expect([...new Set(heard)].sort()).toEqual(texts([...list]))
+    expect([...new Set(heard)].sort()).toEqual(list)
   }
 })
 
-test('내 친구 화면에서만 말풍선 그림을 모두 받아 두고, 다른 화면은 그대로 둔다', () => {
+test('말풍선은 종이 한 장에 말을 텍스트로 쓰고, 다른 화면은 그대로 둔다', () => {
   const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp'))
-  expect(talkImages(mine().layers)).toHaveLength(8)
-  for (const k of talkImages(mine().layers)) expect(files).toContain(`/public/assets/kid/layers/${k}.webp`)
-  expect(talkImages(home.layers)).toEqual([])
+  const bubble = createFriendTalk().say(mine(), home).layers.find((L) => L.n.startsWith('친구의 말풍선'))!
+  expect(bubble.say).toBe(bubble.txt)
+  expect(files).toContain(`/public/assets/kid/layers/${bubble.k}.webp`)
   expect(createFriendTalk().say(home)).toBe(home)
 })

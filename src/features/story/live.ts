@@ -88,8 +88,8 @@ const textOf = (id: string, { scene, page, again, book }: Telling) => {
 const sceneImage = (fallback: string | undefined, url?: string | null) =>
   fallback && url && /^https?:\/\//i.test(url) ? `${fallback}~scene:${url}` : fallback
 
-/** 화면에 서버의 글과 지금까지의 진행을 담는다. key는 말하는 친구 */
-export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt, key?: string): ScreenDef {
+/** 정한 친구가 말하는 화면(withFriend)에 서버의 글과 지금까지의 진행을 담는다 */
+export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): ScreenDef {
   if (!now) return def
   const { scene } = now
   const actor = scene.actors?.find(a => a.role === 'hero')
@@ -98,7 +98,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt, ke
   const cutout = actor?.asset
   const portrait = cutout?.status === 'done' || cutout?.status === 'cutout_ready' ? cutout.cutout_url : null
   const text = textOf(def.id, now)
-  // 그린 친구의 이름은 이름표에 텍스트로 남긴다
+  // 대화창의 이름표는 남긴다
   const write = (L: Layer, k: string): Layer => (text ? { ...L, k, say: typeof L.say === 'object' ? { ...L.say, lines: [text] } : text, txt: text } : L)
   const walk = isLive(def.id) ? Math.min(now.scene.scene_no - 1, STEPS) * STEP : 0
   const mate = (hero: Layer): Layer[] => {
@@ -113,7 +113,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt, ke
     ...def,
     layers: def.layers.flatMap((L) => {
       if (L.k && STARS.includes(L.k)) return [{ ...L, k: STARS[Math.min(now.stars, 4)] }]
-      if (L.n === BUBBLE) return [write(L, key ? `say-bubble-${key}` : 'say-bubble')]
+      if (L.n === BUBBLE) return [write(L, L.k!)]
       if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
       // 그리기 화면의 띠와 쪽지
       if (L.n === '안내 띠') return [write(L, 'say-strip')]

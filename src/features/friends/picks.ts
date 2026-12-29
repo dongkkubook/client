@@ -55,12 +55,20 @@ export const homeFriend = (vars: Vars): HomeFriend => {
   return friendOf(ids.find((id) => id === vars[FRIEND_PICK]) ?? ids[FIRST])
 }
 
-/** 콩이가 나오는 그림: 대화창과, 그리기 전 도화지 옆에 선 안내 친구. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
-export const TALKS = ['p3d8fa39b01', 'pa9174131cd', 'pe4e8bf8fda', 'p736f69e0b2', 'xleave-ask', 'rest-ask', 'p9cd6d70569', 'p13ed3813ce', 'pa6a6256dea', 'p94b37d4ed8', 'pb2410ada3e', 'p84ce6ec751', 'p26043ce9a9', 'pe54e73f55b', 'p2af6d70e60', 'p9e3571d484', 'cloud-open', 'ride-hood', 'ride-pig', 'ride-turtle', 'draw-friend', 'p0e5702ec1f', 'draw-leave-ask', 'pebdf4a0a86']
-/** 이야기와 안내의 대화창에서 정한 친구가 말하게 한다. 그린 친구의 대화창은 판만 그림이고 이름과 말은 텍스트다 */
-export const withFriend = (def: ScreenDef, { id, key, name }: HomeFriend): ScreenDef => {
-  const speak = (L: Layer): Layer => (isDrawn(id) && L.txt ? { ...L, k: `say-bubble-${key}`, say: { name, lines: L.txt.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } } : { ...L, k: `${L.k}-${key}` })
-  return key ? { ...def, layers: def.layers.map((L) => (L.k && TALKS.includes(L.k) ? speak(L) : L)) } : def
+/** 콩이가 서 있는 안내 그림. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
+export const GUIDES = ['draw-friend', 'pebdf4a0a86']
+/** 친구가 그려진 대화창 종이. 이것도 이름 뒤에 -key가 붙는다 */
+export const TALK_PAPER = 'say-bubble'
+/** Figma에서는 말이 글자까지 그려진 그림이다. 종이만 그림으로 쓰고, 말은 층의 txt를 텍스트로 얹는다 (screen-player/say.ts) */
+export const onPaper = (L: Layer): Layer => (L.n.endsWith('내레이션') ? { ...L, k: TALK_PAPER } : L.k === 'pa6e43181ab' ? { ...L, k: 'say-friend' } : L)
+/** 이야기와 안내의 대화창에서 정한 친구가 이름표를 달고 말하게 한다. Figma의 txt는 조각을 " / "로 잇고 끝에 콩이의 이름이 붙기도 한다 */
+export const withFriend = (def: ScreenDef, { key, name }: HomeFriend): ScreenDef => {
+  const own = (k: string) => (key ? `${k}-${key}` : k)
+  const speak = (L: Layer): Layer => {
+    if (L.k === TALK_PAPER) return { ...L, k: own(L.k), say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
+    return L.k && GUIDES.includes(L.k) ? { ...L, k: own(L.k) } : L
+  }
+  return { ...def, layers: def.layers.map(speak) }
 }
 
 /** 액자에 거는 그린 친구의 그림. 뒤에 "~<그림 번호>"가 붙는다 */

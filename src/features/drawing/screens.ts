@@ -112,7 +112,7 @@ export function addAsks(screens: Record<string, ScreenDef>, flow: Flow, set: typ
   const leave = { id: OUT, n: '나갈래!' }
   screens[set.leave] = {
     ...screens[set.confirm], id: set.leave, code: leaves, name: `${name} · 뒤로 확인`,
-    layers: asked.map((L) => (L.id === WIPE ? { ...L, ...leave, k: OUT, txt: leave.n } : L.n.endsWith('내레이션') ? { ...L, k: 'draw-leave-ask', txt: '그림을 지우고 / 나갈까요?' } : L)),
+    layers: asked.map((L) => (L.id === WIPE ? { ...L, ...leave, k: OUT, txt: leave.n } : L.n.endsWith('내레이션') ? { ...L, txt: '그림을 지우고 / 나갈까요?' } : L)),
   }
   flow.screens[set.leave] = { hots: hots.map((hot) => (hot.id === WIPE ? { ...hot, ...leave, layer: OUT, on: back.on } : hot)) }
   back.on = click([{ go: set.leave, tr: { type: 'SMART_ANIMATE', d: 0.3, e: 'EASE_OUT' } }])
