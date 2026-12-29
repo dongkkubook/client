@@ -2,7 +2,7 @@
 import { seg } from '../../stages/math'
 import { fold } from './storyMath'
 
-type Piece = { key: string; x: number; y: number; w: number; h: number; hinge: number; shade: boolean; wave: number }
+export type Piece = { key: string; x: number; y: number; w: number; h: number; hinge: number; shade: boolean; wave: number }
 
 /** 다음 차례까지의 간격과 소품 하나가 일어나는 시간(ms) */
 const GAP = 80
@@ -50,8 +50,8 @@ export const VILLAGE = [
 /** 움직이지 않는 바닥. 넘어가는 책장의 뒷면에도 한 벌 더 놓는다 */
 export const GROUND = VILLAGE.filter((p) => p.wave < 0)
 
-/** 조각을 놓는다. stand(ms)는 일어나기 시작한 뒤 그만큼 지난 모습을 보여 준다 */
-export function buildVillage(pic: (key: string) => HTMLImageElement, pieces = VILLAGE) {
+/** 조각을 놓는다. still은 처음부터 서 있는 조각이다. stand(ms)는 일어나기 시작한 뒤 그만큼 지난 모습을 보여 준다 */
+export function buildVillage(pic: (key: string) => HTMLImageElement, pieces = VILLAGE, still = (p: Piece) => p.wave < 0) {
   const root = document.createElement('div')
   root.className = 'kid-story-fill'
   const props = pieces.flatMap((p) => {
@@ -60,7 +60,7 @@ export function buildVillage(pic: (key: string) => HTMLImageElement, pieces = VI
     Object.assign(g.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px`, transformOrigin: `50% ${p.hinge - p.y}px` })
     g.append(pic(p.key))
     root.append(g)
-    return p.wave < 0 ? [] : [{ g, p }]
+    return still(p) ? [] : [{ g, p }]
   })
   return {
     root,

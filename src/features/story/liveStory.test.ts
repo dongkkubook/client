@@ -10,7 +10,7 @@ const [ASK, TELL, CLOUD, OPEN, PLAY] = ['ask', 'tell', 'cloud', 'open', 'play'].
 const PICK = '714:16246'
 
 const scene = (no: number, part: Partial<Scene> = {}): Scene => ({
-  id: `scene-${no}`, scene_no: no, status: 'ready', question: null, lines: [`${no}번 이야기`], background: { url: null, prefab_key: 'forest' }, ...part,
+  id: `scene-${no}`, scene_no: no, status: 'ready', question: null, lines: [`${no}번 이야기`], background: { url: null, prefab_key: 'forest', turns: [], cast: [] }, ...part,
 })
 const asked = (part: Partial<Scene> = {}) => scene(2, { status: 'waiting_input', lines: [], question: { text: '무엇을 담을까?', audio_url: null, recall_cutout_url: null, hints: [{ key: 'bread', keyword: '빵' }] }, ...part })
 const outline = ['watch', 'participate', 'watch'] as const
@@ -80,9 +80,9 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
 })
 
 test('강이 나오는 질문은 강가에서 묻고 배로 건넌다', async () => {
-  await toQuestion({ background: { url: null, prefab_key: 'river' } })
+  await toQuestion({ background: { url: null, prefab_key: 'river', turns: [], cast: [] } })
   expect(cur).toBe(QUESTION)
-  now = scene(2, { background: { url: null, prefab_key: 'river' } })
+  now = scene(2, { background: { url: null, prefab_key: 'river', turns: [], cast: [] } })
   await move(CLOUD)
   await move(OPEN)
   await move(PLAY, false)
