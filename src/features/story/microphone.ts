@@ -2,7 +2,8 @@ import type { Voice } from './micBars'
 
 export type MicState = 'on' | 'refused' | 'closed'
 export type Microphone = Voice & {
-  open(lost: () => void): Promise<MicState>
+  /** lost는 저절로 꺼졌을 때 부른다. 녹음기를 다시 켜지 못해 꺼졌으면 broken이다 */
+  open(lost: (broken?: boolean) => void): Promise<MicState>
   /** 말하는 중이 됐다. 녹음을 이어 가고, 이때부터 30초를 센다 */
   begin(): void
   on(): boolean
@@ -72,6 +73,7 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
   let settled = 0
   let idle = 0
   let full = () => {}
+  let broke = () => {}
   let gen = 0
 
   const drop = (count = takes.length) => {
@@ -103,14 +105,25 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
     return rms > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(rms) - QUIET_DB) / (LOUD_DB - QUIET_DB))) : 0
   }
 
+  /** 새로 녹음한다. 겹쳐 켜지 못하는 기기에서는 앞의 것을 끄고 켠다. 그래도 안 되면 마이크를 끄고 알린다 */
+  const renew = () => {
+    if (!take) return
+    try {
+      try { takes.push(take()) } catch {
+        drop()
+        takes.push(take())
+      }
+    } catch { broke() }
+  }
+
   const begin = () => {
     // 말을 시작한 뒤 화면이 늦게 떴으면 조용함을 그때부터 다시 센다. 그 사이에 센 것으로는 넘어가지 않았다
     hush = 0
     if (!waiting) return
     waiting = false
-    if (!take) return
     // 앞의 소리가 더 많이 남은 쪽을 쓴다
-    if (!takes.length) takes.push(take())
+    if (!takes.length) renew()
+    if (!takes.length) return
     for (const { recorder } of takes.splice(1)) recorder.stop()
     limit = setTimeout(() => full(), LIMIT - (performance.now() - takes[0].from))
   }
@@ -121,7 +134,7 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
       voiced = loud ? voiced + ms : Math.max(0, voiced - ms / 2)
       if (voiced >= start * 1000) {
         begin()
-        spoke(true)
+        if (live) spoke(true)
       } else if (!voiced && (idle += ms) >= quiet * 1000) {
         idle = 0
         silent()
@@ -143,7 +156,8 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
     }
     if (waiting && take && now - (takes.at(-1)?.from ?? -LEAD) >= LEAD) {
       drop(takes.length - 1)
-      takes.push(take())
+      renew()
+      if (!live) return
     }
     if (!ears || (waiting && (settled += ms) < ears.settle * 1000)) return
     hark(ears, read(), ms)
@@ -161,7 +175,7 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
         close()
       })
     },
-    open(lost: () => void): Promise<MicState> {
+    open(lost: (broken?: boolean) => void): Promise<MicState> {
       if (pending) return pending
       samples = []
       voiced = hush = settled = idle = 0
@@ -173,18 +187,18 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
       pending = new Promise<MicState>((resolve) => { finish = resolve })
       cancel = () => finish('closed')
       void (async () => {
-        let s: MediaStream | null = null
-        let ctx: AudioContext | null = null
         try {
-          s = await media.getUserMedia({ audio: true })
-          if (mine !== gen) { stopTracks(s); return }
-          ctx = new AudioContext()
+          const s = await media.getUserMedia({ audio: true })
+          if (mine !== gen) return stopTracks(s)
+          // 여기서부터는 기다리는 동안 닫아도 close가 바로 끈다
+          stream = s
+          const ctx = context = new AudioContext()
           const node = ctx.createAnalyser()
           // 스피커(destination)에는 잇지 않아 자기 소리가 울리지 않는다
           ctx.createMediaStreamSource(s).connect(node)
           if (ctx.state === 'suspended') await ctx.resume()
-          if (mine !== gen) { stopTracks(s); closeContext(ctx); return }
-          stream = s; context = ctx; analyser = node; buf = new Float32Array(node.fftSize)
+          if (mine !== gen) return
+          analyser = node; buf = new Float32Array(node.fftSize)
           live = true; cancel = null
           const onEnded = () => { if (mine === gen) { close(); lost() } }
           for (const track of s.getTracks()) {
@@ -194,9 +208,8 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
           if (record?.()) {
             const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type))
             if (!mimeType) throw new Error('Unsupported audio')
-            const from = s
             take = () => {
-              const recorder = new MediaRecorder(from, { mimeType })
+              const recorder = new MediaRecorder(s, { mimeType })
               recorder.onerror = onEnded
               recorder.start()
               return { recorder, from: performance.now() }
@@ -204,12 +217,17 @@ export function createMicrophone(record?: () => boolean, ears?: Ears) {
             takes = [take()]
           }
           full = () => { ears?.hushed(); onEnded() }
+          broke = () => {
+            close()
+            // 화면이 바뀌는 중에도 불리므로, 다 바뀐 뒤에 알린다
+            const at = gen
+            setTimeout(() => { if (at === gen) lost(true) })
+          }
           waiting = true
           heardAt = performance.now()
           ear = setInterval(hear, HEAR)
           finish('on')
         } catch {
-          stopTracks(s); closeContext(ctx)
           if (mine === gen) { cancel = null; close() }
           finish('refused')
         }

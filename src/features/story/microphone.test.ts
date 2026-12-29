@@ -65,6 +65,21 @@ test('기다리는 동안 close하면 바로 closed를 돌려주고, 뒤늦게 �
   expect([track.stop.mock.calls.length, mic.on(), lost.mock.calls.length]).toEqual([1, false, 0])
 })
 
+test('소리 장치를 깨우는 동안 close해도 마이크를 바로 끈다', async () => {
+  state = 'suspended'
+  const { stream, track } = makeStream()
+  getUserMedia.mockResolvedValue(stream)
+  let wake!: () => void
+  resumeSpy.mockImplementation(() => new Promise<void>((done) => { wake = done }))
+  const mic = createMicrophone()
+  const opening = mic.open(() => {})
+  await vi.waitFor(() => expect(resumeSpy).toHaveBeenCalled())
+  mic.close()
+  expect([track.stop.mock.calls.length, closeSpy.mock.calls.length, await opening]).toEqual([1, 1, 'closed'])
+  wake(); await Promise.resolve()
+  expect([mic.on(), track.stop.mock.calls.length]).toEqual([false, 1])
+})
+
 test('권한 거절, mediaDevices 없음, AudioContext 오류는 refused이고 정리 뒤 다시 시도할 수 있다', async () => {
   const mic = createMicrophone()
   setMedia(undefined); expect(await mic.open(() => {})).toBe('refused')
@@ -105,12 +120,17 @@ test('음량은 0~1로 바뀌고, 지난 시각을 물으면 그때의 값을 �
 async function listen(record = false) {
   vi.useFakeTimers()
   const takes: { from: number; state: string }[] = []
+  /** 한 번에 켤 수 있는 녹음기의 수 */
+  let room = 9
   vi.stubGlobal('MediaRecorder', class {
     static isTypeSupported = () => true
     state = 'inactive'; mimeType = 'audio/webm'; from = 0
     ondataavailable?: (e: { data: Blob }) => void
     onstop?: () => void
-    start() { this.state = 'recording'; this.from = performance.now(); takes.push(this) }
+    start() {
+      if (takes.filter((one) => one.state === 'recording').length >= room) throw new Error('start failed')
+      this.state = 'recording'; this.from = performance.now(); takes.push(this)
+    }
     stop() { this.state = 'inactive'; queueMicrotask(() => { this.ondataavailable?.({ data: new Blob([`${this.from}`]) }); this.onstop?.() }) }
   })
   let speaking = false
@@ -122,6 +142,7 @@ async function listen(record = false) {
     ...news, mic, open, takes,
     hear: async (loud: number, ms: number) => { signal = loud; await vi.advanceTimersByTimeAsync(ms) },
     speaking: (on: boolean) => { speaking = on },
+    only: (count: number) => { room = count },
     /** 지금 녹음하고 있는 것이 몇 ms 전부터인지 */
     kept: () => takes.filter((one) => one.state === 'recording').map((one) => performance.now() - one.from),
   }
@@ -217,4 +238,28 @@ test('큰 마이크를 누르면(begin) 바로 이어서 녹음하고, 서버가
   await hear(VOICE, 200)
   // 다 말했다고 먼저 알리고, 아무도 녹음을 가져가지 않으면 마이크를 끈다
   expect([hushed.mock.calls.length, lost.mock.calls.length, mic.on(), kept()]).toEqual([1, 1, false, []])
+})
+
+test('녹음기를 겹쳐 켜지 못하면 하나로 듣고, 다시 켜지지도 않으면 마이크를 끄고 한 번만 알린다', async () => {
+  const { spoke, lost, mic, hear, kept, only } = await listen(true)
+  only(1)
+  await hear(0, 5300)
+  expect([kept().length, mic.on()]).toEqual([1, true])
+  await hear(VOICE, 300)
+  expect([spoke.mock.lastCall, lost.mock.calls.length, kept().length]).toEqual([[true], 0, 1])
+  mic.close()
+  vi.useRealTimers()
+
+  const broken = await listen(true)
+  broken.only(0)
+  await broken.hear(0, 1100); await broken.hear(VOICE, 2000)
+  expect([broken.lost.mock.calls, broken.mic.on(), broken.kept()]).toEqual([[[true]], false, []])
+})
+
+test('앱이 말하는 동안 큰 마이크를 눌렀는데 녹음기가 켜지지 않아도 오류 없이 마이크를 끄고 알린다', async () => {
+  const { lost, mic, hear, speaking, only } = await listen(true)
+  speaking(true); await hear(0, 200); only(0)
+  mic.begin()
+  await hear(0, 100)
+  expect([lost.mock.calls, mic.on()]).toEqual([[[true]], false])
 })

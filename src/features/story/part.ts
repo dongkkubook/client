@@ -83,16 +83,17 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   /** 내 차례에서 마이크를 껐다(뒤로, 기기가 가져감). 큰 마이크를 누르거나 앱이나 말하기를 나갔다 올 때까지 저절로 다시 켜지 않는다 */
   let off = false
   let asking: Promise<MicState> | null = null
+  const refuse = () => {
+    noMic()
+    desk.go(draws())
+  }
   /** 마이크를 켠다. 못 쓰면 그리기로 보낸다. 묻는 동안 큰 마이크를 눌러도 한 번만 묻고 한 번만 알린다 */
   const ask = () => {
     if (asking) return asking
     const at = desk.id()
     const mine: Promise<MicState> = mic.open(lost).then((state) => {
       if (asking === mine) asking = null
-      if (state === 'refused' && desk.live(at)) {
-        noMic()
-        desk.go(draws())
-      }
+      if (state === 'refused' && desk.live(at)) refuse()
       return state
     })
     return (asking = mine)
@@ -111,8 +112,12 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     if (turn) desk.go(turn)
     else off ||= !!talkingAfter(at)
   }
-  /** 기기가 마이크를 가져갔거나 녹음이 가득 찼다 */
-  const lost = () => { if (desk.live()) stopTalk() }
+  /** 기기가 마이크를 가져갔거나 녹음이 가득 찼다. 내 차례에서 녹음기가 켜지지 않으면(broken) 마이크를 못 쓰는 것이다 */
+  const lost = (broken = false) => {
+    if (!desk.live()) return
+    if (broken && talkingAfter(desk.id())) refuse()
+    else stopTalk()
+  }
 
   /** 무대가 다음 장면을 준비하는 동안 지금 장면을 같은 모습의 그림으로 가려 둔다. 다음 화면이 뜨면 앞 화면과 함께 사라진다 */
   const cover = async () => {

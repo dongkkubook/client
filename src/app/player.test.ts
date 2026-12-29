@@ -874,6 +874,23 @@ test('뒤로, 다 했어요!, hold(true), lost, dispose마다 마이크가 꺼�
   vi.unstubAllGlobals(); vi.restoreAllMocks()
 })
 
+test('내 차례에서 녹음기를 다시 켜지 못하면 거절한 때처럼 알리고 도화지로 간다. 말하는 중이면 내 차례로 돌아가 다시 켠다', async () => {
+  let on = false
+  let lost!: (broken?: boolean) => void
+  const open = vi.fn(async (fn: typeof lost) => { lost = fn; on = true; return 'on' as const })
+  const app = playTalk({ open, begin() {}, on: () => on, level: () => 0, close: () => { on = false } })
+  const q = '685:20009'
+  const fail = async () => { on = false; lost(true); await vi.advanceTimersByTimeAsync(1000) }
+  app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('큰 마이크')
+  expect(app.state().cur).toBe(talkingOf(q))
+  await fail()
+  expect([app.state().cur, on, noMic.mock.calls.length]).toEqual([turnOf(q), true, 0])
+  await fail()
+  expect([app.state().cur, on, noMic.mock.calls.length]).toEqual([DRAW.blank, false, 1])
+  app.end(); vi.restoreAllMocks()
+})
+
 /** 부른 그림을 세는 그림 창고. extra는 준비해 둔 장수보다 더 꺼내 쓴 그림 */
 const countImages = () => {
   const had = new Map<string, number>()
