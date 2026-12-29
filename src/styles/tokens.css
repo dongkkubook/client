@@ -45,5 +45,5 @@
 .parent-btn-green { border: 1.5px solid #327335; background: var(--kids-leaf-green); color: #ffffff; }
 .paper-stage-viewport { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--border-scenery); font-family: var(--font-family-kid); }
 .parent-paper-grain,
-.paper-grain { background: url('/assets/paper/paper-grain.png') top left / 256px 256px; mix-blend-mode: multiply; }
+.paper-grain { background: url('/assets/paper/paper-grain.webp') top left / 256px 256px; mix-blend-mode: multiply; }
 .paper-outline-text { font-family: var(--font-family-kid); font-weight: 900; }

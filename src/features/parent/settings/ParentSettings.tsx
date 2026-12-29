@@ -93,7 +93,7 @@ export function ParentSettings({ clear: provided, currentChild, scope, child, pr
         </header>
         <div className="mt-8 grid grid-cols-[372px_1fr] items-start gap-6">
           <section className="rounded-[24px] border border-[var(--paper-stitch)] bg-[var(--parent-badge-amber)] p-4 text-center">
-            <img alt="" className="mx-auto h-[110px]" src="/assets/parent/book-rabbit.png" />
+            <img alt="" className="mx-auto h-[110px]" src="/assets/parent/book-rabbit.webp" />
             <h2 className="mt-2 truncate text-[26px] font-black">{guardianName}</h2>
             <p className="mt-2 text-lg font-medium text-[var(--parent-subtext-muted)]">{provider} 계정으로 로그인 중</p>
           </section>

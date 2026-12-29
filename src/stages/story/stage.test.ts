@@ -9,7 +9,7 @@ import {
   type Scene,
 } from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { sampleScene } from './scenes/sample'
+import { testScene } from './testScene'
 import { createStage, type LayerPose, type StageScene } from './stage'
 
 type Loop = (time: number) => void
@@ -55,10 +55,10 @@ type Bitmap = ImageBitmap & { close: ReturnType<typeof vi.fn> }
 type Size = [number, number]
 
 const sizes: Record<string, Size> = {
-  '/assets/samples/background.png': [1194, 834],
-  '/assets/samples/dinosaur.png': [438, 470],
-  '/assets/samples/whale.png': [805, 440],
-  '/assets/samples/waves.png': [1044, 290],
+  '/test/back.png': [1194, 834],
+  '/test/small.png': [438, 470],
+  '/test/wide.png': [805, 440],
+  '/test/front.png': [1044, 290],
 }
 let canvas: HTMLCanvasElement
 let lost: boolean
@@ -140,15 +140,15 @@ test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 �
   const stage = createStage(canvas)
   const size: Size = [1194, 834]
   stage.resize(...size)
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
 
   expect(mocks.setOptions).toHaveBeenCalledWith({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
-  expect(mocks.load.mock.calls.map(([url]) => url)).toEqual(sampleScene.layers.map(({ url }) => url))
+  expect(mocks.load.mock.calls.map(([url]) => url)).toEqual(testScene.layers.map(({ url }) => url))
   const { camera, layers } = lastRender()
   expect(layers.map((layer) => layer.material.map?.image)).toEqual(bitmaps)
   layers.slice(1).forEach((layer, i) => expect(layer.renderOrder).toBeGreaterThan(layers[i].renderOrder))
 
-  sampleScene.layers.forEach(({ url, pivotPx: [px, py], position: [x, y], height }, i) => {
+  testScene.layers.forEach(({ url, pivotPx: [px, py], position: [x, y], height }, i) => {
     const layer = layers[i]
     const [width, textureHeight] = sizes[url]
     const scale = height / textureHeight
@@ -181,7 +181,7 @@ test('레이어마다 기준점과 PNG 모서리가 장면 좌표에 놓이고 �
 test('넓거나 좁은 화면에서도 장면 가운데를 기준으로 넘치는 쪽만 잘라 빈 여백이 없다', async () => {
   const stage = createStage(canvas)
   stage.resize(500, 500)
-  const loading = stage.loadScene(sampleScene)
+  const loading = stage.loadScene(testScene)
   stage.resize(2000, 1000)
   expect(mocks.render).not.toHaveBeenCalled()
   await loading
@@ -194,20 +194,20 @@ test('넓거나 좁은 화면에서도 장면 가운데를 기준으로 넘치�
 
 test('그림 하나가 실패하면 거부하고 받은 비트맵을 모두 닫으며 이전 장면을 유지한다', async () => {
   const stage = createStage(canvas)
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
   const before = lastRender()
   const disposed = vi.fn()
   before.layers.forEach((layer) => layer.material.map?.addEventListener('dispose', disposed))
-  const error = new Error('whale.png 404')
+  const error = new Error('wide.png 404')
   const late = gate()
   bitmaps = []
   mocks.load.mockImplementation(async (url) => {
-    if (url.endsWith('whale.png')) throw error
+    if (url.endsWith('wide.png')) throw error
     await late.promise
     return bitmap(url)
   })
 
-  const loading = stage.loadScene(sampleScene)
+  const loading = stage.loadScene(testScene)
   late.open()
   await expect(loading).rejects.toBe(error)
 
@@ -226,16 +226,16 @@ test.each(['disposeScene', 'dispose', 'loadScene'] as const)('불러오는 중 %
     await late.promise
     return bitmap(url)
   })
-  const nextScene = { ...sampleScene, layers: sampleScene.layers.slice(0, 1) }
+  const nextScene = { ...testScene, layers: testScene.layers.slice(0, 1) }
 
-  const loading = stage.loadScene(sampleScene)
+  const loading = stage.loadScene(testScene)
   const next = method === 'loadScene' ? stage.loadScene(nextScene) : stage[method]()
   late.open()
   await expect(loading).rejects.toBeInstanceOf(DOMException)
   await expect(loading).rejects.toMatchObject({ name: 'AbortError' })
   await next
 
-  const count = sampleScene.layers.length
+  const count = testScene.layers.length
   bitmaps.slice(0, count).forEach((created) => expect(created.close).toHaveBeenCalledOnce())
   if (method === 'loadScene') {
     expect(mocks.render).toHaveBeenCalledOnce()
@@ -247,7 +247,7 @@ test.each(['disposeScene', 'dispose', 'loadScene'] as const)('불러오는 중 %
 
 test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dispose는 렌더러까지 한 번만 해제한다', async () => {
   const stage = createStage(canvas)
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
   const { layers } = lastRender()
   const disposed = vi.fn()
   layers.forEach((layer) => {
@@ -264,7 +264,7 @@ test('disposeScene은 장면 자원만 해제해 다시 불러올 수 있고 dis
   stage.resize(800, 600)
   expect(mocks.render).toHaveBeenCalledOnce()
 
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
   expect(mocks.render).toHaveBeenCalledTimes(2)
   stage.dispose()
   stage.dispose()
@@ -288,7 +288,7 @@ test('그래픽 연결이 돌아오면 현재 장면을 다시 그리고 해제�
   restore()
   expect(mocks.render).not.toHaveBeenCalled()
 
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
   const { scene } = lastRender()
   restore()
   expect(mocks.render).toHaveBeenCalledTimes(2)
@@ -303,15 +303,15 @@ test('그래픽 연결이 돌아오면 현재 장면을 다시 그리고 해제�
 
 function actionScene(duration = 2) {
   const poseAt = vi.fn((s: number): Record<string, LayerPose> => ({
-    whale: { position: [100 + s * 10, 200 + s * 20], rotation: s * 30 },
+    wide: { position: [100 + s * 10, 200 + s * 20], rotation: s * 30 },
     ghost: { position: [0, 0], rotation: 90 },
   }))
   const scene: StageScene = {
     width: 1194,
     height: 834,
     layers: [
-      { url: '/assets/samples/background.png', pivotPx: [0, 0], position: [10, 20], height: 834 },
-      { url: '/assets/samples/whale.png', name: 'whale', pivotPx: [0, 0], position: [100, 200], height: 440 },
+      { url: '/test/back.png', pivotPx: [0, 0], position: [10, 20], height: 834 },
+      { url: '/test/wide.png', name: 'wide', pivotPx: [0, 0], position: [100, 200], height: 440 },
     ],
     motion: { duration, poseAt },
   }
@@ -328,11 +328,11 @@ function loops() {
 }
 
 function expectPose(s: number) {
-  const [background, whale] = lastRender().layers
+  const [background, wide] = lastRender().layers
   expect(background.position.toArray()).toEqual([10, -20, 0])
-  expect(whale.position.x).toBeCloseTo(100 + s * 10)
-  expect(whale.position.y).toBeCloseTo(-(200 + s * 20))
-  expect(whale.rotation.z).toBeCloseTo(-s * 30 * Math.PI / 180)
+  expect(wide.position.x).toBeCloseTo(100 + s * 10)
+  expect(wide.position.y).toBeCloseTo(-(200 + s * 20))
+  expect(wide.rotation.z).toBeCloseTo(-s * 30 * Math.PI / 180)
 }
 
 test('동작은 첫 프레임 0초부터 이름이 같은 레이어에 자세를 적용하고 끝 자세를 그린 뒤 멈춘다', async () => {
@@ -361,20 +361,20 @@ test('자세의 크기와 투명도를 적용하고, 빼면 앞 모습을 그대
   const { scene } = actionScene(0.1)
   scene.layers[1].opacity = 0.25
   const pose = { position: [100, 200] as Size, rotation: 0 }
-  scene.motion!.poseAt = (s) => ({ whale: s ? pose : { ...pose, scale: 2, opacity: 0.5 } })
+  scene.motion!.poseAt = (s) => ({ wide: s ? pose : { ...pose, scale: 2, opacity: 0.5 } })
   stage.resize(...size)
   await stage.loadScene(scene)
-  const [background, whale] = lastRender().layers
-  expect([background.material.opacity, whale.material.opacity]).toEqual([1, 0.25])
+  const [background, wide] = lastRender().layers
+  expect([background.material.opacity, wide.material.opacity]).toEqual([1, 0.25])
 
   void stage.playAction()
   for (const time of [0, 100]) {
     tick(time)
     const { camera } = lastRender()
-    const { min, max } = bounds(whale)
-    expectNear(toScreen(whale, camera, size, min.x, max.y), [100, 200])
-    expectNear(toScreen(whale, camera, size, max.x, min.y), [100 + 805 * 2, 200 + 440 * 2])
-    expect(whale.material.opacity).toBe(0.5)
+    const { min, max } = bounds(wide)
+    expectNear(toScreen(wide, camera, size, min.x, max.y), [100, 200])
+    expectNear(toScreen(wide, camera, size, max.x, min.y), [100 + 805 * 2, 200 + 440 * 2])
+    expect(wide.material.opacity).toBe(0.5)
   }
 })
 
@@ -401,7 +401,7 @@ test('카메라는 동작을 따라 다가가고, 끝난 뒤 크기가 바뀌어
   stage.resize(597, 417)
   expect(seen()).toEqual(end)
 
-  await stage.loadScene(sampleScene)
+  await stage.loadScene(testScene)
   expect(seen()).toEqual([597, 417, 0, 0])
 })
 
@@ -414,7 +414,7 @@ test('연결이 끊긴 동안 준비된 장면은 돌아와 그린 뒤에 한 �
   const stage = createStage(canvas)
   const rendersAtReady: number[] = []
   lost = true
-  const loading = stage.loadScene(sampleScene).then(() => { rendersAtReady.push(mocks.render.mock.calls.length) })
+  const loading = stage.loadScene(testScene).then(() => { rendersAtReady.push(mocks.render.mock.calls.length) })
   await vi.waitFor(() => expect(mocks.render).toHaveBeenCalledOnce())
   await new Promise((resolve) => setTimeout(resolve))
   expect(rendersAtReady).toEqual([])
@@ -448,12 +448,12 @@ test('연결이 끊긴 채 동작 시간이 다 지나면 돌아와 끝 자세�
 
 test.each(['loadScene', 'disposeScene', 'dispose'] as const)('연결이 끊겨 기다리는 준비와 끝은 %s를 부르면 AbortError로 버린다', async (method) => {
   const interrupt = (stage: ReturnType<typeof createStage>) => {
-    if (method === 'loadScene') stage.loadScene(sampleScene).catch(() => {})
+    if (method === 'loadScene') stage.loadScene(testScene).catch(() => {})
     else stage[method]()
   }
   const waitingReady = createStage(canvas)
   lost = true
-  const loading = waitingReady.loadScene(sampleScene)
+  const loading = waitingReady.loadScene(testScene)
   await vi.waitFor(() => expect(mocks.render).toHaveBeenCalledOnce())
   interrupt(waitingReady)
   restoreContext()

@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import StoryStage from '../stages/story/StoryStage'
 import { Play } from './Play'
 import { ParentMode } from '../features/parent'
-import { sampleScene } from '../stages/story/scenes/sample'
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
 
@@ -45,16 +43,6 @@ export default function App() {
 
   return (
     <Routes>
-      {import.meta.env.DEV && (
-        <Route
-          path="/stage"
-          element={
-            <main className="flex min-h-dvh flex-col bg-[var(--border-scenery)] text-[var(--kids-ink-espresso)]">
-              <StoryStage scene={sampleScene} />
-            </main>
-          }
-        />
-      )}
       <Route
         path="/*"
         element={
