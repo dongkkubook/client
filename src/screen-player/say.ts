@@ -17,7 +17,7 @@ export const sizeOf = (key: string, text: string) => {
 const add = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
 
 /** 이름 말풍선: "야!"까지 한 줄에 쓰면 크게, 이름만 따로 쓰면 작게 쓰고, 길수록 줄인다 */
-export const nameSize = (name: string, alone: boolean) => (alone ? (name.length <= 5 ? 58 : 44) : name.length <= 4 ? 84 : 68)
+export const nameSize = (name: string, alone: boolean) => (alone ? (name.length <= 5 ? 58 : name.length <= 7 ? 44 : 38) : name.length <= 4 ? 84 : 68)
 
 /** 서버의 글은 한 덩어리로 쓴다. 앱의 말은 여러 조각이고, 둘째 조각을 노란 테이프로 강조한다 */
 export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
