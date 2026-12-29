@@ -111,9 +111,10 @@ export function PaperShell({ forceOrientation, showSoundGuide = false, onEnableS
   return (
     <main ref={viewportRef} className="paper-stage-viewport flex h-dvh w-screen items-center justify-center overflow-hidden">
       <div className="relative shrink-0" style={{ width: canvasW * scale, height: canvasH * scale }}>
+        {/* willChange가 없으면 배율이 1이 아닐 때 앱(Android WebView)이 화면을 합치는 GPU 부담이 크게 뜀 */}
         <section data-testid="paper-shell" data-orientation={isPortrait ? 'portrait' : 'landscape'} data-sound-guide={showSoundGuide}
           className="relative overflow-hidden bg-[var(--border-scenery)]"
-          style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+          style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left', willChange: 'transform' }}>
           {/* 첫 표시와 부모 팝업은 곧바로 보이고, 가려졌다 돌아올 때만 서서히 드러나게 한다 */}
           <div ref={contentRef} data-testid="paper-shell-content" aria-hidden={isBlocked} inert={isBlocked}
             className={`relative z-0 h-[834px] w-[1194px] ${className} ${isBlocked ? 'invisible pointer-events-none opacity-0 transition-none' : 'opacity-100 transition-opacity duration-300 ease-out'}`}>
