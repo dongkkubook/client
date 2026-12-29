@@ -2,6 +2,8 @@ package com.dongkkubook.app;
 
 import android.os.Bundle;
 import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -13,5 +15,8 @@ public class MainActivity extends BridgeActivity {
         WindowManager.LayoutParams window = getWindow().getAttributes();
         window.preferredRefreshRate = 60;
         getWindow().setAttributes(window);
+        // 숨긴 시계 줄·제스처 줄은 가장자리를 밀면 잠깐 겹쳐 나왔다가 사라짐. 기본값은 나온 채로 남음
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+            .setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
 }
