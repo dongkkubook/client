@@ -21,7 +21,7 @@ npm run dev
 [팀 가이드](https://github.com/dongkkubook/docs/blob/main/planning/team-guide.md)와 [ADR-01](https://github.com/dongkkubook/docs/blob/main/adr/adr-01-client-engine.md)의 검증 대상 구성을 사용합니다.
 [팀 버전표](https://github.com/dongkkubook/docs/blob/main/planning/client-baseline.md)에 맞춰 Node 24.24.0, npm 11.21.3을 사용합니다. 패키지 버전은 package.json과 package-lock.json을 함께 관리합니다.
 
-- React Router는 History API를 사용합니다. 앱의 주소는 `/` 하나이고, 부모 모드는 주소를 바꾸지 않고 아이 화면 위에 팝업으로 엽니다. 개발 중에만 `/SCR-22`처럼 화면 번호를 붙여 그 화면을 바로 열 수 있습니다.
+- 앱의 주소는 `/` 하나입니다. 부모 모드는 주소를 바꾸지 않고 팝업으로 엽니다. 개발 중에는 `/SCR-22`처럼 화면 번호를 붙여 바로 열 수 있습니다.
 - 공용 Zustand 값은 `src/stores/session.ts`에 있습니다. 고른 아이, 목소리, 안전 단계, 아이별 내 친구, 서버 반영을 기다리는 변경입니다.
 - 디자인 토큰은 Figma 변수와 같은 이름으로 tokens.css에 정의합니다.
 - Capacitor 8.7.2는 dist를 앱에 포함합니다. Android 프로젝트는 `android/`에 있고, iOS는 아직 없습니다.
