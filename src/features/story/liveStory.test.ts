@@ -70,7 +70,7 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   await move(OPEN)
   expect(client.answer.mock.calls.map(([id, answer]) => [id, answer])).toEqual([['scene-2', { drawing }]])
   // 만드는 동안 그 자리에서 기다리고, 다 되면 저절로 간다. 기다리다 나가면 질문에서 묻는다
-  expect([cur, wait.mock.lastCall, toast.mock.calls.length]).toEqual([ASK, ['answer', ASK, false], 0])
+  expect([cur, wait.mock.lastCall, toast.mock.calls.length]).toEqual([ASK, ['answer', false], 0])
   now = scene(2, { question: asked().question, lines: ['가득 찼어요.', '친구 등장!'] })
   await vi.advanceTimersByTimeAsync(1000)
   // 강이 아닌 장면은 바로 원래 무대로 간다
@@ -132,7 +132,7 @@ test('나가기 확인을 보는 동안에는 넘어가지 않고, 돌아오면 
   // 아직이면 질문으로 돌아와 바로 이어서 기다린다
   wait.mockClear()
   await move(ASK)
-  expect([cur, wait.mock.calls]).toEqual([ASK, [['answer', ASK, true]]])
+  expect([cur, wait.mock.calls]).toEqual([ASK, [['answer', true]]])
   await move(`${ASK}-leave`)
   now = scene(2)
   await vi.advanceTimersByTimeAsync(1000)
@@ -169,7 +169,7 @@ test('첫 장면과 이어지는 장면도 기다린다고 알리고, 그만두�
   expect([cur, client.start.mock.calls.length]).toEqual([START, 2])
   now = scene(2, { status: 'generating' })
   await move(BOOK_COVER)
-  expect([cur, wait.mock.lastCall]).toEqual([START, ['between', START, false]])
+  expect([cur, wait.mock.lastCall]).toEqual([START, ['between', false]])
 })
 
 test('구름 놀이를 다시 이으면 놀이에 들어갈 때 답을 보낸다', async () => {

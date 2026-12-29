@@ -24,8 +24,8 @@ export type LiveHost = {
   cur(): string | null
   go(id: string): void
   toast(text: string): void
-  /** 서버를 기다리기 시작했다. place는 기다리다 뒤로를 누르면 나가기를 물을 장면이고, now면 이미 기다리던 중이다. null이면 더 기다리지 않는다 */
-  wait(what: Waiting | null, place?: string, now?: boolean): void
+  /** 서버를 기다리기 시작했다. now면 이미 기다리던 중이다. null이면 더 기다리지 않는다 */
+  wait(what: Waiting | null, now?: boolean): void
   /** 방금 그린 그림(PNG). 말로 답했으면 null */
   drawing(): Promise<Blob | null>
   /** 말로 답한 것을 서버가 그린 그림을 받는다. 돌려준 것을 부르면 새 친구가 된다. null이면 친구 없이 간다 */
@@ -239,13 +239,11 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   }
 
   /** 아직 못 간 화면이 있으면 기다린다고 알린다 */
-  const announce = (mine: Run, from: string | null, now = false) => {
-    const { tale, shown, wanted } = mine
+  const announce = ({ tale, wanted }: Run, now = false) => {
     if (!wanted) return
     if (wanted === tale.start) host.wait('first')
-    // 답은 질문에서 했다. 그리기나 말하기에서 나가도 질문에서 묻는다
-    else if (cloudStepOf(wanted)) host.wait('answer', questionOf(mine, shown!), now)
-    else host.wait('between', sceneOf(from!), now)
+    else if (cloudStepOf(wanted)) host.wait('answer', now)
+    else host.wait('between', now)
   }
 
   /** 이야기의 연결이 가리키는 화면을 서버의 장면에 맞는 화면으로 바꾼다. 아직 갈 수 없으면 null */
@@ -287,13 +285,13 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       // 나가기 확인이나 커튼에서 이야기로 돌아왔다. 그동안 준비된 화면이 있으면 바로 그리 간다
       if (over && to === sceneOf(from)) {
         const next = run.wanted && decide(run, run.wanted)
-        announce(run, to, true)
+        announce(run, true)
         return next || to
       }
       // "다 했어요!"를 눌렀다. 답을 보내고 기다린다
       if (cloudStepOf(to) === 'open' && !cloudStepOf(from ?? '')) answer(run, keyword)
       const next = decide(run, to)
-      if (!next) announce(run, from)
+      if (!next) announce(run)
       return next
     },
     /** 화면이 자리를 잡았다. 나가기 확인에서 돌아오는 사이에 다 만들어졌으면 이어서 간다 */

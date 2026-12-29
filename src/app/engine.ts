@@ -2,7 +2,7 @@
 import { ApiError } from '../api/request'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, isOver, leaveAskOf, sceneOf, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -99,15 +99,25 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const { k, w, h } = { ...KONG, ...flat }
       return { name, src: (drawing && standUrl(drawing)) || `${LAYER_BASE}${k}.webp`, ratio: h / w }
     },
+    ask: () => player.leaveAsk(),
+    music: () => usePlay.getState().music,
+    toggleMusic: () => toggleMusic(),
   })
+  const toggleMusic = () => {
+    const music = !usePlay.getState().music
+    usePlay.setState({ music })
+    player.setMusic(music)
+  }
   /** 로딩창을 걷고 갈 화면. 그림을 받는 중이거나 다 됐다고 말하는 중이다 */
   let landing: { id: string } | undefined
-  /** 그 화면으로 가다가 나가기를 물었다. "더 볼래!"를 누르면 이어서 간다 */
-  let left: { id: string; again: () => void } | undefined
   /** 답을 보낸 질문 */
   let asked: Scene | undefined
-  /** 하던 로딩창을 바로 다시 띄운다 */
-  let resumeLoading = () => {}
+  /** 로딩창에서 "그만 볼래!"를 눌렀다. 홈이 나타날 때 창을 걷는다 */
+  const quitLoading = () => {
+    landing = undefined
+    live.quit()
+    guide.go(HOME, GLIDE)
+  }
   /** 창 뒤에서 자리를 잡아 아직 읽어 주지 않은 화면 */
   let unread: string | undefined
   /** 로딩창 뒤에서 그림까지 준비한 다음에 창을 걷으며 간다 */
@@ -146,7 +156,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     cur: () => usePlay.getState().cur,
     go: (id) => (loading.active() ? void land(id) : guide.go(id, GLIDE)),
     toast,
-    wait(what, place = '', now = false) {
+    wait(what, now) {
       if (!what) return loading.close()
       guide.stay()
       asked = what === 'answer' ? live.now()?.scene : undefined
@@ -157,17 +167,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         heard = null
         retryScene = undefined
       }
-      const again = () => loading.begin(what, () => {
-        if (what !== 'first') return guide.go(leaveAskOf(place), GLIDE)
-        landing = undefined
-        live.quit()
-        loading.close()
-      }, { now })
-      resumeLoading = () => {
-        now = true
-        again()
-      }
-      again()
+      loading.begin(what, quitLoading, { now })
     },
     async drawing() {
       // 도화지는 화면을 떠나면 비워지므로 기다리기 전에 읽는다
@@ -291,11 +291,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     },
     loadBook: saved.open,
     fetching: {
-      show(cover, back) {
-        loading.begin('fetch', () => {
-          saved.close()
-          back()
-        }, { now: true, cover })
+      show(cover) {
+        loading.begin('fetch', quitLoading, { now: true, cover })
         return async () => {
           if (!(await loading.finish())) return false
           await loading.leave()
@@ -319,18 +316,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...player,
       show(id, from, duration) {
         cancelSpeech()
-        if (isOver(id)) {
-          // 기다리다 나가기를 묻는다. 갈 곳은 잊지 않는다
-          if (landing) left = { id: landing.id, again: resumeLoading }
-          if (loading.active()) loading.close()
+        // 기다리던 화면이 아닌 곳(홈)으로 갔다. 창이 남아 화면을 막지 않게 한다
+        if (loading.waiting()) {
           landing = undefined
-        } else {
-          left = undefined
-          // 창 뒤에서 다른 화면이 열렸다. 창이 남아 화면을 막지 않게 한다
-          if (landing && landing.id !== id) {
-            landing = undefined
-            loading.close()
-          }
+          // 그 화면이 다 나타난 뒤에 걷어야 앞 화면이 비치지 않는다
+          setTimeout(loading.close, GLIDE.d * 1000)
         }
         naming.entered(id)
         // 새 종이에 그리면 이름을 다시 짓는다. 친구는 그릴 때마다 새 종이다
@@ -370,11 +360,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         player.pressed(hot)
       },
       toast,
-      toggle() {
-        const music = !usePlay.getState().music
-        usePlay.setState({ music })
-        player.setMusic(music)
-      },
+      toggle: toggleMusic,
       open: onOpenParentGate,
     },
     custom: Object.fromEntries([
@@ -388,13 +374,6 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: (id) => id === namingOf(id)?.talking || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
-      if (left && from && isOver(from) && next === sceneOf(from)) {
-        const { id, again } = left
-        left = undefined
-        again()
-        void land(id)
-        return null
-      }
       // 로딩창 뒤의 화면은 저절로 넘어가지 않는다
       if (loading.waiting()) return null
       const to = player.resume(next)

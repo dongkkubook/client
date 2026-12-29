@@ -11,10 +11,10 @@ export type Prop = keyof typeof TALL
 export const urlOf = (name: string) => (name === 'cloud' ? `${HOME_BASE}cloud.webp` : `${BASE}${name}.webp`)
 export const crayonOf = (color: string) => urlOf(`crayon-${color.slice(1).toLowerCase()}`)
 const [SKY, HILLS] = [`${HOME_BASE}sky.webp`, `${HOME_BASE}hills.webp`]
-export const [SPARK, BACK, FRAME] = ['p9b4dd5d98b', 'p24e179c50e', 'p09503bce7f'].map((key) => `${LAYER_BASE}${key}.webp`)
+export const [SPARK, FRAME, HOME, MUSIC, MUSIC_OFF] = ['p9b4dd5d98b', 'p09503bce7f', 'p35b5988ce3', 'p15c236bfc0', 'music-off'].map((key) => `${LAYER_BASE}${key}.webp`)
 const BUTTONS = ['button-0', 'button-1', 'button-2'].map(urlOf)
 /** 창이 뜨기 전에 받아 둘 그림. 크레파스는 그릴 때 받는다 */
-export const FILES = [SKY, HILLS, SPARK, BACK, FRAME, ...BUTTONS, ...(Object.keys(TALL) as Prop[]).map(urlOf)]
+export const FILES = [SKY, HILLS, SPARK, FRAME, HOME, MUSIC, MUSIC_OFF, ...BUTTONS, ...(Object.keys(TALL) as Prop[]).map(urlOf)]
 
 /** 책상 위에 물건이 서는 높이 */
 export const FLOOR = 612

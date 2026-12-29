@@ -2,7 +2,7 @@
 import './loading.css'
 import { openBook } from './book'
 import { openCart } from './cart'
-import { BACK, box, FILES, FRAME, loader, mascot, picture, rest, type Mascot, type Words } from './kit'
+import { box, FILES, FRAME, HOME, loader, mascot, MUSIC, MUSIC_OFF, picture, rest, type Mascot, type Words } from './kit'
 import { openSketch, SKETCH_FILES } from './sketch'
 import { RISE, snap, TURN_MS, turnPage } from './turn'
 
@@ -30,12 +30,21 @@ export type LoadingOptions = {
   views: HTMLElement
   /** 아이가 고른 친구 */
   friend: () => Mascot
+  /** 나가기 확인의 조각: 어두운 층, "더 볼래!", "그만 볼래!", 말풍선 (features/story) */
+  ask: () => Promise<HTMLElement[]>
+  /** 음악을 켰는지 */
+  music: () => boolean
+  /** 음악을 켜거나 끈다 */
+  toggleMusic: () => void
 }
 
 type Run = {
   kind: LoadingKind
   root: HTMLElement
-  back: () => void
+  /** "그만 볼래!"를 눌렀다 */
+  quit: () => void
+  /** 나가기를 묻는 중이다. 더 보기로 하거나 창을 닫으면 풀린다 */
+  asking?: Promise<void>
   /** 준비되면 움직임을 멈춘다. closed는 창을 치웠다는 뜻이다 */
   ready: AbortController
   closed: AbortController
@@ -52,7 +61,7 @@ type Run = {
   button?: HTMLButtonElement
 }
 
-export function createLoading({ stage, views, friend }: LoadingOptions) {
+export function createLoading({ stage, views, friend, ask, music, toggleMusic }: LoadingOptions) {
   let run: Run | undefined
   let files: HTMLImageElement[] = []
 
@@ -82,6 +91,47 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     }, fade))
   }
 
+  /** 나가기를 묻는다. 묻는 동안 준비가 끝나도 넘어가지 않는다 */
+  const askLeave = (mine: Run) => {
+    const { root, window, closed } = mine
+    window!.toggleAttribute('inert', true)
+    mine.asking = new Promise((done) => {
+      closed.signal.addEventListener('abort', () => done())
+      void ask().then(([dim, stay, leave, say]) => {
+        if (closed.signal.aborted) return
+        const sheet = box(root, 'kl-ask')
+        /** 그림을 버튼에 담는다. 두 버튼을 함께 누르면 남도록(staysFirst) 층 id를 적는다 */
+        const choice = (name: string, layer: string, face: HTMLElement) => {
+          const button = box(sheet, 'kl-choice', {}, 'button') as HTMLButtonElement
+          const { left, top, width, height } = face.style
+          Object.assign(button.style, { left, top, width, height })
+          Object.assign(face.style, { left: 0, top: 0 })
+          button.type = 'button'
+          button.setAttribute('aria-label', name)
+          button.dataset.layer = layer
+          button.append(face)
+          return button
+        }
+        sheet.append(dim)
+        choice('더 볼래!', 'leave-stay', stay).onclick = () => {
+          sheet.remove()
+          window!.toggleAttribute('inert', false)
+          mine.asking = undefined
+          mine.button!.focus({ preventScroll: true })
+          done()
+        }
+        choice('그만 볼래!', 'leave-go', leave).onclick = () => {
+          // 홈이 나타날 때까지 창을 그대로 둔다
+          mine.ending = true
+          sheet.toggleAttribute('inert', true)
+          mine.quit()
+        }
+        sheet.append(say)
+        sheet.querySelector('button')!.focus({ preventScroll: true })
+      })
+    })
+  }
+
   const show = (mine: Run) => {
     clearTimeout(mine.timer)
     if (mine.window || run !== mine) return
@@ -93,11 +143,27 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     const { button, hop } = mascot(window, pal)
     if (kind === 'fetch') button.classList.add('kl-tug')
     const say = loader(window)
-    const back = (mine.button = box(window, 'kl-back', {}, 'button') as HTMLButtonElement)
-    back.type = 'button'
-    back.setAttribute('aria-label', '뒤로')
-    picture(back, BACK, {})
-    back.onclick = () => { if (!mine.ending) mine.back() }
+    /** 이야기 화면의 위쪽 버튼과 같은 그림, 같은 자리다 */
+    const top = (name: string, src: string, left: number, width: number, height: number) => {
+      const button = box(window, 'kl-top', { left, top: 26, width, height }, 'button') as HTMLButtonElement
+      button.type = 'button'
+      button.setAttribute('aria-label', name)
+      return { button, image: picture(button, src, {}) }
+    }
+    const home = (mine.button = top('홈', HOME, 34, 123, 126).button)
+    home.onclick = () => { if (!mine.ending && !mine.asking) askLeave(mine) }
+    // 물을 때 바로 뜨도록 그림을 미리 받는다
+    void ask()
+    const sound = top('음악', MUSIC, 1032, 132, 134)
+    const dress = () => {
+      sound.image.src = music() ? MUSIC : MUSIC_OFF
+      sound.button.setAttribute('aria-pressed', String(music()))
+    }
+    dress()
+    sound.button.onclick = () => {
+      toggleMusic()
+      dress()
+    }
     // 좌우 골판지 띠는 넘어가지 않고 그대로 있다
     picture(mine.root, FRAME, { left: 0, top: 0, width: 1194, height: 834, zIndex: 20 }, 'kl-frame')
     Object.assign(mine, { say, hop })
@@ -114,16 +180,16 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     active: () => !!run,
     /** 아직 준비를 기다리는 중인지. 이때는 뒤의 화면이 스스로 넘어가지 않게 한다 */
     waiting: () => !!run && !run.opened,
-    /** 기다리기 시작한다. 바로 누르기를 막고, 오래 걸리면 창을 띄운다. now면 바로 띄운다. back은 창의 뒤로 버튼을 눌렀을 때 하는 일 */
-    begin(kind: LoadingKind, back: () => void, { now = false, cover }: { now?: boolean; cover?: Element } = {}) {
+    /** 기다리기 시작한다. 바로 누르기를 막고, 오래 걸리면 창을 띄운다. now면 바로 띄운다. quit은 나가기를 물어 "그만 볼래!"를 눌렀을 때 하는 일 */
+    begin(kind: LoadingKind, quit: () => void, { now = false, cover }: { now?: boolean; cover?: Element } = {}) {
       this.prepare()
-      if (run?.kind === kind && !run.ending) run.back = back
+      if (run?.kind === kind && !run.ending) run.quit = quit
       else {
         if (run) void clear(run, 0)
         const root = box(stage, 'kl-root')
         // 창에서 누른 것이 뒤의 화면에 닿지 않게 한다
         for (const type of ['pointerdown', 'click']) root.addEventListener(type, (e) => e.stopPropagation())
-        const mine: Run = { kind, root, back, ready: new AbortController(), closed: new AbortController(), ending: false, cover }
+        const mine: Run = { kind, root, quit, ready: new AbortController(), closed: new AbortController(), ending: false, cover }
         run = mine
         shut(true, root)
         mine.timer = setTimeout(show, LATE_MS, mine)
@@ -133,7 +199,8 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     /** 준비가 끝났다. 창이 보이면 다 됐다고 말하고, 뒤의 화면을 바꿔도 될 때 true로 풀린다. 그 사이에 창을 닫았으면 false */
     async finish(): Promise<boolean> {
       const mine = run
-      if (!mine || mine.ending) return false
+      if (mine?.asking) await mine.asking
+      if (!mine || run !== mine || mine.ending) return false
       clearTimeout(mine.timer)
       mine.ending = true
       if (mine.shownAt === undefined) return (mine.opened = true)
@@ -174,7 +241,7 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
       }
       return clear(mine, FADE_OUT)
     },
-    /** 준비되지 않은 채 닫는다 (뒤로, 다시 묻기, 오류) */
+    /** 준비되지 않은 채 닫는다 (나가기, 다시 묻기, 오류) */
     close() { if (run) void clear(run, FADE_OUT) },
     dispose() { if (run) void clear(run, 0) },
   }

@@ -77,8 +77,8 @@ const box = <K extends 'div' | 'button'>(tag: K, className: string, [left, top, 
 
 /** 꺼낸 책이 제목을 다 보여 주도록 속 장이 오지 않았을 때 띄우는 로딩창 (features/loading) */
 export type Fetching = {
-  /** 창을 띄운다. cover는 꺼낸 책의 표지, back은 뒤로를 눌렀을 때 하는 일이다. 돌려준 것을 부르면 책이 왔다고 말하고 창을 걷는다. 다 걷히면 true, 그 전에 닫혔으면 false */
-  show(cover: Element, back: () => void): () => Promise<boolean>
+  /** 창을 띄운다. cover는 꺼낸 책의 표지다. 돌려준 것을 부르면 책이 왔다고 말하고 창을 걷는다. 다 걷히면 true, 그 전에 닫혔으면 false */
+  show(cover: Element): () => Promise<boolean>
   close(): void
   /** 책을 도로 꽂았다 */
   putBack(): void
@@ -168,7 +168,7 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
     const spread = () => {
       if (arrived) return pulledOut()
       out.onclick = null
-      const done = fetching.show(out.querySelector('.kid-cover')!, putBack)
+      const done = fetching.show(out.querySelector('.kid-cover')!)
       void coming!.then(async (ok) => { if (ok && !gone && (await done()) && !gone) pulledOut() })
     }
     void coming?.then((ok) => {

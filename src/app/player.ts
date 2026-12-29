@@ -98,5 +98,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     drawn: () => board.drawn(DRAW),
     still: tale.still,
     scenery: tale.scenery,
+    leaveAsk: tale.leaveAsk,
   }
 }

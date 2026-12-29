@@ -155,6 +155,13 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     return fill
   }
 
+  /** 나가기 확인의 조각만 만든다: 어두운 층, 두 버튼, 말풍선. 로딩창 위에 얹는다 */
+  const leaveAsk = async () => {
+    const layers = desk.def(leaveAskOf(STORY_STARTS[0])).layers.filter(({ id }) => id?.startsWith('leave-'))
+    await images.ensure(layers.flatMap(({ k }) => k ?? []))
+    return layers.map((L) => desk.view()!.make(L).g)
+  }
+
   /** 그림을 넘겨받고, 무대를 열고, 마이크를 켠다. 마이크를 묻는 동안 그림을 함께 받는다 */
   const prepare = async (one: string, load: () => Promise<unknown>) => {
     const at = desk.id()
@@ -185,6 +192,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   return {
     still,
     scenery,
+    leaveAsk,
     // 준비해
     /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
     trim: (def) => ({ ...def, layers: stage.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }),
@@ -307,5 +315,5 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!step || !clouds || !view || away || shut) return 0
       return rubCloud(view, clouds, step, x, y, start, performance.now() - shownAt, () => desk.go(cloudNext(desk.id())))
     },
-  } satisfies ScreenPart & { still(): Promise<HTMLElement | null>; scenery(id: string): Promise<void>; inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
+  } satisfies ScreenPart & { still(): Promise<HTMLElement | null>; scenery(id: string): Promise<void>; leaveAsk(): Promise<HTMLElement[]>; inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
 }

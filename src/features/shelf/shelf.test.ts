@@ -179,7 +179,7 @@ const pullSaved = () => {
   const saved: ShelfBook = { id: 'book-a', title: '무지개 다리', date: '', cover: null, voiceId: null }
   let arrive!: (ok: boolean) => void
   const load = vi.fn(() => new Promise<boolean>((done) => { arrive = done }))
-  const fetching = { show: vi.fn<(cover: Element, back: () => void) => () => Promise<boolean>>(() => async () => true), close: vi.fn(), putBack: vi.fn() }
+  const fetching = { show: vi.fn<(cover: Element) => () => Promise<boolean>>(() => async () => true), close: vi.fn(), putBack: vi.fn() }
   const view = new View(document.body, pic)
   mountShelf(view, [saved], { left: null }, opened, pulledOut, load, undefined, fetching)
   vi.advanceTimersByTime(FRESH_MS)
@@ -213,14 +213,13 @@ test.each([['제목을 다 보여 줬을 때', false], ['커진 책을 한 번 �
   view.destroy()
 })
 
-test('속 장을 받지 못했거나 로딩창에서 뒤로를 누르면 책을 제자리에 꽂고, 다시 꺼낼 수 있다', async () => {
+test('속 장을 받지 못하면 로딩창에서 기다리던 때에도 책을 제자리에 꽂고, 다시 꺼낼 수 있다', async () => {
   const { view, button, out, fetching, arrive } = pullSaved()
   await arrive(false)
   await vi.advanceTimersByTimeAsync(1000)
   expect([out(), button.childElementCount, button.classList.contains('kid-hole'), fetching.putBack.mock.calls.length]).toEqual([null, 1, false, 1])
   button.click()
   await vi.advanceTimersByTimeAsync(5000)
-  fetching.show.mock.lastCall![1]()
   await arrive(false)
   await vi.advanceTimersByTimeAsync(5000)
   expect([out(), button.childElementCount, fetching.putBack.mock.calls.length, pulledOut.mock.calls.length]).toEqual([null, 1, 2, 0])

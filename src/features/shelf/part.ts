@@ -57,6 +57,8 @@ export function createShelfPart(desk: Desk, { books, openBook, loadBook, fetchin
       return true
     }), picture, fetching && {
       ...fetching,
+      // 로딩창에서 홈으로 가면 책을 받던 일도 끊겨 여기로 온다. 그때는 홈이 다 나타난 뒤에 엔진이 걷는다
+      close: () => { if (desk.id() === SHELF) fetching.close() },
       putBack: () => {
         pulled = undefined
         sync()

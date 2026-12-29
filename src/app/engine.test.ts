@@ -205,7 +205,7 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   expect(cur()).toBe(SHELF)
 })
 
-test('"가자!"를 누른 뒤 늦으면 로딩창을 띄우고, 다 되면 뒤에서 첫 장면으로 바꾼 다음 걷는다. 뒤로를 누르면 고르던 화면에 남는다', async () => {
+test('"가자!"를 누른 뒤 늦으면 로딩창을 띄우고, 다 되면 뒤에서 첫 장면으로 바꾼 다음 걷는다. 홈을 누르면 먼저 묻고, "그만 볼래!"면 홈으로 간다', async () => {
   const [child, story, sceneId] = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
   let status = 'generating'
   vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (url) => Response.json(
@@ -230,12 +230,21 @@ test('"가자!"를 누른 뒤 늦으면 로딩창을 띄우고, 다 되면 뒤�
   const say = () => stage.querySelector('.kl-text')?.textContent
   await start()
   expect([cur(), say(), usePlay.getState().toastOn]).toEqual([PICK, '이야기를 만들고 있어요!', false])
-  stage.querySelector<HTMLButtonElement>('.kl-back')!.click()
+  const press = async (name: string) => { stage.querySelector<HTMLButtonElement>(`.kl-root button[aria-label="${name}"]`)!.click(); await wait(400) }
+  await press('홈')
+  expect([cur(), !!stage.querySelector('.kl-ask')]).toEqual([PICK, true])
+  await press('그만 볼래!')
   await wait(400)
-  expect([cur(), stage.querySelector('.kl-root')]).toEqual([PICK, null])
+  expect([cur(), stage.querySelector('.kl-root'), stage.querySelector('[inert]')]).toEqual([HOME, null, null])
 
+  engine.open(PICK)
+  await wait(1500)
   await start()
+  await press('홈')
   status = 'ready'
+  await wait(3000)
+  expect([cur(), say()]).toEqual([PICK, '이야기를 만들고 있어요!'])
+  await press('더 볼래!')
   for (let i = 0; i < 100 && say() !== '이야기가 다 됐어요!'; i++) await wait(50)
   expect(cur()).toBe(PICK)
   await wait(700)
