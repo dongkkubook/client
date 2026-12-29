@@ -22,9 +22,14 @@ vi.mock('../screen-player/images', async (original) => ({
 
 /** jsdom은 그림을 오리지 못해, 오려 둔 주인공이 있는 것으로 친다 */
 let cut: MadeFriend | undefined
+/** 더 그려서 다시 오린 것으로 친다 */
+let recut: (color: string) => void
 vi.mock('../features/friends/art', async (original) => {
   const real = await original<typeof import('../features/friends/art')>()
-  return { ...real, createFriendArt: (options: Parameters<typeof real.createFriendArt>[0]) => ({ ...real.createFriendArt(options), art: () => cut }) }
+  return { ...real, createFriendArt(options: Parameters<typeof real.createFriendArt>[0]) {
+    recut = (color) => options.keep('mine~2', [], true, color)
+    return { ...real.createFriendArt(options), art: () => cut }
+  } }
 })
 
 let end = () => {}
@@ -295,6 +300,39 @@ test('이름을 보는 동안 인터넷이 끊기면 "바꿀래!"는 남아서 �
   expect(now()).toEqual([HERO_PAPER.hello, '초코'])
   await tap('다 그렸어!')
   expect([...now(), shown(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', FIXED, 1])
+})
+
+test('색으로 지은 이름은 더 그려서 가장 많은 색이 바뀌면 함께 바뀐다. 다시 묻지는 않고, 새 종이를 쓰면 사라진다', async () => {
+  const { engine, tap, now } = await greet()
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await tap('다 그렸어!')
+  expect(now()).toEqual([HERO_PAPER.named, '초록'])
+  await tap('뒤로')
+  online.mockReturnValue(true)
+  recut('빨강')
+  await tap('다 그렸어!')
+  expect(now()).toEqual([HERO_PAPER.named, '빨강'])
+  engine.open(HERO_PAPER.wiped)
+  await wait(1500)
+  recut('노랑')
+  expect(now()[1]).toBeUndefined()
+})
+
+test('말로 지은 이름은 색 이름과 글자가 같아도 더 그린 뒤에 그대로다. 색 이름을 말로 바꾼 뒤에도 그렇다', async () => {
+  const { send, tap, say, now } = await greet()
+  send.mockImplementation(async () => Response.json({ result: 'accepted', transcript: null, keyword: '초록', confirm: null }))
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await tap('다 그렸어!')
+  await tap('뒤로')
+  online.mockReturnValue(true)
+  await tap('다 그렸어!')
+  await tap('바꿀래!')
+  await tap('큰 마이크')
+  await say(0.05, 500)
+  await say(0, 3000)
+  expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초록', 1])
+  recut('빨강')
+  expect(now()[1]).toBe('초록')
 })
 
 test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. 알림과 돌아가는 곳만 다르다', async () => {

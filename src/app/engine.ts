@@ -57,7 +57,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       return hero ? new Map(drawings).set(hero.id, hero.commands) : drawings
     },
     // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다. 이젤의 주인공은 액자에 걸리지 않아 따로 적는다
-    keep: (id, commands, hero, color) => usePlay.setState(hero ? { hero: { id, commands, color, name: usePlay.getState().hero?.name } } : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_NAME]: callOf(color) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+    keep: (id, commands, hero, color) => usePlay.setState(hero
+      // 색으로 지은 이름은 더 그려서 가장 많은 색이 바뀌면 함께 바뀐다
+      ? ({ hero: old }) => ({ hero: { ...old, id, commands, color, name: old?.byColor ? color : old?.name } })
+      : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_NAME]: callOf(color) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
   const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
@@ -107,9 +110,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const canName = () => !!childId() && navigator.onLine
   /** 이름이 붙은 화면에 "바꿀래!"가 있는지. 들어올 때 정해, 보는 동안 인터넷이 끊기거나 이어져도 버튼이 사라지거나 나타나지 않는다 */
   let renames = false
-  const keepName = (name?: string) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name } }))
-  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 남는다 */
-  const nameHero = (name = usePlay.getState().hero?.color) => keepName(name)
+  const keepName = (name?: string, byColor = false) => usePlay.setState(({ hero }) => ({ hero: hero && { ...hero, name, byColor } }))
+  /** 말로 붙이지 못했으면 그림에 가장 많은 색으로 짓는다. 이것도 새 종이를 쓸 때까지 다시 묻지 않는다 */
+  const nameHero = (name?: string) => keepName(name ?? usePlay.getState().hero?.color, !name)
   const naming = createHeroNaming({ child: childId, record: mic.finish, keep: nameHero, go: (id) => guide.go(id, GLIDE) })
   const listen = async (from: string, turn: string) => {
     const now = live.now()
