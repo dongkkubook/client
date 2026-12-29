@@ -18,8 +18,9 @@ export function createEaselArt() {
   return {
     /** 누가 나올까요의 이젤에 지금 도화지의 그림을 건다. 빈 도화지면 이젤도 비어 있다 */
     hang(def: ScreenDef, commands: Command[] | null): ScreenDef {
-      if (!commands || !SCREENS.includes(def.id)) return def
-      const last = commands.at(-1)!
+      // 첫 획을 긋는 동안에는 아직 명령이 없다
+      const last = commands?.at(-1)
+      if (!commands || !last || !SCREENS.includes(def.id)) return def
       // 그림이 달라졌을 때만 번호를 새로 매긴다. 명령은 끝에서만 더하고 빼서, 마지막 명령이 같으면 같은 그림이다
       if (hung?.last !== last) hung = { n: ++count, last, commands: [...commands] }
       const { n } = hung

@@ -14,6 +14,8 @@ const keyOf = (def: { layers: { n: string; k?: string }[] }) => def.layers.find(
 test('그림이 달라졌을 때만 이젤의 그림을 새로 부르고, 옛날 동화의 이젤과 빈 도화지는 그대로 둔다', () => {
   const { hang } = createEaselArt()
   const [a, b] = [line(0.1), line(0.3)]
+  // 첫 획을 긋는 동안
+  expect(keyOf(hang(screens[FRIEND_HERO.before], []))).toBe('xeasel')
   const keys = [[a], [a], [a, b], [a]].map((commands) => keyOf(hang(screens[FRIEND_HERO.before], commands)))
   expect(keys).toEqual(['xeasel~1', 'xeasel~1', 'xeasel~2', 'xeasel~3'])
   expect(keyOf(hang(screens[FRIEND_HERO.easel], [a]))).toBe('xeasel~3')
