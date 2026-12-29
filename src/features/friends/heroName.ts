@@ -1,9 +1,9 @@
 // 이젤에서 그린 주인공에게 말로 이름 붙이기: 말할 때(SCR-60) → 말하는 중(SCR-60B) → 이름이 붙은 뒤(SCR-61). 앞의 두 장은 "안녕!" 하는 화면(SCR-25) 위에 이야기의 마이크를 얹어 만든다.
 import { OFFLINE } from '../../api/offline'
 import { boxOf, click, go } from '../../screen-player/actions'
-import { HERO_PAPER } from '../../figma/ids'
+import { HERO_PAPER, LAYER } from '../../figma/ids'
 import { NO_STORY } from './heroDraw'
-import { PLAIN_PAPER } from './picks'
+import { callOf, PLAIN_PAPER } from './picks'
 import type { Action, Flow, Hot, ScreenDef } from '../../screen-player/types'
 
 const { hello, turn, talking, named } = HERO_PAPER
@@ -16,13 +16,13 @@ const ASK_AGAIN = '또 듣고 싶어요! / 이름이 뭐예요?'
 const ONE_LINE = 5
 /** 이름 끝에 받침이 있으면 "이야!", 없으면 "야!". 한 줄에 넘치면 "야!"를 다음 줄로 내린다 */
 export function helloOf(name: string): string[] {
-  const end = (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이야!' : '야!'
+  const end = `${callOf(name).slice(name.length)}야!`
   return ['안녕! 나는', ...((name + end).length > ONE_LINE ? [name, end] : [name + end])]
 }
 
-/** "안녕! 나는 …"에 지금 붙은 이름을 쓴다. again이면 한 번 못 알아들어 다시 묻는다 */
-export function withHeroName(def: ScreenDef, name = '', again = false): ScreenDef {
-  if (def.id === named && name) return { ...def, layers: def.layers.map((L) => (L.n === NAME ? { ...L, say: { lines: helloOf(name) } } : L)) }
+/** "안녕! 나는 …"에 지금 붙은 이름을 쓴다. again이면 한 번 못 알아들어 다시 묻는다. 말로 바꿀 수 없으면 "바꿀래!"를 뺀다 */
+export function withHeroName(def: ScreenDef, name = '', again = false, canRename = true): ScreenDef {
+  if (def.id === named) return { ...def, layers: def.layers.flatMap((L) => (L.id === LAYER.rename && !canRename ? [] : L.n === NAME && name ? [{ ...L, say: { lines: helloOf(name) } }] : [L])) }
   return def.id === turn && again ? { ...def, layers: def.layers.map((L) => (L.txt === ASK ? { ...L, txt: ASK_AGAIN } : L)) } : def
 }
 
@@ -36,7 +36,7 @@ export function nameIn(heard: string): string | undefined {
 
 /** 마이크를 켠 뒤로 아이의 목소리가 들렸는지 (story/microphone.ts) */
 export const SPOKE = 'spoke'
-/** 이름을 물을 수 있는지. 아이를 고르지 않았거나(로그인과 AI 동의 전) 인터넷이 끊겼으면 묻지 않는다 */
+/** 이름을 물을 수 있는지. 아이를 고르지 않았거나(로그인과 AI 동의 전) 인터넷이 끊겼으면 묻지 않고 바로 이름을 보여 준다 */
 export const CAN_NAME = 'canName'
 
 /** 이름 말하기에서 말을 듣는 기준. 태블릿에서 다듬는다. voice는 말로 세는 소리 크기(0~1), 나머지는 초 */
@@ -76,5 +76,5 @@ export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
   flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
   flow.screens[talking].hots.push({ id: talking, n: '(화면)', self: true, on: [after(HEARING.quiet, [{ if: [{ c: ['EQUALS', `$${SPOKE}`, false], a: go(named) }] }]), after(HEARING.long, go(named))] })
   link(named, { 뒤로: orElse(go(hello)), '바꿀래!': orElse([{ toast: OFFLINE }]), '좋아!': NO_STORY })
-  for (const hot of flow.screens[hello].hots) if (hot.n.startsWith('다 그렸어!')) hot.on = click(orElse(NO_STORY))
+  for (const hot of flow.screens[hello].hots) if (hot.n.startsWith('다 그렸어!')) hot.on = click(orElse(go(named)))
 }

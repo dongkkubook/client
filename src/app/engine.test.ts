@@ -252,31 +252,49 @@ test('누르지 않아도 2초 조용하면 이름이 붙는다', async () => {
   expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', 1])
 })
 
-test('아이를 고르지 않았거나 인터넷이 끊겼으면 이름을 묻지 않고 알림만 띄운다. 이미 붙은 이름은 끊겨도 보여 준다', async () => {
-  const { send, tap, say, now } = await greet()
-  const NOT_YET = '"내가 만들어요!"는 아직 구현하지 않았어요'
-  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-  await tap('다 그렸어!')
-  expect([...now(), usePlay.getState().toast]).toEqual([HERO_PAPER.hello, undefined, NOT_YET])
-  online.mockReturnValue(true)
+/** 이름이 붙은 화면의 누를 곳과 보이는 층의 수. "바꿀래!"가 있으면 하나씩 많다 */
+const shown = () => [usePlay.getState().hots.map(({ name }) => name), document.querySelectorAll('.kid-view:last-child > .kid-item').length]
+const [FIXED, RENAMES] = [[['뒤로', '좋아!', '음악'], 15], [['뒤로', '바꿀래!', '좋아!', '음악'], 16]]
+
+test.each([['아이를 고르기 전', false, true], ['인터넷이 끊긴 때', true, false]])('%s에는 묻지 않고 색으로 이름을 짓고 "바꿀래!"를 숨긴다. 물을 수 있게 되면 다시 들어올 때 나온다', async (_, picked, line) => {
+  const { send, tap, now } = await greet()
   const { profile } = useSession.getState()
-  useSession.setState({ profile: null })
-  usePlay.setState({ toast: '' })
+  if (!picked) useSession.setState({ profile: null })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(line)
+  // 다른 버튼은 이름을 짓지 않는다
+  await tap('음악')
+  expect(now()).toEqual([HERO_PAPER.hello, undefined])
   await tap('다 그렸어!')
-  expect([...now(), usePlay.getState().toast]).toEqual([HERO_PAPER.hello, undefined, NOT_YET])
+  expect([now(), shown()]).toEqual([[HERO_PAPER.named, '초록'], FIXED])
+  await tap('좋아!')
+  expect(usePlay.getState().toast).toBe('"내가 만들어요!"는 아직 구현하지 않았어요')
+  // 보는 동안에는 나타나지 않고, 뒤로는 왔던 곳으로 간다
   useSession.setState({ profile })
+  online.mockReturnValue(true)
+  await tap('음악')
+  expect(shown()).toEqual(FIXED)
+  await tap('뒤로')
+  expect(now()).toEqual([HERO_PAPER.hello, '초록'])
+  await tap('다 그렸어!')
+  expect([now(), shown()]).toEqual([[HERO_PAPER.named, '초록'], RENAMES])
+  await tap('바꿀래!')
+  expect([now()[0], send.mock.calls.length]).toEqual([HERO_PAPER.turn, 0])
+})
+
+test('이름을 보는 동안 인터넷이 끊기면 "바꿀래!"는 남아서 알림을 띄운다. 다시 들어오면 지은 이름만 나온다', async () => {
+  const { send, tap, say, now } = await greet()
   await tap('다 그렸어!')
   await tap('큰 마이크')
   await say(0.05, 500)
   await say(0, 5000)
-  online.mockReturnValue(false)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   usePlay.setState({ toast: '' })
   await tap('바꿀래!')
-  expect([...now(), usePlay.getState().toast]).toEqual([HERO_PAPER.named, '초코', '인터넷 구름이 잠시 쉬고 있어요'])
+  expect([...now(), usePlay.getState().toast, shown()]).toEqual([HERO_PAPER.named, '초코', '인터넷 구름이 잠시 쉬고 있어요', RENAMES])
   await tap('뒤로')
   expect(now()).toEqual([HERO_PAPER.hello, '초코'])
   await tap('다 그렸어!')
-  expect([...now(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', 1])
+  expect([...now(), shown(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', FIXED, 1])
 })
 
 test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. 알림과 돌아가는 곳만 다르다', async () => {
@@ -293,10 +311,6 @@ test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름
   const [before, , easel] = EASEL_PICKS[1]
   const NO_STORY = '그린 주인공의 이야기는 아직 구현하지 않았어요'
   await from(easel)
-  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-  await tap('다 그렸어!')
-  expect([...now(), toast()]).toEqual([HERO_PAPER.hello, undefined, NO_STORY])
-  online.mockReturnValue(true)
   await tap('다 그렸어!')
   await tap('큰 마이크')
   await say(0.05, 500)

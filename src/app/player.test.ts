@@ -5,7 +5,8 @@ import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { DRAW } from '../features/drawing/screens'
 import { FRIEND_ART, HELLO } from '../features/friends/draw'
-import { HOME_FRIENDS, isBubble, TALK_PAPER, withFriend, type HomeFriend } from '../features/friends/picks'
+import { firstFriends, friendScreen, friendVars, HOME_FRIENDS, isBubble, NEW_FRIEND, TALK_PAPER, withFriend, type HomeFriend } from '../features/friends/picks'
+import { SWAP, swapWith, withFriends } from '../features/friends/swap'
 import { leaveAskOf } from '../features/story/leaveAsk'
 import { BOOKS, type ShelfEntry } from '../features/shelf/books'
 import { askOf, tellOf } from '../features/story/live'
@@ -955,11 +956,34 @@ test('강에서 주인공을 누르면 배를, 새 친구를 누르면 친구를
   player.dispose()
 })
 
+test('친구 바꾸기: 고르면 같은 액자가 움직여 자리를 바꾸고, 내 친구로 넘어가면 바꾸기의 액자는 남지 않는다', async () => {
+  const mine = friendScreen(3, 1)
+  const vars = { ...friendVars(firstFriends(3)), [NEW_FRIEND]: 'mine~8' }
+  const player = make(fakeMic(), { screens: { ...screens, ...Object.fromEntries([SWAP, swapWith(1)].map((id) => [id, withFriends(screens, screens[id], vars)])) } })
+  const frame = (key: string) => root.querySelector(`img[alt="${key}"]`)!.closest<HTMLElement>('.kid-view > .kid-item')!
+  const spots = () => [frame('friend-face~8'), frame('pfa546b0e4d')].map(({ style }) => [style.left, style.top])
+  player.show(SWAP, null, 0)
+  const frames = [frame('friend-face~8'), frame('pfa546b0e4d')]
+  expect(frames[0].style.transform).toContain('rotate(-3deg)')
+  const [[newX, down], [oldX, wall]] = spots()
+  player.show(swapWith(1), SWAP, 300)
+  expect([frame('friend-face~8'), frame('pfa546b0e4d')]).toEqual(frames)
+  expect(spots()).toEqual([[oldX, wall], [newX, down]])
+  // 내려온 액자만 기울어져 있다
+  expect(frames.map(({ style }) => style.transform.includes('rotate(0deg)'))).toEqual([true, false])
+  player.show(mine, swapWith(1), 300)
+  // 새 친구의 액자는 맨 앞에서 커지고, 내려온 액자는 그대로 치워진다
+  expect(frames.map(({ style }) => style.zIndex === '101')).toEqual([true, false])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(frames.map((one) => one.isConnected)).toEqual([false, false])
+  player.dispose()
+})
+
 test('고른 친구를 다시 누르면 말이 바뀌고 친구가 움직인다', () => {
   const [friends, hot] = Object.keys(screens).filter((id) => screens[id].layers.some(isBubble)).flatMap((id) => screenData.flow.screens[id].hots.flatMap((one) => (one.n.startsWith('고른 친구 / ') ? [[id, one] as const] : [])))[0]
   const player = make()
   player.show(friends, null, 0)
-  const says = () => [...root.querySelectorAll('.say-friend')].map((bubble) => bubble.textContent)
+  const says = () => [...root.querySelectorAll('[class*="say-friend"]')].map((bubble) => bubble.textContent)
   const before = says()
   const animate = vi.mocked(Element.prototype.animate)
   animate.mockClear()

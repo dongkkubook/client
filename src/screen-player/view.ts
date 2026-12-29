@@ -186,9 +186,11 @@ export class View {
   }
 
   private drop(o: Item, duration: number) {
+    // 늦게 나타날 것이 아직 기다리는 중이면, 멈추는 순간 보이게 되므로 바로 치운다
+    const unseen = !!o.L.after && getComputedStyle(o.g).opacity === '0'
     o.m.stop()
     const gone = () => o.g.remove()
-    if (!duration || calm) return gone()
+    if (!duration || calm || unseen) return gone()
     if (o.leave) return o.leave()
     // 흐려지는 동안 아래 도화지를 가리지 않는다
     o.g.style.pointerEvents = 'none'

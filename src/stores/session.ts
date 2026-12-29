@@ -3,8 +3,8 @@ import type { Command } from '../drawing-engine'
 
 export type SafetyLevel = 'respect_imagination' | 'balanced_protection' | 'active_protection'
 
-/** 한 아이의 내 친구: 액자에 왼쪽부터 걸린 친구의 고유 번호와, 그중 직접 그린 친구의 그림(그리기 명령) */
-export type FriendList = { ids: readonly string[]; drawings: ReadonlyMap<string, readonly Command[]> }
+/** 한 아이의 내 친구: 액자에 왼쪽부터 걸린 친구의 고유 번호와, 그중 직접 그린 친구의 이름(같은 자리)과 그림(그리기 명령) */
+export type FriendList = { ids: readonly string[]; names?: readonly string[]; drawings: ReadonlyMap<string, readonly Command[]> }
 
 type Session = Record<'profile' | 'voiceId' | 'safetyMode', unknown> & {
   pendingProfileDeletes: ReadonlySet<string>

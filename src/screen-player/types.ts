@@ -25,8 +25,8 @@ export type Layer = {
   /** 이 층에 붙어 함께 움직이는 그림. 자리는 이 층의 왼쪽 위부터 잰다. 코드에서만 쓴다 */
   parts?: Layer[]
 }
-/** name은 이름표에 쓰는 이름. at이 있으면 그 자리(px)를 가운데로 한 줄에 쓴다 */
-export type Say = { name?: string; lines: string[]; at?: number }
+/** name은 이름표에 쓰는 이름. at이 있으면 그 자리(px)를 가운데로 한 줄에 쓴다. scale은 글자를 키우는 배율이다 */
+export type Say = { name?: string; lines: string[]; at?: number; scale?: number }
 /** layers는 아래 → 위 순서 */
 export type ScreenDef = { id: string; code: string; name: string; bg?: string | null; layers: Layer[] }
 export type ScreensFile = { W: number; H: number; screens: Record<string, ScreenDef> }

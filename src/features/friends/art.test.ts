@@ -36,11 +36,13 @@ test('오려 낸 친구는 그림마다 번호가 다르고 그림을 적어 둔
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['친구'])))
   const line: Command[] = [{ type: 'clear' }]
   const kept = new Map<string, Command[]>()
-  const make = () => createFriendArt({ drawings: () => kept, keep: (id, commands) => kept.set(id, commands) })
+  let most = ''
+  const make = () => createFriendArt({ drawings: () => kept, keep: (id, commands, _hero, color) => { kept.set(id, commands); most = color } })
   const made = make()
   made.take(line)
   made.take(line)
   expect(made.art()).toMatchObject({ n: 2, light: 'friend-light-apricot' })
+  expect(most).toBe('초록색')
   const file = async () => new Blob(['파일'])
   expect(await Promise.all([2, 9].map(async (n) => (await made.dress(`${FRIEND_ART}~${n}`, file)).text()))).toEqual(['친구', '파일'])
   // 엔진을 새로 만들어도 적어 둔 그림으로 다시 만들고, 새 번호는 겹치지 않는다
