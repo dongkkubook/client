@@ -3,7 +3,7 @@ import type { StageProps } from '../stages/story/StoryStage'
 import type { Command } from '../drawing-engine'
 import { setFriendList, setFriendPick, useSession } from '../stores/session'
 import { screenData } from './screenData'
-import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn } from '../features/friends'
+import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn, NAME_AT } from '../features/friends'
 import { demoTale, TALE } from '../features/shelf'
 import { initialGuideState, type GuideState } from '../screen-player/guide'
 
@@ -18,8 +18,8 @@ export type PlayState = GuideState & {
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
   drawings: ReadonlyMap<string, readonly Command[]>
-  /** 이젤에서 그려 오려 낸 주인공. 그 이야기에만 나와, 내 친구에 넣지도 아이의 것으로 기억하지도 않는다. color는 그림에 가장 많은 색의 이름, name은 아이가 말로 붙였거나 색으로 지은 이름이다 */
-  hero?: { id: string; commands: readonly Command[]; color: string; name?: string }
+  /** 이젤에서 그려 오려 낸 주인공. 그 이야기에만 나와, 내 친구에 넣지도 아이의 것으로 기억하지도 않는다. color는 그림에 가장 많은 색의 이름, name은 아이가 말로 붙였거나 색으로 지은 이름이고, byColor면 색으로 지은 것이다 */
+  hero?: { id: string; commands: readonly Command[]; color: string; name?: string; byColor?: boolean }
   /** 앱이 스스로 이어 고른 아이 (app/useSavedChild.ts) */
   resumed?: string
 }
@@ -35,7 +35,7 @@ export const freshState = () => {
   const { friendPicks, friendLists } = useSession.getState()
   const list = friendLists.get(childId())
   const pick = friendPicks.get(childId()) ?? fresh.vars[FRIEND_PICK]
-  const friends = { ...friendVars(list?.ids ?? firstFriends(demoFriends(window.location.search, import.meta.env.DEV))), [FRIEND_PICK]: pick }
+  const friends = { ...friendVars(list?.ids ?? firstFriends(demoFriends(window.location.search, import.meta.env.DEV)), list?.names), [FRIEND_PICK]: pick }
   return { ...fresh, drawings: list?.drawings ?? fresh.drawings, vars: { ...fresh.vars, ...friends, [TALE]: demoTale(window.location.search, import.meta.env.DEV) } }
 }
 
@@ -52,7 +52,7 @@ usePlay.subscribe(({ vars, drawings }, before) => {
   if (vars[FRIEND_PICK] !== before.vars[FRIEND_PICK]) setFriendPick(childId(), String(vars[FRIEND_PICK]))
   // 액자에서 빠진 친구의 그림은 남기지 않는다
   const ids = friendIds(vars)
-  if (ids.some(isDrawn) && ids.join() !== friendIds(before.vars).join()) setFriendList(childId(), { ids, drawings: new Map([...drawings].filter(([id]) => ids.includes(id))) })
+  if (ids.some(isDrawn) && ids.join() !== friendIds(before.vars).join()) setFriendList(childId(), { ids, names: NAME_AT.map((at) => String(vars[at])), drawings: new Map([...drawings].filter(([id]) => ids.includes(id))) })
 })
 
 // 개발 중에 자료나 상태 파일을 고치면 새 상태가 만들어져, 돌고 있던 엔진과 React가 서로 다른 상태를 본다. 그때는 화면을 새로 연다

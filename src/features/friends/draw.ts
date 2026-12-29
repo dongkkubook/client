@@ -1,7 +1,7 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(features/drawing)와 같은 것을 쓴다.
 import { boxOf, click, go, wide } from '../../screen-player/actions'
 import { addAsks, DRAW, FRIEND_DRAW, HERO_DRAW, INPUT, isDecor, redraw, toolHots } from '../drawing'
-import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './picks'
+import { FACE, FRIEND_COUNT, friendScreen, friendsLink, hangNew, whileNew } from './picks'
 import { HERO_PAPER, SCREEN } from '../../figma/ids'
 import { SWAP } from './swap'
 import type { DrawSet } from '../drawing'
@@ -88,7 +88,7 @@ export function addFriendDrawing(screens: Record<string, ScreenDef>, flow: Flow)
   const music = screens[HELLO].layers.find((L) => L.n === '음악')!
   const done = hotOf(HELLO, /^다 그렸어!/)
   // 새 친구는 빈 액자에 들어가고 바로 정한 친구가 된다. 셋이 다 찼으면 바꿀 친구를 고른다
-  const join = (slot: number): Action[] => [{ set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_COUNT, v: slot + 1 }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, { set: NEW_FRIEND, v: '' }, ...go(friendScreen(slot + 1, slot))]
+  const join = (slot: number): Action[] => [{ set: FRIEND_COUNT, v: slot + 1 }, ...hangNew(slot), ...go(friendScreen(slot + 1, slot))]
   done.on = click(whileNew([{ if: [...[1, 2].map((count) => ({ c: ['EQUALS', `$${FRIEND_COUNT}`, count] as Expr, a: join(count) })), { c: null, a: go(SWAP) }] }]))
   const more = hotOf(HELLO, /^더 그릴래!/)
   flow.screens[HELLO] = { hots: [{ ...back(HELLO), on: click(whileNew(go(leave))) }, { id: music.id, n: music.n, layer: music.id, box: boxOf(music), on: click([{ toggle: 'music' }]) }, { ...more, on: click(whileNew(more.on[0].a)) }, done] }

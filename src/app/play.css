@@ -7,8 +7,11 @@
 .kid-say > p { position: absolute; display: grid; align-content: center; margin: 0; color: var(--text-primary); font-weight: 800; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
 .kid-say[class*='say-bubble'] > p { inset: 86px 252px 26px 92px; }
 .say-book > p { inset: 42px 70px 24px 92px; }
-.say-friend > p { inset: 23px 27px 66px; text-align: center; white-space: nowrap; }
+.kid-say[class*='say-friend'] > p { inset: 23px 27px 66px; text-align: center; white-space: nowrap; }
 .say-strip > p { inset: 12px 24px 22px; text-align: center; }
+/* 친구 바꾸기: 새 친구의 이름표, "그대로 둘래!" 버튼(왼쪽은 친구 셋의 얼굴) */
+.say-tag > p { inset: 0 0 7px; text-align: center; white-space: nowrap; }
+.swap-stay > p { inset: 0 24px 16px 122px; font-weight: 900; text-align: center; white-space: nowrap; -webkit-text-stroke: 9px #fff6e2; paint-order: stroke fill; filter: drop-shadow(0 3px 0 rgb(150 96 44 / .55)); }
 /* 앱의 말: 이름표의 이름과, 조각으로 나눈 말. 둘째 조각은 노란 테이프다 */
 .kid-say > b { position: absolute; left: 93.8px; top: 68.8px; color: var(--text-on-nametag); font: 800 22px var(--font-family-kid); white-space: nowrap; translate: -50% -50%; rotate: -7deg; }
 .kid-say > p.kid-lines, .kid-say > p.kid-row { display: block; font: 800 32px/48px var(--font-family-kid); white-space: nowrap; }
@@ -23,8 +26,8 @@
 .kid-say > p.kid-name { inset: 0 0 12px 46px; justify-items: center; font-size: 38px; line-height: 1.2; white-space: nowrap; }
 .kid-name > mark { margin: 8px 0 0; padding: 0 25px; clip-path: polygon(12px 0, calc(100% - 9px) 2%, 100% 17%, calc(100% - 13px) 33%, 100% 50%, calc(100% - 13px) 67%, 100% 83%, calc(100% - 12px) 100%, 9px 98%, 0 83%, 13px 67%, 0 50%, 13px 33%, 0 17%); }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
-.say-strip > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
-.say-strip > .kid-row > span:first-child { padding-right: 9px; }
+.kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
+[class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }
 /* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
 .kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 /* 멈춘 화면의 커튼(features/story/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */

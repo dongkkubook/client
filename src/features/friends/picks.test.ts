@@ -6,7 +6,7 @@ import { freshState, usePlay } from '../../app/store'
 import { HOME } from '../home/home'
 import { DRAWN_SPOTS, HELLO } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
-import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, PLAIN_PAPER, TALK_PAPER, withFaces, withFriend } from './picks'
+import { demoFriends, drawnId, firstFriends, FRIEND_COUNT, FRIEND_PICK, friendIds, friendOf, FRIENDS, friendScreen, friendVars, GUIDES, HOME_FRIENDS, homeFriend, labelOf, lineUp, NEW_FRIEND, PLAIN_PAPER, TALK_PAPER, withFaces, withFriend, NEW_NAME, friendsOf } from './picks'
 import { withLive, type Telling } from '../story/live'
 import type { Layer, Say } from '../../screen-player/types'
 import { screenData } from '../../app/screenData'
@@ -229,7 +229,7 @@ test('그린 친구는 빈 액자에 들어가 바로 정한 친구가 된다. �
   }
 })
 
-test('그린 친구의 액자에는 아이 그림이 걸리고 이름표가 없다. 고르면 커지고, 다른 친구의 액자는 그대로다', () => {
+test('그린 친구의 액자에는 아이 그림이 걸리고 이름을 알 때만 이름표가 있다. 고르면 커지고, 다른 친구의 액자는 그대로다', () => {
   const vars = friendVars(['kong', drawnId(3), 'toto'])
   const [chosen, other] = [friendScreen(3, MIDDLE), friendScreen(3)].map((id) => withFaces(screens[id], vars).layers)
   const face = (layers: Layer[]) => layers.filter((L) => L.k === 'friend-face~3')
@@ -239,6 +239,10 @@ test('그린 친구의 액자에는 아이 그림이 걸리고 이름표가 없�
   expect(other.filter((L) => L.n === '이름표').map((L) => L.txt)).toEqual(['콩이', '토토'])
   expect(other.filter(isFriend)).toHaveLength(3)
   expect([labelOf('고른 친구 / 퐁이', vars), labelOf('친구 / 토토', vars)]).toEqual(['고른 친구 / 가운데 내 친구', '친구 / 토토'])
+  const named = friendVars(['kong', drawnId(3), 'toto'], ['', '초록이'])
+  expect(withFaces(screens[friendScreen(3)], named).layers.filter((L) => L.n === '이름표').map((L) => L.txt)).toEqual(['콩이', '초록이', '토토'])
+  expect(labelOf('친구 / 퐁이', named)).toBe('친구 / 가운데 초록이')
+  expect([labelOf('새 친구', { ...named, [NEW_NAME]: '초코' }), labelOf('새 친구', named)]).toEqual(['새 친구 / 초코', '새 친구'])
   const plain = screens[friendScreen(3)]
   expect(withFaces(plain, friendVars(firstFriends(3)))).toBe(plain)
 })
@@ -255,6 +259,10 @@ test('그린 친구의 그림은 아이마다 따로 남고, 액자에서 빠지
   hang('kong', 'pung', 'mine~1')
   expect(enter('b')).toEqual([firstFriends(FRIENDS), []])
   expect(enter('a')).toEqual([['kong', 'pung', 'mine~1'], ['mine~1']])
+  usePlay.setState(({ vars }) => ({ vars: { ...vars, ...friendVars(['kong', 'mine~1', 'toto'], ['', '초록이']) } }))
+  enter('b')
+  enter('a')
+  expect(friendsOf(usePlay.getState().vars).map(({ name }) => name)).toEqual(['콩이', '초록이', '토토'])
   hang('kong', 'pung', 'mine~2')
   expect(enter('a')[1]).toEqual(['mine~2'])
   setFriendPick('a', null)
@@ -262,4 +270,15 @@ test('그린 친구의 그림은 아이마다 따로 남고, 액자에서 빠지
   hang('mine~1', 'pung', 'toto')
   useSession.setState(useSession.getInitialState())
   expect(enter('a')).toEqual([firstFriends(FRIENDS), []])
+})
+
+test('말풍선은 어느 자리에서나 체크 위에 떠 있고, 말꼬리는 자리에 따라 왼쪽, 가운데, 오른쪽에 있다', () => {
+  for (const now of [0, 1, 2]) {
+    const { layers } = screenData.screens[friendScreen(3, 0, now)]
+    const bubble = layers.find((L) => L.n.startsWith('친구의 말풍선'))!
+    const check = layers.find((L) => L.n.startsWith('고름 표시'))!
+    // 종이의 아래 4분의 1쯤은 가는 말꼬리다
+    expect(bubble.y + bubble.h * 0.66).toBeLessThan(check.y)
+    expect(bubble.k).toBe(['say-friend-left', 'say-friend-mid', 'say-friend'][now])
+  }
 })

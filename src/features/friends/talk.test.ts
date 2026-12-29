@@ -2,8 +2,9 @@ import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { friendScreen } from './picks'
 import type { ScreenDef } from '../../screen-player/types'
-import { ASKS, createFriendTalk, HELLOS } from './talk'
+import { ASKS, createFriendTalk, HELLOS, WELCOME } from './talk'
 import { DANCE, HOP } from './gestures'
+import { swapWith } from './swap'
 import { HOME } from '../home/home'
 
 const { screens } = screenData
@@ -56,4 +57,9 @@ test('말풍선은 종이 한 장에 말을 텍스트로 쓰고, 다른 화면�
   expect(bubble.say).toBe(bubble.txt)
   expect(files).toContain(`/public/assets/kid/layers/${bubble.k}.webp`)
   expect(createFriendTalk().say(home)).toBe(home)
+})
+
+test('친구를 바꾸고 오면 새 친구는 늘 반갑다고 하며 뛴다', () => {
+  for (let i = 0; i < 20; i++) expect(said(createFriendTalk().say(mine(), screens[swapWith(0)]))).toBe('와, 반가워요!')
+  expect(WELCOME.order[0]).toBe(HOP)
 })

@@ -66,8 +66,8 @@ export const TALE_SCREEN = {
 /** 내 친구(SCR-66): 친구 1명, 2명, 3명 */
 export const FRIEND_SCREENS = ['827:21818', '819:21877', '819:21784']
 
-/** 화면 안의 층: 새 종이 확인의 두 버튼, 홈의 친구 액자 */
-export const LAYER = { keepPaper: '1103:22250', wipePaper: '1102:22362', homeFrame: '685:17040' }
+/** 화면 안의 층: 이름이 붙은 뒤의 "바꿀래!", 새 종이 확인의 두 버튼, 홈의 친구 액자 */
+export const LAYER = { rename: '746:16900', keepPaper: '1103:22250', wipePaper: '1102:22362', homeFrame: '685:17040' }
 
 /** 변수 "고른 동화", "친구 수" */
 export const VARIABLE = { tale: 'VariableID:726:16679', friendCount: 'VariableID:828:21241', emptyShelf: 'VariableID:3b158a668bbc094b2ac2c568425649f2c1e9ad99/657:2' }

@@ -6,11 +6,13 @@ const SIZES: [paper: string, sizes: [number, number][]][] = [
   ['say-bubble', [[24, 32], [40, 28], [72, 24], [Infinity, 20]]],
   ['say-book', [[40, 32], [69, 28], [Infinity, 23]]],
   ['say-strip', [[12, 26], [28, 18], [Infinity, 15]]],
+  ['say-tag', [[3, 24], [5, 18], [Infinity, 13]]],
+  ['swap-stay', [[Infinity, 32]]],
 ]
 /** 내 친구의 말풍선은 한 줄이라, 띄어쓰기와 부호를 빼고 센다 */
 const FRIEND: [number, number][] = [[5, 32], [6, 29.5], [Infinity, 25.5]]
 export const sizeOf = (key: string, text: string) => {
-  if (key === 'say-friend') return FRIEND.find(([most]) => text.replace(/[^가-힣]/g, '').length <= most)![1]
+  if (key.startsWith('say-friend')) return FRIEND.find(([most]) => text.replace(/[^가-힣]/g, '').length <= most)![1]
   return SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
 }
 
@@ -21,7 +23,7 @@ export const nameSize = (name: string, alone: boolean) => (alone ? (name.length 
 
 /** 서버의 글은 한 덩어리로 쓴다. 앱의 말은 여러 조각이고, 둘째 조각을 노란 테이프로 강조한다 */
 export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
-  const { name, lines, at }: Say = typeof say === 'string' ? { lines: [say] } : say
+  const { name, lines, at, scale = 1 }: Say = typeof say === 'string' ? { lines: [say] } : say
   const [first, strong, ...rest] = lines
   const paper = document.createElement('div')
   paper.className = `kid-say ${key}`
@@ -35,7 +37,7 @@ export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
       mark.style.fontSize = `${nameSize(strong, !!rest.length)}px`
     }
     words.append(add('span', first), mark, ...rest.map((line) => add('span', line)))
-  } else words.style.fontSize = `${sizeOf(key, first)}px`
+  } else words.style.fontSize = `${sizeOf(key, first) * scale}px`
   paper.append(pic, ...(name ? [add('b', name)] : []), words)
   return paper
 }

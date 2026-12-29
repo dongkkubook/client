@@ -6,8 +6,8 @@ import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
 import { writeOn } from './say'
 import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './pick'
 
-/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
-export type Item = Movable & { L: Layer; m: Motion; wait: number; kept?: boolean; change?: (L: Layer) => void; leave?: () => void }
+/** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). late는 담당이 늦게 나타나게 한 층. kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
+export type Item = Movable & { L: Layer; m: Motion; wait: number; late?: boolean; kept?: boolean; change?: (L: Layer) => void; leave?: () => void }
 
 const rect = (L: Layer) => ({ left: `${L.x}px`, top: `${L.y}px`, width: `${L.w}px`, height: `${L.h}px` })
 
@@ -186,9 +186,11 @@ export class View {
   }
 
   private drop(o: Item, duration: number) {
+    // 늦게 나타날 것이 아직 기다리는 중이면, 멈추는 순간 보이게 되므로 바로 치운다
+    const unseen = (!!o.L.after || !!o.late) && getComputedStyle(o.g).opacity === '0'
     o.m.stop()
     const gone = () => o.g.remove()
-    if (!duration || calm) return gone()
+    if (!duration || calm || unseen) return gone()
     if (o.leave) return o.leave()
     // 흐려지는 동안 아래 도화지를 가리지 않는다
     o.g.style.pointerEvents = 'none'

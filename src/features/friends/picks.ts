@@ -18,13 +18,19 @@ export const FRIEND_COUNT = VARIABLE.friendCount
 export const FRIEND_PICK = 'friendPick'
 /** 액자에 왼쪽부터 걸린 친구의 고유 번호. 빈 자리는 빈 글자다 */
 export const FRIEND_AT = ['friend0', 'friend1', 'friend2']
+/** 액자에 걸린 그린 친구의 이름. 처음부터 있는 친구의 자리는 빈 글자다 */
+export const NAME_AT = ['friendName0', 'friendName1', 'friendName2']
 /** 방금 그려 오려 낸 친구의 고유 번호 */
 export const NEW_FRIEND = 'newFriend'
+/** 방금 그린 친구의 이름. 그림에 가장 많은 색으로 짓는다("초록이", art.ts) */
+export const NEW_NAME = 'newFriendName'
+/** 새 친구를 slot 자리에 걸고 정한 친구로 삼는다. 친구가 바뀔 때 이름까지 기억하므로(app/store.ts) 이름을 먼저 적는다 */
+export const hangNew = (slot: number): Action[] => [{ set: NAME_AT[slot], v: `$${NEW_NAME}` }, { set: FRIEND_AT[slot], v: `$${NEW_FRIEND}` }, { set: FRIEND_PICK, v: `$${NEW_FRIEND}` }, { set: NEW_FRIEND, v: '' }]
 /** 새 친구가 아직 액자에 걸리지 않았을 때만 한다. 그림이 늦게 오는 사이에 또 누른 것에 두 번 걸리거나 있던 친구가 지워지지 않게 한다 */
 export const whileNew = (a: Action[]): Action[] => [{ if: [{ c: ['EQUALS', `$${NEW_FRIEND}`, ''], a: [] }, { c: null, a }] }]
 const FIRST = 0
 
-export const friendVars = (ids: readonly string[]): Vars => ({ [FRIEND_COUNT]: ids.length, ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, ids[slot] ?? ''])) })
+export const friendVars = (ids: readonly string[], names: readonly string[] = []): Vars => ({ [FRIEND_COUNT]: ids.length, ...Object.fromEntries(FRIEND_AT.flatMap((at, slot) => [[at, ids[slot] ?? ''], [NAME_AT[slot], names[slot] ?? '']])) })
 export const friendIds = (vars: Vars): string[] => FRIEND_AT.map((at) => String(vars[at])).filter(Boolean)
 
 const HOME = SCREEN.home
@@ -44,23 +50,29 @@ export const firstFriends = (count: number) => HOME_FRIENDS.slice(0, count).map(
 /** 아이가 그린 친구의 고유 번호는 "mine~<그림 번호>"다. 그림 이름 뒤에 붙으면 친구를 뺀 그림(-mine)에 아이 그림을 얹는다 (art.ts) */
 export const drawnId = (n: number | string) => `mine~${n}`
 export const isDrawn = (id: string) => id.startsWith('mine~')
-/** 이름을 지어 주기(SCR-60)를 만들기 전이라 모두 "내 친구"다 */
+/** 이름을 모르는 그린 친구 */
 const MINE = '내 친구'
 /** 고유 번호의 친구 */
-export const friendOf = (id: string): HomeFriend =>
-  HOME_FRIENDS.find((friend) => friend.id === id) ?? { id, name: MINE, key: id, flat: { k: id.replace('mine', 'friend-stand'), x: 385, y: 576, w: 130, h: 148 } }
+export const friendOf = (id: string, name = ''): HomeFriend =>
+  HOME_FRIENDS.find((friend) => friend.id === id) ?? { id, name: name || MINE, key: id, flat: { k: id.replace('mine', 'friend-stand'), x: 385, y: 576, w: 130, h: 148 } }
+/** 액자에 왼쪽부터 걸린 친구 */
+export const friendsOf = (vars: Vars) => friendIds(vars).map((id, slot) => friendOf(id, String(vars[NAME_AT[slot]] ?? '')))
+/** 받침이 있는 이름은 "이"를 붙여 부른다("초록이"). 뒤에 "가"나 "랑"이 온다 */
+export const callOf = (name: string) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이' : '')
 /** 정한 친구. 정한 적이 없거나 정한 친구가 액자에서 빠졌으면 맨 왼쪽 친구가 맡는다 */
 export const homeFriend = (vars: Vars): HomeFriend => {
-  const ids = friendIds(vars)
-  return friendOf(ids.find((id) => id === vars[FRIEND_PICK]) ?? ids[FIRST])
+  const friends = friendsOf(vars)
+  return friends.find(({ id }) => id === vars[FRIEND_PICK]) ?? friends[FIRST]
 }
 
 /** 누가 나올까요의 종이 받침에 선 친구와, 글이 없는 안내 띠 (heroPick.ts) */
 export const HERO_DOLL = 'pick-friend'
 export const HERO_BAND = 'say-strip'
-/** 띠의 가운데 x와, 이름이 두 글자일 때와 "내 친구"일 때의 너비 */
-const BAND_X = 601
-const BAND_W = [280, 312]
+/** 안내 띠의 폭은 양옆 여백에 글자 폭을 더한 것이고, 가운데는 늘 같다. 둘째 조각이 노란 테이프다 */
+export const bandOf = (first: string, strong: string) => {
+  const w = Math.round(111 + [...(first + strong)].reduce((sum, one) => sum + (/[가-힣]/.test(one) ? 26 : one === '?' ? 13 : 7), 0))
+  return { x: 601 - w / 2, w, say: { lines: [first, strong], at: w / 2 } }
+}
 /** 콩이가 서 있는 안내 그림. 다른 친구의 그림은 이름 뒤에 -key가 붙는다 */
 export const GUIDES = ['draw-friend', 'pebdf4a0a86', HERO_DOLL]
 /** 친구가 그려진 대화창 종이. 이것도 이름 뒤에 -key가 붙는다 */
@@ -73,10 +85,10 @@ export const onPaper = (L: Layer): Layer => (L.n.endsWith('내레이션') ? { ..
 export const withFriend = (def: ScreenDef, { key, name }: HomeFriend): ScreenDef => {
   const own = (k: string) => (key ? `${k}-${key}` : k)
   const speak = (L: Layer): Layer => {
-    if (L.k === HERO_BAND) {
-      const w = BAND_W[+(name === MINE)]
-      const lines = [`${name}랑`, '갈까요?']
-      return { ...L, x: BAND_X - w / 2, w, b: undefined, txt: lines.join(' / '), say: { lines, at: w / 2 } }
+    // 친구 바꾸기의 띠에는 이미 말이 있다
+    if (L.k === HERO_BAND && !L.say) {
+      const band = bandOf(`${callOf(name)}랑`, '갈까요?')
+      return { ...L, ...band, b: undefined, txt: band.say.lines.join(' / ') }
     }
     if (L.k === TALK_PAPER || L.k === PLAIN_PAPER) return { ...L, k: L.k === TALK_PAPER ? own(L.k) : L.k, say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
     return L.k && GUIDES.includes(L.k) ? { ...L, k: own(L.k) } : L
@@ -90,8 +102,13 @@ export const FACE = 'friend-face'
 export const SLOTS = [62, 418, 774]
 /** 친구가 한 명이면 액자가 둘뿐이라(친구, "친구 그릴래!") 줄을 화면 가운데에 둔다 */
 const PAIR = [240, 596]
-/** 말풍선은 뒤로·음악 버튼과 겹치지 않게 액자 가운데에서 조금 안쪽에 둔다 */
-const BUBBLE_X = [169, 462, 773]
+/** 말풍선은 뒤로·음악 버튼과 겹치지 않게 화면 가운데 쪽에 둔다. 말꼬리 끝은 액자와 체크에 닿지 않는다 */
+const BUBBLE_X = [212, 462, 724]
+const BUBBLE_Y = 72
+/** 이름표를 이만큼 내려 단다. 고른 친구는 커져서 액자 아래까지 내려온다 */
+export const TAG_DROP = 18
+/** 바꾸기 화면의 작은 액자(0.74배)보다 이름표의 글자가 이만큼 크다 */
+const TAG_SCALE = 1.35
 export const slotOf = (L: Layer) => SLOTS.findIndex((x) => L.x + L.w / 2 >= x && L.x + L.w / 2 < x + 358)
 
 export const isFrame = (L: Layer) => L.n === '나무 액자'
@@ -151,6 +168,13 @@ function grow(L: Layer): Layer {
 /** 첫 친구를 고른 층에서 now 자리의 친구를 고른 층을 만든다 */
 function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
   const alone = layers.filter(isFriend).length === 1
+  /** 이름표를 내리고 말풍선을 올린다. 말꼬리가 고른 친구를 가리키게 왼쪽, 가운데, 오른쪽에 달린 종이를 자리마다 쓴다 */
+  const settle = (L: Layer): Layer => {
+    if (L.n === '이름표') return { ...L, y: L.y + TAG_DROP }
+    if (L.n === '이름표 끈') return { ...L, h: L.h + TAG_DROP }
+    if (!isBubble(L)) return L
+    return { ...L, y: BUBBLE_Y, k: ['say-friend-left', 'say-friend-mid', 'say-friend'][now] }
+  }
   // 이름이 달라지면 이어서 옮기지 않고, 있던 자리에서 사라지고 새 자리에 나타난다
   const mark = (L: Layer): Layer => ({ ...L, n: `${L.n} ${now}`, x: L.x + SLOTS[now] - SLOTS[FIRST] })
   const placed = layers.map((L) => {
@@ -170,14 +194,14 @@ function pick(layers: Layer[], now: number, trial: boolean): Layer[] {
     if (L.n.startsWith('고름 표시')) return 4
     return /^화면 요소\/(꾸밈|버튼 줄)/.test(L.p ?? '') ? 5 : 0
   }
-  const sorted = placed.sort((a, b) => height(a) - height(b))
+  const sorted = placed.map(settle).sort((a, b) => height(a) - height(b))
   return trial ? [...sorted.slice(0, -1), OK, sorted.at(-1)!] : sorted
 }
 
 /** 홈의 액자를 누를 때처럼, 지금 친구들과 정한 친구에 맞는 내 친구 화면으로 간다 */
 export const friendsLink = (flow: Flow): Action[] => flow.screens[HOME].hots.find((hot) => hot.id === LAYER.homeFrame)!.on[0].a
 
-/** 액자에 아이가 그린 친구를 건다. 이름이 없으므로 이름표는 뗀다 */
+/** 액자에 아이가 그린 친구를 걸고 이름표에 이름을 쓴다. 이름을 모르면 이름표를 뗀다 */
 export function withFaces(def: ScreenDef, vars: Vars): ScreenDef {
   const ids = friendIds(vars)
   const check = def.layers.find((L) => L.n.startsWith('고름 표시'))
@@ -188,7 +212,10 @@ export function withFaces(def: ScreenDef, vars: Vars): ScreenDef {
       const slot = slotOf(L)
       const id = ids[slot] ?? ''
       if (!owner(L) || !isDrawn(id)) return [L]
-      if (L.n.startsWith('이름표')) return []
+      if (L.n.startsWith('이름표')) {
+        const name = String(vars[NAME_AT[slot]] ?? '')
+        return !name ? [] : L.n === '이름표' ? [{ ...L, k: 'say-tag', txt: name, say: { lines: [name], scale: TAG_SCALE } }] : [L]
+      }
       if (!isFriend(L)) return [L]
       const size = slotOf(check) === slot ? 310 : 224
       return [{ ...L, n: `친구 그림 / ${id}`, k: id.replace('mine', FACE), x: SLOTS[slot] + 179 - size / 2, y: 388 - size / 2, w: size, h: size, b: undefined }]
@@ -196,14 +223,15 @@ export function withFaces(def: ScreenDef, vars: Vars): ScreenDef {
   }
 }
 const PLACE = ['왼쪽', '가운데', '오른쪽']
-/** 누를 곳의 이름. 그린 친구가 걸린 자리는 그 자리에 처음 있던 친구 대신 "내 친구"라고 읽는다. 그린 친구가 여럿일 수 있어 자리도 읽는다 */
+/** 누를 곳의 이름. 그린 친구가 걸린 자리는 그 자리에 처음 있던 친구 대신 그린 친구의 이름을 읽는다. 이름이 같은 친구가 있을 수 있어 자리도 읽는다 */
 export const labelOf = (name: string, vars: Vars) => {
+  if (name === '새 친구' && vars[NEW_NAME]) return `${name} / ${vars[NEW_NAME]}`
   const slot = HOME_FRIENDS.findIndex((friend) => name.endsWith(`친구 / ${friend.name}`))
-  return slot >= 0 && isDrawn(String(vars[FRIEND_AT[slot]])) ? name.replace(HOME_FRIENDS[slot].name, `${PLACE[slot]} ${MINE}`) : name
+  return slot >= 0 && isDrawn(String(vars[FRIEND_AT[slot]])) ? name.replace(HOME_FRIENDS[slot].name, `${PLACE[slot]} ${friendsOf(vars)[slot].name}`) : name
 }
 
 export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
-  const strings = { [FRIEND_PICK]: '정한 친구', [NEW_FRIEND]: '방금 그린 친구', ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, `액자 ${slot + 1}의 친구`])) }
+  const strings = { [FRIEND_PICK]: '정한 친구', [NEW_FRIEND]: '방금 그린 친구', [NEW_NAME]: '방금 그린 친구의 이름', ...Object.fromEntries(NAME_AT.map((at, slot) => [at, `액자 ${slot + 1}의 이름`])), ...Object.fromEntries(FRIEND_AT.map((at, slot) => [at, `액자 ${slot + 1}의 친구`])) }
   for (const [id, name] of Object.entries(strings)) flow.vars[id] = { name, type: 'STRING', def: firstFriends(FRIENDS)[FRIEND_AT.indexOf(id)] ?? '' }
   const go = (id: string, d: number): Action => ({ go: id, tr: { type: 'SMART_ANIMATE', d, e: 'EASE_OUT' } })
   const moved: { c: Expr; a: Action[] }[] = []
@@ -226,7 +254,7 @@ export function addFriendPicks(screens: Record<string, ScreenDef>, flow: Flow) {
         const faces = friends.map((L, slot): Hot => {
           // 고른 친구를 누르면 화면은 그대로이고 친구가 움직인다 (gestures.ts)
           const a = slot === now ? [] : [go(friendScreen(count, saved, slot), 0.42)]
-          return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${names[slot]}`, box: [frames[slot].x + 8, 207, 342, 416], layer: L.id, on: [{ t: { type: 'ON_CLICK' }, a }] }
+          return { id: L.id, n: `${slot === now ? '고른 ' : ''}친구 / ${names[slot]}`, box: [frames[slot].x + 8, 207, 342, 416 + TAG_DROP], layer: L.id, on: [{ t: { type: 'ON_CLICK' }, a }] }
         })
         const ok: Hot = { id: OK.id, n: OK.n, box: OK.b, layer: OK.id, on: [{ t: { type: 'ON_CLICK' }, a: [{ set: FRIEND_PICK, v: `$${FRIEND_AT[now]}` }, go(HOME, 0.3)] }] }
         flow.screens[id] = { hots: [...hots, ...faces, ...(trial ? [ok] : [])] }

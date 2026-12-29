@@ -22,7 +22,7 @@ const said = (id: string, name?: string, again?: boolean) => withFriend(withHero
 test('"다 그렸어!" 다음에 이름을 말하고, 말하던 것과 붙은 이름은 다시 할 수 있다', () => {
   expect([turn, talking, named].map((id) => screens[id].code)).toEqual(['SCR-60', 'SCR-60B', 'SCR-61'])
   for (const id of [turn, talking]) expect(screens[id].layers.filter((L) => /종이 틀|진행 별|주인공/.test(L.n))).toEqual([])
-  expect(links(hello)['다 그렸어!']).toEqual([turn])
+  expect(links(hello)['다 그렸어!']).toEqual([turn, named])
   expect(links(turn)).toEqual({ 뒤로: [hello], '큰 마이크': [talking], 음악: ['music'] })
   expect(links(talking)).toEqual({ 뒤로: [turn], '다 했어요!': [named], 음악: ['music'] })
   expect(links(named)).toEqual({ 뒤로: [turn, hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
@@ -54,6 +54,12 @@ test('받침이 있으면 "이야!", 없으면 "야!"를 붙이고, 이름이 �
   }
   expect(['초코', '콩', '초록', '무지개', '반짝이공주님', '가나다라마바사아'].map(shown)).toEqual([[['초코야!'], 84], [['콩이야!'], 84], [['초록이야!'], 68], [['무지개야!'], 68], [['반짝이공주님', '이야!'], 44], [['가나다라마바사아', '야!'], 38]])
   expect(said(named, '초록')).toMatchObject({ say: { lines: ['안녕! 나는', '초록이야!'] } })
+})
+
+test('말로 바꿀 수 없으면 "바꿀래!"만 빠지고 "좋아!"의 자리는 그대로다', () => {
+  const { layers } = screens[named]
+  expect(withHeroName(screens[named], '', false, false).layers).toEqual(layers.filter(({ n }) => n !== '바꿀래!'))
+  expect(withHeroName(screens[named], '초록').layers).toHaveLength(layers.length)
 })
 
 test('알아들은 말이 여덟 글자를 넘으면 마지막 낱말만 쓰고, 그것도 넘으면 못 알아들은 것이다', () => {

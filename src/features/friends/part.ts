@@ -7,6 +7,7 @@ import { CUT_FADE, greet, openCut, shine } from './cut'
 import { cutPathOf, isCutting, type CutPath } from './draw'
 import { isChosenFriend, isMoving, respond } from './gestures'
 import { isBubble } from './picks'
+import { swapFrames } from './swapFrames'
 import { createFriendTalk } from './talk'
 
 export type FriendsPartOptions = {
@@ -40,6 +41,10 @@ export function createFriendsPart(desk: Desk, { made, drawn }: FriendsPartOption
       desk.go(path.draw.blank)
       return false
     },
+    enter(next) {
+      const view = desk.view()
+      if (view) swapFrames(view, next)
+    },
     shown: (def, from) => chat.say(def, from ? desk.screens[from] : undefined),
     // 오리기는 바탕이 같아도 새로 띄운다. 스스로 그리고 스스로 움직인다
     alone: isCutting,
@@ -51,6 +56,7 @@ export function createFriendsPart(desk: Desk, { made, drawn }: FriendsPartOption
     },
     attach(view, id) {
       const path = cutPathOf(id)
+      swapFrames(view, id)
       if (path) shine(view)
       if (path?.hello === id) greet(view)
     },

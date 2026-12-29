@@ -9,7 +9,7 @@ import { FRIENDS, friendOf, friendVars, HOME_FRIENDS, withFriend } from './picks
 const { screens, flow } = screenData
 const { before, after, easel } = FRIEND_HERO
 const DOLL = '고르기 / 내 친구'
-const ALL = [...HOME_FRIENDS, friendOf('mine~7')]
+const ALL = [...HOME_FRIENDS, friendOf('mine~7'), friendOf('mine~7', '초록이'), friendOf('mine~7', '별님')]
 const layer = (id: string, name: string, friend = ALL[0]) => withFriend(screens[id], friend).layers.find((L) => L.n === name)!
 
 beforeEach(() => vi.useFakeTimers())
@@ -60,7 +60,7 @@ test('정한 친구가 빨간 모자와 같은 자리에 서고, 이젤은 이�
     const { x, y, w, h, b } = layer(from, '고르기 / 빨간 모자')
     expect(layer(id, DOLL)).toMatchObject({ x, y, w, h, b })
     expect(layer(id, '고르기 / 이젤')).toEqual(layer(from, '고르기 / 이젤'))
-    expect(ALL.map((friend) => layer(id, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', 'pick-friend-mine~7'])
+    expect(ALL.map((friend) => layer(id, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', ...Array(3).fill('pick-friend-mine~7')])
     expect(JSON.stringify([screens[id], flow.screens[id]])).not.toContain('빨간 모자')
   }
   for (const key of ['', '-whale', '-turtle', '-mine']) expect(existsSync(`public/assets/kid/layers/pick-friend${key}.webp`)).toBe(true)
@@ -70,13 +70,15 @@ test('이젤을 고르면 이젤만 앞으로 나오고, 내 친구는 고르기
   expect(layer(easel, '고르기 / 이젤')).toMatchObject({ k: 'xeasel', x: 178, y: 179, w: 417, h: 497 })
   const { x, y, w, h } = layer(before, DOLL)
   expect(layer(easel, DOLL)).toMatchObject({ x, y, w, h })
-  expect(ALL.map((friend) => layer(easel, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', 'pick-friend-mine~7'])
+  expect(ALL.map((friend) => layer(easel, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', ...Array(3).fill('pick-friend-mine~7')])
   expect(layer(easel, '안내 띠')).toMatchObject({ k: 'xband-easel', txt: '내가 그려 / 볼까요!' })
 })
 
 test('고른 뒤의 안내 띠에는 정한 친구의 이름을 텍스트로 쓴다. 띠의 가운데는 이름이 길어도 그대로다', () => {
   const bands = ALL.map((friend) => layer(after, '안내 띠', friend))
-  expect(bands.map(({ say }) => (typeof say === 'object' ? say.lines : say))).toEqual(['콩이랑', '퐁이랑', '토토랑', '내 친구랑'].map((name) => [name, '갈까요?']))
+  expect(bands.map(({ say }) => (typeof say === 'object' ? say.lines : say))).toEqual(['콩이랑', '퐁이랑', '토토랑', '내 친구랑', '초록이랑', '별님이랑'].map((name) => [name, '갈까요?']))
+  // 네 글자면 두 글자 이름보다 한 글자만큼 넓다
+  expect(bands.map(({ w }) => w)).toEqual([280, 280, 280, 313, 306, 306])
   expect(bands[3].txt).toBe('내 친구랑 / 갈까요?')
   for (const { k, x, w, say } of bands) expect([k, x + w / 2, say]).toEqual(['say-strip', 601, expect.objectContaining({ at: w / 2 })])
   expect(layer(before, '안내 띠')).toEqual(layer('714:15973', '안내 띠'))
