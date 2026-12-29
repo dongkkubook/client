@@ -51,7 +51,7 @@ test('다음 장은 읽어 주는 중으로, 앞 장은 다 읽은 화면으로 
   expect(tap(FIRST, '다음 장 (귀퉁이)')).toEqual([readingOf(SECOND)])
   // 그린 그림이 없으면 내가 그린 친구 장을 건너뛰고, 책장에서 꺼낸 책이면 책장으로 돌아간다
   expect(tap(SECOND, '다음 장 (귀퉁이)')).toEqual([readingOf(MINE), BOOK_SLOT, SHELF])
-  expect(flow.screens[SECOND].hots.filter(({ n }) => n.startsWith('다음 장')).map(({ guest }) => guest)).toEqual(['art', 'whale', 'pulled'])
+  expect(flow.screens[SECOND].hots.filter(({ n }) => n.startsWith('다음 장')).map(({ guest }) => guest)).toEqual(['mine', 'none', 'pulled'])
   expect(tap(MINE, '다음 장 (귀퉁이)')).toEqual([BOOK_SLOT])
   expect(tap(FIRST, '앞 장 (귀퉁이)')).toEqual([])
   expect(tap(SECOND, '앞 장 (귀퉁이)')).toEqual([FIRST])

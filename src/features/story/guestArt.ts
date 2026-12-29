@@ -4,6 +4,11 @@ import { LAYER_BASE } from '../../figma/assets'
 import { ART_KEY, DECK, spotsOf, type GuestArt } from './guest'
 import { cutOut, fitIn, sheet, toBlob, type Cutout } from '../drawing'
 
+/** 서버가 오린 그림의 둘레: 크림 테두리 6과 투명 여백 16 */
+const EDGE = 22
+/** 서버의 그림을 이만큼(ms) 기다린다 */
+const LOAD_MS = 6000
+
 /** 장면의 그림은 놓이는 크기의 1.5배로 만든다 */
 const PX = 1.5
 
@@ -15,12 +20,24 @@ export function createGuestArt() {
 
   const make = async (commands: Command[], n: number): Promise<Made | null> => {
     const [cut, flat] = [cutOut(commands), cutOut(commands, 0)]
-    if (!cut || !flat) return null
+    return cut && flat && pack(cut, flat, n)
+  }
+  const pack = async (cut: Cutout, flat: Cutout, n: number): Promise<Made> => {
     const box = fitIn(cut, DECK)
     const river = sheet(box[2] * PX, box[3] * PX)!
     river.pen.drawImage(cut.image, 0, 0, river.canvas.width, river.canvas.height)
     const blob = await toBlob(river.canvas)
     return { n, box, cut, flat, blob, url: URL.createObjectURL(blob) }
+  }
+  /** 서버가 오려 준 그림. 이미 테두리가 있다 */
+  const load = async (url: string): Promise<Cutout> => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_MS), credentials: 'omit' })
+    if (!response.ok) throw new Error('그림을 불러오지 못함')
+    const bitmap = await createImageBitmap(await response.blob())
+    const { canvas, pen } = sheet(bitmap.width, bitmap.height)!
+    pen.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return { image: canvas, w: canvas.width - EDGE * 2, h: canvas.height - EDGE * 2, scale: 1, pad: EDGE }
   }
   const drop = () => {
     if (made) URL.revokeObjectURL(made.url)
@@ -55,8 +72,20 @@ export function createGuestArt() {
       drop()
       made = next
     },
+    /** 말로 답한 것을 서버가 그린 그림을 받아 둔다. 돌려준 것을 부르면 바뀐다. 그림이 없거나(null) 못 받으면 투명한 그림이라 아무도 안 보인다 */
+    async paint(url: string | null) {
+      const cut = await (url ? load(url) : Promise.reject()).catch((): Cutout | null => {
+        const empty = sheet(2, 2)
+        return empty && { image: empty.canvas, w: 2, h: 2, scale: 1, pad: 0 }
+      })
+      const next = cut && (await pack(cut, cut, 0).catch(() => null))
+      return () => {
+        drop()
+        made = next && { ...next, n: ++turn, said: true }
+      }
+    },
     /** 서버에 보낼 그림. 테두리 없이 그린 그대로다 */
-    png: async () => made && toBlob(made.flat.image, 'image/png'),
+    png: async () => (made && !made.said ? toBlob(made.flat.image, 'image/png') : null),
     /** 무대가 그림을 받아 가는 주소 */
     urlOf: (key: string) => (made && key === `${ART_KEY}~${made.n}` ? made.url : `${LAYER_BASE}${key}.webp`),
     /** 그림 파일을 받을 때 끼어든다. 얹지 못하면 파일 그대로다 */

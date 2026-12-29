@@ -72,6 +72,6 @@ export function addStoryBook(screens: Record<string, ScreenDef>, flow: Flow) {
   // 그린 것이 없으면 "우리가 그렸어요" 장을 건너뛰고 둘째 장에서 바로 책장에 꽂으러 간다. 책장에서 꺼낸 책은 책장으로 돌아간다
   const next = ({ n }: Hot) => n.startsWith('다음 장')
   const [turn, last] = [PAGES[1], PAGES[2]].map((page) => flow.screens[page].hots.find(next)!)
-  turn.guest = 'art'
-  flow.screens[PAGES[1]].hots.push({ ...turn, on: last.on, guest: 'whale' }, { ...turn, on: [{ ...turn.on[0], a: go(SHELF) }], guest: 'pulled' })
+  turn.guest = 'mine'
+  flow.screens[PAGES[1]].hots.push({ ...turn, on: last.on, guest: 'none' }, { ...turn, on: [{ ...turn.on[0], a: go(SHELF) }], guest: 'pulled' })
 }

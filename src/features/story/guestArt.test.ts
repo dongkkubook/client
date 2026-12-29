@@ -63,3 +63,27 @@ test('캔버스를 못 쓰거나 책에 얹지 못해도 멈추지 않고, 고�
   vi.stubGlobal('createImageBitmap', async () => { throw new Error() })
   expect(await (await guest.dress(`pb63f6666e8-hood-boat~${guest.art()!.n}`, file)).text()).toBe('파일')
 })
+
+test('서버가 그린 그림은 부를 때 바뀌고, 못 받으면 고래 대신 빈자리가 된다', async () => {
+  fake()
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 144, height: 94, close() {} }))
+  vi.stubGlobal('fetch', async (url: string) => new Response('그림', { status: url.endsWith('ok') ? 200 : 403 }))
+  const guest = createGuestArt()
+  const get = async (url: string | null) => {
+    const asked = guest.paint(url)
+    await vi.waitFor(() => expect(finish.length).toBe(1))
+    finish.pop()!()
+    return asked
+  }
+  const first = await get('https://s3/ok')
+  expect(guest.art()).toBeUndefined()
+  first()
+  expect(guest.art()).toMatchObject({ n: 1, said: true })
+  // 아이가 그린 그림으로 서버에 보내지 않는다
+  expect(await guest.png()).toBeNull()
+  for (const url of ['https://s3/no', null]) {
+    ;(await get(url))()
+    expect(guest.art()?.said).toBe(true)
+  }
+  expect(release).toHaveBeenCalledTimes(2)
+})

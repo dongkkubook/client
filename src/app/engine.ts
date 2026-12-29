@@ -87,6 +87,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     go: (id) => guide.go(id, GLIDE),
     toast,
     drawing: art.png,
+    paint: art.paint,
     begin: () => void art.take(null),
   })
   const saved = createSavedBook(toast)
