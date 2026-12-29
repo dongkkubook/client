@@ -205,7 +205,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!stage.keeps(screens[id])) stage.drop()
     },
     // 눌렸어
-    inert: isEaselLocked,
+    inert: (name) => isEaselLocked(desk.id(), name),
     press(hot) {
       if (cloudStepOf(desk.id()) !== 'play' || !hot.layer) return
       const rider = hot.n.startsWith('주인공 / ')

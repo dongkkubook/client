@@ -1,6 +1,6 @@
-// 그리기: 이야기 속 그리기(SCR-36, 04, 68, 37)와 친구 그리기(SCR-22, 23). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
+// 그리기: 이야기 속 그리기(SCR-36, 04, 68, 37), 친구 그리기와 주인공 그리기(SCR-22, 23). Figma에는 고른 도구와 색이 하나씩만 있고 도화지를 누르면 다음 화면으로 넘어간다. 정말로 그릴 수 있게 층과 연결을 바꾼다.
 import { boxOf, click, go, wide } from '../../screen-player/actions'
-import { LAYER, SCREEN } from '../../figma/ids'
+import { HERO_PAPER, LAYER, SCREEN } from '../../figma/ids'
 import type { Action, Flow, Hot, Layer, Reaction, ScreenDef } from '../../screen-player/types'
 
 /** 도화지의 자리 */
@@ -10,14 +10,19 @@ const DRAWN = SCREEN.drawn
 export const DRAW = { blank: SCREEN.drawBlank, drawn: DRAWN, confirm: SCREEN.drawConfirm, leave: `${DRAWN}-leave`, wiped: SCREEN.drawWiped }
 /** 친구 그리기. 확인 두 장과 새 종이를 누른 직후는 Figma에 없어 이야기 속 그리기의 것으로 짓는다 */
 export const FRIEND_DRAW: typeof DRAW = { blank: SCREEN.friendBlank, drawn: SCREEN.friendDrawn, confirm: 'friend-draw-confirm', leave: `${SCREEN.friendDrawn}-leave`, wiped: 'friend-draw-wiped' }
-export const DRAW_IDS = [DRAW, FRIEND_DRAW].flatMap((set) => Object.values(set))
+/** 그리기 한 벌 */
+export type DrawSet = Omit<typeof DRAW, 'leave'>
+/** 이젤에서 그리는 주인공. 뒤로를 눌러도 그림을 지우지 않아, 묻는 화면이 없다 */
+export const HERO_DRAW: DrawSet = { blank: HERO_PAPER.blank, drawn: HERO_PAPER.drawn, confirm: HERO_PAPER.confirm, wiped: HERO_PAPER.wiped }
+export const DRAW_SETS: DrawSet[] = [DRAW, FRIEND_DRAW, HERO_DRAW]
+export const DRAW_IDS = DRAW_SETS.flatMap((set) => Object.values(set))
 /** 그 화면이 든 그리기 한 벌 */
-export const drawOf = (id: string) => [DRAW, FRIEND_DRAW].find((set) => Object.values(set).includes(id))
-const drawable = ({ blank, drawn, wiped }: typeof DRAW) => [blank, drawn, wiped]
+export const drawOf = (id: string) => DRAW_SETS.find((set) => Object.values(set).includes(id))
+const drawable = ({ blank, drawn, wiped }: DrawSet) => [blank, drawn, wiped]
 /** 이야기 속 그리기에서 선을 긋는 화면 */
 export const STORY_DRAWS = drawable(DRAW)
 /** 선을 긋는 화면인지. 확인 화면에서는 그림이 어두운 층 아래에 보이기만 한다 */
-export const canDraw = (id: string) => [DRAW, FRIEND_DRAW].some((set) => drawable(set).includes(id))
+export const canDraw = (id: string) => DRAW_SETS.some((set) => drawable(set).includes(id))
 
 /** 누르는 조각의 id는 draw:<종류>:<값>이다 */
 const part = (kind: string, value: string, n: string, x: number, y: number, w = 64, h = 64): Layer => ({ id: `draw:${kind}:${value}`, n, x, y, w, h })
@@ -27,8 +32,8 @@ const SIZES = [['thin', '가는 선'], ['medium', '보통 선'], ['thick', '굵�
 export const PEN_COLORS = [['#E85A4F', '빨강'], ['#F39237', '주황'], ['#F9CE56', '노랑'], ['#4DA151', '초록'], ['#4A9FD8', '파랑'], ['#7B6AD1', '보라'], ['#F28FB0', '분홍'], ['#F7C6A0', '살구'], ['#8A5A3C', '갈색'], ['#3A3532', '검정']] as const
 const COLORS = PEN_COLORS.map(([hex, name], i) => part('color', hex, `색 / ${name}`, 1077, 120 + 68 * i, 80.75, 68))
 export const PARTS = [...TOOLS, ...SIZES, ...COLORS]
-/** Figma 화면에 골라져 있는 색: 친구 그리기는 빨강, 이야기 속 그리기는 파랑 */
-export const startColor = (set: typeof DRAW) => COLORS[set === FRIEND_DRAW ? 0 : 4].id.split(':')[2]
+/** Figma 화면에 골라져 있는 색: 친구와 주인공 그리기는 빨강, 이야기 속 그리기는 파랑 */
+export const startColor = (set: DrawSet) => COLORS[set === DRAW ? 4 : 0].id.split(':')[2]
 
 /** 그린 것이 놓이는 층 */
 export const ART: Layer = { n: '내 그림', id: 'draw:art', ...PAPER }

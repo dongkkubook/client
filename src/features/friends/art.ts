@@ -35,7 +35,7 @@ export type MadeFriend = FriendArt & { cut: Cutout; commands: Command[] }
 const cutWhole = (commands: readonly Command[]) => cutOut([...commands], undefined, true)
 
 /** 친구를 뺀 그림이나 빈 바탕에 아이 그림을 세운다 */
-function put(cut: Cutout, { box, size = [0, 0], flat }: DrawnSpot, page?: ImageBitmap) {
+export function put(cut: Cutout, { box, size = [0, 0], flat }: DrawnSpot, page?: ImageBitmap) {
   const { canvas, pen } = sheet(page?.width ?? size[0], page?.height ?? size[1])!
   if (page) pen.drawImage(page, 0, 0)
   pen.drawImage(cut.image, ...fitIn(cut, box, flat))
@@ -55,8 +55,8 @@ const EDGE = 120
 /** 그림 번호. 엔진을 새로 만들어도 앞의 그림과 겹치지 않게 이어서 센다 */
 let count = 0
 
-/** drawings는 지금 아이가 그린 친구들의 그림, keep은 새로 오린 그림을 적어 두는 곳이다 */
-export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMap<string, readonly Command[]>; keep: (id: string, commands: Command[]) => void }) {
+/** drawings는 지금 아이가 그린 친구들과 주인공의 그림, keep은 새로 오린 그림을 적어 두는 곳이다. hero면 이젤에서 그린 주인공이라 내 친구가 되지 않는다 */
+export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMap<string, readonly Command[]>; keep: (id: string, commands: Command[], hero: boolean) => void }) {
   let made: MadeFriend | undefined
   const cuts = new Map<string, Cutout | null>()
   const cutOf = (id: string) => {
@@ -67,7 +67,7 @@ export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMa
   return {
     art: () => made,
     /** 그림을 오려 낸다. 빈 도화지이거나 캔버스를 못 쓰면 비운다 */
-    take(commands: Command[] | null) {
+    take(commands: Command[] | null, hero = false) {
       made = undefined
       const cut = commands && cutWhole(commands)
       const small = sheet(PAPER.w * PEEK, PAPER.h * PEEK)
@@ -75,7 +75,7 @@ export function createFriendArt({ drawings, keep }: { drawings: () => ReadonlyMa
       replay(small.pen, commands, small.canvas.width, small.canvas.height)
       const light = lightOf(small.pen.getImageData(0, 0, small.canvas.width, small.canvas.height).data)
       made = { n: ++count, box: fitIn(cut, HELLO_SPOT, true), light, cut, commands: [...commands] }
-      keep(drawnId(count), made.commands)
+      keep(drawnId(count), made.commands, hero)
       // 액자에 걸리지 않고 버린 그림은 오린 것도 버린다
       for (const id of cuts.keys()) if (!drawings().has(id)) cuts.delete(id)
       cuts.set(drawnId(count), cut)

@@ -5,7 +5,7 @@ import { cloudNext, cloudStepOf, createGuestArt, createLiveStory, createMicropho
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { createFriendArt, CUT, friendIds, friendOf, homeFriend, NEW_FRIEND, withFriends } from '../features/friends'
+import { createEaselArt, createFriendArt, friendIds, friendOf, homeFriend, isCutting, NEW_FRIEND, withFriends } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
@@ -51,11 +51,15 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
 
   const art = createGuestArt()
   const made = createFriendArt({
-    drawings: () => usePlay.getState().drawings,
-    // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다
-    keep: (id, commands) => usePlay.setState(({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
+    drawings: () => {
+      const { drawings, hero } = usePlay.getState()
+      return hero ? new Map(drawings).set(hero.id, hero.commands) : drawings
+    },
+    // 액자에 걸린 친구의 그림과 방금 그린 것만 남긴다. 이젤의 주인공은 액자에 걸리지 않아 따로 적는다
+    keep: (id, commands, hero) => usePlay.setState(hero ? { hero: { id, commands } } : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
-  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (/^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const easel = createEaselArt()
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
   const friend = () => homeFriend(usePlay.getState().vars)
   const home = createHomeScreen({
     def: screens[HOME],
@@ -141,6 +145,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     },
     art,
     made,
+    easel,
     faces: (def) => withFriends(screenData.screens, def, usePlay.getState().vars),
     draw: (id) => guide.go(id, GLIDE),
     draws: () => drawAfterTalk(usePlay.getState().vars),
@@ -210,9 +215,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || (hot.id === 'live-next' && !live.now()),
-    leads: (id) => id === CUT || story.sails(id) || !!lineSource(id, live.now()),
+    leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: () => !!live.now() || !!saved.now(),
-    reroute(to, from, tapped) {
+    reroute(next, from, tapped) {
+      const to = player.resume(next)
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
         if (heard) {

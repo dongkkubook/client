@@ -1,14 +1,21 @@
 // 친구 그리기(SCR-22, 23), 오리기(SCR-24), 오려 낸 뒤(SCR-25). 도구와 확인은 이야기 속 그리기(features/drawing)와 같은 것을 쓴다.
 import { boxOf, click, go, wide } from '../../screen-player/actions'
-import { addAsks, DRAW, FRIEND_DRAW, INPUT, isDecor, redraw, toolHots } from '../drawing'
+import { addAsks, DRAW, FRIEND_DRAW, HERO_DRAW, INPUT, isDecor, redraw, toolHots } from '../drawing'
 import { FACE, FRIEND_AT, FRIEND_COUNT, FRIEND_PICK, friendScreen, friendsLink, NEW_FRIEND, whileNew } from './picks'
-import { SCREEN } from '../../figma/ids'
+import { HERO_PAPER, SCREEN } from '../../figma/ids'
 import { SWAP } from './swap'
+import type { DrawSet } from '../drawing'
 import type { Action, Expr, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 가위로 오리는 화면과 "안녕!" 하는 화면. 여기까지는 그리던 그림을 버리지 않는다. "더 그릴래!"로 돌아올 수 있다 */
 export const CUT = SCREEN.friendCut
 export const HELLO = SCREEN.friendHello
+/** 그린 것을 오리는 차례: 도화지, 오리기, "안녕!". 친구 그리기와 이젤의 주인공 그리기(heroDraw.ts)가 같은 차례를 밟는다 */
+export type CutPath = { draw: DrawSet; cut: string; hello: string }
+const PATHS: CutPath[] = [{ draw: FRIEND_DRAW, cut: CUT, hello: HELLO }, { draw: HERO_DRAW, cut: HERO_PAPER.cut, hello: HERO_PAPER.hello }]
+/** 오리기나 "안녕!" 화면이 든 차례 */
+export const cutPathOf = (id: string) => PATHS.find(({ cut, hello }) => id === cut || id === hello)
+export const isCutting = (id: string) => PATHS.some(({ cut }) => id === cut)
 
 /** 오려 낸 친구의 그림 키. 뒤에 "~<번호>"가 붙는다 (art.ts) */
 export const FRIEND_ART = 'friend-art'
@@ -20,7 +27,7 @@ export type FriendArt = { n: number; box: number[]; light: string }
 const isMade = (L: Layer) => L.n.startsWith('살아난 그림')
 /** 오리기와 "안녕!"에 오려 낸 친구와, 그 친구에게 어울리는 색종이를 넣는다 */
 export const withFriendArt = (def: ScreenDef, art?: FriendArt): ScreenDef => {
-  if (!art || (def.id !== CUT && def.id !== HELLO)) return def
+  if (!art || !cutPathOf(def.id)) return def
   const [x, y, w, h] = art.box
   return { ...def, layers: def.layers.map((L) => (isMade(L) ? { ...L, k: `${FRIEND_ART}~${art.n}`, x, y, w, h, b: undefined } : L.n === '둥근 종이 빛' ? { ...L, k: art.light } : L)) }
 }

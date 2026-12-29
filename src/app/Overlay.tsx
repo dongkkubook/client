@@ -9,12 +9,13 @@ import { isHomeLocked } from '../features/home'
 /** 누를 수 있는 곳. 누르기와 손길은 무대가 받아(screen-player/input.ts) data-hot·data-layer로 어디인지 안다 */
 export function HotSpots() {
   const hots = usePlay((s) => s.hots)
+  const cur = usePlay((s) => s.cur)
   const music = usePlay((s) => s.music)
   const vars = usePlay((s) => s.vars)
   return (
     <div className="pointer-events-none absolute inset-0 isolate">
       {readingOrder(hots).map(({ index, name, box: [left, top, width, height], layer }) => {
-        const locked = isHomeLocked(name) || isEaselLocked(name)
+        const locked = isHomeLocked(name) || (!!cur && isEaselLocked(cur, name))
         return (
           <button
             key={name}

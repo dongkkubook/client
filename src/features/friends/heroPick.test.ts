@@ -2,11 +2,12 @@ import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { FRIEND_HERO, SCREEN } from '../../figma/ids'
+import { HERO_DRAW } from '../drawing'
 import { createGuide, initialGuideState, type GuideHost } from '../../screen-player/guide'
 import { FRIENDS, friendOf, friendVars, HOME_FRIENDS, withFriend } from './picks'
 
 const { screens, flow } = screenData
-const { before, after } = FRIEND_HERO
+const { before, after, easel } = FRIEND_HERO
 const DOLL = '고르기 / 내 친구'
 const ALL = [...HOME_FRIENDS, friendOf('mine~7')]
 const layer = (id: string, name: string, friend = ALL[0]) => withFriend(screens[id], friend).layers.find((L) => L.n === name)!
@@ -32,7 +33,7 @@ const play = (first: string) => {
   }
 }
 
-test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]])('%s의 이젤에서 내 친구를 고른다. 뒤로는 홈이고, 그리기 이젤과 "가자!"는 알림만 띄운다', (_, home) => {
+test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]])('%s의 이젤에서 내 친구를 고르거나 이젤을 고른다. 뒤로는 홈이고, 내 친구의 "가자!"는 알림만 띄우고 이젤의 "가자!"는 도화지로 간다', (_, home) => {
   const { at, tap, toast } = play(home)
   tap('이젤')
   expect(at()).toBe(before)
@@ -40,24 +41,37 @@ test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]
   expect(at()).toBe(SCREEN.home)
   tap('이젤')
   tap('고르기 / 이젤')
-  expect([at(), toast.mock.calls]).toEqual([before, [['주인공 그리기는 아직 구현하지 않았어요']]])
+  expect(at()).toBe(easel)
   tap(DOLL)
   expect(at()).toBe(after)
   tap('가자!')
-  expect([at(), toast.mock.lastCall]).toEqual([after, ['"내가 만들어요!"는 아직 구현하지 않았어요']])
+  expect([at(), toast.mock.calls]).toEqual([after, [['"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  tap('고르기 / 이젤')
   tap('뒤로')
   expect(at()).toBe(SCREEN.home)
+  tap('이젤')
+  tap('고르기 / 이젤')
+  tap('가자!')
+  expect(at()).toBe(HERO_DRAW.blank)
 })
 
-test('정한 친구가 빨간 모자와 같은 자리에 서고, 이젤도 이야기 고르기와 같다', () => {
+test('정한 친구가 빨간 모자와 같은 자리에 서고, 이젤은 자물쇠만 없고 자리는 이야기 고르기와 같다', () => {
   for (const [id, from] of [[before, '714:15973'], [after, '714:16246']]) {
     const { x, y, w, h, b } = layer(from, '고르기 / 빨간 모자')
     expect(layer(id, DOLL)).toMatchObject({ x, y, w, h, b })
-    expect(layer(id, '고르기 / 이젤')).toEqual(layer(from, '고르기 / 이젤'))
+    expect(layer(id, '고르기 / 이젤')).toEqual({ ...layer(from, '고르기 / 이젤'), k: 'xeasel' })
     expect(ALL.map((friend) => layer(id, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', 'pick-friend-mine~7'])
     expect(JSON.stringify([screens[id], flow.screens[id]])).not.toContain('빨간 모자')
   }
   for (const key of ['', '-whale', '-turtle', '-mine']) expect(existsSync(`public/assets/kid/layers/pick-friend${key}.webp`)).toBe(true)
+})
+
+test('이젤을 고르면 이젤만 앞으로 나오고, 내 친구는 고르기 전 크기로 남고, 띠의 글이 바뀐다', () => {
+  expect(layer(easel, '고르기 / 이젤')).toMatchObject({ k: 'xeasel', x: 178, y: 179, w: 417, h: 497 })
+  const { x, y, w, h } = layer(before, DOLL)
+  expect(layer(easel, DOLL)).toMatchObject({ x, y, w, h })
+  expect(ALL.map((friend) => layer(easel, DOLL, friend).k)).toEqual(['pick-friend', 'pick-friend-whale', 'pick-friend-turtle', 'pick-friend-mine~7'])
+  expect(layer(easel, '안내 띠')).toMatchObject({ k: 'xband-easel', txt: '내가 그려 / 볼까요!' })
 })
 
 test('고른 뒤의 안내 띠에는 정한 친구의 이름을 텍스트로 쓴다. 띠의 가운데는 이름이 길어도 그대로다', () => {

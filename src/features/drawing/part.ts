@@ -1,4 +1,4 @@
-// 도화지 담당: 그리기 화면에 그림 한 장(board.ts)을 붙이고, 도구와 "다 했어요!"를 받는다. 화면 바꾸는 쪽(screen-player)이 시키는 대로 한다.
+// 도화지 담당: 그리기 화면에 그림(board.ts)을 붙이고, 도구와 "다 했어요!"를 받는다. 화면 바꾸는 쪽(screen-player)이 시키는 대로 한다.
 import type { ScreenPart } from '../../screen-player/part'
 import { createDrawBoard } from './board'
 import { drawOf } from './screens'
@@ -25,7 +25,7 @@ export function createDrawingPart({ draw, refresh, keeps }: DrawingPartOptions) 
     shuts: board.shuts,
     hides: board.hides,
     dispose: board.dispose,
-    /** 도화지에 그려진 것. 말하기에 가 있는 동안에도 남아 있다. 빈 도화지면 null */
     drawn: board.drawn,
-  } satisfies ScreenPart & { drawn: ReturnType<typeof createDrawBoard>['drawn'] }
+    resume: board.resume,
+  } satisfies ScreenPart & Pick<ReturnType<typeof createDrawBoard>, 'drawn' | 'resume'>
 }
