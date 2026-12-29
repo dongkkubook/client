@@ -1039,3 +1039,64 @@ test('치우고 나면 무대에 걸어 둔 손길 듣기가 남지 않는다', 
   player.dispose()
   expect(ears).toEqual([])
 })
+
+test('홈에서 누른 물건은 홈에 알리고, 손을 떼는 것은 홈을 떠난 뒤에도 알린다', async () => {
+  const home = { ids: [HOME], images: () => [], ready: () => true, prepare: prepareHome, release: releaseHome, inert: () => false, hold: vi.fn(), hover: vi.fn(), press: vi.fn(), mount: (view: View) => view.fill(screens[HOME]) }
+  const player = make(fakeMic(), { home: home as unknown as HomeScreen })
+  const hot = hotOn(HOME, '놀이 / ')
+  player.show(HOME, null, 0)
+  player.pressed(hot)
+  expect(home.press.mock.calls).toEqual([[hot.n]])
+  expect(home.hold).toHaveBeenLastCalledWith(hot.layer)
+  player.show(HERO_PICK, HOME, 0)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(home.hold).toHaveBeenLastCalledWith(null)
+  player.pressed(hotOn(HERO_PICK, '뒤로'))
+  expect(home.press).toHaveBeenCalledTimes(1)
+  player.dispose()
+})
+
+test('마이크를 묻는 동안 뒤로 갔으면, 늦게 거절돼도 도화지로 끌려가지 않는다', async () => {
+  let answer!: (v: 'refused') => void
+  const app = playTalk({ open: () => new Promise((done) => { answer = done }), on: () => false, level: () => 0, close() {} })
+  const q = '685:20009'
+  app.guide.go(turnOf(q)); await vi.advanceTimersByTimeAsync(0); stage?.onEnd?.(); await vi.advanceTimersByTimeAsync(1000)
+  await app.tap('큰 마이크')
+  await app.tap('뒤로')
+  expect(app.state().cur).toBe(q)
+  answer('refused'); await vi.advanceTimersByTimeAsync(1000)
+  expect([app.state().cur, noMic.mock.calls.length]).toEqual([q, 0])
+  app.end()
+})
+
+test('구름을 준비하는 중에 나가기 확인을 열면, 그림이 늦게 와도 뒤의 무대를 바꾸지 않는다', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const player = make()
+  const cloud = cloudOf(QUESTION, 'cloud')
+  player.show(QUESTION, null, 0)
+  void player.prepare(cloud)
+  await vi.advanceTimersByTimeAsync(0)
+  player.show(leaveAskOf(QUESTION), QUESTION, 0)
+  const before = stage
+  await arrive(waiting.flatMap(({ keys }) => keys))
+  expect(stage).toBe(before)
+  player.dispose()
+})
+
+test('무대로 넘어갈 때는 앞 화면이 서서히 걷히고, 그동안 누르기를 막는다', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const player = make()
+  const play = cloudOf(QUESTION, 'play')
+  player.show(DRAW.blank, null, 0)
+  void player.prepare(play)
+  await vi.advanceTimersByTimeAsync(0)
+  await arrive(waiting.flatMap(({ keys }) => keys))
+  stage!.onReady!()
+  const before = root.querySelector('.kid-view')!
+  const animate = vi.mocked(before.animate)
+  animate.mockClear()
+  expect(player.show(play, DRAW.blank, 300)).toBeGreaterThan(0)
+  const mine = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === before)
+  expect(mine.map(([frames]) => frames)).toEqual([[{ opacity: 1 }, { opacity: 0 }]])
+  player.dispose()
+})
