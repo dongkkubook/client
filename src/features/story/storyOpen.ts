@@ -11,9 +11,9 @@ import { buildVillage, GROUND, VILLAGE, VILLAGE_MS } from './village'
 /** 첫 장면마다 주인공 그림 안의 발끝 자리와, 그림자를 뺀 몸의 크기. 고르는 화면에서 바닥에 서 있지 않으면 그 자리(doll)도 적는다 */
 const HEROES: Record<string, { foot: [number, number]; body: [number, number]; doll?: Spot }> = {
   [TALE_SCREEN.hood.start]: { foot: [132, 199], body: [145.5, 185] },
-  [TALE_SCREEN.pigs.start]: { foot: [132, 199.5], body: [99.5, 174] },
+  [TALE_SCREEN.pigs.start]: { foot: [132, 199], body: [148, 184] },
   // 언덕 위에 서 있다
-  [TALE_SCREEN.turtle.start]: { foot: [132, 199], body: [219, 127.5], doll: { x: 850, y: 476, s: 1.41 } },
+  [TALE_SCREEN.turtle.start]: { foot: [132, 199], body: [231, 174], doll: { x: 850, y: 480, s: 1.36 } },
 }
 export const STORY_STARTS = Object.keys(HEROES)
 

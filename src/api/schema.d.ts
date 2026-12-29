@@ -777,6 +777,33 @@ export interface components {
              * @description `url`이 `null`이면 앱에 든 이 배경을 씀
              */
             prefab_key: string | null;
+            /**
+             * Turns
+             * @description 장면 안에서 배경이 바뀌는 곳. 질문하는 동안에는 `prefab_key`를 씀
+             * @default []
+             */
+            turns: components["schemas"]["BackgroundTurn"][];
+            /**
+             * Cast
+             * @description 무대에 나오는 인물과 모습. 비어 있으면 주인공만 나옴
+             * @default []
+             */
+            cast: string[];
+        };
+        /** BackgroundTurn */
+        BackgroundTurn: {
+            /**
+             * Line
+             * @description 몇째 줄부터인지. 1부터 셈
+             */
+            line: number;
+            /** Prefab Key */
+            prefab_key: string;
+            /**
+             * Cast
+             * @default []
+             */
+            cast: string[];
         };
         /** Body_create_answer */
         Body_create_answer: {

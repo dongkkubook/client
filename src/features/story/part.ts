@@ -14,6 +14,7 @@ import { leaveAskOf } from './leaveAsk'
 import { isLive } from './live'
 import { makeMic, micImages } from './mic'
 import type { Microphone } from './microphone'
+import { popupImages, raisePopup } from './popup'
 import { restOf } from './rest'
 import { isOver, isScenery, sceneOf, TALK_DELAY, uncover, type StoryStageControl } from './stageControl'
 import { openStory, STORY_STARTS, storyImages } from './storyOpen'
@@ -65,6 +66,8 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   let away = false
   /** 멈췄던 커튼이 아직 열리는 중이다 */
   let shut = false
+  /** 지금 서 있는 무대의 조각. 같은 무대로 돌아오면 다시 일어서지 않는다 */
+  let standing: ReadonlySet<string> = new Set()
   /** 이 화면을 띄운 때 */
   let shownAt = 0
   /** 지금 화면의 배경과 주인공을 무대가 그린다 */
@@ -132,7 +135,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     // 준비해
     /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
     trim: (def) => ({ ...def, layers: stage.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }),
-    images: (layers, id) => [...bookImages(layers), ...micImages(layers), ...storyImages(id), ...curtainImages(layers)],
+    images: (layers, id) => [...bookImages(layers), ...micImages(layers), ...storyImages(id), ...curtainImages(layers), ...popupImages(layers)],
     // 장면이 열릴 때는 실패를 준비 완료로 보지 않는다
     strict: (id) => cloudStepOf(id) === 'open',
     ready: (id) => (!turnBefore(id) || mic.on()) && (!starts(id) || (!!handing?.done && handing.line === lastLine())) && stage.settled(desk.def(id)),
@@ -149,6 +152,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!turnBefore(next)) mic.close()
       handing = undefined
       shownAt = performance.now()
+      if (STORY_STARTS.includes(next)) standing = new Set()
       const step = cloudStepOf(next)
       if (step) stage.enter(step)
       talk.clear()
@@ -195,6 +199,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (fresh) {
         silent = ''
         makeBooks(view)
+        standing = raisePopup(view, standing)
       }
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())

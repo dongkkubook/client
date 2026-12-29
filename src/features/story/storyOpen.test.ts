@@ -54,7 +54,7 @@ test('주인공은 고르는 화면의 인형과 같은 자리에서 시작한�
     view.destroy()
     return Math.round(top + foot + moved)
   })
-  expect(feet).toEqual([632, 632, 476])
+  expect(feet).toEqual([632, 632, 480])
 })
 
 test('움직이는 동안 화면을 누르면 빨리 끝나고, 도중에 떠나면 끝을 알리지 않는다', () => {

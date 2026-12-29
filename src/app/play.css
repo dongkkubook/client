@@ -34,6 +34,8 @@
 .on > .kid-rest-light { opacity: 1; transition: opacity .84s 1.12s; }
 /* 이야기 첫 장면에서 무대 크기 그대로 겹쳐 놓는 자리 */
 .kid-story-fill { position: absolute; inset: 0; }
+/* 어두운 방(features/story/popup.ts): 무대에만 덧씌우고 주인공은 밝게 둔다 */
+.kid-story-dusk { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; }
 /* 0.6초 뒤에도 기다리고 있을 때만 나타난다 */
 .kid-late { animation: kid-late .2s .6s both; }
 @keyframes kid-late { from { opacity: 0; } }
