@@ -10,6 +10,19 @@ const CHANNEL = 'dongkkubook.login'
 /** 로그인을 마치고 돌아올 주소 */
 export const loginReturn = () => Capacitor.isNativePlatform() ? APP_RETURN : location.origin + WEB_RETURN
 
+let arrive: ((query: URLSearchParams) => void) | undefined
+
+/**
+ * 앱을 켤 때 한 번. 듣는 곳이 없을 때 돌아온 주소는 Capacitor가 보관했다가 다음 로그인에 주므로
+ * 계속 듣고, 로그인을 기다리는 중이 아니면 버린다
+ */
+export function listenForLogin() {
+  if (!Capacitor.isNativePlatform()) return
+  void App.addListener('appUrlOpen', ({ url }) => {
+    if (url.startsWith(`${APP_RETURN}?`)) arrive?.(new URL(url).searchParams)
+  })
+}
+
 /** 로그인 창을 열고, 돌아온 주소에 든 값을 준다. 그냥 닫으면 undefined */
 export async function openLogin(url: string, signal: AbortSignal): Promise<URLSearchParams | undefined> {
   signal.throwIfAborted()
@@ -25,15 +38,12 @@ export async function openLogin(url: string, signal: AbortSignal): Promise<URLSe
         if (!window.open(url, 'dongkkubook-login', 'popup,width=480,height=720')) reject(new Error('로그인 창이 막혔습니다.'))
         return
       }
-      const listening = [
-        App.addListener('appUrlOpen', (opened) => {
-          if (opened.url.startsWith(`${APP_RETURN}?`)) resolve(new URL(opened.url).searchParams)
-        }),
-        // 로그인을 마치고 돌아올 때도 창이 닫혔다고 알려 줘서, 주소가 올 때까지 조금 기다린다
-        Browser.addListener('browserFinished', () => { setTimeout(resolve, 1000) }),
-      ]
-      cleanups.push(...listening.map((handle) => () => handle.then((it) => it.remove())))
-      Promise.all(listening).then(() => Browser.open({ url })).catch(reject)
+      arrive = resolve
+      cleanups.push(() => { if (arrive === resolve) arrive = undefined })
+      // 로그인을 마치고 돌아올 때도 창이 닫혔다고 알려 줘서, 주소가 올 때까지 조금 기다린다
+      const closed = Browser.addListener('browserFinished', () => { setTimeout(resolve, 1000) })
+      cleanups.push(() => closed.then((it) => it.remove()))
+      closed.then(() => Browser.open({ url })).catch(reject)
     })
   } finally {
     for (const cleanup of cleanups) cleanup()

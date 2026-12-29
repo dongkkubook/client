@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { listenForLogin } from '../../../native/loginWindow'
 import { LoginCancelled } from './loginClient'
 import { socialLogin } from './socialLogin'
 
@@ -25,6 +26,7 @@ const comeBack = (query: string) => (native.handlers.get('appUrlOpen') as Handle
 
 beforeEach(() => {
   native.on = true
+  listenForLogin()
   native.removed = 0
   native.open.mockReset().mockResolvedValue(undefined)
   send.mockReset().mockResolvedValue(Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }))
@@ -51,7 +53,7 @@ test('소셜 창을 열고, 돌아온 코드와 처음 만든 verifier로 토큰
   expect(verifier).toMatch(/^[\w-]{43}$/)
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   expect(url.searchParams.get('challenge')).toBe(Buffer.from(hash).toString('base64url'))
-  await vi.waitFor(() => expect(native.removed).toBe(2))
+  await vi.waitFor(() => expect(native.removed).toBe(1))
 })
 
 test('취소와 실패를 구분한다', async () => {
@@ -88,8 +90,17 @@ test('로그인 화면에서 취소하면 늦게 돌아온 코드를 쓰지 않�
   await opened()
   stop.abort()
   await expect(login).rejects.toMatchObject({ name: 'AbortError' })
-  comeBack('code=ticket')
+  comeBack('code=old')
   expect(send).not.toHaveBeenCalled()
+
+  // 늦게 온 옛 코드가 다음 로그인에 섞이지 않는다
+  native.open.mockClear()
+  const next = start()
+  await opened()
+  comeBack('code=new')
+  await expect(next).resolves.toMatchObject({ accessToken: 'a' })
+  expect(send).toHaveBeenCalledOnce()
+  expect(JSON.parse(String(send.mock.calls[0][1]?.body)).code).toBe('new')
 })
 
 test('브라우저에서는 새 창이 돌려준 값을 받고, 창이 막히면 실패한다', async () => {

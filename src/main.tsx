@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { loadLogin } from './api/access'
 import App from './app/App'
-import { returnFromLogin } from './native/loginWindow'
+import { listenForLogin, returnFromLogin } from './native/loginWindow'
 import './styles/index.css'
 
 const show = () => createRoot(document.getElementById('root')!).render(
@@ -14,4 +14,7 @@ const show = () => createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-if (!returnFromLogin()) void loadLogin().then(show)
+if (!returnFromLogin()) {
+  listenForLogin()
+  void loadLogin().then(show)
+}
