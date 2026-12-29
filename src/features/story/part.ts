@@ -136,11 +136,17 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     at.root.prepend(fill)
   }
 
+  /** 무대가 층 뒤에서 그리는 배경과 주인공의 층. 층이 다 그리는 화면이면 비어 있다 */
+  const sceneryOf = (id: string) => {
+    const def = desk.def(id)
+    return stage.draws(def) ? staticLayers(def.layers).filter((L) => L.k && isScenery(L.p)) : []
+  }
+  /** 그 그림들을 미리 받아 둔다 */
+  const scenery = (id: string) => images.ensure(sceneryOf(id).map((L) => L.k!))
   /** 무대가 층 뒤에서 그리는 배경과 주인공을 같은 모습의 그림으로 만든다. 층이 다 그리는 화면이면 null */
   const still = async () => {
-    const def = desk.def(desk.id())
-    if (!stage.draws(def)) return null
-    const scene = staticLayers(def.layers).filter((L) => L.k && isScenery(L.p))
+    const scene = sceneryOf(desk.id())
+    if (!scene.length) return null
     await images.ensure(scene.map((L) => L.k!))
     const fill = document.createElement('div')
     fill.className = 'kid-story-fill'
@@ -178,6 +184,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
 
   return {
     still,
+    scenery,
     // 준비해
     /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
     trim: (def) => ({ ...def, layers: stage.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }),
@@ -300,5 +307,5 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!step || !clouds || !view || away || shut) return 0
       return rubCloud(view, clouds, step, x, y, start, performance.now() - shownAt, () => desk.go(cloudNext(desk.id())))
     },
-  } satisfies ScreenPart & { still(): Promise<HTMLElement | null>; inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
+  } satisfies ScreenPart & { still(): Promise<HTMLElement | null>; scenery(id: string): Promise<void>; inStory(id: string): boolean; rubs(): boolean; rub(x: number, y: number, start: boolean): number }
 }

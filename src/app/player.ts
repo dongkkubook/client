@@ -97,5 +97,6 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
     /** 도화지에 그려진 것. 빈 도화지면 null */
     drawn: () => board.drawn(DRAW),
     still: tale.still,
+    scenery: tale.scenery,
   }
 }

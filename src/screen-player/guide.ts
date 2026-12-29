@@ -267,7 +267,8 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     }
     const follow = () => {
       following = false
-      if (!disposed && still(at)) exec(on.a, index)
+      // 그 사이에 다시 긋기 시작했으면 연결(reroute)도 묻지 않는다. 그리던 것이 빠진 채 답이 나간다
+      if (!disposed && still(at) && !shuts(hot)) exec(on.a, index)
     }
     // 고르는 것은 바로 따라간다. 아무리 빠르게 바꿔 눌러도 놓치지 않는다
     if (picks) return follow()
@@ -285,6 +286,11 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
     follow(id: string, tr?: Transition, hurried = false) {
       const to = reroute(id, cur(), false)
       if (to) go(to, tr, undefined, hurried ? MASH_MS : FRESH_MS)
+    },
+    /** 그림을 기다리던 이동을 그만두고 지금 화면에 머문다. 로딩창을 띄울 때, 앞에 누른 화면이 뒤에서 열리지 않게 한다 */
+    stay() {
+      waitId++
+      promised = 0
     },
     arrive,
     tap,

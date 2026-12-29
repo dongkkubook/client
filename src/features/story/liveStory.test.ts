@@ -184,6 +184,13 @@ test('구름 놀이를 다시 이으면 놀이에 들어갈 때 답을 보낸다
   expect([cur, client.answer.mock.calls.length]).toEqual([TELL, 1])
 })
 
+test('시작이 늦을 뿐이면 창을 닫지 않고 같은 이야기로 다시 부른다', async () => {
+  client.start.mockRejectedValueOnce(new ApiError('TIMEOUT'))
+  await move(START)
+  const [first, second] = client.start.mock.calls
+  expect([cur, client.start.mock.calls.length, second[1] === first[1], toast.mock.calls.length]).toEqual([START, 2, true, 0])
+})
+
 test('시작하지 못하면 고르던 화면에 남아 다시 누를 수 있고, 하던 이야기를 잃으면 홈으로 간다', async () => {
   client.start.mockRejectedValueOnce(offline())
   await move(START)

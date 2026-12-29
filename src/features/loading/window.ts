@@ -151,19 +151,23 @@ export function createLoading({ stage, views, friend }: LoadingOptions) {
     },
     /** 뒤의 화면이 넘어가는 종이에 가려 있는 시간(ms). 일어서는 조각은 이만큼 기다린다. 창 없이 넘어가면 0 */
     lead: () => (!run?.opened || !run.window || run.kind === 'fetch' ? 0 : UNDER_MS + (TURNS.includes(run.kind) ? TURN_MS * RISE : 0)),
-    /** 바뀐 화면을 드러낸다. still은 층 밖에서 그리는 배경을 대신할 그림이다 */
-    async leave(still: HTMLElement | null = null) {
+    /** 창이 떠 있고, 다 되면 책장처럼 넘어가는지 */
+    turns: () => !!run?.window && TURNS.includes(run.kind),
+    /** 바뀐 화면을 드러낸다. still은 층 밖에서 그리는 배경을 대신할 그림이고, 책장처럼 넘어갈 때만 부른다 */
+    async leave(still: () => Promise<HTMLElement | null> = async () => null) {
       const mine = run
       if (!mine) return
       const { root, window, closed } = mine
+      const picture = this.turns() ? still() : null
       // 뒤의 화면이 다 나타날 때까지 가리고 있는다
       if (window && mine.kind !== 'fetch') await rest(UNDER_MS, closed.signal)
+      const back = await picture
       if (closed.signal.aborted) return
       if (window && TURNS.includes(mine.kind)) {
         const { background } = getComputedStyle(views)
         const next = Object.assign(document.createElement('div'), { className: 'kl-next' })
         next.style.background = background
-        if (still) next.append(still)
+        if (back) next.append(back)
         next.append(snap(views, true))
         await turnPage(root, window, [next], closed.signal)
         return clear(mine, 0)

@@ -108,6 +108,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   let asked: Scene | undefined
   /** 하던 로딩창을 바로 다시 띄운다 */
   let resumeLoading = () => {}
+  /** 창 뒤에서 자리를 잡아 아직 읽어 주지 않은 화면 */
+  let unread: string | undefined
   /** 로딩창 뒤에서 그림까지 준비한 다음에 창을 걷으며 간다 */
   const land = async (id: string) => {
     const mine = (landing = { id })
@@ -121,12 +123,17 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       loading.close()
       return guide.go(id, GLIDE)
     }
-    if (!(await loading.finish()) || landing !== mine) return
+    // 넘어가는 종이의 뒷면에 쓸 배경까지 받아 둔다
+    if (loading.turns()) await player.scenery(id)
+    if (landing !== mine || !(await loading.finish()) || landing !== mine) return
     guide.go(id, GLIDE)
     landing = undefined
-    await loading.leave(await player.still())
-    // 낭독은 창이 다 걷힌 뒤에 시작한다
-    if (usePlay.getState().cur === id && !loading.active() && !player.opening()) narration.read(id, live.now())
+    await loading.leave(player.still)
+    // 낭독은 창이 다 걷힌 뒤에 시작한다. 걷히는 동안 저절로 다음 화면으로 갔으면 그 화면을 읽는다
+    const { cur } = usePlay.getState()
+    if (loading.active() || !cur || cur !== unread) return
+    unread = undefined
+    if (!player.opening()) narration.read(cur, live.now())
   }
   let confirmAfter = 0
   let hearing: AbortController | undefined
@@ -141,6 +148,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     toast,
     wait(what, place = '', now = false) {
       if (!what) return loading.close()
+      guide.stay()
       asked = what === 'answer' ? live.now()?.scene : undefined
       if (asked) {
         // 들은 말을 확인하던 알림을 내린다
@@ -313,12 +321,16 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         cancelSpeech()
         if (isOver(id)) {
           // 기다리다 나가기를 묻는다. 갈 곳은 잊지 않는다
-          left = landing && { id: landing.id, again: resumeLoading }
+          if (landing) left = { id: landing.id, again: resumeLoading }
           if (loading.active()) loading.close()
           landing = undefined
         } else {
           left = undefined
-          if (landing && landing.id !== id) landing = undefined
+          // 창 뒤에서 다른 화면이 열렸다. 창이 남아 화면을 막지 않게 한다
+          if (landing && landing.id !== id) {
+            landing = undefined
+            loading.close()
+          }
         }
         naming.entered(id)
         // 새 종이에 그리면 이름을 다시 짓는다. 친구는 그릴 때마다 새 종이다
@@ -346,7 +358,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       settled(id, around) {
         player.settled(id, live.ahead(around))
         if (childId() && !BEFORE_HOME.includes(id)) loading.prepare()
-        if (!player.opening() && !loading.active()) narration.read(id, live.now())
+        unread = loading.active() ? id : undefined
+        if (!player.opening() && !unread) narration.read(id, live.now())
         live.settled()
       },
       pressed(hot) {

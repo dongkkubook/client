@@ -91,6 +91,16 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       }
     }
   }
+  /** 시작이 늦을 뿐이면(TIMEOUT) 될 때까지 다시 부른다. 같은 id라 이야기가 두 개 생기지 않는다. 인터넷이 끊겼으면 고르던 화면에서 다시 누르게 둔다 */
+  const open = async (mine: Run) => {
+    for (;;) {
+      try {
+        return await client.start(host.child(), mine.id, mine.tale.classic, mine.left.signal)
+      } catch (error) {
+        if (mine.left.signal.aborted || !(error instanceof ApiError) || error.code !== 'TIMEOUT') throw error
+      }
+    }
+  }
   /** 장면이 다 만들어질 때까지 본다 */
   const watch = async (mine: Run, id: string) => {
     for (;;) {
@@ -165,8 +175,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     run = mine
     host.begin()
     work(mine, async () => {
-      const { signal } = mine.left
-      const story = await client.start(host.child(), mine.id, tale.classic, signal)
+      const story = await open(mine)
       mine.outline = story.outline
       await watch(mine, story.current_scene!.id)
     })

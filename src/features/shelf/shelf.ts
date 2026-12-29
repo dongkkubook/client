@@ -150,8 +150,9 @@ export function mountShelf(view: View, books: readonly ShelfEntry[], spot: Shelf
       clearTimeout(pulling)
       fetching.close()
       for (const star of stars) star.remove()
-      out.animate([{ transform: 'none' }, { transform: from(0, 1) }], { duration: BACK_MS, easing: GLIDE, fill: 'forwards' })
-      dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BACK_MS, easing: 'ease-out', fill: 'forwards' })
+      // 나오는 도중이면 있던 자리에서 돌아간다
+      out.animate([{ transform: getComputedStyle(out).transform }, { transform: from(0, 1) }], { duration: BACK_MS, easing: GLIDE, fill: 'forwards' })
+      dim.animate([{ opacity: getComputedStyle(dim).opacity }, { opacity: 0 }], { duration: BACK_MS, easing: 'ease-out', fill: 'forwards' })
       pulling = setTimeout(() => {
         button.append(...out.childNodes)
         button.classList.remove('kid-hole')

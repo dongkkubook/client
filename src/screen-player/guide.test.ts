@@ -31,14 +31,14 @@ const STORY = 'VariableID:726:16679'
 let state: GuideState
 let host: { [K in keyof GuideHost]: ReturnType<typeof vi.fn<GuideHost[K]>> }
 
-function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean; reroute?: (to: string) => string | null } = {}) {
+function make(o: { calm?: boolean; lock?: number; flow?: Flow; custom?: Record<string, GuideCustom>; holds?: (id: string) => boolean; leads?: (id: string) => boolean; shuts?: () => boolean; reroute?: (to: string) => string | null } = {}) {
   state = initialGuideState(screenData.flow)
   host = {
     show: vi.fn(() => o.lock ?? 0), joins: vi.fn(() => false), appears: vi.fn(() => 0), arrive: vi.fn(), settled: vi.fn(), pressed: vi.fn(),
     ready: vi.fn(() => true), prepare: vi.fn(async () => {}), toast: vi.fn(), toggle: vi.fn(), open: vi.fn(),
   }
   const custom = Object.fromEntries([...HOME_OPENING, HOME, HOME_INVITE].map((id) => [id, { group: 'home', busy: (at: string) => HOME_OPENING.includes(at) }]))
-  return createGuide({ ...screenData, flow: o.flow ?? screenData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, reroute: o.reroute, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  return createGuide({ ...screenData, flow: o.flow ?? screenData.flow, custom: { ...custom, ...o.custom }, holds: o.holds, leads: o.leads, shuts: o.shuts, reroute: o.reroute, calm: o.calm, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
 }
 const spot = (word: string) => state.hots.find((h) => h.name.includes(word))!.index
 /** 새 버튼이 눌리게 될 때까지 기다렸다 누르고, 연결을 따라갈 때까지 기다린다 */
@@ -538,6 +538,34 @@ test('그림이 준비되지 않은 화면은 준비될 때까지 지금 화면�
   done()
   await vi.advanceTimersByTimeAsync(0)
   expect(state.cur).toBe(HOME_OPENING[0])
+})
+
+test('로딩창을 띄우며 머물라고 하면, 앞에 눌러 그림을 기다리던 화면은 나중에 준비돼도 열리지 않는다', async () => {
+  const guide = make()
+  guide.go(START)
+  let ready = () => {}
+  host.ready.mockReturnValue(false)
+  host.prepare.mockReturnValue(new Promise((done) => { ready = done }))
+  guide.go(STORIES)
+  guide.stay()
+  host.ready.mockReturnValue(true)
+  ready()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.cur).toBe(START)
+  guide.go(STORIES)
+  expect(state.cur).toBe(STORIES)
+})
+
+test('버튼을 누르고 따라가기 전에 다시 긋기 시작했으면, 답을 보내지 않고 그리기에 남는다', () => {
+  let drawing = false
+  const reroute = vi.fn((to: string) => to)
+  const guide = make({ shuts: () => drawing, reroute })
+  guide.go(START)
+  vi.advanceTimersByTime(SAME_SPOT_MS)
+  guide.tap(spot('시작'))
+  drawing = true
+  vi.advanceTimersByTime(300)
+  expect([state.cur, reroute.mock.calls.length]).toEqual([START, 0])
 })
 
 test('저절로 넘어가는 화면에서 누른 홈은, 홈의 그림을 기다리는 사이에 취소되지 않는다', async () => {
