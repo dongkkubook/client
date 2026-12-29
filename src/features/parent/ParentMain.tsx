@@ -25,6 +25,8 @@ type SettingsExitProps =
 type Props = SettingsExitProps & {
   contentSession?: ReturnType<typeof createContentSession>
   profiles: readonly ChildProfile[]
+  /** 아이를 고르면 부모 모드에 머물지 않고 아이 모드로 간다 */
+  toKid?: boolean
   client?: ProfileClient
   overview?: BooksClient | OverviewClient
   BookReader?: ComponentType<ReaderProps>
@@ -43,7 +45,7 @@ export function ParentMain(props: Props) {
   return <SessionMain key={props.contentSession?.key} {...props} />
 }
 
-function SessionMain({ contentSession, profiles, client = profileClient, overview = booksClient, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
+function SessionMain({ contentSession, profiles, toKid, client = profileClient, overview = booksClient, BookReader, onBookDeleted, provider, voiceClient, initialLibrary, initialTab = 'W-21',
   onProfilesChange, onDeleted, onExitToKidMode, settingsClient, onLoggedOut, onAccountDeleted }: Props) {
   const [reading, setReading] = useState<Omit<ReaderProps, 'onClose'> | null>(null)
   const [removedBooks, setRemovedBooks] = useState<ReadonlySet<string>>(new Set())
@@ -146,7 +148,7 @@ function SessionMain({ contentSession, profiles, client = profileClient, overvie
 
   if ((page === 'profiles' && !clear.pending) || !active) {
     return <ChildProfiles initialScreen={profiles.length ? undefined : 'W-20'} profiles={profiles} client={client} onProfilesChange={onProfilesChange}
-      onDeleted={onDeleted} onSelectChild={back} onCancelSelection={active ? back : undefined}
+      onDeleted={onDeleted} onSelectChild={toKid || !profiles.length ? enterKidMode : back} onCancelSelection={active ? back : undefined}
       onExitToKidMode={() => enterKidMode(null)} onSkipLater={() => enterKidMode(null)} />
   }
 

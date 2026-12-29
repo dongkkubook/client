@@ -30,14 +30,12 @@ const NO_PICKS = useSession.getInitialState().friendPicks
 export interface PlayProps {
   /** 연결 자료의 { "open": "parentGate" }를 눌렀을 때 */
   onOpenParentGate: () => void
-  /** 시작하기 전에 부모가 로그인해야 하는지. 매번 같은 함수를 줘야 엔진을 다시 만들지 않는다 */
-  needsLogin?: () => boolean
   /** 위에 부모 모드 팝업이 덮여 있는지 */
   covered?: boolean
 }
 
 /** 아이 화면 엔진(engine)을 감싸는 얇은 컴포넌트. 비율 맞춤과 세로 회전 안내는 PaperShell이 맡는다. */
-export function Play({ onOpenParentGate, needsLogin, covered = false }: PlayProps) {
+export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewsRef = useRef<HTMLDivElement>(null)
   const appRef = useRef<ReturnType<typeof createEngine> | null>(null)
@@ -103,13 +101,12 @@ export function Play({ onOpenParentGate, needsLogin, covered = false }: PlayProp
       stage,
       views,
       onOpenParentGate: () => openGateRef.current(),
-      needsLogin,
     })
     appRef.current = app
     app.open(changes ? HOME : screen)
     return app.dispose
     // 아이 화면을 연 채 아이가 바뀌거나 로그아웃하면 새로 열어, 앞 아이의 친구와 그림이 남지 않게 한다
-  }, [screen, turn, resets, changes, needsLogin])
+  }, [screen, turn, resets, changes])
 
   // 앱을 새로 만든 뒤에도 알려야 하므로 위의 효과보다 뒤에 둔다
   useEffect(() => appRef.current?.hold(away), [away, screen, turn, resets, changes])

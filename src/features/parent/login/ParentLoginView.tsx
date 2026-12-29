@@ -8,8 +8,7 @@ export interface ParentLoginViewProps {
   onCancelLogin: () => void
   onRetryLogin: () => void
   onChooseOtherMethod: () => void
-  onBack: () => void
-  onPreviewStory?: () => void
+  onBack?: () => void
 }
 const PROGRESS_DOTS = ['#3d8b40', '#3d8b40', '#a3d6a4', '#d5e4c7', '#e7e5d1'] as const
 const LEGAL_LINKS = [
@@ -47,23 +46,20 @@ const SocialButtons = ({ tops, onSelect }: { tops: readonly [number, number, num
     </button>
   ))
 
-export function ParentLoginView({ screen, onSelectProvider, onCancelLogin, onRetryLogin, onChooseOtherMethod, onBack, onPreviewStory }: ParentLoginViewProps) {
+export function ParentLoginView({ screen, onSelectProvider, onCancelLogin, onRetryLogin, onChooseOtherMethod, onBack }: ParentLoginViewProps) {
   return (
     <ParentLoginPanel screen={screen}>
       {screen === 'W-19' && (
         <>
-          <button type="button" onClick={onBack} className={`${BTN_BACK} top-[20.5px]`}>
+          {onBack && <button type="button" onClick={onBack} className={`${BTN_BACK} top-[20.5px]`}>
             {'‹   돌아가기'}
-          </button>
+          </button>}
           <div className="absolute left-[471.5px] top-[87.5px] w-[536px] text-[36px] font-black leading-[54px] tracking-[-0.013em] text-[var(--kids-ink-espresso)]">
             <p className="m-0">우리 아이의 이야기를</p>
             <p className="m-0">함께 간직해요</p>
           </div>
           <p className="absolute left-[473.5px] top-[202.5px] m-0 w-[530px] text-[20px] font-medium leading-[33px] tracking-[-0.013em] text-[var(--parent-subtext-muted)]">로그인하면 아이가 만든 동화를 책장에 보관해요.</p>
           <SocialButtons tops={[251.5, 339.5, 427.5]} onSelect={onSelectProvider} />
-          <button type="button" onClick={onPreviewStory} className={`${BTN} left-[473.5px] top-[513.5px] h-[54px] w-[526px] text-[18px] font-bold leading-[25px] text-[var(--parent-subtext-muted)]`}>
-            먼저 동화 들어 보기
-          </button>
           <LegalFooter top={598.5} />
         </>
       )}

@@ -6,7 +6,7 @@ import { ParentLogin, type ParentLoginProps } from './login/ParentLogin'
 import { isLoginScreen, resolveInitialScreen, type ParentScreen } from './parentScreen'
 
 type GateOptions = Pick<ParentGateProps, 'storage' | 'initialProblemIndex' | 'randomFn' | 'onExitToKidMode'>
-type LoginOptions = Pick<ParentLoginProps, 'loginClient' | 'onPreviewStory' | 'onLoginSuccess'>
+type LoginOptions = Pick<ParentLoginProps, 'loginClient' | 'onLoginSuccess'>
 export interface ParentGateLoginFlowProps extends GateOptions, LoginOptions {
   initialScreen?: ParentScreen
   onVerified?: () => void

@@ -7,8 +7,8 @@ import type { LoginScreen } from '../parentScreen'
 export interface ParentLoginProps {
   initialScreen?: LoginScreen
   loginClient?: ParentLoginClient
-  onBack: () => void
-  onPreviewStory?: () => void
+  /** 없으면 로그인하기 전에는 나갈 수 없다 */
+  onBack?: () => void
   onLoginSuccess?: (result: LoginSessionResult) => void
 }
 
@@ -16,7 +16,6 @@ export function ParentLogin({
   initialScreen = 'W-19',
   loginClient = socialLogin,
   onBack,
-  onPreviewStory,
   onLoginSuccess,
 }: ParentLoginProps) {
   const [screen, setScreen] = useState<LoginScreen>(initialScreen)
@@ -52,8 +51,7 @@ export function ParentLogin({
       onCancelLogin={cancel}
       onRetryLogin={() => start(lastProvider)}
       onChooseOtherMethod={() => setScreen('W-19')}
-      onBack={() => (screen === 'W-19D' ? setScreen('W-19') : onBack())}
-      onPreviewStory={onPreviewStory}
+      onBack={screen === 'W-19D' ? () => setScreen('W-19') : onBack}
     />
   )
 }
