@@ -19,6 +19,9 @@
 .kid-say > p.kid-row { top: 28px; translate: -50%; }
 .kid-row > span:first-child { padding-right: 12px; }
 .kid-say .kid-row mark { margin: 0; }
+/* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
+.say-strip > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
+.say-strip > .kid-row > span:first-child { padding-right: 9px; }
 /* 나가기 확인 뒤로 보던 장면이 흐리고 어둡게 비친다. Figma의 흐림 6은 CSS에서 절반이다 */
 .kid-dim { background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 /* 멈춘 화면의 커튼(features/story/curtain.ts): 윗장식은 위에서, 마룻바닥은 아래에서 나오고, 커튼이 맞닿으면 조명이 켜진다. .on을 떼면 거꾸로 물러난다 */

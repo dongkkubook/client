@@ -41,6 +41,8 @@ export const DRAWN_SPOTS: Record<string, DrawnSpot> = {
   'friend-stand': { size: [540, 616], box: [270, 300, 490, 560] },
   'pebdf4a0a86-mine': { size: [504, 594], box: [252, 290, 440, 530] },
   'draw-friend-mine': { size: [460, 428], box: [230, 207, 410, 380] },
+  // 누가 나올까요의 종이 받침 위. 발은 830px이고, 빨간 모자의 높이와 거북이의 너비를 넘지 않는다
+  'pick-friend-mine': { box: [346, 456, 644, 748] },
   // 글자 없는 대화창 판의 오른쪽
   'say-bubble-mine': { box: [1226, 230, 410, 416] },
   'frame-mine': { box: [218, 221, 256, 256], flat: true },
