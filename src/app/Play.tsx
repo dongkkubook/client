@@ -12,9 +12,9 @@ import { createEngine } from './engine'
 import { HotSpots, Toast, Waiting } from './Overlay'
 import { RestingCloud } from './RestingCloud'
 import { resolveScreen } from './screen'
-import { usePlay } from './store'
+import { keep, usePlay } from './store'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
-import { useBooks } from '../features/shelf'
+import { BARE_SHELF, useBooks } from '../features/shelf'
 import { useSavedChild } from './useSavedChild'
 
 /** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
@@ -76,9 +76,9 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
     setLastPlace(place)
     setChanges(0)
   }
-  const books = useBooks(child, covered, usePlay((state) => state.cur === HOME))
   const idle = usePlay((state) => IDLE.includes(state.cur))
-  useSavedChild(idle && !child && !covered)
+  const saved = useSavedChild(idle && !child && !covered)
+  const books = useBooks(child, saved, covered, usePlay((state) => state.cur === HOME), usePlay((state) => state.cur === BARE_SHELF), keep)
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate

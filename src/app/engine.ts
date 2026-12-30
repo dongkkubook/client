@@ -1,6 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
-import { createKeep, lost } from '../api/offline'
+import { lost } from '../api/offline'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
 import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, createBookPictures, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
@@ -11,7 +11,7 @@ import { BY_COLOR, callOf, createEaselArt, createFriendArt, createNaming, friend
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { createGuide, type Guide } from '../screen-player/guide'
-import { childId, freshState, usePlay } from './store'
+import { keep, childId, freshState, usePlay } from './store'
 import { calm } from '../screen-player/calm'
 import type { Vars } from '../screen-player/expr'
 import { browserIo, createImageCache } from '../screen-player/images'
@@ -94,7 +94,6 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { scene: Scene; keyword: string } | undefined
-  const keep = createKeep((cloud) => usePlay.setState({ cloud }))
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,

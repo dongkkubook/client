@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { StageProps } from '../stages/story/StoryStage'
 import type { Command } from '../drawing-engine'
-import type { Cloud } from '../api/offline'
+import { createKeep, type Cloud } from '../api/offline'
 import { setFriendList, setFriendPick, useSession } from '../stores/session'
 import { screenData } from './screenData'
 import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn, NAME_AT } from '../features/friends'
@@ -44,6 +44,9 @@ export const freshState = () => {
 
 // 엔진은 getState·setState로 읽고 쓰고, React는 필요한 값만 골라 읽는다
 export const usePlay = create<PlayState>(() => ({ ...first(), music: true }))
+
+/** 인터넷이 끊기면 구름을 띄우고 될 때까지 다시 한다 */
+export const keep = createKeep((cloud) => usePlay.setState({ cloud }))
 
 /** 개발용: 지금 아이의 친구를 처음부터 있던 count명으로 되돌린다 */
 export const resetFriends = (count: number) => setFriendList(childId(), { ids: firstFriends(count), drawings: new Map() })
