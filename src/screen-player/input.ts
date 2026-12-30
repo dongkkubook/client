@@ -206,6 +206,28 @@ export function bindRub(stage: HTMLElement, rub: (x: number, y: number, start: b
   }
 }
 
+/** 옆으로 밀면 손을 뗄 때 알린다. 왼쪽으로 밀면 다음(1), 오른쪽으로 밀면 앞(-1)이다. 누르기로 들리는 짧은 손길과 위아래로 민 손길은 뺀다 */
+export function bindSwipe(stage: HTMLElement, swipe: (way: 1 | -1) => void) {
+  const starts = new Map<number, Point>()
+  const onDown = (e: PointerEvent) => { if (!e.button) starts.set(e.pointerId, [e.clientX, e.clientY]) }
+  const onUp = (e: PointerEvent) => {
+    const from = starts.get(e.pointerId)
+    starts.delete(e.pointerId)
+    if (!from) return
+    const [dx, dy] = [e.clientX - from[0], e.clientY - from[1]]
+    if (Math.abs(dx) >= SLIP_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) swipe(dx < 0 ? 1 : -1)
+  }
+  const onCancel = (e: PointerEvent) => { starts.delete(e.pointerId) }
+  stage.addEventListener('pointerdown', onDown)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onCancel)
+  return () => {
+    stage.removeEventListener('pointerdown', onDown)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
+  }
+}
+
 /** 손길이 닿은 층 id를 받는 쪽. null은 아무 데도 닿지 않았다는 뜻 */
 export type FeelHost = {
   hover(layer: string | null): void

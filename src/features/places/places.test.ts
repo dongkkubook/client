@@ -1,0 +1,113 @@
+import { existsSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { screenData } from '../../app/screenData'
+import { PLACE_ASK, PLACE_SCREENS, SCREEN } from '../../figma/ids'
+import { createGuide, initialGuideState, type GuideHost } from '../../screen-player/guide'
+import type { Desk } from '../../screen-player/part'
+import { tint } from './floor'
+import { createPlacesPart } from './part'
+import { askAt, PLACES, startAt, withPlaces } from './places'
+
+const { screens, flow } = screenData
+const [FIRST, LAST] = [PLACE_SCREENS[0], PLACE_SCREENS.at(-1)!]
+const signOf = (id: string, order = PLACES) => withPlaces(screens[id], order).layers.find((L) => L.id === 'place-sign')!.txt
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+const play = () => {
+  let state = initialGuideState(flow)
+  const toast = vi.fn()
+  const host = { show: () => 0, joins: () => true, appears: () => null, arrive() {}, settled() {}, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} } as unknown as GuideHost
+  const guide = createGuide({ screens, flow, host, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
+  guide.go(FIRST)
+  return {
+    toast,
+    at: () => state.cur,
+    hots: () => state.hots.map(({ name }) => name),
+    tap(name: string) {
+      vi.advanceTimersByTime(2000)
+      guide.tap(state.hots.find((hot) => hot.name === name)!.index)
+      vi.advanceTimersByTime(300)
+    },
+  }
+}
+
+test('일곱 장이 양쪽으로 빙 이어진다. 맨 끝 빈 종이에서 오른쪽은 처음 장소, 처음 장소에서 왼쪽은 빈 종이다', () => {
+  const { at, tap } = play()
+  const seen = PLACE_SCREENS.map(() => { const id = at()!; tap('다음 장소'); return id })
+  expect(seen).toEqual(PLACE_SCREENS)
+  expect(at()).toBe(FIRST)
+  tap('앞 장소')
+  expect(at()).toBe(LAST)
+  tap('앞 장소')
+  expect(at()).toBe(PLACE_SCREENS.at(-2))
+})
+
+test('장소의 "가자!"와 "골라줘!"는 알림만 띄운다. 빈 종이의 "가자!"는 말할지 그릴지 묻고, 뒤로는 빈 종이다', () => {
+  const { at, hots, tap, toast } = play()
+  tap('골라줘!')
+  tap('가자!')
+  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 2])
+  tap('앞 장소')
+  tap('가자!')
+  expect([at(), hots()]).toEqual([PLACE_ASK, ['뒤로', '말할래!', '그릴래!', '음악']])
+  tap('말할래!')
+  tap('그릴래!')
+  expect([at(), toast.mock.calls.length]).toEqual([PLACE_ASK, 4])
+  tap('뒤로')
+  expect(at()).toBe(LAST)
+  tap('홈')
+  expect(at()).toBe(SCREEN.home)
+})
+
+test('어디서 시작해도 여섯 곳이 한 번씩 나오고 빈 종이가 맨 끝이다', () => {
+  for (let n = 0; n < PLACES.length; n++) {
+    const names = PLACE_SCREENS.map((id) => signOf(id, startAt(n)))
+    expect(names[0]).toBe(PLACES[n].name)
+    expect(names.at(-1)).toBe('다른 데!')
+    expect(new Set(names).size).toBe(7)
+  }
+  expect(askAt(FIRST, startAt(3))).toBe('바닷가! 여기 갈까요?')
+  expect(askAt(LAST, PLACES)).toBe('다른 데! 여기 갈까요?')
+})
+
+test('넘기면 옆에 보이던 문이 가운데로 오고, 층 이름은 겹치지 않고, 그림 파일은 모두 있다', () => {
+  const gate = (id: string, key: string) => withPlaces(screens[id], PLACES).layers.find((L) => L.id === `문 / ${key}`)!
+  for (const [slot, id] of [...PLACE_SCREENS, PLACE_ASK].entries()) {
+    const { layers } = withPlaces(screens[id], PLACES)
+    expect(new Set(layers.map((L) => L.n)).size).toBe(layers.length)
+    // 말풍선 종이의 이름표와 말, 주인공 그림은 정한 친구에 맞춰 app이 바꾼다
+    for (const { k } of layers) if (k) expect(existsSync(`public/assets/kid/layers/${k.split('~')[0]}.webp`), k).toBe(true)
+    // 이어 그리는 장면이라 맨 앞 층이 모두 같다
+    expect(screens[id].layers[0].k).toBe('place-sky')
+    const spot = slot < PLACES.length - 1 && [gate(id, PLACES[slot + 1].key), gate(PLACE_SCREENS[slot + 1], PLACES[slot + 1].key)]
+    if (spot) expect([spot[0].x > 900, spot[1].x, spot[0].w < spot[1].w]).toEqual([true, PLACES[slot + 1].gate[0], true])
+  }
+})
+
+test('들어올 때마다 처음 장소를 다시 고른다. 넘기는 동안과 빈 종이에서 묻는 동안에는 그대로다', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  const part = createPlacesPart({ view: () => null } as unknown as Desk, { move: vi.fn(), speak: vi.fn() })
+  const first = () => part.dress(screens[FIRST]).layers.find((L) => L.id === 'place-sign')!.txt
+  expect(first()).toBe('바닷가')
+  random.mockReturnValue(0)
+  part.enter(PLACE_SCREENS[1], FIRST)
+  part.enter(PLACE_ASK, LAST)
+  expect(first()).toBe('바닷가')
+  part.enter(SCREEN.home, FIRST)
+  expect(first()).toBe('숲')
+})
+
+test('바닥은 그 장소의 색으로 칠한다: 풀밭은 풀밭 색, 길은 길 색, 앞면의 빈 곳은 골판지', () => {
+  // 결의 밝기 0.75(191)가 색을 그대로 두는 값이다. 100줄 가운데 앞의 35줄이 풀밭이다
+  const grain = new Uint8ClampedArray(400).fill(191)
+  const cut = new Uint8ClampedArray(400)
+  cut[5] = 255
+  cut[6] = 128
+  tint(grain, cut, { land: ['#102030', '#405060', '#708090'], way: ['#000000', '#a0b0c0', '#ffffff', '#ffffff'], front: ['#000000', '#ffffff'] })
+  const near = (at: number, rgb: number[]) => rgb.forEach((v, i) => expect(Math.abs(grain[at * 4 + i] - v)).toBeLessThan(3))
+  near(0, [0x10, 0x20, 0x30])
+  near(1, [0xa0, 0xb0, 0xc0])
+  near(99, [0xc9, 0x9a, 0x66])
+})

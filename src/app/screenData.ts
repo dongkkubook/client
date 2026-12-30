@@ -1,5 +1,6 @@
 import { addClouds, addEaselPicks, addHeardSigns, addLeaveAsks, addLive, addPhotos, addRests, addTalks, ASKS, linkClouds, linkTalks, talkFrom } from '../features/story'
-import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, addHeroName, onPaper } from '../features/friends'
+import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, addHeroName, NOT_YET, onPaper } from '../features/friends'
+import { addPlaces } from '../features/places'
 import { addDrawing } from '../features/drawing'
 import { SCREEN } from '../figma/ids'
 import flowFile from '../figma/flow.json'
@@ -36,3 +37,4 @@ linkClouds(screenData.flow)
 addHeardSigns(screenData.screens, screenData.flow, ASKS)
 addPhotos(screenData.screens, screenData.flow, ASKS)
 addHeroName(screenData.screens, screenData.flow)
+addPlaces(screenData.screens, screenData.flow, NOT_YET)

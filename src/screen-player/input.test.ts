@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { staysFirst } from '../features/story/leaveAsk'
-import { bindFeel, bindInput, bindRub, readingOrder } from './input'
+import { bindFeel, bindInput, bindRub, bindSwipe, readingOrder } from './input'
 
 let stage: HTMLDivElement
 let button: HTMLButtonElement
@@ -38,6 +38,24 @@ test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화
   unbind()
   button.click()
   expect(guide.tap).toHaveBeenCalledTimes(2)
+})
+
+test('옆으로 밀면 손을 뗄 때 민 쪽을 한 번 알린다. 짧거나 위아래로 민 손길과 끊긴 손길은 뺀다', () => {
+  const swipe = vi.fn()
+  const off = bindSwipe(stage, swipe)
+  const drag = (dx: number, dy = 0, end = 'pointerup') => {
+    send(button, 'pointerdown')
+    window.dispatchEvent(Object.assign(new MouseEvent(end, { clientX: dx, clientY: dy }), { pointerId: 1 }))
+  }
+  drag(-120)
+  drag(120, 30)
+  expect(swipe.mock.calls).toEqual([[1], [-1]])
+  drag(-20)
+  drag(60, 200)
+  drag(-120, 0, 'pointercancel')
+  off()
+  drag(-120)
+  expect(swipe).toHaveBeenCalledTimes(2)
 })
 
 test('위에 팝업이 떠 있는 동안에는 가리키는 자리를 전하지 않는다', () => {
