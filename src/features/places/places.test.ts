@@ -65,11 +65,11 @@ test('어디서 시작해도 여섯 곳이 한 번씩 나오고 빈 종이가 �
   for (let n = 0; n < PLACES.length; n++) {
     const names = PLACE_SCREENS.map((id) => signOf(id, startAt(n)))
     expect(names[0]).toBe(PLACES[n].name)
-    expect(names.at(-1)).toBe('다른 데!')
+    expect(names.at(-1)).toBe('내 마음대로!')
     expect(new Set(names).size).toBe(7)
   }
   expect(askAt(FIRST, startAt(3))).toBe('바닷가! 여기 갈까요?')
-  expect(askAt(LAST, PLACES)).toBe('다른 데! 여기 갈까요?')
+  expect(askAt(LAST, PLACES)).toBe('내 마음대로 갈까요?')
 })
 
 test('넘기면 옆에 보이던 문이 가운데로 오고, 층 이름은 겹치지 않고, 그림 파일은 모두 있다', () => {

@@ -33,7 +33,7 @@
 /* 빨랫줄에 건 사진(features/story/photoPick.ts)의 낱말 */
 .hint-photo > p { inset: 259px 24px 69px; text-align: center; white-space: nowrap; }
 /* 장소 고르기(features/places)의 맨 위 팻말 */
-.place-sign > p { inset: 53px 40px 59px; font-weight: 900; line-height: 1; text-align: center; white-space: nowrap; }
+.place-sign > p { inset: 48px 40px 64px; font-weight: 900; line-height: 1; text-align: center; white-space: nowrap; }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 [class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }

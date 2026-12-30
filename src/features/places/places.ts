@@ -19,7 +19,7 @@ export const PLACES: Place[] = [
   { key: 'space', name: '우주', gate: [371, 199, 463, 290], back: [306, 211, 582, 246], front: ['place-front-space', 131, 497, 1047, 89] },
 ]
 /** 찾는 곳이 없을 때 말하거나 그리는 곳 */
-const BLANK: Place = { key: 'blank', name: '다른 데!', gate: [455, 216, 326, 273], front: GRASS }
+const BLANK: Place = { key: 'blank', name: '내 마음대로!', gate: [455, 216, 326, 273], front: GRASS }
 
 // shortcut: 처음 장소만 랜덤이고 도는 차례는 늘 같다, 차례도 섞기로 정하면 여기서 섞는다
 export const startAt = (n: number) => [...PLACES.slice(n), ...PLACES.slice(0, n)]
@@ -28,8 +28,10 @@ export const startAt = (n: number) => [...PLACES.slice(n), ...PLACES.slice(0, n)
 export const slotOf = (id: string | null) => (id === PLACE_ASK ? PLACE_SCREENS.length - 1 : PLACE_SCREENS.indexOf(id ?? ''))
 export const isPlace = (id: string | null) => slotOf(id) >= 0
 const placeAt = (order: Place[], slot: number) => [...order, BLANK].at(slot % PLACE_SCREENS.length)!
+const ASK = '여기 갈까요?'
+const ASK_BLANK = '내 마음대로 갈까요?'
 /** 주인공이 소리 내어 하는 말 */
-export const askAt = (id: string, order: Place[]) => `${placeAt(order, slotOf(id)).name.replace('!', '')}! 여기 갈까요?`
+export const askAt = (id: string, order: Place[]) => (slotOf(id) < PLACES.length ? `${placeAt(order, slotOf(id)).name}! ${ASK}` : ASK_BLANK)
 
 const CENTER = 597
 /** 옆 장소는 문이 이만큼 떨어져 양옆에 조금만 보인다 */
@@ -73,10 +75,10 @@ const HERO = 'place-hero'
 export const isHero = ({ id }: { id: string }) => id === HERO
 export const BUBBLE = 'place-bubble'
 export const SIGN = 'place-sign'
-const cast = (x: number): Layer[] => [
+const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
   { n: '주인공 그늘', id: 'place-shade', p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
-  { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 302, w: 248.4, h: 124.2, txt: '여기 갈까요?', say: '여기 갈까요?' },
+  { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 302, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
 const PREV: Layer = { n: '앞 장소', id: 'place-prev', p: '화면 요소', k: 'place-prev', x: 28, y: 360, w: 112, h: 114 }
 const NEXT: Layer = { n: '다음 장소', id: 'place-next', p: '화면 요소', k: 'place-next', x: 1054, y: 360, w: 112, h: 114 }
@@ -91,7 +93,7 @@ export function withPlaces(def: ScreenDef, order: Place[]): ScreenDef {
   if (slot < 0) return def
   const { name } = placeAt(order, slot)
   const sign: Layer = { n: '장소 이름', id: SIGN, p: '화면 요소/위쪽 막대/가운데 칸', k: SIGN, x: 352, y: 20, w: 490, h: 176, txt: name, say: name }
-  return { ...def, layers: [...stageAt(slot, order), ...cast(slot === PLACES.length ? 345 : CENTER), sign, ...def.layers.slice(1)] }
+  return { ...def, layers: [...stageAt(slot, order), ...(slot === PLACES.length ? cast(345, ASK_BLANK, 0.84) : cast(CENTER)), sign, ...def.layers.slice(1)] }
 }
 
 /** notYet은 아직 없는 일을 알리는 것 */

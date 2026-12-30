@@ -2,6 +2,7 @@
 import { calm } from '../../screen-player/calm'
 import type { Desk, ScreenPart } from '../../screen-player/part'
 import type { ScreenDef } from '../../screen-player/types'
+import { sizeOf } from '../../screen-player/say'
 import type { Item } from '../../screen-player/view'
 import { askAt, BUBBLE, isHero, isPlace, PLACES, SIGN, SLIDES, slotOf, startAt, withPlaces } from './places'
 
@@ -47,7 +48,11 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
       for (const o of view.items) if (o.L.p === SLIDES && !o.change) slides(o)
       // 이름은 흐려지지 않고 한 번에 바뀐다
       const sign = view.find(SIGN)!
-      sign.change = ({ txt }) => { sign.i.querySelector('p')!.textContent = txt! }
+      sign.change = ({ txt }) => {
+        const words = sign.i.querySelector('p')!
+        words.textContent = txt!
+        words.style.fontSize = `${sizeOf(SIGN, txt!)}px`
+      }
       const was = slot
       slot = slotOf(id)
       // 빈 종이에서 "가자!"를 눌렀다가 돌아온 것은 넘긴 것이 아니다
