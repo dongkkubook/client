@@ -47,11 +47,11 @@ npm run dev
 | `src/features/parent` | 보호자 확인, 로그인, 온보딩, 프로필, 목소리, 책장, 설정 화면입니다. | React (HTML·SVG) |
 | `src/components/paper` | 종이 스타일 공통 UI, 비율 맞춤 쉘, 세로 회전 안내입니다. | React (HTML·CSS·SVG) |
 | `src/api` | OpenAPI 타입, API 요청 래퍼, 이야기·말 알아듣기·책·자녀 프로필·동의 요청, 인터넷 끊김 판단, 고유 번호 만들기, 개발용 테스트 토큰을 둡니다. | - |
-| `src/native` | 기기 기능을 씁니다. 소셜 로그인 창과 암호화된 로그인 저장소가 있습니다. | - |
+| `src/native` | 기기 기능을 씁니다. 이야기와 이름 짓기가 함께 쓰는 마이크(녹음, 말 시작 알아채기), 소셜 로그인 창, 암호화된 로그인 저장소가 있습니다. | - |
 | `src/stores` | 공용 Zustand 세션 상태와 이어서 할 아이를 고르는 규칙을 둡니다. | - |
 | `src/styles` | Tailwind 진입점, 팝업 스타일, Figma 디자인 토큰을 둡니다. | - |
 
-`src/features` 안의 기능끼리는 서로 가져다 쓰지 않습니다. 예외는 `eslint.config.js`의 `uses`에 적습니다. 함께 쓰는 코드는 `src/api`, `src/stores`, `src/components`, `src/screen-player`, `src/figma`에 둡니다. 어기면 `npm run lint`가 실패합니다.
+`src/features` 안의 기능끼리는 서로 가져다 쓰지 않습니다. 예외는 `eslint.config.js`의 `uses`에 적습니다. 함께 쓰는 코드는 `src/api`, `src/stores`, `src/components`, `src/screen-player`, `src/figma`, `src/native`에 둡니다. 어기면 `npm run lint`가 실패합니다.
 
 무대·화면 컴포넌트의 차이는 다음과 같습니다.
 

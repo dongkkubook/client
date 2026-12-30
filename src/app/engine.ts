@@ -2,7 +2,7 @@
 import { ApiError } from '../api/request'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
-import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createMicrophone, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
+import { cloudNext, cloudStepOf, createBookPictures, createGuestArt, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, isLive, lineSource, liveFlow, previousDrawing, readConfirmation, staysFirst, STORY_STARTS, TALES, talkingAfter, TALK_IDS, tellOf, turnBefore, withEnding, withLive } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -14,6 +14,7 @@ import { createGuide, type Guide } from '../screen-player/guide'
 import { childId, freshState, usePlay } from './store'
 import { calm } from '../screen-player/calm'
 import { browserIo, createImageCache } from '../screen-player/images'
+import { BASE_HEARING, createMicrophone } from '../native/microphone'
 import { bindInput, bindRub } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
@@ -114,6 +115,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const mic = createMicrophone(
     () => (isAt('turn') ? !!childId() : live.now()?.scene.status === 'waiting_input'),
     {
+      ...BASE_HEARING,
       ...HEARING,
       deaf: () => !!window.speechSynthesis?.speaking,
       spoke: (heard) => {
