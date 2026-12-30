@@ -457,6 +457,15 @@ test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으�
   expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
 })
 
+test('큰 마이크를 누르고 6초 동안 말이 없으면 서버에 보내지 않고 다시 묻는다', async () => {
+  const { send, tap, say, now } = await greet()
+  await tap('다 그렸어!')
+  await tap('큰 마이크')
+  expect(now()[0]).toBe(TALKING)
+  await say(0, 6000)
+  expect([now()[0], document.body.textContent!.includes('또 듣고 싶어요!'), send.mock.calls.length]).toEqual([TURN, true, 0])
+})
+
 /** 내 친구에서 그린 친구를 오려 내 "안녕!"까지 왔다. 친구는 처음부터 count명이다 */
 async function meet(count: number) {
   const all = await greet()
@@ -578,6 +587,13 @@ test('"더 그릴래!"로 고쳐 그려도 이름은 남고, 새 종이를 쓰�
   await visit(friendScreen(2))
   await visit(FRIEND_DRAW.blank)
   expect(now()[1]).toBe('')
+})
+
+test('친구의 새 종이는 빈 도화지를 거치지 않고 바로 그려도 이름을 다시 짓는다', async () => {
+  const { engine, now } = await meet(2)
+  usePlay.setState(({ vars }) => ({ vars: { ...vars, [NEW_NAME]: '초코' } }))
+  engine.open(FRIEND_DRAW.wiped)
+  expect(now()).toEqual([FRIEND_DRAW.wiped, ''])
 })
 
 test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 나가 있는 동안에는 켜지지 않다가 돌아오면 다시 켜져 말을 듣는다', async () => {
