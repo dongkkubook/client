@@ -61,6 +61,17 @@ test('장소의 "가자!"는 알림만 띄운다. 빈 종이의 "가자!"는 말
   expect(at()).toBe(SCREEN.home)
 })
 
+test('양옆의 문을 누르면 그쪽으로 넘어간다', () => {
+  const { at, tap } = play()
+  tap('오른쪽 문')
+  expect(at()).toBe(PLACE_SCREENS[1])
+  tap('왼쪽 문')
+  tap('왼쪽 문')
+  expect(at()).toBe(LAST)
+  tap('오른쪽 문')
+  expect(at()).toBe(FIRST)
+})
+
 test('가운데 문을 눌러도 "가자!"와 같다. 문 앞의 주인공을 누르면 떠나지 않는다', () => {
   const { at, tap, toast } = play()
   tap('주인공 / 함께 갈 친구')
