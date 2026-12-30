@@ -18,6 +18,9 @@ export const PLACES: Place[] = [
   { key: 'snow', name: '눈 나라', gate: [370, 199, 464, 290], back: [302, 193, 590, 264], front: ['place-front-snow', 118, 496, 1069, 90] },
   { key: 'space', name: '우주', gate: [371, 199, 463, 290], back: [306, 211, 582, 246], front: ['place-front-space', 131, 497, 1047, 89] },
 ]
+/** 가운데 문과 그 뒤의 풍경을 누르는 자리. 어느 장소가 올지는 들어올 때마다 달라 여섯 곳이 함께 쓴다 */
+export const DOOR_ID = 'place-door'
+const DOOR: Rect = [294, 171, 606, 318]
 /** 찾는 곳이 없을 때 말하거나 그리는 곳 */
 const BLANK: Place = { key: 'blank', name: '내 마음대로!', gate: [434, 210, 326, 280], front: GRASS }
 
@@ -131,8 +134,11 @@ export function addPlaces(screens: Record<string, ScreenDef>, flow: Flow, notYet
   PLACE_SCREENS.forEach((id, slot) => {
     const last = slot === PLACES.length
     const hero = cast(last ? 345 : CENTER).find(isHero)!
+    const leave = last ? go(PLACE_ASK) : notYet
+    // 가운데 문을 눌러도 "가자!"다. 앞에 선 주인공이 먼저 눌리게 주인공보다 앞에 적는다
+    const door: Hot = { id: DOOR_ID, n: '가운데 문', box: last ? BLANK.gate : DOOR, on: click(leave) }
     // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다. 떠나는 일은 아직 없어 알리기만 한다
-    add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, last ? go(PLACE_ASK) : notYet)])
+    add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), door, hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, leave)])
   })
   add(PLACE_ASK, '말할지 그릴지', [frame, dim, back, music, talk, draw, line], [hot(back, go(PLACE_SCREENS.at(-1)!)), hot(talk, notYet), hot(draw, notYet)])
 }

@@ -40,6 +40,17 @@ test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화
   expect(guide.tap).toHaveBeenCalledTimes(2)
 })
 
+test('마우스로 끌었다 놓은 것은 누른 것이 아니다. 가만히 누르면 눌린다', () => {
+  const press = (dx: number) => {
+    send(button, 'pointerdown')
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: dx }))
+  }
+  press(-120)
+  expect(guide.tap).not.toHaveBeenCalled()
+  press(5)
+  expect(guide.tap).toHaveBeenCalledOnce()
+})
+
 test('옆으로 밀면 손을 뗄 때 민 쪽을 한 번 알린다. 짧거나 위아래로 민 손길과 끊긴 손길은 뺀다', () => {
   const swipe = vi.fn()
   const off = bindSwipe(stage, swipe)

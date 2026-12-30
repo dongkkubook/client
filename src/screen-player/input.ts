@@ -23,7 +23,7 @@ const touchedWhen = (e: Event) => {
 
 /** 화면에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 닿았다는 뜻, spent는 밀려났거나 함께 누른 손가락을 이미 눌러 줘서 더는 눌러 주지 않는다는 뜻. as는 함께 누른 버튼에 져서, 대신 누른 것으로 볼 손가락 */
 type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean; as?: Finger }
-const slipped = (finger: Finger, e: PointerEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
+const slipped = (finger: { x: number; y: number }, e: MouseEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
 
 /** 창 좌표를 무대 좌표로. 무대는 창에 맞춰 커지고 작아진다 */
 const onStage = (stage: HTMLElement, e: MouseEvent): Point => {
@@ -56,6 +56,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   let blocked = false
   /** 손가락마다의 blocked. 앱이 바쁘면 여러 번 누른 것의 click이 다음 손가락들이 닿은 뒤에 한꺼번에 온다 */
   const verdicts = new Map<number, boolean>()
+  /** 마우스를 누른 자리. 손가락과 달리 브라우저는 마우스를 끌었다 놓아도 click을 보낸다 */
+  let mouseFrom: { x: number; y: number } | undefined
   /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
   const fingers = new Map<number, Finger>()
   /** 대신 눌러 준 때와, 그 뒤로 새로 닿은 손가락이 없는지. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
@@ -73,6 +75,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
   const onFinger = (e: PointerEvent) => {
     filled = false
+    mouseFrom = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : undefined
     if (e.pointerType !== 'touch') return
     tapped.delete(e.pointerId)
     // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
@@ -123,6 +126,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   const onClick = (e: MouseEvent) => {
     // 키보드로 누른 click(detail 0)은 막아 둔 손가락과 상관없다
     if (e.detail) {
+      if (mouseFrom && slipped(mouseFrom, e)) return
       const { pointerId } = e as PointerEvent
       const verdict = verdicts.get(pointerId)
       verdicts.delete(pointerId)

@@ -61,6 +61,17 @@ test('장소의 "가자!"는 알림만 띄운다. 빈 종이의 "가자!"는 말
   expect(at()).toBe(SCREEN.home)
 })
 
+test('가운데 문을 눌러도 "가자!"와 같다. 문 앞의 주인공을 누르면 떠나지 않는다', () => {
+  const { at, tap, toast } = play()
+  tap('주인공 / 함께 갈 친구')
+  expect(toast).not.toHaveBeenCalled()
+  tap('가운데 문')
+  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 1])
+  tap('앞 장소')
+  tap('가운데 문')
+  expect(at()).toBe(PLACE_ASK)
+})
+
 test('어디서 시작해도 여섯 곳이 한 번씩 나오고 빈 종이가 맨 끝이다', () => {
   for (let n = 0; n < PLACES.length; n++) {
     const names = PLACE_SCREENS.map((id) => signOf(id, startAt(n)))
