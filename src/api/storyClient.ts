@@ -84,7 +84,6 @@ export async function hearScene(id: string, audio: Blob, again: boolean, signal:
   const data = await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }) as Schemas['SpeechResult'] | null
   if (data?.result === 'retry') return 'retry' as const
   if (data?.result !== 'accepted' || typeof data.keyword !== 'string' || !data.keyword.trim()) return null
-  const keyword = data.keyword.trim()
-  const prompt = data.confirm?.text?.trim()
-  return { keyword, text: prompt?.includes(keyword) ? prompt : keyword, url: data.confirm?.audio_url ?? null }
+  // 서버가 말을 순하게 바꿨으면 아이가 한 말(transcript)을 주지 않는다
+  return { keyword: data.keyword.trim(), softened: data.transcript === null, url: data.confirm?.audio_url ?? null }
 }
