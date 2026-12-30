@@ -53,20 +53,33 @@ const thing = (n: string, k: string, at: Pick<Layer, 'x' | 'y' | 'w' | 'h'>): La
 /** 먼 배경. away는 나오지 않는 장소에서 물러나는 거리다. 언덕은 바닥 뒤로 내려가고, 실에 매단 것은 위로 올라간다 */
 const FAR: [n: string, k: string, at: Rect, away: number][] = [
   ['언덕', 'place-hill', [0, 152, 1194, 328], 418],
+  ['나무숲', 'place-hill-forest', [0, 254, 1194, 226], 216],
+  ['무지개 언덕', 'place-hill-flower', [0, 196, 1194, 284], 274],
+  ['풍차 언덕', 'place-hill-village', [0, 214, 1194, 266], 256],
   ['바다', 'place-hill-beach', [0, 312, 1194, 168], 158],
   ['눈 산', 'place-hill-snow', [0, 238, 1194, 242], 270],
   ['밤 언덕', 'place-hill-night', [0, 310, 1194, 170], 197],
   ['구름 1', 'place-cloud-1', [199, 0, 127, 149], -258],
   ['구름 2', 'place-cloud-2', [872, 0, 119, 128], -258],
+  ['나뭇잎', 'place-leaf', [199, 0, 127, 149], -258],
+  ['나비', 'place-butterfly', [199, 0, 127, 149], -258],
+  ['열기구', 'place-balloon', [199, 0, 127, 149], -258],
   ['해', 'place-sun', [199, 0, 127, 149], -258],
   ['눈송이 1', 'place-flake-1', [199, 0, 127, 149], -258],
   ['눈송이 2', 'place-flake-2', [872, 0, 119, 128], -258],
   ['지구', 'place-earth', [254, 0, 92, 166], -320],
   ['별', 'place-star', [879, 0, 93, 208], -320],
 ]
-/** 장소마다 나오는 먼 배경. 적지 않은 곳은 DAY다 */
+/** 장소마다 나오는 먼 배경. 빈 종이는 DAY다 */
 const DAY = ['언덕', '구름 1', '구름 2']
-const SCENES: Record<string, string[]> = { beach: ['바다', '해', '구름 2'], snow: ['눈 산', '눈송이 1', '눈송이 2'], space: ['밤 언덕', '지구', '별'] }
+const SCENES: Record<string, string[]> = {
+  forest: ['나무숲', '나뭇잎', '구름 2'],
+  flower: ['무지개 언덕', '나비', '구름 2'],
+  village: ['풍차 언덕', '열기구', '구름 2'],
+  beach: ['바다', '해', '구름 2'],
+  snow: ['눈 산', '눈송이 1', '눈송이 2'],
+  space: ['밤 언덕', '지구', '별'],
+}
 
 /** 그 자리에서 보이는 무대. 넘기면 바로 보일 것까지 양옆으로 두 곳씩 세워 둔다. key는 하늘과 바닥을 따를 장소다 */
 function stageAt(slot: number, order: Place[], { key } = placeAt(order, slot)): Layer[] {
