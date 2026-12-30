@@ -3,7 +3,7 @@ import { endSession, sessionRevision, startSession } from '../api/access'
 import { readEnding, type ShelfBook } from '../api/booksClient'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, PLACE_ASK, PLACE_SCREENS, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
@@ -310,8 +310,6 @@ test.each([['아이를 고르기 전', false, true], ['인터넷이 끊긴 때',
   expect(now()).toEqual([HERO_PAPER.hello, undefined])
   await tap('다 그렸어!')
   expect([now(), shown()]).toEqual([[HERO_PAPER.named, '초록'], FIXED])
-  await tap('좋아!')
-  expect(usePlay.getState().toast).toBe('"내가 만들어요!"는 아직 구현하지 않았어요')
   // 보는 동안에는 나타나지 않고, 뒤로는 왔던 곳으로 간다
   useSession.setState({ profile })
   online.mockReturnValue(true)
@@ -374,7 +372,7 @@ test('말로 지은 이름은 색 이름과 글자가 같아도 더 그린 뒤�
   expect(now()[1]).toBe('초록')
 })
 
-test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. 알림과 돌아가는 곳만 다르다', async () => {
+test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. "좋아!"와 돌아가는 곳만 다르다', async () => {
   const { engine, send, tap, say, now } = await greet()
   /** 그 이젤에서 도화지를 열어 다 오린 것으로 친다 */
   const from = async (easel: string) => {
@@ -402,7 +400,12 @@ test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름
   await from(FRIEND_HERO.easel)
   await tap('다 그렸어!')
   await tap('좋아!')
-  expect([...now(), toast(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', '"내가 만들어요!"는 아직 구현하지 않았어요', 1])
+  await wait(1500)
+  expect([...now(), send.mock.calls.length]).toEqual([PLACE_SCREENS[0], '초코', 1])
+  // 장소는 내 친구가 아니라 그린 주인공과 함께 고른다
+  engine.open(PLACE_ASK)
+  await wait(1500)
+  expect(document.querySelector('.kid-view:last-child')!.textContent).toContain('초코')
 })
 
 test.each([

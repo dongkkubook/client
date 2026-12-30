@@ -499,6 +499,29 @@ test('누른 것을 따라가기 직전에 다른 것을 눌러도 앞에 누른
   expect(state.cur).toBe(HOME)
 })
 
+test('저절로 넘어갈 화면의 그림이 홈을 누른 순간에 와도 홈으로 간다. 누른 것이 화면을 옮기지 않으면 그대로 넘어간다', async () => {
+  const flow = structuredClone(screenData.flow)
+  const at = '685:18741'
+  const push = async (guide: ReturnType<typeof make>) => {
+    guide.go(at)
+    let done = () => {}
+    host.ready.mockReturnValue(false)
+    host.prepare.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+    vi.advanceTimersByTime(20000)
+    expect([state.cur, host.prepare.mock.calls.length]).toEqual([at, 1])
+    guide.tap(spot('홈'))
+    host.ready.mockReturnValue(true)
+    done()
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+  await push(make())
+  expect(state.cur).toBe(HOME)
+  flow.screens[at].hots.find(({ n }) => n.startsWith('홈'))!.on[0].a = [{ toast: '아직' }]
+  await push(make({ flow }))
+  expect(host.toast).toHaveBeenCalledWith('아직')
+  expect([at, HOME]).not.toContain(state.cur)
+})
+
 test('누른 화면의 그림을 기다리는 동안 다른 것을 골라도 앞에 누른 것이 이루어지고, 화면을 옮기는 버튼은 눌린다', async () => {
   const guide = make()
   const scene = [STORIES, ...Object.values(PICKED)]

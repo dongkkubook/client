@@ -7,7 +7,7 @@
 .kid-say > p { position: absolute; display: grid; align-content: center; margin: 0; color: var(--text-primary); font-weight: 800; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
 .kid-say[class*='say-bubble'] > p { inset: 86px 252px 26px 92px; }
 .say-book > p { inset: 42px 70px 24px 92px; }
-.kid-say[class*='say-friend'] > p { inset: 23px 27px 66px; text-align: center; white-space: nowrap; }
+.kid-say[class*='say-friend'] > p { inset: 17% 10% 48.9%; text-align: center; white-space: nowrap; }
 .say-strip > p { inset: 12px 24px 22px; text-align: center; }
 /* 친구 바꾸기: 새 친구의 이름표, "그대로 둘래!" 버튼(왼쪽은 친구 셋의 얼굴) */
 .say-tag > p { inset: 0 0 7px; text-align: center; white-space: nowrap; }
@@ -32,6 +32,8 @@
 .heard-sign > .kid-lines > mark { top: 278px; font-size: 46px; background: none; clip-path: none; }
 /* 빨랫줄에 건 사진(features/story/photoPick.ts)의 낱말 */
 .hint-photo > p { inset: 259px 24px 69px; text-align: center; white-space: nowrap; }
+/* 장소 고르기(features/places)의 맨 위 팻말 */
+.place-sign > p { inset: 48px 40px 64px; font-weight: 900; line-height: 1; text-align: center; white-space: nowrap; }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 [class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }

@@ -228,7 +228,9 @@ export function createGuide({ screens, flow, store, host, custom = {}, holds = (
       // 눌러서 가는 중이면, 그림을 기다리는 사이에 화면이 저절로 넘어가 버리지 않게 한다
       if (pushed !== undefined) timers.clear()
       if (pushed !== undefined && !host.joins(id)) promised = mine
-      host.prepare(id).then(() => {
+      host.prepare(id).then(function arrived() {
+        // 방금 누른 것을 먼저 따라간다. 그것이 화면을 옮기면 이 이동은 버려진다(waitId)
+        if (following) return void setTimeout(arrived, TAP_DELAY)
         if (promised === mine) promised = 0
         if (!disposed && mine === waitId && still(from)) go(id, tr, pushed, rest)
       })

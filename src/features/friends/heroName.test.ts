@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../api/request'
 import { hearStart } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
-import { FRIEND_PAPER, HERO_PAPER } from '../../figma/ids'
+import { FRIEND_PAPER, HERO_PAPER, PLACE_SCREENS } from '../../figma/ids'
 import { nameSize } from '../../screen-player/say'
 import type { Action } from '../../screen-player/types'
 import { HELLO_SPOT, withFriendArt } from './draw'
@@ -27,7 +27,7 @@ test('"다 그렸어!" 다음에 이름을 말하고, 말하던 것과 붙은 �
   expect(links(hello)['다 그렸어!']).toEqual([turn, named])
   expect(links(turn)).toEqual({ 뒤로: [hello], '큰 마이크': [talking], 음악: ['music'] })
   expect(links(talking)).toEqual({ 뒤로: [hello], '다 했어요!': [named], 음악: ['music'] })
-  expect(links(named)).toEqual({ 뒤로: [hello], '바꿀래!': [turn], '좋아!': [], 음악: ['music'] })
+  expect(links(named)).toEqual({ 뒤로: [hello], '바꿀래!': [turn], '좋아!': [PLACE_SCREENS[0]], 음악: ['music'] })
 })
 
 test('내 친구에서 그린 친구도 같은 차례로 이름을 짓고, "좋아!"는 빈 액자나 바꿀 친구 고르기로 간다', () => {

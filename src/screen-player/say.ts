@@ -8,6 +8,7 @@ const SIZES: [paper: string, sizes: [number, number][]][] = [
   ['say-strip', [[12, 26], [28, 18], [Infinity, 15]]],
   ['say-tag', [[3, 24], [5, 18], [6, 13], [Infinity, 10.5]]],
   ['swap-stay', [[Infinity, 32]]],
+  ['place-sign', [[5, 64], [Infinity, 45]]],
   ['hint-photo', [[4, 54], [6, 46], [Infinity, 34]]],
 ]
 /** 내 친구의 말풍선은 한 줄이라, 띄어쓰기와 부호를 빼고 센다 */

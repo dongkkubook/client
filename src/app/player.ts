@@ -2,8 +2,9 @@
 import type { ShelfBook } from '../api/booksClient'
 import { FRIEND_PAPER } from '../figma/ids'
 import { createDrawingPart, DRAW, HERO_DRAW, withNote } from '../features/drawing'
-import { createFriendsPart, CUT, respond, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
+import { createFriendsPart, CUT, respond, respondWith, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
+import { createPlacesPart, isPlace, type PlacesPartOptions } from '../features/places'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
 import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type StoryStageControl } from '../features/story'
 import type { Microphone } from '../native/microphone'
@@ -19,6 +20,9 @@ export type PlayerOptions = {
   home: HomeScreen
   /** 정한 친구 */
   friend: () => HomeFriend
+  /** 장소를 함께 고르는 주인공 */
+  companion?: () => HomeFriend
+  speak?: PlacesPartOptions['speak']
   /** 고른 동화의 주인공 */
   hero: () => string
   /** 화면에 서버의 글을 담는다. 서버와 만드는 이야기가 아니면 그대로다 */
@@ -60,7 +64,7 @@ export type PlayerOptions = {
   arrive: (id: string, hurried: boolean) => void
 }
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, picture, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, companion = friend, speak = () => {}, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, picture, resting, go, arrive }: PlayerOptions) {
   const { desk, start } = createSwitcher(root, { screens, images, music, resting, go })
   // 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다
   const board = createDrawingPart({ draw, refresh, keeps: [...TALK_IDS, CUT, ...Object.values(FRIEND_PAPER)] })
@@ -68,12 +72,14 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (shelf.pulled() ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
   const tale = createStoryPart(desk, { stage: story, mic, noMic, draws, art, drawn: () => board.drawn(DRAW), guest, music, arrive, respond })
+  const places = createPlacesPart(desk, { move: respondWith, speak })
   return {
     ...start({
       // 정한 친구가 말하고, 도화지의 쪽지와 완성 책에는 고른 동화가, 이야기에는 새 친구가 담긴다
       dress: [
+        places.dress, // 넘겨 볼 장소
         faces, // 액자
-        (def) => withFriend(def, friend()), // 정한 친구
+        (def) => withFriend(def, isPlace(def.id) ? companion() : friend()), // 정한 친구
         (def) => withTale(def, hero()), // 완성 책의 동화
         (def) => withNote(def, hero()), // 도화지의 쪽지
         (def) => withGuest(def, guest()), // 이야기의 손님(아이 그림)
@@ -82,7 +88,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
         tell, // 서버 글
       ],
       // 홈을 치운 뒤에 무대를 준비하고, 책장이 꺼낸 책을 내려놓은 뒤에 이야기가 화면을 읽는다. 오려 낸 주인공이 있는지 본 뒤에 이름을 들을 마이크를 켠다
-      parts: [createHomePart(desk, { home, inStory: tale.inStory }), shelf, createFriendsPart(desk, { made, drawn: board.drawn }), tale, board],
+      parts: [createHomePart(desk, { home, inStory: tale.inStory }), shelf, createFriendsPart(desk, { made, drawn: board.drawn }), tale, board, places],
     }),
     syncShelf: shelf.sync,
     pictured: shelf.pictured,

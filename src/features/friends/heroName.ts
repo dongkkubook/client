@@ -3,7 +3,7 @@ import { OFFLINE } from '../../api/offline'
 import { boxOf, click, go } from '../../screen-player/actions'
 import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../../figma/ids'
 import { JOIN } from './draw'
-import { NO_STORY } from './heroDraw'
+import { AFTER_NAME } from './heroDraw'
 import { callOf, PLAIN_PAPER, whileNew } from './picks'
 import type { Action, Flow, Hot, ScreenDef } from '../../screen-player/types'
 
@@ -60,7 +60,7 @@ export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
   flow.vars[CAN_NAME] = { name: '이름을 물을 수 있는지', type: 'BOOLEAN', def: true }
   flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
   screens[FRIEND_PAPER.named] = { ...screens[HERO_PAPER.named], id: FRIEND_PAPER.named }
-  addNaming(screens, flow, HERO_PAPER, NO_STORY)
+  addNaming(screens, flow, HERO_PAPER, AFTER_NAME)
   addNaming(screens, flow, FRIEND_PAPER, JOIN, whileNew)
 }
 
