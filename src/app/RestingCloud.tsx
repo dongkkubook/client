@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { AWAKE_MS, type Cloud } from '../api/offline'
 import type { Command } from '../drawing-engine'
 import { bubbleUrl, type HomeFriend } from '../features/friends'
+import { LEAVE, STAY } from '../features/story'
 import { LAYER_BASE } from '../figma/assets'
 import { tagSize } from '../screen-player/say'
 
@@ -26,16 +27,18 @@ const BUBBLES: Record<Face, [x: number, y: number, r: number][]> = {
 const paperOf = (key: string) => file(['say-bubble', key.split('~')[0]].filter(Boolean).join('-'))
 
 /** 끊긴 뒤에는 그림을 받을 수 없으므로, 띄우지 않을 때(cloud가 null)도 그림을 품고 숨어 있는다 */
-export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; onHome: () => void }) {
+export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telling, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; telling: () => boolean; onHome: () => void }) {
   const [long, setLong] = useState(false)
   /** 하품한 횟수. 0이면 자고 있다 */
   const [yawn, setYawn] = useState(0)
+  /** 이야기를 하다가 홈을 눌러 더 볼지 묻고 있다 */
+  const [leaving, setLeaving] = useState(false)
   const drawn = useMemo(() => drawing && bubbleUrl(drawing), [drawing])
   const on = !!cloud
   useEffect(() => {
     if (!on) return
     const timer = setTimeout(setLong, LONG_MS, true)
-    return () => { clearTimeout(timer); setLong(false); setYawn(0) }
+    return () => { clearTimeout(timer); setLong(false); setYawn(0); setLeaving(false) }
   }, [on])
   useEffect(() => {
     if (!yawn) return
@@ -44,19 +47,26 @@ export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, onHom
   }, [yawn])
 
   const awake = cloud === 'awake'
+  // 묻는 동안 다시 이어지면 이야기를 이어 간다
+  const asking = leaving && !awake
   const face: Face = awake ? 'awake' : yawn ? 'yawn' : 'sleep'
-  const [first, strong] = awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? ['이야기는 그대로 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
+  const [first, strong] = asking ? ['더 볼까요,', '그만 볼까요?'] : awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? ['이야기는 그대로 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
   return (
     <div hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
-      <button type="button" aria-label="홈" hidden={awake} className="kid-cloud-home" onClick={onHome}><img alt="" src={HOME} /></button>
-      <button type="button" aria-label="쉬는 구름" disabled={awake} className="kid-cloud-body" onClick={() => setYawn((n) => n + 1)}>
+      <button type="button" aria-label="홈" hidden={awake || asking} className="kid-cloud-home" onClick={() => (telling() ? setLeaving(true) : onHome())}><img alt="" src={HOME} /></button>
+      {[STAY, LEAVE].map((one) => (
+        <button key={one.id} type="button" aria-label={one.n} hidden={!asking} className="kid-cloud-pick" style={{ left: one.x, top: one.y, width: one.w, height: one.h }} onClick={one === STAY ? () => setLeaving(false) : onHome}>
+          <img alt="" src={file(one.k!)} />
+        </button>
+      ))}
+      <button type="button" aria-label="쉬는 구름" hidden={asking} disabled={awake} className="kid-cloud-body" onClick={() => setYawn((n) => n + 1)}>
         {/* 얼굴이 바뀔 때 깜빡이지 않게 세 장을 겹쳐 둔다 */}
         {FACES.map((one) => <img key={one} alt="" src={file(`cloud-${one}`)} style={{ visibility: one === face ? 'visible' : 'hidden' }} />)}
       </button>
-      <div key={`${face}${yawn}`} aria-hidden="true">
+      <div key={`${face}${yawn}`} aria-hidden="true" hidden={asking}>
         {BUBBLES[face].map(([x, y, r], n) => <i key={n} className="kid-cloud-dot" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2, animationDelay: `${n * 0.28}s` }} />)}
       </div>
-      {long && cloud === 'lost' && <p role="status" className="kid-cloud-adult">보호자님, 인터넷 연결을 확인해 주세요</p>}
+      {long && !asking && cloud === 'lost' && <p role="status" className="kid-cloud-adult">보호자님, 인터넷 연결을 확인해 주세요</p>}
       <div role="status" className="kid-cloud-say">
         <div className="kid-say say-bubble">
           <img alt="" src={paperOf(key)} />

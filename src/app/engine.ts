@@ -348,8 +348,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
 
   return {
     open: (id: string) => guide.go(id),
-    /** 구름이 쉬는 동안 홈 버튼을 눌렀다. 묻지 않고 간다 */
+    /** 구름이 쉬는 동안 홈으로 간다 */
     goHome: () => guide.follow(HOME, GLIDE),
+    /** 나가면 잃을 이야기가 있는지 */
+    telling: () => !!live.now(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
       narration.hold(on)

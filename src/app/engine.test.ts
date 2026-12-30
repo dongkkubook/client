@@ -727,11 +727,12 @@ test('말을 듣다가 인터넷이 끊기면 구름을 띄우고, 다시 이어
   expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains]).toEqual([null, heardOf(ask), '우산맞아요?', ['false', 'false', 'false']])
 })
 
-test('구름이 쉬는 동안 홈을 누르면 묻지 않고 홈으로 가고, 다시 이어져도 돌아오지 않는다', async () => {
+test('구름이 쉬는 동안 홈으로 가면 이야기를 그만두고, 다시 이어져도 돌아오지 않는다', async () => {
   const { engine, agains } = await answering('cut', HEARD)
+  expect(engine.telling()).toBe(true)
   engine.goHome()
   await wait(9000)
-  expect([usePlay.getState().cloud, usePlay.getState().cur, agains.length]).toEqual([null, HOME, 1])
+  expect([usePlay.getState().cloud, usePlay.getState().cur, agains.length, engine.telling()]).toEqual([null, HOME, 1, false])
 })
 
 test('서버가 말을 못 들으면 구름 대신 지금처럼 그리기로 보낸다', async () => {

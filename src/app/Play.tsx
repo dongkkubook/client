@@ -129,7 +129,7 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
           <Toast />
         </div>
         {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
-        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} onHome={() => appRef.current?.goHome()} />
+        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} telling={() => !!appRef.current?.telling()} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>

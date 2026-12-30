@@ -7,7 +7,9 @@ import { LONG_MS, RestingCloud } from './RestingCloud'
 let container: HTMLElement
 let root: Root
 const onHome = vi.fn()
-const show = (cloud: Cloud | null) => act(() => root.render(<RestingCloud cloud={cloud} friend={{ id: 'kong', name: '콩이' }} onHome={onHome} />))
+/** 하던 이야기가 있는지 */
+let telling = false
+const show = (cloud: Cloud | null) => act(() => root.render(<RestingCloud cloud={cloud} friend={{ id: 'kong', name: '콩이' }} telling={() => telling} onHome={onHome} />))
 const press = (name: string) => act(() => container.querySelector<HTMLElement>(`[aria-label="${name}"]`)!.click())
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const says = () => container.querySelector('.kid-lines')!.textContent
@@ -19,6 +21,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers()
   onHome.mockReset()
+  telling = false
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
 })
@@ -62,11 +65,38 @@ test('홈 버튼은 쉬는 동안에만 있고, 다시 이어지면 구름이 �
   expect([face(), says(), adult(), container.querySelector<HTMLElement>('[aria-label="홈"]')!.hidden]).toEqual(['awake', '구름이 깼어요!이어서 가요!', undefined, true])
 })
 
+test('하던 이야기가 있으면 나가기 전에 묻고, "더 볼래!"는 구름으로 "그만 볼래!"는 홈으로 간다', () => {
+  const seen = () => [...container.querySelectorAll('button')].filter(({ hidden }) => !hidden).map((one) => one.ariaLabel)
+  telling = true
+  show('lost')
+  press('홈')
+  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['더 볼까요,그만 볼까요?', ['더 볼래!', '그만 볼래!'], 0])
+  // 묻는 동안에도 쉰 시간은 이어서 센다
+  pass(LONG_MS)
+  expect(adult()).toBe(undefined)
+  press('더 볼래!')
+  expect([says(), seen(), !!adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', ['홈', '쉬는 구름'], true])
+  press('홈')
+  press('그만 볼래!')
+  expect(onHome).toHaveBeenCalledOnce()
+})
+
+test('묻는 동안 다시 이어지면 물음을 거두고 구름을 깨운다', () => {
+  telling = true
+  show('lost')
+  press('홈')
+  show('awake')
+  expect([face(), says()]).toEqual(['awake', '구름이 깼어요!이어서 가요!'])
+  show(null)
+  show('lost')
+  expect(says()).toBe('구름이 쉬고 있어요잠깐만 기다려 줄래요?')
+})
+
 test('띄우지 않을 때도 그림을 품고 숨어 있고, 다시 끊기면 처음부터 센다', () => {
   const root = () => container.querySelector<HTMLElement>('.kid-cloud')!
   show(null)
   const pictures = [...container.querySelectorAll('img')]
-  expect([root().hidden, pictures.length]).toEqual([true, 5])
+  expect([root().hidden, pictures.length]).toEqual([true, 7])
   pass(LONG_MS)
   show('lost')
   // 끊긴 뒤에 새로 받는 그림이 없다
