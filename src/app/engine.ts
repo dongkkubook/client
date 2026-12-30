@@ -6,16 +6,17 @@ import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, cr
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { BY_COLOR, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendsOf, HEARING, homeFriend, isCutting, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
+import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { ARROWS, createFloorArt, isFloor } from '../features/places'
 import { createGuide, type Guide } from '../screen-player/guide'
 import { childId, freshState, usePlay } from './store'
 import { calm } from '../screen-player/calm'
 import type { Vars } from '../screen-player/expr'
 import { browserIo, createImageCache } from '../screen-player/images'
 import { BASE_HEARING, createMicrophone } from '../native/microphone'
-import { bindInput, bindRub } from '../screen-player/input'
+import { bindInput, bindRub, bindSwipe } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
 import { createHomeScreen, HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
@@ -68,7 +69,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       : ({ vars, drawings }) => ({ vars: { ...vars, [NEW_FRIEND]: id, [NEW_COLOR]: callOf(color), ...(vars[BY_COLOR] && { [NEW_NAME]: callOf(color) }) }, drawings: new Map([...drawings].filter(([one]) => friendIds(vars).includes(one))).set(id, commands) })),
   })
   const easel = createEaselArt()
-  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (pictures.handles(key) ? pictures : key.startsWith('xeasel~') ? easel : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
+  const floor = createFloorArt(LAYER_BASE)
+  const images = createImageCache(LAYER_BASE, browserIo((key, load) => (pictures.handles(key) ? pictures : key.startsWith('xeasel~') ? easel : isFloor(key) ? floor : /^friend-|-mine~/.test(key) ? made : art).dress(key, load)))
   const pictures = createBookPictures({
     screen: screens[tellOf(TALES[0].question)],
     scene: () => live.now()?.scene,
@@ -77,6 +79,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     ready: (id, url) => player.pictured(id, url),
   })
   const friend = () => homeFriend(usePlay.getState().vars)
+  /** 장소를 함께 고르는 주인공: 이젤에서 그렸으면 그 주인공, 아니면 정한 친구 */
+  const companion = () => {
+    const { vars, hero } = usePlay.getState()
+    return vars[BY_DRAWN] && hero ? friendOf(hero.id, hero.name) : homeFriend(vars)
+  }
   const home = createHomeScreen({
     def: screens[HOME],
     friend,
@@ -206,6 +213,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     images,
     home,
     friend,
+    companion,
+    speak: (text, signal) => void readConfirmation(text, null, signal),
     hero: () => heroOf(usePlay.getState().vars),
     tell: (def) => {
       const leaf = saved.now()
@@ -333,6 +342,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     },
   }, { clickStage, look: home.look, wins: (layer, other) => staysFirst(layer, other) || keepsFirst(layer, other) })
   const unbindRub = bindRub(stage, player.rub, player.isTop, player.rubs)
+  const unbindSwipe = bindSwipe(stage, (way) => {
+    const arrow = usePlay.getState().hots.find((hot) => hot.name === ARROWS[way])
+    if (arrow) guide.tap(arrow.index)
+  })
   let refitTimer: ReturnType<typeof setTimeout> | undefined
   const refit = () => {
     clearTimeout(refitTimer)
@@ -363,6 +376,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     dispose() {
       unbindInput()
       unbindRub()
+      unbindSwipe()
       window.removeEventListener('resize', refit)
       window.removeEventListener('orientationchange', refit)
       clearTimeout(refitTimer)

@@ -59,6 +59,9 @@ export const EASEL_PICKS = [Object.values(FRIEND_HERO), ...Object.entries(HERO_S
 export const HERO_PAPER = { blank: 'hero-685:17601', drawn: 'hero-685:17749', confirm: 'hero-draw-confirm', wiped: 'hero-draw-wiped', cut: 'hero-685:17901', hello: 'hero-685:17988', turn: 'hero-685:17988-turn', talking: 'hero-685:17988-talking', named: '746:16871' }
 /** 내 친구에서 그린 친구를 오려 낸 뒤와 이름 말하기. named는 HERO_PAPER의 것을 그대로 베낀다 */
 export const FRIEND_PAPER = { hello: SCREEN.friendHello, turn: `${SCREEN.friendHello}-turn`, talking: `${SCREEN.friendHello}-talking`, named: 'friend-746:16871' }
+/** "내가 만들어요!"의 장소 고르기: 자리마다 한 장씩(마지막은 빈 종이), 빈 종이에서 "가자!"를 누른 뒤. Figma에는 아직 없다 (features/places/places.ts) */
+export const PLACE_SCREENS = [1, 2, 3, 4, 5, 6, 7].map((n) => `place-${n}`)
+export const PLACE_ASK = 'place-ask'
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */
 export const TALE_SCREEN = {
   hood: { start: '685:19973', event: '685:19992', question: '685:20009' },
