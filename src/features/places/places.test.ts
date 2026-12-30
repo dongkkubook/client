@@ -141,7 +141,7 @@ test('들어올 때마다 처음 장소를 다시 고른다. 넘기는 동안과
   expect(first()).toBe('숲')
 })
 
-test('"골라줘!"는 한 바퀴 넘게 돌다가 다른 장소에서 멈춰 한 번 묻는다. 도는 동안 바닥은 그대로이고, 홈으로 가면 그만 돈다', () => {
+test('"골라줘!"는 한 바퀴 넘게 돌다가 다른 장소에서 멈춰 한 번 묻는다. 도는 동안 바닥은 그대로이고, 화면을 보고 있지 않으면 묻지 않고, 홈으로 가면 그만 돈다', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0)
   const speak = vi.fn()
   const view = { items: [], find: () => ({ g: { style: {} } }) } as unknown as View
@@ -164,6 +164,11 @@ test('"골라줘!"는 한 바퀴 넘게 돌다가 다른 장소에서 멈춰 한
   // 처음 장소를 뺀 다섯 곳 가운데 셋째이고, 그 앞에 한 바퀴를 돈다
   expect(seen).toEqual([FIRST, ...PLACE_SCREENS.slice(1), ...PLACE_SCREENS.slice(0, 4)])
   expect([floor() === before, part.shuts(hot('place-go')), speak.mock.calls.map(([text]) => text)]).toEqual([false, false, ['숲! 여기 갈까요?', '바닷가! 여기 갈까요?']])
+  part.press(hot('place-pick'))
+  part.pause(true)
+  vi.advanceTimersByTime(5000)
+  part.pause(false)
+  expect([part.shuts(hot('place-go')), speak.mock.calls.length]).toEqual([false, 2])
   part.press(hot('place-pick'))
   part.press(flow.screens[FIRST].hots.find(({ n }) => n.startsWith('홈'))!)
   const { length } = seen

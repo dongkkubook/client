@@ -43,6 +43,8 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
   /** "골라줘!"로 도는 중. to는 멈출 자리, left는 남은 칸, still은 떠나온 장소 */
   let spin: { to: number; left: number; still: Place } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  /** 화면을 보고 있지 않다. 그동안 "골라줘!"가 멈춰도 말하지 않는다 */
+  let away = false
   const hush = () => { voice?.abort() }
   const act = (how: 'hop' | 'dance') => {
     const view = desk.view()
@@ -124,6 +126,7 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
       }
       if (bubble) bubble.g.style.visibility = ''
       if (!fresh) act('hop')
+      if (away) return
       voice = new AbortController()
       speak(askAt(id, order), voice.signal)
     },
@@ -152,7 +155,10 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     },
     // 도는 동안에는 홈과 음악만 눌린다
     shuts: (hot) => !!spin && !/^(홈|음악)/.test(hot.n),
-    pause(on) { if (on) hush() },
+    pause(on) {
+      away = on
+      if (on) hush()
+    },
     dispose() {
       hush()
       stop()

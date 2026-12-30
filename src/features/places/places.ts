@@ -150,11 +150,11 @@ export function addPlaces(screens: Record<string, ScreenDef>, flow: Flow, notYet
     const leave = last ? go(PLACE_ASK) : notYet
     // 가운데 문을 눌러도 "가자!"다. 앞에 선 주인공이 먼저 눌리게 주인공보다 앞에 적는다
     const door: Hot = { id: DOOR_ID, n: '가운데 문', box: last ? BLANK.gate : DOOR, on: click(leave) }
-    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다. 떠나는 일은 아직 없어 알리기만 한다
     // 양옆에 조금 보이는 문을 눌러도 그쪽으로 넘어간다. 빈 종이에서는 비켜선 주인공의 말풍선까지 닿지 않게 좁힌다
     const wide = last ? 200 : 264
     const beyond = (n: string, x: number, to: number): Hot => ({ id: n, n, box: [x, 240, wide, 233], on: click(slide(to)) })
     const sides = [beyond('왼쪽 문', 14, slot - 1), beyond('오른쪽 문', 1180 - wide, slot + 1)]
+    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다. 떠나는 일은 아직 없어 알리기만 한다
     add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), ...sides, door, hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, leave)])
   })
   add(PLACE_ASK, '말할지 그릴지', [frame, dim, back, music, talk, draw, line], [hot(back, go(PLACE_SCREENS.at(-1)!)), hot(talk, notYet), hot(draw, notYet)])
