@@ -1,6 +1,7 @@
 // 장소 고르기 담당: 넘길 때 무대가 옆으로 밀리고, 주인공이 뛰며 장소 이름과 함께 묻는다. "골라줘!"는 빠르게 넘기다가 한 곳에서 멈춘다.
 import { PLACE_ARRIVE, PLACE_SCREENS } from '../../figma/ids'
 import { calm } from '../../screen-player/calm'
+import { STAND } from '../../screen-player/motion'
 import type { Desk, ScreenPart } from '../../screen-player/part'
 import type { Layer, ScreenDef } from '../../screen-player/types'
 import { sizeOf } from '../../screen-player/say'
@@ -19,8 +20,6 @@ const paceOf = (left: number) => [0, 320, 220, 150][left] ?? 110
 const STOP = '.6s cubic-bezier(.3, .55, .4, 1)'
 /** 누른 문은 바닥을 딛고 움츠렸다가 통 튀어 오른다 */
 const POP = [{ scale: 1 }, { scale: 0.93, offset: 0.2 }, { scale: 1.06, offset: 0.55 }, { scale: 0.985, offset: 0.8 }, { scale: 1 }]
-/** 도착한 주인공은 무대의 조각처럼 발끝을 축으로 일어선다 */
-const RISE = [{ opacity: 0, transform: 'perspective(1500px) rotateX(86deg)' }, { opacity: 1, offset: 0.05 }, { transform: 'perspective(1500px) scale(.97, 1.06)', offset: 0.5 }, { transform: 'perspective(1500px) scale(1.01, .98)', offset: 0.75 }, { transform: 'none' }]
 const FADE = [{ opacity: 0 }, { opacity: 1 }]
 /** 넘어가기 시작해서 주인공이 일어설 때와 말할 때까지(ms) */
 const HERO_AT = TURN_RISE + 460
@@ -97,7 +96,7 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     const show = ({ g }: Item, frames: Keyframe[], delay: number, duration = 600) => g.animate(frames, { duration, delay, easing: 'ease-out', fill: 'backwards' })
     show(shade, FADE, HERO_AT)
     hero.g.style.transformOrigin = '50% 100%'
-    show(hero, RISE, HERO_AT)
+    show(hero, STAND, HERO_AT)
     show(say, FADE, SAY_AT, 250)
     timer = setTimeout(() => {
       if (away) return

@@ -1,5 +1,5 @@
 // 책이 열리는 장면의 시간표와, 시각마다 책·무대·주인공이 있을 자리를 셈한다. DOM을 모른다.
-import { io as ease, mix, seg, spring } from '../../stages/math'
+import { io as ease, mix, seg } from '../../stages/math'
 
 /** 시간표(ms) */
 export const OPEN = {
@@ -32,14 +32,6 @@ const scaleMix = (a: number, b: number, t: number) => a * (b / a) ** t
 const smooth = (t: number) => t * t * (3 - 2 * t)
 /** 0 → 1 → 0 */
 const bump = (t: number, from: number, to: number) => Math.sin(seg(t, from, to) * Math.PI)
-
-/** 누워 있던 종이가 일어서는 모습. 설 때 살짝 늘었다 줄어든다 */
-export function fold(u: number, perspective = 1500) {
-  if (u >= 1) return 'none'
-  const e = spring(u)
-  const over = u > 0.2 ? Math.max(-0.08, Math.min(0.18, e - 1)) : 0
-  return `perspective(${perspective}px) rotateX(${((1 - e) * 86).toFixed(2)}deg) scale(${(1 - over * 0.3).toFixed(4)},${(1 + over * 0.55).toFixed(4)})`
-}
 
 /** 책이 앞으로 온 정도(0~1): 빨리 떠나서 천천히 닿는다. CSS cubic-bezier(.5,0,.35,1)와 같다 */
 export function near(t: number) {

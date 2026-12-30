@@ -3,7 +3,7 @@ import { calm } from '../../screen-player/calm'
 import type { View } from '../../screen-player/view'
 import type { Scene } from '../../api/storyClient'
 import { ROWS, type Row } from './popupStages'
-import { fold } from './storyMath'
+import { STAND } from '../../screen-player/motion'
 import { CAST, DRAWN, HERO_POSES, type Actor } from './cast'
 import { buildVillage, VILLAGE, VILLAGE_MS, type Piece } from './village'
 
@@ -131,7 +131,7 @@ export function raisePopup(view: View, up: ReadonlySet<string>, later = 0): Read
     const wait = lead + (rising ? VILLAGE_MS * 0.75 : 0)
     if (actor.enter === 'fade') show(el, [{ opacity: 0 }, { opacity: 1 }], 500, wait)
     else if (actor.enter) show(el, [{ opacity: 0, translate: `${actor.enter}px 0` }, { opacity: 1, offset: 0.2 }, { opacity: 1, translate: '0 0' }], 620, wait, 'cubic-bezier(.2,.7,.3,1)')
-    else show(el, POP, 600, wait)
+    else show(el, STAND, 600, wait)
   }
   if (calm || !rising) {
     village.stand(VILLAGE_MS)
@@ -152,9 +152,6 @@ export function raisePopup(view: View, up: ReadonlySet<string>, later = 0): Read
   view.onDestroy.push(() => cancelAnimationFrame(frame))
   return names
 }
-
-/** 발끝을 축으로 일어서는 모습. 조각이 일어서는 것(fold)과 같은 움직임이다 */
-const POP: Keyframe[] = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1].map((u) => ({ offset: u, opacity: u ? 1 : 0, transform: fold(u) }))
 
 function stand(view: View, { key, x, y, w, h, flip }: Actor) {
   const g = document.createElement('div')

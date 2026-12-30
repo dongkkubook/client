@@ -105,8 +105,10 @@ const SHADE = 'place-shade'
 /** 주인공이 비켜설 때 한 몸으로 움직이는 층 */
 export const TOGETHER = [SHADE, HERO, BUBBLE]
 export const SIGN = 'place-sign'
+/** 발끝이 (x, y)인 주인공의 발밑 그늘 */
+export const shadeAt = (id: string, x: number, y: number): Layer => ({ n: '주인공 그늘', id, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: y - 16, w: 144, h: 22 })
 const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
-  { n: '주인공 그늘', id: SHADE, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
+  shadeAt(SHADE, x, 590),
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
   { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 288, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
