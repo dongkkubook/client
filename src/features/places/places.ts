@@ -47,20 +47,29 @@ export const SKY = 'place-sky'
 export const skyOf = (key: string) => (key === 'space' ? `${SKY}-night` : SKY)
 const thing = (n: string, k: string, at: Pick<Layer, 'x' | 'y' | 'w' | 'h'>): Layer => ({ n, id: n, p: SLIDES, k, ...at })
 
+/** 먼 배경. away는 나오지 않는 장소에서 물러나는 거리다. 언덕은 바닥 뒤로 내려가고, 실에 매단 것은 위로 올라간다 */
+const FAR: [n: string, k: string, at: Rect, away: number][] = [
+  ['언덕', 'place-hill', [0, 152, 1194, 328], 418],
+  ['눈 산', 'place-hill-snow', [0, 238, 1194, 242], 270],
+  ['밤 언덕', 'place-hill-night', [0, 310, 1194, 170], 197],
+  ['구름 1', 'place-cloud-1', [199, 0, 127, 149], -258],
+  ['구름 2', 'place-cloud-2', [872, 0, 119, 128], -258],
+  ['눈송이 1', 'place-flake-1', [199, 0, 127, 149], -258],
+  ['눈송이 2', 'place-flake-2', [872, 0, 119, 128], -258],
+  ['지구', 'place-earth', [254, 0, 92, 166], -320],
+  ['별', 'place-star', [879, 0, 93, 208], -320],
+]
+/** 장소마다 나오는 먼 배경. 적지 않은 곳은 DAY다 */
+const DAY = ['언덕', '구름 1', '구름 2']
+const SCENES: Record<string, string[]> = { snow: ['눈 산', '눈송이 1', '눈송이 2'], space: ['밤 언덕', '지구', '별'] }
+
 /** 그 자리에서 보이는 무대. 넘기면 바로 보일 것까지 양옆으로 두 곳씩 세워 둔다. key는 하늘과 바닥을 따를 장소다 */
 function stageAt(slot: number, order: Place[], { key } = placeAt(order, slot)): Layer[] {
   const near = [-2, -1, 0, 1, 2].map((d) => ({ d, ...placeAt(order, slot + d + PLACE_SCREENS.length) }))
-  const night = key === 'space'
-  const hung = (n: string, k: string, [x, y, w, h]: Rect, up: boolean, away: number) => thing(n, k, { x, y: up ? y : y + away, w, h })
+  const scene = SCENES[key] ?? DAY
   return [
     { n: '하늘', id: SKY, p: '배경', k: skyOf(key), ...FULL, h: 480 },
-    // 우주만 밤하늘이다. 낮의 것은 물러나고 지구와 별이 내려온다
-    hung('언덕', 'place-hill', [0, 152, 1194, 328], !night, 418),
-    hung('밤 언덕', 'place-hill-night', [0, 310, 1194, 170], night, 197),
-    hung('구름 1', 'place-cloud-1', [199, 0, 127, 149], !night, -258),
-    hung('구름 2', 'place-cloud-2', [872, 0, 119, 128], !night, -258),
-    hung('지구', 'place-earth', [254, 0, 92, 166], night, -320),
-    hung('별', 'place-star', [879, 0, 93, 208], night, -320),
+    ...FAR.map(([n, k, [x, y, w, h], away]) => thing(n, k, { x, y: scene.includes(n) ? y : y + away, w, h })),
     { n: '바닥', id: 'place-floor', p: '배경', k: floorOf(key), x: 0, y: 454, w: 1194, h: 380 },
     ...near.flatMap(({ d, key, back }) => (back ? [thing(`풍경 / ${key}`, `place-back-${key}`, beside(back, d, 0.787, 456.8, 455.6))] : [])),
     ...near.map(({ d, key, gate }) => thing(`문 / ${key}`, `place-gate-${key}`, beside(gate, d, 0.68, 485, 470))),
