@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Cloud } from '../api/offline'
+import { SAME_SPOT_MS } from '../screen-player/guide'
 import { LONG_MS, RestingCloud } from './RestingCloud'
 
 let container: HTMLElement
@@ -68,16 +69,16 @@ test('홈 버튼은 쉬는 동안에만 있고, 다시 이어지면 구름이 �
   expect([face(), says(), adult(), container.querySelector<HTMLElement>('[aria-label="홈"]')!.hidden]).toEqual(['awake', '구름이 깼어요!이어서 가요!', undefined, true])
 })
 
-test('하던 이야기가 있으면 나가기 전에 묻고, "더 볼래!"는 구름으로 "그만 볼래!"는 홈으로 간다', () => {
+test('하던 이야기가 있으면 나가기 전에 묻고, "뒤로"는 구름으로 "그만 볼래!"는 홈으로 간다', () => {
   const seen = () => [...container.querySelectorAll('button')].filter(({ hidden }) => !hidden).map((one) => one.ariaLabel)
   telling = true
   show('lost')
   press('홈')
-  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['더 볼까요,그만 볼까요?', ['더 볼래!', '그만 볼래!', '쉬는 구름'], 0])
+  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['구름이 아직 쉬고 있어요그만 볼까요?', ['뒤로', '그만 볼래!', '쉬는 구름'], 0])
   // 묻는 동안에도 쉰 시간은 이어서 센다
   pass(LONG_MS)
   expect(adult()).toBe(undefined)
-  press('더 볼래!')
+  press('뒤로')
   expect([says(), seen(), !!adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', ['홈', '쉬는 구름'], true])
   press('홈')
   press('그만 볼래!')
@@ -117,15 +118,27 @@ test('누르고 있는 사이에 다시 이어져도 누른 대로 홈으로 간
   expect(onHome).toHaveBeenCalledTimes(2)
 })
 
-test('홈으로 가는 중에는 "더 볼래!"를 눌러도 되돌아온 척하지 않고, 걷힌 뒤에 뗀 손가락이 다음 구름에서 묻지 않는다', () => {
+test('같은 자리에서 홈이 뒤로로 바뀌므로, 홈을 연달아 두 번 눌러도 물음이 그대로 있다', () => {
+  telling = true
+  show('lost')
+  hold('홈', 'touch')
+  pass(SAME_SPOT_MS - 1)
+  hold('뒤로', 'touch')
+  expect(says()).toBe('구름이 아직 쉬고 있어요그만 볼까요?')
+  pass(1)
+  hold('뒤로', 'touch')
+  expect(says()).toBe('구름이 쉬고 있어요잠깐만 기다려 줄래요?')
+})
+
+test('홈으로 가는 중에는 "뒤로"를 눌러도 되돌아온 척하지 않고, 걷힌 뒤에 뗀 손가락이 다음 구름에서 묻지 않는다', () => {
   telling = true
   show('lost')
   press('홈')
   press('그만 볼래!')
   show('lost', true)
-  press('더 볼래!')
+  press('뒤로')
   press('그만 볼래!')
-  expect([says(), onHome.mock.calls.length]).toEqual(['더 볼까요,그만 볼까요?', 1])
+  expect([says(), onHome.mock.calls.length]).toEqual(['구름이 아직 쉬고 있어요그만 볼까요?', 1])
   show(null)
   show('lost')
   hold('홈', 'touch', { during: () => show(null) })
