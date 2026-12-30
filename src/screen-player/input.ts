@@ -56,8 +56,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   let blocked = false
   /** 손가락마다의 blocked. 앱이 바쁘면 여러 번 누른 것의 click이 다음 손가락들이 닿은 뒤에 한꺼번에 온다 */
   const verdicts = new Map<number, boolean>()
-  /** 마우스를 누른 자리. 손가락과 달리 브라우저는 마우스를 끌었다 놓아도 click을 보낸다 */
-  let mouseFrom: { x: number; y: number } | undefined
+  /** 마우스나 펜으로 누른 자리. 손가락과 달리 브라우저는 끌었다 놓아도 click을 보낸다 */
+  let pressedFrom: { id: number; x: number; y: number } | undefined
   /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
   const fingers = new Map<number, Finger>()
   /** 대신 눌러 준 때와, 그 뒤로 새로 닿은 손가락이 없는지. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
@@ -75,8 +75,10 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
   const onFinger = (e: PointerEvent) => {
     filled = false
-    mouseFrom = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : undefined
-    if (e.pointerType !== 'touch') return
+    if (e.pointerType !== 'touch') {
+      pressedFrom = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      return
+    }
     tapped.delete(e.pointerId)
     // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
     if (e.isPrimary) fingers.clear()
@@ -126,8 +128,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   const onClick = (e: MouseEvent) => {
     // 키보드로 누른 click(detail 0)은 막아 둔 손가락과 상관없다
     if (e.detail) {
-      if (mouseFrom && slipped(mouseFrom, e)) return
       const { pointerId } = e as PointerEvent
+      if (pressedFrom && pressedFrom.id === pointerId && slipped(pressedFrom, e)) return
       const verdict = verdicts.get(pointerId)
       verdicts.delete(pointerId)
       // 어느 손가락의 click인지 알려 주지 않는 브라우저에서는 마지막에 닿은 손가락의 것으로 본다

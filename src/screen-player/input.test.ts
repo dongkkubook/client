@@ -40,12 +40,15 @@ test('누를 수 있는 곳을 누르면 그 곳을, 다른 곳을 누르면 화
   expect(guide.tap).toHaveBeenCalledTimes(2)
 })
 
-test('마우스로 끌었다 놓은 것은 누른 것이 아니다. 가만히 누르면 눌린다', () => {
-  const press = (dx: number) => {
-    send(button, 'pointerdown')
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: dx }))
+test.each(['mouse', 'pen'])('%s: 끌었다 놓은 것은 누른 것이 아니다. 가만히 누르면 눌린다', (kind) => {
+  const press = (dx: number, palm = false) => {
+    send(button, 'pointerdown', kind)
+    if (palm) window.dispatchEvent(Object.assign(new MouseEvent('pointerdown'), { pointerType: 'touch', pointerId: 2 }))
+    button.dispatchEvent(Object.assign(new MouseEvent('click', { bubbles: true, detail: 1, clientX: dx }), { pointerId: 1 }))
   }
   press(-120)
+  // 끄는 사이에 손바닥이 닿아도 같다
+  press(-120, true)
   expect(guide.tap).not.toHaveBeenCalled()
   press(5)
   expect(guide.tap).toHaveBeenCalledOnce()
