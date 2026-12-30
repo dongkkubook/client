@@ -1,4 +1,7 @@
-import type { Voice } from './micBars'
+export type Voice = {
+  /** 그때(ms)의 소리 크기 0~1. 조금 지난 때도 물을 수 있다 */
+  level(t: number): number
+}
 
 export type MicState = 'on' | 'refused' | 'closed'
 export type Microphone = Voice & {
@@ -42,6 +45,15 @@ export type Ears = {
   hushed(): void
   silent(): void
 }
+/** 말을 듣는 기준 중 이야기의 말하기와 이름 말하기가 함께 쓰는 것. 태블릿에서 다듬는다. voice는 말로 세는 소리 크기(0~1), 나머지는 초 */
+export const BASE_HEARING = {
+  voice: 0.35,
+  /** 마이크를 켠 뒤 이만큼은 말로 세지 않는다 */
+  settle: 0.5,
+  /** 이만큼 이어져야 말을 시작한 것이다 */
+  start: 0.2,
+}
+
 /** 녹음과, 그것을 시작한 때 */
 type Take = { recorder: MediaRecorder; from: number }
 

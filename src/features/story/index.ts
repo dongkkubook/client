@@ -9,7 +9,6 @@ export { addHeardSigns, askWord, createHeardAsk, heardAt, heardOf, NO, SIGN_ASKS
 export { addLeaveAsks, staysFirst } from './leaveAsk'
 export { addLive, isLive, liveFlow, TALES, tellOf, withLive } from './live'
 export { createLiveStory } from './liveStory'
-export { createMicrophone, type Microphone } from './microphone'
 export { createNarration, lineSource } from './narration'
 export { createStoryPart } from './part'
 export { addPhotos, againLines, photoIndex, photoLines, photosAt, photosOf, pickedOf, withLines, withPhotos } from './photoPick'
