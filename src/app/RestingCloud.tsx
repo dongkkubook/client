@@ -28,7 +28,7 @@ const BUBBLES: Record<Face, [x: number, y: number, r: number][]> = {
 const paperOf = (key: string) => file(['say-bubble', key.split('~')[0]].filter(Boolean).join('-'))
 
 /** 끊긴 뒤에는 그림을 받을 수 없으므로, 띄우지 않을 때(cloud가 null)도 그림을 품고 숨어 있는다 */
-export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telling, going, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; telling: () => boolean; going: boolean; onHome: () => void }) {
+export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, shelf, telling, going, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; shelf: boolean; telling: () => boolean; going: boolean; onHome: () => void }) {
   const [long, setLong] = useState(false)
   /** 하품한 횟수. 0이면 자고 있다 */
   const [yawn, setYawn] = useState(0)
@@ -76,7 +76,7 @@ export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telli
   // 묻는 동안 다시 이어지면 이야기를 이어 간다
   const asking = leaving && !awake
   const face: Face = awake ? 'awake' : yawn ? 'yawn' : 'sleep'
-  const [first, strong] = asking ? ['더 볼까요,', '그만 볼까요?'] : awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? ['이야기는 그대로 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
+  const [first, strong] = asking ? ['더 볼까요,', '그만 볼까요?'] : awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? [`${shelf ? '책은' : '이야기는'} 그대로 있어요`, '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
   return (
     <div ref={root} hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
       <button type="button" aria-label="홈" hidden={awake || asking} data-hot={0} className="kid-cloud-home"><img alt="" src={HOME} /></button>

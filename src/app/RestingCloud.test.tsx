@@ -9,7 +9,7 @@ let root: Root
 const onHome = vi.fn()
 /** 하던 이야기가 있는지 */
 let telling = false
-const show = (cloud: Cloud | null, going = false) => act(() => root.render(<RestingCloud cloud={cloud} friend={{ id: 'kong', name: '콩이' }} telling={() => telling} going={going} onHome={onHome} />))
+const show = (cloud: Cloud | null, going = false, shelf = false) => act(() => root.render(<RestingCloud cloud={cloud} friend={{ id: 'kong', name: '콩이' }} telling={() => telling} going={going} shelf={shelf} onHome={onHome} />))
 const press = (name: string) => act(() => container.querySelector<HTMLElement>(`[aria-label="${name}"]`)!.click())
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const says = () => container.querySelector('.kid-lines')!.textContent
@@ -54,6 +54,9 @@ test('오래 끊기면 어른을 부르자고 하고, 보호자에게 알린다.
   expect([says(), adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', '보호자님, 인터넷 연결을 확인해 주세요'])
   show('broken')
   expect([says(), adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', undefined])
+  // 책장에는 하던 이야기가 없다
+  show('lost', false, true)
+  expect(says()).toBe('책은 그대로 있어요어른을 불러 줄래요?')
 })
 
 test('홈 버튼은 쉬는 동안에만 있고, 다시 이어지면 구름이 깬다', () => {

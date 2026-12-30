@@ -14,7 +14,7 @@ import { RestingCloud } from './RestingCloud'
 import { resolveScreen } from './screen'
 import { keep, usePlay } from './store'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
-import { BARE_SHELF, useBooks } from '../features/shelf'
+import { BARE_SHELF, SHELF, useBooks } from '../features/shelf'
 import { useSavedChild } from './useSavedChild'
 
 /** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
@@ -131,7 +131,7 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
           <Toast />
         </div>
         {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
-        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} telling={() => !!appRef.current?.telling()} going={!!leaving} onHome={() => appRef.current?.goHome()} />
+        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} shelf={usePlay((s) => s.cur === SHELF || s.cur === BARE_SHELF)} telling={() => !!appRef.current?.telling()} going={!!leaving} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>

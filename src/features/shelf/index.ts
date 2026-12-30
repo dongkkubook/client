@@ -1,4 +1,4 @@
-export { addStoryBook, BOOK_COVER, demoTale, heroOf, isReading, TALE, withLeaf, withTale } from './bookScreens'
+export { addStoryBook, BOOK_COVER, demoTale, heroOf, isReading, SHELF, TALE, withLeaf, withTale } from './bookScreens'
 export { EMPTY_SHELF, insideOf, type ShelfEntry } from './books'
 export { createShelfPart } from './part'
 export { createSavedBook } from './savedBook'
