@@ -88,8 +88,8 @@ test('넘기면 옆에 보이던 문이 가운데로 오고, 층 이름은 겹�
 
 test('먼 배경은 장소마다 다르고, 나오지 않는 것은 바닥 뒤나 화면 위로 물러난다', () => {
   const seen = (key: string) => withPlaces(screens[PLACE_SCREENS[PLACES.findIndex((one) => one.key === key)]], PLACES).layers
-    .slice(1, 10).filter(({ y, h }) => y < 454 && y + h > 0).map(({ n }) => n)
-  expect(['forest', 'snow', 'space'].map(seen)).toEqual([['언덕', '구름 1', '구름 2'], ['눈 산', '눈송이 1', '눈송이 2'], ['밤 언덕', '지구', '별']])
+    .slice(1, 12).filter(({ y, h }) => y < 454 && y + h > 0).map(({ n }) => n)
+  expect(['forest', 'beach', 'snow', 'space'].map(seen)).toEqual([['언덕', '구름 1', '구름 2'], ['바다', '구름 2', '해'], ['눈 산', '눈송이 1', '눈송이 2'], ['밤 언덕', '지구', '별']])
 })
 
 test('들어올 때마다 처음 장소를 다시 고른다. 넘기는 동안과 빈 종이에서 묻는 동안에는 그대로다', () => {
