@@ -72,6 +72,20 @@ test('가운데 문을 눌러도 "가자!"와 같다. 문 앞의 주인공을 �
   expect(at()).toBe(PLACE_ASK)
 })
 
+test('가운데 문을 누르면 그 장소의 문이 튀어 오르고 주인공이 뛴다', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const doc = withPlaces(screens[FIRST], PLACES)
+  const items = doc.layers.map((L) => ({ L, g: document.createElement('div'), i: Object.assign(document.createElement('div'), { animate: vi.fn() }) }))
+  const view = { items, find: (id: string) => items.find(({ L }) => L.id === id) } as unknown as View
+  const move = vi.fn()
+  const part = createPlacesPart({ view: () => view } as unknown as Desk, { move, speak: vi.fn() })
+  part.attach(view, FIRST, false)
+  move.mockClear()
+  part.press(flow.screens[FIRST].hots.find(({ id }) => id === 'place-door')!)
+  expect(items.filter(({ i }) => i.animate.mock.calls.length).map(({ L }) => L.id)).toEqual(['문 / forest'])
+  expect(move.mock.calls.map(([, , how]) => how)).toEqual(['hop'])
+})
+
 test('어디서 시작해도 여섯 곳이 한 번씩 나오고 빈 종이가 맨 끝이다', () => {
   for (let n = 0; n < PLACES.length; n++) {
     const names = PLACE_SCREENS.map((id) => signOf(id, startAt(n)))

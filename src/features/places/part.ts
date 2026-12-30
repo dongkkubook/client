@@ -6,7 +6,7 @@ import type { Layer, ScreenDef } from '../../screen-player/types'
 import { sizeOf } from '../../screen-player/say'
 import type { Item } from '../../screen-player/view'
 import { floorOf } from './floor'
-import { askAt, BUBBLE, isHero, isPlace, PICK, placeAt, PLACES, SIGN, skyOf, SLIDES, slotOf, startAt, TOGETHER, withPlaces, type Place } from './places'
+import { askAt, BUBBLE, DOOR_ID, isHero, isPlace, PICK, placeAt, PLACES, SIGN, skyOf, SLIDES, slotOf, startAt, TOGETHER, withPlaces, type Place } from './places'
 
 /** 옆 문이 가운데로 와서 커지는 시간(ms)과 빠르기 */
 const SLIDE_MS = 600
@@ -15,6 +15,8 @@ const SLIDE = `${SLIDE_MS}ms ${EASE}`
 /** "골라줘!"로 돌 때 한 칸에 걸리는 시간(ms). 남은 칸이 적을수록 느려지고, 마지막 칸은 STOP으로 멈춘다 */
 const paceOf = (left: number) => [0, 320, 220, 150][left] ?? 110
 const STOP = '.6s cubic-bezier(.3, .55, .4, 1)'
+/** 누른 문은 바닥을 딛고 움츠렸다가 통 튀어 오른다 */
+const POP = [{ scale: 1 }, { scale: 0.93, offset: 0.2 }, { scale: 1.06, offset: 0.55 }, { scale: 0.985, offset: 0.8 }, { scale: 1 }]
 const anyOrder = () => startAt(Math.floor(Math.random() * PLACES.length))
 
 /** 그림에서 머리 꼭대기가 있는 높이의 비율. 친구마다, 아이 그림마다 키가 다르다 */
@@ -129,6 +131,14 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
       // 계속 돌면 화면이 바뀌어, 홈을 누른 것이 버려진다 (guide.ts의 still)
       if (hot.n.startsWith('홈')) stop()
       if (isHero(hot)) act('dance')
+      if (hot.id === DOOR_ID) {
+        const door = desk.view()?.find(`문 / ${placeAt(order, slot).key}`)
+        if (door && !calm) {
+          door.i.style.transformOrigin = '50% 100%'
+          door.i.animate(POP, { duration: 480, easing: 'ease-out' })
+        }
+        act('hop')
+      }
       if (hot.id !== PICK.id) return
       hush()
       const others = PLACES.map((_, i) => i).filter((i) => i !== slot)
