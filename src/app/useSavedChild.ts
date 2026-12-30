@@ -1,6 +1,6 @@
 // 앱을 다시 켜면 지난번에 고른 아이로 이어 간다. 동의와 아이 목록은 서버에서 다시 확인한다.
 import { useEffect } from 'react'
-import { currentAccess } from '../api/access'
+import { hasLogin } from '../api/access'
 import { savedChildId, useSession } from '../stores/session'
 import { onboardingClient } from '../api/onboardingClient'
 import { childDestination } from '../stores/childDestination'
@@ -9,7 +9,7 @@ import { usePlay } from './store'
 /** waiting은 아이를 아직 고르지 않았고, 골라도 하던 놀이가 끊기지 않는 때 */
 export function useSavedChild(waiting: boolean) {
   useEffect(() => {
-    if (!waiting || !currentAccess()) return
+    if (!waiting || !hasLogin()) return
     let request: AbortController | undefined
     const read = async () => {
       request?.abort()

@@ -28,6 +28,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 소셜 로그인을 마치고 돌아오는 주소 com.dongkkubook.app://login -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.dongkkubook.app" android:host="login" />
+            </intent-filter>
+
         </activity>
 
         <provider
