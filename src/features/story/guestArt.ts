@@ -1,0 +1,106 @@
+// 아이가 이야기에서 그린 그림을 강을 건너는 장면과 완성 책에 넘겨준다. 새로고침하거나 새 이야기를 시작하면 앞 그림은 남지 않는다.
+import type { Command } from '../../drawing-engine'
+import { LAYER_BASE } from '../../figma/assets'
+import { ART_KEY, DECK, spotsOf, type GuestArt } from './guest'
+import { cutOut, fitIn, sheet, toBlob, type Cutout } from '../drawing'
+
+/** 서버가 오린 그림의 둘레: 크림 테두리 6과 투명 여백 16 */
+const EDGE = 22
+/** 서버의 그림을 이만큼(ms) 기다린다 */
+const LOAD_MS = 6000
+
+/** 장면의 그림은 놓이는 크기의 1.5배로 만든다 */
+const PX = 1.5
+
+type Made = GuestArt & { cut: Cutout; flat: Cutout; blob: Blob; url: string }
+
+export function createGuestArt() {
+  let made: Made | null = null
+  let turn = 0
+
+  const make = async (commands: Command[], n: number): Promise<Made | null> => {
+    const [cut, flat] = [cutOut(commands), cutOut(commands, 0)]
+    return cut && flat && pack(cut, flat, n)
+  }
+  const pack = async (cut: Cutout, flat: Cutout, n: number): Promise<Made> => {
+    const box = fitIn(cut, DECK)
+    const river = sheet(box[2] * PX, box[3] * PX)!
+    river.pen.drawImage(cut.image, 0, 0, river.canvas.width, river.canvas.height)
+    const blob = await toBlob(river.canvas)
+    return { n, box, cut, flat, blob, url: URL.createObjectURL(blob) }
+  }
+  /** 서버가 오려 준 그림. 이미 테두리가 있다 */
+  const load = async (url: string): Promise<Cutout> => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_MS), credentials: 'omit' })
+    if (!response.ok) throw new Error('그림을 불러오지 못함')
+    const bitmap = await createImageBitmap(await response.blob())
+    const { canvas, pen } = sheet(bitmap.width, bitmap.height)!
+    pen.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return { image: canvas, w: canvas.width - EDGE * 2, h: canvas.height - EDGE * 2, scale: 1, pad: EDGE }
+  }
+  const drop = () => {
+    if (made) URL.revokeObjectURL(made.url)
+    made = null
+  }
+
+  /** 책 그림 위에 아이 그림을 얹는다 */
+  const paste = async (file: string, page: Blob, { cut, flat }: Made) => {
+    const bitmap = await createImageBitmap(page)
+    const { canvas, pen } = sheet(bitmap.width, bitmap.height)!
+    pen.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    for (const { box, turn: lean = 0, flat: isFlat } of spotsOf(file)) {
+      const [x, y, w, h] = box
+      const one = isFlat ? flat : cut
+      pen.save()
+      pen.translate(x, y)
+      pen.rotate((lean * Math.PI) / 180)
+      pen.drawImage(one.image, ...fitIn(one, [0, 0, w, h], isFlat))
+      pen.restore()
+    }
+    return toBlob(canvas)
+  }
+
+  return {
+    art: (): GuestArt | undefined => made ?? undefined,
+    /** 새 이야기의 그림으로 바꾼다. 그린 것이 없거나(null) 오려 내지 못하면 고래가 나온다 */
+    async take(commands: Command[] | null) {
+      const mine = ++turn
+      const next = commands && (await make(commands, mine).catch(() => null))
+      if (mine !== turn) return void (next && URL.revokeObjectURL(next.url))
+      drop()
+      made = next
+    },
+    /** 말로 답한 것을 서버가 그린 그림을 받아 둔다. 돌려준 것을 부르면 바뀐다. 그림이 없거나(null) 못 받으면 투명한 그림이라 아무도 안 보인다 */
+    async paint(url: string | null) {
+      const cut = await (url ? load(url) : Promise.reject()).catch((): Cutout | null => {
+        const empty = sheet(2, 2)
+        return empty && { image: empty.canvas, w: 2, h: 2, scale: 1, pad: 0 }
+      })
+      const next = cut && (await pack(cut, cut, 0).catch(() => null))
+      return () => {
+        drop()
+        made = next && { ...next, n: ++turn, said: true }
+      }
+    },
+    /** 서버에 보낼 그림. 테두리 없이 그린 그대로다 */
+    png: async () => (made && !made.said ? toBlob(made.flat.image, 'image/png') : null),
+    /** 무대가 그림을 받아 가는 주소 */
+    urlOf: (key: string) => (made && key === `${ART_KEY}~${made.n}` ? made.url : `${LAYER_BASE}${key}.webp`),
+    /** 그림 파일을 받을 때 끼어든다. 얹지 못하면 파일 그대로다 */
+    async dress(key: string, load: () => Promise<Blob>) {
+      const [file, n] = key.split('~')
+      if (!n || made?.n !== Number(n)) return load()
+      const now = made
+      if (file === ART_KEY) return now.blob
+      const page = await load()
+      return paste(file, page, now).catch(() => page)
+    },
+    dispose() {
+      turn++
+      drop()
+    },
+  }
+}
+export type GuestArtMaker = ReturnType<typeof createGuestArt>

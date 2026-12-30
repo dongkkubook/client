@@ -1,0 +1,48 @@
+// 종이에 쓰는 말: 글이 없는 그림(말풍선, 책의 말풍선, 안내 띠) 위에 글자를 얹는다. 글자가 들어갈 자리는 app/play.css에 있다.
+import type { Say } from './types'
+
+/** 종이마다 [글자 수, 글자 크기(px)]. 글이 길수록 작게 써서 종이를 넘지 않는다 */
+const SIZES: [paper: string, sizes: [number, number][]][] = [
+  ['say-bubble', [[24, 32], [40, 28], [72, 24], [Infinity, 20]]],
+  ['say-book', [[40, 32], [69, 28], [Infinity, 23]]],
+  ['say-strip', [[12, 26], [28, 18], [Infinity, 15]]],
+  ['say-tag', [[3, 24], [5, 18], [6, 13], [Infinity, 10.5]]],
+  ['swap-stay', [[Infinity, 32]]],
+]
+/** 내 친구의 말풍선은 한 줄이라, 띄어쓰기와 부호를 빼고 센다 */
+const FRIEND: [number, number][] = [[5, 32], [6, 29.5], [Infinity, 25.5]]
+export const sizeOf = (key: string, text: string) => {
+  if (key.startsWith('say-friend')) return FRIEND.find(([most]) => text.replace(/[^가-힣]/g, '').length <= most)![1]
+  return SIZES.find(([paper]) => key.startsWith(paper))![1].find(([most]) => text.length <= most)![1]
+}
+
+const add = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text })
+
+/** 이름 말풍선: "야!"까지 한 줄에 쓰면 크게, 이름만 따로 쓰면 작게 쓰고, 길수록 줄인다 */
+export const nameSize = (name: string, alone: boolean) => (alone ? (name.length <= 5 ? 58 : name.length <= 7 ? 44 : 38) : name.length <= 4 ? 84 : 68)
+
+/** 대화창의 빨간 이름표에 쓰는 이름. 세 글자까지는 play.css의 크기이고, 길수록 줄여 이름표를 넘지 않는다 */
+export const tagSize = (name: string) => (name.length > 3 ? `${Math.floor(82 / name.length)}px` : '')
+
+/** 서버의 글은 한 덩어리로 쓴다. 앱의 말은 여러 조각이고, 둘째 조각을 노란 테이프로 강조한다 */
+export function writeOn(pic: HTMLElement, key: string, say: string | Say) {
+  const { name, lines, at, scale = 1 }: Say = typeof say === 'string' ? { lines: [say] } : say
+  const [first, strong, ...rest] = lines
+  const paper = document.createElement('div')
+  paper.className = `kid-say ${key}`
+  const words = add('p', strong ? '' : first)
+  if (strong) {
+    words.className = at ? 'kid-row' : 'kid-lines'
+    if (at) words.style.left = `${at}px`
+    const mark = add('mark', strong)
+    if (key === 'say-name') {
+      words.className = 'kid-name'
+      mark.style.fontSize = `${nameSize(strong, !!rest.length)}px`
+    }
+    words.append(add('span', first), mark, ...rest.map((line) => add('span', line)))
+  } else words.style.fontSize = `${sizeOf(key, first) * scale}px`
+  const tag = name ? [add('b', name)] : []
+  for (const one of tag) one.style.fontSize = tagSize(name!)
+  paper.append(pic, ...tag, words)
+  return paper
+}

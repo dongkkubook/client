@@ -1,0 +1,13 @@
+#!/bin/sh
+# 커밋할 내용에 서버 테스트 토큰이 있으면 거부함. 푸시하면 바로 공개되므로 CI보다 먼저 막음
+# 켜는 법 (clone 후 한 번): git config core.hooksPath .githooks
+
+files=$(git grep --cached -lE 'dkbtest_[0-9a-f]{48}')
+[ -z "$files" ] && exit 0
+
+cat >&2 <<MSG
+커밋 거부: 서버 테스트 토큰이 들어 있음
+$files
+  토큰은 .env.local에만 적고, 코드에서는 src/api/testToken.ts를 씀
+MSG
+exit 1

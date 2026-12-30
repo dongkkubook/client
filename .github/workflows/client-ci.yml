@@ -37,3 +37,13 @@ jobs:
 
       - name: 타입 검사 및 프로덕션 빌드
         run: npm run build
+        env:
+          # 아래 단계에서 앱 파일에 들어갔는지 찾아볼 가짜 토큰
+          VITE_TEST_TOKEN: dkbtest_ci
+
+      - name: 앱 파일에 테스트 토큰이 없는지 확인
+        run: |
+          if grep -rl dkbtest_ dist; then
+            echo "::error::배포용 앱 파일에 테스트 토큰이 들어감. src/api/testToken.ts를 거치지 않고 읽는 곳이 있는지 확인"
+            exit 1
+          fi
