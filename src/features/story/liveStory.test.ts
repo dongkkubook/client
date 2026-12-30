@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { AWAKE_MS, createKeep } from '../../api/offline'
 import { ApiError } from '../../api/request'
 import type { Scene, StoryClient } from '../../api/storyClient'
 import { BOOK_COVER } from '../shelf/bookScreens'
@@ -21,6 +22,8 @@ let drawing: Blob | null
 /** 서버에 있는 장면 */
 let now: Scene | null
 const toast = vi.fn()
+/** 구름 화면 */
+const cloud = vi.fn()
 /** 받아 둔 그림으로 바꾸는 일 */
 const dress = vi.fn()
 const paint = vi.fn()
@@ -48,7 +51,7 @@ beforeEach(async () => {
   client.scene.mockImplementation(async () => now)
   client.answer.mockImplementation(async () => 'accepted')
   paint.mockImplementation(async () => dress)
-  live = createLiveStory({ child: () => 'child', cur: () => cur, go: show, toast, drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
+  live = createLiveStory({ child: () => 'child', cur: () => cur, go: show, toast, keep: createKeep(cloud), drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
 })
 afterEach(() => {
   live.dispose()
@@ -98,10 +101,28 @@ test('답은 닿고 응답만 끊겼으면 같은 답을 다시 보내지 않는
   client.answer.mockRejectedValueOnce(offline())
   now = scene(2)
   await move(CLOUD)
-  expect(toast).toHaveBeenLastCalledWith('인터넷 구름이 잠시 쉬고 있어요')
   await vi.advanceTimersByTimeAsync(3000)
   await move(OPEN)
   expect([cur, client.answer.mock.calls.length]).toEqual([TELL, 1])
+  // 구름을 걷으며 노는 동안 다시 이어졌으면 끊긴 것을 알리지 않는다
+  expect([cloud.mock.calls, toast.mock.calls]).toEqual([[], []])
+})
+
+test('구름 놀이를 다 했는데 끊겨 있으면 쉬는 구름을 띄우고, 다시 이어지면 깬 구름을 보여 준 뒤 이어 간다', async () => {
+  await toQuestion()
+  drawing = new Blob(['png'])
+  client.answer.mockRejectedValue(offline())
+  await move(CLOUD)
+  await vi.advanceTimersByTimeAsync(9000)
+  expect(cloud).not.toHaveBeenCalled()
+  await move(OPEN)
+  await vi.advanceTimersByTimeAsync(3000)
+  expect([cur, cloud.mock.calls]).toEqual([CLOUD, [['lost']]])
+  client.answer.mockImplementation(async () => { now = scene(2); return 'accepted' })
+  await vi.advanceTimersByTimeAsync(3000)
+  expect([cur, cloud.mock.lastCall]).toEqual([CLOUD, ['awake']])
+  await vi.advanceTimersByTimeAsync(AWAKE_MS)
+  expect([cur, cloud.mock.lastCall]).toEqual([TELL, [null]])
 })
 
 test('답이 닿지 않았으면 다시 이어졌을 때 한 번 더 보낸다', async () => {
@@ -138,10 +159,29 @@ test('나가기 확인을 보는 동안에는 넘어가지 않고, 돌아오면 
   expect(cur).toBe(TELL)
 })
 
-test('시작하지 못하면 고르던 화면에 남아 다시 누를 수 있고, 하던 이야기를 잃으면 홈으로 간다', async () => {
+test('시작할 때 끊기면 구름이 쉬는 동안 고르던 화면에 있다가, 다시 이어지면 같은 이야기로 저절로 시작한다', async () => {
   client.start.mockRejectedValueOnce(offline())
   await move(START)
-  expect([cur, toast.mock.lastCall]).toEqual([PICK, ['인터넷 구름이 잠시 쉬고 있어요']])
+  expect([cur, cloud.mock.calls]).toEqual([PICK, [['lost']]])
+  await vi.advanceTimersByTimeAsync(3000 + AWAKE_MS)
+  expect([cur, cloud.mock.calls]).toEqual([START, [['lost'], ['awake'], [null]]])
+  // 끊기기 전에 서버에 닿았어도 이야기가 두 개 생기지 않는다
+  const [first, again] = client.start.mock.calls
+  expect(again[1]).toBe(first[1])
+})
+
+test('구름이 쉬는 동안 홈으로 가면 구름을 걷고 더 해 보지 않는다', async () => {
+  client.start.mockRejectedValue(offline())
+  await move(START)
+  await move(HOME)
+  await vi.advanceTimersByTimeAsync(9000)
+  expect([cur, cloud.mock.lastCall, client.start.mock.calls.length]).toEqual([HOME, [null], 1])
+})
+
+test('시작하지 못하면 고르던 화면에 남아 다시 누를 수 있고, 하던 이야기를 잃으면 홈으로 간다', async () => {
+  client.start.mockRejectedValueOnce(new ApiError('BAD_REQUEST', 400))
+  await move(START)
+  expect([cur, cloud.mock.calls, toast.mock.calls.length]).toEqual([PICK, [], 1])
   await move(START)
   expect(cur).toBe(START)
   client.next.mockRejectedValueOnce(new ApiError('NOT_FOUND', 404))
@@ -162,7 +202,7 @@ test('홈으로 떠나면 하던 요청을 그만둔다', async () => {
 test('첫 장면의 그림을 받는 사이에 "가자!"를 또 눌러도 이야기를 두 번 시작하지 않는다', async () => {
   live.dispose()
   // 길잡이는 그림을 다 받을 때까지 앞 화면에 머문다
-  live = createLiveStory({ child: () => 'child', cur: () => cur, go: (id) => { setTimeout(show, 300, id) }, toast, drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
+  live = createLiveStory({ child: () => 'child', cur: () => cur, go: (id) => { setTimeout(show, 300, id) }, toast, keep: createKeep(cloud), drawing: async () => drawing, paint, begin: () => {} }, client as unknown as StoryClient)
   client.start.mockImplementation(() => new Promise((done) => { setTimeout(() => done(story()), 400) }))
   await move(START)
   await vi.advanceTimersByTimeAsync(500)

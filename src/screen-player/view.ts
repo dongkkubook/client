@@ -36,6 +36,7 @@ export class View {
   make(L: Layer): Item {
     const g = document.createElement('div')
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
+    g.dataset.kind = kindOf(L)
     Object.assign(g.style, rect(L))
     if (L.under) g.style.background = L.under
     const i = L.k ? this.face(L.k, L.say) : g

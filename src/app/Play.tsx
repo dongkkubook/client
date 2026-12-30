@@ -10,6 +10,7 @@ import { friendOf, homeFriend, standUrl } from '../features/friends'
 import { DevBar } from './DevBar'
 import { createEngine } from './engine'
 import { HotSpots, Toast, Waiting } from './Overlay'
+import { RestingCloud } from './RestingCloud'
 import { resolveScreen } from './screen'
 import { usePlay } from './store'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
@@ -41,7 +42,9 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   const appRef = useRef<ReturnType<typeof createEngine> | null>(null)
   const openGateRef = useRef(onOpenParentGate)
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
-  const { id, name: friend, key } = friendOf(usePlay((s) => homeFriend(s.vars).id), usePlay((s) => homeFriend(s.vars).name))
+  const speaker = friendOf(usePlay((s) => homeFriend(s.vars).id), usePlay((s) => homeFriend(s.vars).name))
+  const { id, name: friend, key } = speaker
+  const cloud = usePlay((s) => s.cloud)
   const drawing = usePlay((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
@@ -118,13 +121,15 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   return (
     <div aria-hidden={covered || undefined} inert={covered}>
       <PaperShell friend={image ? { name: friend, image } : undefined}>
-        <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
+        <div ref={stageRef} data-testid="kid-stage" inert={!!cloud} className={`absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none ${cloud ? 'kid-asleep' : ''}`}>
           {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
           <div ref={viewsRef} className="absolute inset-0" />
           <HotSpots />
           <Waiting />
           <Toast />
         </div>
+        {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
+        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>

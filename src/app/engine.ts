@@ -1,5 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
+import { createKeep, lost } from '../api/offline'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
 import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, createBookPictures, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
@@ -93,16 +94,18 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { scene: Scene; keyword: string } | undefined
+  const keep = createKeep((cloud) => usePlay.setState({ cloud }))
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
+    keep,
     drawing: art.png,
     paint: art.paint,
     begin: () => void art.take(null),
   })
-  const saved = createSavedBook(toast)
+  const saved = createSavedBook(toast, keep)
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
     const { cur } = usePlay.getState()
@@ -176,7 +179,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     try {
       const audio = await mic.finish()
       if (!current()) return
-      const result = audio.size ? await hearScene(now.scene.id, audio, now.again || askBack.again(), request.signal) : null
+      const again = now.again || askBack.again()
+      // 인터넷이 끊기면 같은 녹음을 다시 보낸다. 서버가 못 알아듣는 때는 기다리지 않고 그리기로 보낸다
+      const result = audio.size ? await keep(() => hearScene(now.scene.id, audio, again, request.signal), request.signal, { when: lost }) : null
       if (!current()) return
       // 아니라고 한 말이 또 들렸으면 못 알아들은 것과 같다
       if (result && result !== 'retry' && (result.softened || !askBack.refused(result.keyword))) {
@@ -343,6 +348,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
 
   return {
     open: (id: string) => guide.go(id),
+    /** 구름이 쉬는 동안 홈 버튼을 눌렀다. 묻지 않고 간다 */
+    goHome: () => guide.follow(HOME, GLIDE),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
       narration.hold(on)

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { StageProps } from '../stages/story/StoryStage'
 import type { Command } from '../drawing-engine'
+import type { Cloud } from '../api/offline'
 import { setFriendList, setFriendPick, useSession } from '../stores/session'
 import { screenData } from './screenData'
 import { demoFriends, firstFriends, FRIEND_PICK, friendIds, friendVars, isDrawn, NAME_AT } from '../features/friends'
@@ -14,6 +15,8 @@ export type PlayState = GuideState & {
   /** 알림 글과, 지금 보이는지 */
   toast: string
   toastOn: boolean
+  /** 인터넷이 끊겨 하던 화면 위에 띄운 구름 (app/RestingCloud.tsx) */
+  cloud: Cloud | null
   /** 화면 층 뒤에 까는 이야기 무대(stages/story). features/story/stageControl.ts가 정한다 */
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
@@ -24,7 +27,7 @@ export type PlayState = GuideState & {
   resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, stage: null, drawings: new Map(), hero: undefined, resumed: undefined })
+const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, cloud: null, stage: null, drawings: new Map(), hero: undefined, resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''

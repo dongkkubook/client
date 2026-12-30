@@ -1,6 +1,6 @@
 // 책장에서 꺼낸 서버의 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
-import { OFFLINE, passing } from '../../api/offline'
+import type { Keep } from '../../api/offline'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
 import { type Leaf, SHELF } from './bookScreens'
 
@@ -9,7 +9,8 @@ const LATE_MS = 800
 const [FIRST_READ, SECOND_READ] = PAGES
 const SECOND = readingOf(SECOND_READ)
 
-export function createSavedBook(toast: (text: string) => void, read = readBook) {
+/** keep은 인터넷이 끊기면 구름을 띄우고 될 때까지 다시 하는 것이다 */
+export function createSavedBook(toast: (text: string) => void, keep: Keep, read = readBook) {
   let request: AbortController | undefined
   let pages: BookPage[] = []
   /** 보이는 장과 가려는 장. 그림을 기다리는 동안 또 눌러도 한 장만 넘어간다 */
@@ -29,12 +30,12 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
       const { signal } = (request = new AbortController())
       const late = setTimeout(() => { if (!signal.aborted) toast('책을 가져오고 있어요!') }, LATE_MS)
       try {
-        const got = await read(id, signal)
+        const got = await keep(() => read(id, signal), signal)
         if (signal.aborted) return false
         pages = got
         return true
-      } catch (error) {
-        if (!signal.aborted) toast(passing(error) ? OFFLINE : '이 책은 펼칠 수 없어요')
+      } catch {
+        if (!signal.aborted) toast('이 책은 펼칠 수 없어요')
         return false
       } finally {
         clearTimeout(late)

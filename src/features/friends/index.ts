@@ -1,4 +1,4 @@
-export { createFriendArt, standUrl, type FriendArtMaker } from './art'
+export { bubbleUrl, createFriendArt, standUrl, type FriendArtMaker } from './art'
 export { addFriendDrawing, CUT, isCutting, withFriendArt } from './draw'
 export { createEaselArt, type EaselArtMaker } from './easelArt'
 export { respond } from './gestures'

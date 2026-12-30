@@ -1,0 +1,70 @@
+// 인터넷이 끊겼을 때(W-27, SCR-38·39) 하던 화면 위에 띄우는 구름. 언제 띄우고 걷는지는 api/offline.ts의 createKeep이 정한다.
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { AWAKE_MS, type Cloud } from '../api/offline'
+import type { Command } from '../drawing-engine'
+import { bubbleUrl, type HomeFriend } from '../features/friends'
+import { LAYER_BASE } from '../figma/assets'
+import { tagSize } from '../screen-player/say'
+
+/** 이만큼(ms) 쉬면 어른을 부르자고 한다 */
+export const LONG_MS = 30_000
+/** 구름이 하품하는 시간(ms) */
+const YAWN_MS = 1600
+
+type Face = 'sleep' | 'yawn' | 'awake'
+const file = (name: string) => `${LAYER_BASE}${name}.webp`
+const FACES: Face[] = ['sleep', 'yawn', 'awake']
+const HOME = file('p35b5988ce3')
+/** 잠방울: 가운데 x, 가운데 y, 반지름 */
+const BUBBLES: Record<Face, [x: number, y: number, r: number][]> = {
+  sleep: [[725, 281, 11], [757, 246, 17], [800, 204, 26]],
+  yawn: [[721, 286, 13], [737, 238, 20], [793, 208, 15], [825, 148, 30], [703, 192, 12]],
+  awake: [],
+}
+
+/** 정한 친구가 그려진 대화창. 그린 친구("mine~번호")는 빈 대화창에 그림을 얹는다 */
+const paperOf = (key: string) => file(['say-bubble', key.split('~')[0]].filter(Boolean).join('-'))
+
+/** 끊긴 뒤에는 그림을 받을 수 없으므로, 띄우지 않을 때(cloud가 null)도 그림을 품고 숨어 있는다 */
+export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; onHome: () => void }) {
+  const [long, setLong] = useState(false)
+  /** 하품한 횟수. 0이면 자고 있다 */
+  const [yawn, setYawn] = useState(0)
+  const drawn = useMemo(() => drawing && bubbleUrl(drawing), [drawing])
+  const on = !!cloud
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(setLong, LONG_MS, true)
+    return () => { clearTimeout(timer); setLong(false); setYawn(0) }
+  }, [on])
+  useEffect(() => {
+    if (!yawn) return
+    const timer = setTimeout(setYawn, YAWN_MS, 0)
+    return () => clearTimeout(timer)
+  }, [yawn])
+
+  const awake = cloud === 'awake'
+  const face: Face = awake ? 'awake' : yawn ? 'yawn' : 'sleep'
+  const [first, strong] = awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? ['이야기는 그대로 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
+  return (
+    <div hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
+      <button type="button" aria-label="홈" hidden={awake} className="kid-cloud-home" onClick={onHome}><img alt="" src={HOME} /></button>
+      <button type="button" aria-label="쉬는 구름" disabled={awake} className="kid-cloud-body" onClick={() => setYawn((n) => n + 1)}>
+        {/* 얼굴이 바뀔 때 깜빡이지 않게 세 장을 겹쳐 둔다 */}
+        {FACES.map((one) => <img key={one} alt="" src={file(`cloud-${one}`)} style={{ visibility: one === face ? 'visible' : 'hidden' }} />)}
+      </button>
+      <div key={`${face}${yawn}`} aria-hidden="true">
+        {BUBBLES[face].map(([x, y, r], n) => <i key={n} className="kid-cloud-dot" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2, animationDelay: `${n * 0.28}s` }} />)}
+      </div>
+      {long && cloud === 'lost' && <p role="status" className="kid-cloud-adult">보호자님, 인터넷 연결을 확인해 주세요</p>}
+      <div role="status" className="kid-cloud-say">
+        <div className="kid-say say-bubble">
+          <img alt="" src={paperOf(key)} />
+          {drawn && <img alt="" src={drawn} />}
+          <b style={{ fontSize: tagSize(name) }}>{name}</b>
+          <p className="kid-lines"><span>{first}</span><mark>{strong}</mark></p>
+        </div>
+      </div>
+    </div>
+  )
+}

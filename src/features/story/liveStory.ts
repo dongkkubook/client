@@ -1,7 +1,7 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { ApiError } from '../../api/request'
-import { OFFLINE, passing } from '../../api/offline'
+import { wait, type Keep } from '../../api/offline'
 import { SCREEN } from '../../figma/ids'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
@@ -9,9 +9,8 @@ import { cloudStepOf } from './cloudScreens'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './live'
 import { isOver, sceneOf } from './stageControl'
 
-/** 만드는 중인 장면을 다시 물어보는 간격과, 인터넷이 끊겼을 때 다시 해 보는 간격(ms) */
+/** 만드는 중인 장면을 다시 물어보는 간격(ms) */
 const POLL_MS = 1000
-const RETRY_MS = 3000
 /** 이만큼(ms) 기다리면 만드는 중이라고 알린다 */
 const LATE_MS = 800
 
@@ -24,6 +23,8 @@ export type LiveHost = {
   cur(): string | null
   go(id: string): void
   toast(text: string): void
+  /** 인터넷이 끊기면 구름을 띄우고 될 때까지 다시 한다 */
+  keep: Keep
   /** 방금 그린 그림(PNG). 말로 답했으면 null */
   drawing(): Promise<Blob | null>
   /** 말로 답한 것을 서버가 그린 그림을 받는다. 돌려준 것을 부르면 새 친구가 된다. null이면 친구 없이 간다 */
@@ -61,7 +62,7 @@ type Run = {
 }
 
 const picturesOf = ({ actors }: Scene) => actors?.flatMap(({ role, asset }) => (role === 'drawn' && asset ? asset : [])) ?? []
-const messageOf = (error: unknown) => (passing(error) ? OFFLINE : error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
+const messageOf = (error: unknown) => (error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
   let run: Run | null = null
@@ -70,25 +71,10 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     run?.left.abort()
     run = null
   }
-  const wait = (ms: number, { signal }: AbortController) =>
-    new Promise<void>((done, fail) => {
-      const timer = setTimeout(done, ms)
-      signal.addEventListener('abort', () => { clearTimeout(timer); fail(signal.reason) }, { once: true })
-    })
 
-  /** 인터넷이 끊기면 알리고, 될 때까지 다시 한다. 홈 버튼은 그동안에도 눌린다 */
-  const keep = async <T>(mine: Run, ask: () => Promise<T>): Promise<T> => {
-    for (;;) {
-      try {
-        return await ask()
-      } catch (error) {
-        mine.left.signal.throwIfAborted()
-        if (!passing(error)) throw error
-        host.toast(OFFLINE)
-        await wait(RETRY_MS, mine.left)
-      }
-    }
-  }
+  /** 구름은 다음 화면으로 못 가고 있을 때만 띄운다. 놀고 있거나 나가기 확인을 보는 동안에는 뒤에서 다시 한다 */
+  const keep = <T>(mine: Run, ask: () => Promise<T>) =>
+    host.keep(ask, mine.left.signal, { stuck: () => !!mine.wanted && !isOver(host.cur() ?? '') })
   /** 장면이 다 만들어질 때까지 본다 */
   const watch = async (mine: Run, id: string) => {
     for (;;) {
@@ -96,7 +82,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       mine.scene = scene
       if (scene.status !== 'generating') return
       if (mine.wanted) host.toast(WAITING)
-      await wait(POLL_MS, mine.left)
+      await wait(POLL_MS, mine.left.signal)
     }
   }
 
@@ -164,7 +150,8 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     host.begin()
     work(mine, async () => {
       const { signal } = mine.left
-      const story = await client.start(host.child(), mine.id, tale.classic, signal)
+      // 같은 id로 다시 부르므로 이야기가 두 개 생기지 않는다
+      const story = await keep(mine, () => client.start(host.child(), mine.id, tale.classic, signal))
       mine.outline = story.outline
       await watch(mine, story.current_scene!.id)
     })
