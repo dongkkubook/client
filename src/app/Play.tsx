@@ -44,7 +44,9 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
   const speaker = friendOf(usePlay((s) => homeFriend(s.vars).id), usePlay((s) => homeFriend(s.vars).name))
   const { id, name: friend, key } = speaker
-  const cloud = usePlay((s) => s.cloud)
+  /** 구름에서 홈으로 가는 중이다. 그사이 온 책이 책장으로 데려가지 않게 읽기를 미룬다 */
+  const leaving = usePlay((s) => s.leaving)
+  const cloud = usePlay((s) => s.leaving ?? s.cloud)
   const drawing = usePlay((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
@@ -78,7 +80,7 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   }
   const idle = usePlay((state) => IDLE.includes(state.cur))
   const saved = useSavedChild(idle && !child && !covered)
-  const books = useBooks(child, saved, covered, usePlay((state) => state.cur === HOME), usePlay((state) => state.cur === BARE_SHELF), keep)
+  const books = useBooks(child, saved, covered || !!leaving, usePlay((state) => state.cur === HOME), usePlay((state) => state.cur === BARE_SHELF), keep)
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate
@@ -129,7 +131,7 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
           <Toast />
         </div>
         {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
-        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} telling={() => !!appRef.current?.telling()} onHome={() => appRef.current?.goHome()} />
+        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} telling={() => !!appRef.current?.telling()} going={!!leaving} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>

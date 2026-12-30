@@ -259,6 +259,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...player,
       show(id, from, duration) {
         cancelSpeech()
+        usePlay.setState({ leaving: null })
         naming.entered(id, from)
         const scene = live.now()?.scene
         if (scene && heard && id === previousDrawing(usePlay.getState().vars)) drawingWord = { scene, keyword: heard.keyword }
@@ -311,6 +312,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
+      const { cloud, leaving } = usePlay.getState()
+      // 홈을 기다리는 동안 하던 화면이 저절로 넘어가 홈을 가로채지 않게 한다
+      if (leaving && next !== HOME) return null
+      // 한 말을 다시 보내는 중이다. 어른이 인터넷 설정을 열거나 태블릿을 세워도 그 말을 버리지 않는다
+      if (cloud && from && next === turnBefore(from)) return null
       const to = player.resume(next)
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
@@ -361,7 +367,12 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   return {
     open: (id: string) => guide.go(id),
     /** 구름이 쉬는 동안 홈으로 간다 */
-    goHome: () => guide.follow(HOME, GLIDE),
+    /** 구름에서 홈으로 간다. 기다리던 것이 그사이 도착해도 홈이 이기게, 하던 것을 먼저 그만둔다 */
+    goHome() {
+      usePlay.setState(({ cloud, leaving }) => ({ leaving: cloud ?? leaving }))
+      saved.dispose()
+      guide.follow(HOME, GLIDE)
+    },
     /** 나가면 잃을 이야기가 있는지 */
     telling: () => !!live.now(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */

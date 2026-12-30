@@ -1,10 +1,11 @@
 // 인터넷이 끊겼을 때(W-27, SCR-38·39) 하던 화면 위에 띄우는 구름. 언제 띄우고 걷는지는 api/offline.ts의 createKeep이 정한다.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AWAKE_MS, type Cloud } from '../api/offline'
 import type { Command } from '../drawing-engine'
 import { bubbleUrl, type HomeFriend } from '../features/friends'
 import { LEAVE, STAY } from '../features/story'
 import { LAYER_BASE } from '../figma/assets'
+import { bindInput } from '../screen-player/input'
 import { tagSize } from '../screen-player/say'
 
 /** 이만큼(ms) 쉬면 어른을 부르자고 한다 */
@@ -27,7 +28,7 @@ const BUBBLES: Record<Face, [x: number, y: number, r: number][]> = {
 const paperOf = (key: string) => file(['say-bubble', key.split('~')[0]].filter(Boolean).join('-'))
 
 /** 끊긴 뒤에는 그림을 받을 수 없으므로, 띄우지 않을 때(cloud가 null)도 그림을 품고 숨어 있는다 */
-export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telling, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; telling: () => boolean; onHome: () => void }) {
+export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telling, going, onHome }: { cloud: Cloud | null; friend: HomeFriend; drawing?: readonly Command[]; telling: () => boolean; going: boolean; onHome: () => void }) {
   const [long, setLong] = useState(false)
   /** 하품한 횟수. 0이면 자고 있다 */
   const [yawn, setYawn] = useState(0)
@@ -47,19 +48,44 @@ export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, telli
   }, [yawn])
 
   const awake = cloud === 'awake'
+  const root = useRef<HTMLDivElement>(null)
+  /** data-hot의 순서대로 누른 일 */
+  const tap = useEffectEvent((hot: number) => {
+    // 누르고 있는 사이에 걷혔거나, 이미 홈으로 가는 중이다
+    if (!cloud || going) return
+    if (hot === 0 && telling()) setLeaving(true)
+    else if (hot === 1) setLeaving(false)
+    else if (hot === 3) setYawn((n) => n + 1)
+    else onHome()
+  })
+  // 화면의 버튼과 같은 규칙으로 누른다. 펜으로 긋거나 손바닥이 닿아 있거나, 누르는 사이에 구름이 깨도 맞게 듣는다
+  useEffect(() => bindInput(root.current!, { tap: (hot) => tap(hot), resting: () => false }, { clickStage() {}, look() {}, wins: () => false }), [])
+  // 구름을 누르고 있는 사이에 구름이 걷히면, 뗀 손가락이 뒤의 버튼을 누르지 않게 한다
+  useEffect(() => {
+    let mine = false
+    const inside = (e: Event) => root.current!.contains(e.target as Node)
+    const onDown = (e: Event) => { mine = inside(e) }
+    const onClick = (e: MouseEvent) => { if (e.detail && mine && !inside(e)) e.stopPropagation() }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('click', onClick, true)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('click', onClick, true)
+    }
+  }, [])
   // 묻는 동안 다시 이어지면 이야기를 이어 간다
   const asking = leaving && !awake
   const face: Face = awake ? 'awake' : yawn ? 'yawn' : 'sleep'
   const [first, strong] = asking ? ['더 볼까요,', '그만 볼까요?'] : awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? ['이야기는 그대로 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
   return (
-    <div hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
-      <button type="button" aria-label="홈" hidden={awake || asking} className="kid-cloud-home" onClick={() => (telling() ? setLeaving(true) : onHome())}><img alt="" src={HOME} /></button>
-      {[STAY, LEAVE].map((one) => (
-        <button key={one.id} type="button" aria-label={one.n} hidden={!asking} className="kid-cloud-pick" style={{ left: one.x, top: one.y, width: one.w, height: one.h }} onClick={one === STAY ? () => setLeaving(false) : onHome}>
+    <div ref={root} hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
+      <button type="button" aria-label="홈" hidden={awake || asking} data-hot={0} className="kid-cloud-home"><img alt="" src={HOME} /></button>
+      {[STAY, LEAVE].map((one, n) => (
+        <button key={one.id} type="button" aria-label={one.n} hidden={!asking} data-hot={n + 1} className="kid-cloud-pick" style={{ left: one.x, top: one.y, width: one.w, height: one.h }}>
           <img alt="" src={file(one.k!)} />
         </button>
       ))}
-      <button type="button" aria-label="쉬는 구름" hidden={asking} disabled={awake} className="kid-cloud-body" onClick={() => setYawn((n) => n + 1)}>
+      <button type="button" aria-label="쉬는 구름" hidden={asking} disabled={awake} data-hot={3} className="kid-cloud-body">
         {/* 얼굴이 바뀔 때 깜빡이지 않게 세 장을 겹쳐 둔다 */}
         {FACES.map((one) => <img key={one} alt="" src={file(`cloud-${one}`)} style={{ visibility: one === face ? 'visible' : 'hidden' }} />)}
       </button>

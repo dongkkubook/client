@@ -730,12 +730,37 @@ test('말을 듣다가 인터넷이 끊기면 구름을 띄우고, 다시 이어
   expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains]).toEqual([null, heardOf(ask), '우산맞아요?', ['false', 'false', 'false']])
 })
 
+test('구름이 쉬는 동안 어른이 앱을 나가 인터넷을 켜고 와도 한 말을 버리지 않는다', async () => {
+  const { engine, ask, agains, sign } = await answering('cut', 'cut', HEARD)
+  engine.hold(true)
+  await wait(500)
+  expect([usePlay.getState().cloud, usePlay.getState().cur]).toEqual(['lost', talkingOf(ask)])
+  await wait(5000)
+  engine.hold(false)
+  await wait(4000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains.length]).toEqual([null, heardOf(ask), '우산맞아요?', 3])
+})
+
+test('구름에서 홈으로 가는 동안에는 하던 화면이 저절로 넘어가지 않는다', async () => {
+  const { engine, ask } = await answering('cut', 'cut', 'cut')
+  const talking = usePlay.getState().cur
+  usePlay.setState({ leaving: 'lost' })
+  engine.hold(true)
+  await wait(500)
+  expect([usePlay.getState().cur, talking]).toEqual([talkingOf(ask), talkingOf(ask)])
+  engine.goHome()
+  await wait(3000)
+  expect([usePlay.getState().cur, usePlay.getState().leaving]).toEqual([HOME, null])
+})
+
 test('구름이 쉬는 동안 홈으로 가면 이야기를 그만두고, 다시 이어져도 돌아오지 않는다', async () => {
   const { engine, agains } = await answering('cut', HEARD)
   expect(engine.telling()).toBe(true)
   engine.goHome()
+  // 홈의 그림을 기다리는 동안에도 구름이 덮고 있다
+  expect([usePlay.getState().cur === HOME, usePlay.getState().leaving]).toEqual([false, 'lost'])
   await wait(9000)
-  expect([usePlay.getState().cloud, usePlay.getState().cur, agains.length, engine.telling()]).toEqual([null, HOME, 1, false])
+  expect([usePlay.getState().cloud, usePlay.getState().leaving, usePlay.getState().cur, agains.length, engine.telling()]).toEqual([null, null, HOME, 1, false])
 })
 
 test('서버가 말을 못 들으면 구름 대신 지금처럼 그리기로 보낸다', async () => {

@@ -546,6 +546,25 @@ test('켤 때부터 끊겨 누구인지 모르면 예시 책 대신 구름을 �
   }
 })
 
+test('구름에서 홈으로 가는 사이에 책이 와도 책장으로 끌려가지 않고, 홈이 나올 때까지 구름이 덮고 있다', async () => {
+  vi.useFakeTimers()
+  const fetchBooks = vi.spyOn(booksClient, 'books').mockRejectedValue(new ApiError('NETWORK_ERROR'))
+  try {
+    useSession.setState({ profile: { id: 'c1' } })
+    act(() => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+    await act(async () => { usePlay.setState({ cur: BARE_SHELF }) })
+    expect(usePlay.getState().cloud).toBe('lost')
+    const before = vi.mocked(apps[0].setBooks).mock.calls.length
+    fetchBooks.mockResolvedValue([book('b1')])
+    await act(async () => { usePlay.setState({ leaving: 'lost' }) })
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect([usePlay.getState().cloud, vi.mocked(apps[0].setBooks).mock.calls.length]).toEqual([null, before])
+    expect([container.querySelector<HTMLElement>('.kid-cloud')!.hidden, container.querySelector<HTMLElement>('[data-testid=kid-stage]')!.hasAttribute('inert')]).toEqual([false, true])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('끊겼다 이어졌는데 고를 아이가 없으면 예시 책을 보인다', async () => {
   const { send, id } = await launch({ online: false, cur: HOME })
   expect(apps[0].setBooks).toHaveBeenLastCalledWith([])

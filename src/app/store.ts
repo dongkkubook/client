@@ -17,6 +17,8 @@ export type PlayState = GuideState & {
   toastOn: boolean
   /** 인터넷이 끊겨 하던 화면 위에 띄운 구름 (app/RestingCloud.tsx) */
   cloud: Cloud | null
+  /** 구름에서 홈으로 가는 중이면 그때의 구름. 홈의 그림을 기다리는 동안에도 덮고 있어, 하던 화면이 드러나 눌리지 않는다 */
+  leaving: Cloud | null
   /** 화면 층 뒤에 까는 이야기 무대(stages/story). features/story/stageControl.ts가 정한다 */
   stage: StageProps | null
   /** 직접 그린 친구의 그림. 친구의 고유 번호 → 그리기 명령 */
@@ -27,7 +29,7 @@ export type PlayState = GuideState & {
   resumed?: string
 }
 
-const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, cloud: null, stage: null, drawings: new Map(), hero: undefined, resumed: undefined })
+const first = () => ({ ...initialGuideState(screenData.flow), toast: '', toastOn: false, cloud: null, leaving: null, stage: null, drawings: new Map(), hero: undefined, resumed: undefined })
 
 /** 고른 아이. 고르기 전이면 빈 글 */
 export const childId = () => (useSession.getState().profile as { id: string } | null)?.id ?? ''
