@@ -19,7 +19,7 @@ export const PLACES: Place[] = [
   { key: 'space', name: '우주', gate: [371, 199, 463, 290], back: [306, 211, 582, 246], front: ['place-front-space', 131, 497, 1047, 89] },
 ]
 /** 찾는 곳이 없을 때 말하거나 그리는 곳 */
-const BLANK: Place = { key: 'blank', name: '내 마음대로!', gate: [455, 216, 326, 273], front: GRASS }
+const BLANK: Place = { key: 'blank', name: '내 마음대로!', gate: [434, 210, 326, 280], front: GRASS }
 
 // shortcut: 처음 장소만 랜덤이고 도는 차례는 늘 같다, 차례도 섞기로 정하면 여기서 섞는다
 export const startAt = (n: number) => [...PLACES.slice(n), ...PLACES.slice(0, n)]
@@ -81,7 +81,7 @@ export const SIGN = 'place-sign'
 const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
   { n: '주인공 그늘', id: SHADE, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
-  { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 302, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
+  { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 288, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
 const PREV: Layer = { n: '앞 장소', id: 'place-prev', p: '화면 요소', k: 'place-prev', x: 28, y: 360, w: 112, h: 114 }
 const NEXT: Layer = { n: '다음 장소', id: 'place-next', p: '화면 요소', k: 'place-next', x: 1054, y: 360, w: 112, h: 114 }
