@@ -83,8 +83,8 @@ const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
   { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 288, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
-const PREV: Layer = { n: '앞 장소', id: 'place-prev', p: '화면 요소', k: 'place-prev', x: 28, y: 360, w: 112, h: 114 }
-const NEXT: Layer = { n: '다음 장소', id: 'place-next', p: '화면 요소', k: 'place-next', x: 1054, y: 360, w: 112, h: 114 }
+const PREV: Layer = { n: '앞 장소', id: 'place-prev', p: '화면 요소', k: 'place-prev', x: 21, y: 362, w: 120, h: 124 }
+const NEXT: Layer = { n: '다음 장소', id: 'place-next', p: '화면 요소', k: 'place-next', x: 1053, y: 362, w: 120, h: 124 }
 /** 옆으로 민 쪽 → 대신 눌리는 화살표 */
 export const ARROWS = { '-1': PREV.n, 1: NEXT.n }
 export const PICK: Layer = { n: '골라줘!', id: 'place-pick', p: '화면 요소/아래 버튼 줄', k: 'place-pick', x: 222.5, y: 638.9, w: 368, h: 152, b: [227, 640, 358, 140] }
