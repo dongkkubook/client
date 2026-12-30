@@ -7,7 +7,7 @@ import { floorOf } from './floor'
 
 type Rect = [x: number, y: number, w: number, h: number]
 /** gate는 가운데에 섰을 때의 문, back은 그 뒤의 풍경, front는 앞쪽의 작은 소품이 놓이는 자리 */
-type Place = { key: string; name: string; gate: Rect; back?: Rect; front: [k: string, ...Rect] }
+export type Place = { key: string; name: string; gate: Rect; back?: Rect; front: [k: string, ...Rect] }
 const GRASS: Place['front'] = ['place-front-grass', 160, 501, 1015, 87]
 /** 넘기는 차례 */
 export const PLACES: Place[] = [
@@ -27,7 +27,7 @@ export const startAt = (n: number) => [...PLACES.slice(n), ...PLACES.slice(0, n)
 /** 화면 → 자리. 빈 종이에서 "가자!"를 누른 뒤는 빈 종이와 같은 자리다 */
 export const slotOf = (id: string | null) => (id === PLACE_ASK ? PLACE_SCREENS.length - 1 : PLACE_SCREENS.indexOf(id ?? ''))
 export const isPlace = (id: string | null) => slotOf(id) >= 0
-const placeAt = (order: Place[], slot: number) => [...order, BLANK].at(slot % PLACE_SCREENS.length)!
+export const placeAt = (order: Place[], slot: number) => [...order, BLANK].at(slot % PLACE_SCREENS.length)!
 const ASK = '여기 갈까요?'
 const ASK_BLANK = '내 마음대로 갈까요?'
 /** 주인공이 소리 내어 하는 말 */
@@ -44,16 +44,16 @@ const beside = ([x, y, w, h]: Rect, d: number, k: number, foot: number, side: nu
 export const SLIDES = '배경/무대'
 const FULL = { x: 0, y: 0, w: 1194, h: 834 }
 export const SKY = 'place-sky'
+export const skyOf = (key: string) => (key === 'space' ? `${SKY}-night` : SKY)
 const thing = (n: string, k: string, at: Pick<Layer, 'x' | 'y' | 'w' | 'h'>): Layer => ({ n, id: n, p: SLIDES, k, ...at })
 
-/** 그 자리에서 보이는 무대. 넘기면 바로 보일 것까지 양옆으로 두 곳씩 세워 둔다 */
-function stageAt(slot: number, order: Place[]): Layer[] {
+/** 그 자리에서 보이는 무대. 넘기면 바로 보일 것까지 양옆으로 두 곳씩 세워 둔다. key는 하늘과 바닥을 따를 장소다 */
+function stageAt(slot: number, order: Place[], { key } = placeAt(order, slot)): Layer[] {
   const near = [-2, -1, 0, 1, 2].map((d) => ({ d, ...placeAt(order, slot + d + PLACE_SCREENS.length) }))
-  const { key } = placeAt(order, slot)
   const night = key === 'space'
   const hung = (n: string, k: string, [x, y, w, h]: Rect, up: boolean, away: number) => thing(n, k, { x, y: up ? y : y + away, w, h })
   return [
-    { n: '하늘', id: SKY, p: '배경', k: night ? `${SKY}-night` : SKY, ...FULL, h: 480 },
+    { n: '하늘', id: SKY, p: '배경', k: skyOf(key), ...FULL, h: 480 },
     // 우주만 밤하늘이다. 낮의 것은 물러나고 지구와 별이 내려온다
     hung('언덕', 'place-hill', [0, 152, 1194, 328], !night, 418),
     hung('밤 언덕', 'place-hill-night', [0, 310, 1194, 170], night, 197),
@@ -74,9 +74,12 @@ function stageAt(slot: number, order: Place[]): Layer[] {
 const HERO = 'place-hero'
 export const isHero = ({ id }: { id: string }) => id === HERO
 export const BUBBLE = 'place-bubble'
+const SHADE = 'place-shade'
+/** 주인공이 비켜설 때 한 몸으로 움직이는 층 */
+export const TOGETHER = [SHADE, HERO, BUBBLE]
 export const SIGN = 'place-sign'
 const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
-  { n: '주인공 그늘', id: 'place-shade', p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
+  { n: '주인공 그늘', id: SHADE, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
   { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 302, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
@@ -84,16 +87,16 @@ const PREV: Layer = { n: '앞 장소', id: 'place-prev', p: '화면 요소', k: 
 const NEXT: Layer = { n: '다음 장소', id: 'place-next', p: '화면 요소', k: 'place-next', x: 1054, y: 360, w: 112, h: 114 }
 /** 옆으로 민 쪽 → 대신 눌리는 화살표 */
 export const ARROWS = { '-1': PREV.n, 1: NEXT.n }
-const PICK: Layer = { n: '골라줘!', id: 'place-pick', p: '화면 요소/아래 버튼 줄', k: 'place-pick', x: 222.5, y: 638.9, w: 368, h: 152, b: [227, 640, 358, 140] }
+export const PICK: Layer = { n: '골라줘!', id: 'place-pick', p: '화면 요소/아래 버튼 줄', k: 'place-pick', x: 222.5, y: 638.9, w: 368, h: 152, b: [227, 640, 358, 140] }
 const GO: Layer = { n: '가자!', id: 'place-go', p: '화면 요소/아래 버튼 줄', k: 'pc3235a6dc0', x: 604.5, y: 638.9, w: 368.5, h: 151.2, b: [609, 640, 358, 140] }
 
-/** 앞의 여섯 자리에 order의 장소를 차례로 세운다 */
-export function withPlaces(def: ScreenDef, order: Place[]): ScreenDef {
+/** 앞의 여섯 자리에 order의 장소를 차례로 세운다. still은 "골라줘!"로 도는 동안 하늘과 바닥이 머무는 장소이고, 주인공도 가운데에 그대로 선다 */
+export function withPlaces(def: ScreenDef, order: Place[], still?: Place): ScreenDef {
   const slot = slotOf(def.id)
   if (slot < 0) return def
   const { name } = placeAt(order, slot)
   const sign: Layer = { n: '장소 이름', id: SIGN, p: '화면 요소/위쪽 막대/가운데 칸', k: SIGN, x: 352, y: 20, w: 490, h: 176, txt: name, say: name }
-  return { ...def, layers: [...stageAt(slot, order), ...(slot === PLACES.length ? cast(345, ASK_BLANK, 0.84) : cast(CENTER)), sign, ...def.layers.slice(1)] }
+  return { ...def, layers: [...stageAt(slot, order, still), ...(slot === PLACES.length && !still ? cast(345, ASK_BLANK, 0.84) : cast(CENTER)), sign, ...def.layers.slice(1)] }
 }
 
 /** notYet은 아직 없는 일을 알리는 것 */
@@ -117,8 +120,8 @@ export function addPlaces(screens: Record<string, ScreenDef>, flow: Flow, notYet
   PLACE_SCREENS.forEach((id, slot) => {
     const last = slot === PLACES.length
     const hero = cast(last ? 345 : CENTER).find(isHero)!
-    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. 고르는 일과 떠나는 일은 아직 없어 알리기만 한다
-    add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, notYet), hot(GO, last ? go(PLACE_ASK) : notYet)])
+    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다. 떠나는 일은 아직 없어 알리기만 한다
+    add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, last ? go(PLACE_ASK) : notYet)])
   })
   add(PLACE_ASK, '말할지 그릴지', [frame, dim, back, music, talk, draw, line], [hot(back, go(PLACE_SCREENS.at(-1)!)), hot(talk, notYet), hot(draw, notYet)])
 }

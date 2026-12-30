@@ -4,6 +4,7 @@ import { screenData } from '../../app/screenData'
 import { PLACE_ASK, PLACE_SCREENS, SCREEN } from '../../figma/ids'
 import { createGuide, initialGuideState, type GuideHost } from '../../screen-player/guide'
 import type { Desk } from '../../screen-player/part'
+import type { View } from '../../screen-player/view'
 import { tint } from './floor'
 import { createPlacesPart } from './part'
 import { askAt, PLACES, startAt, withPlaces } from './places'
@@ -44,17 +45,16 @@ test('일곱 장이 양쪽으로 빙 이어진다. 맨 끝 빈 종이에서 오�
   expect(at()).toBe(PLACE_SCREENS.at(-2))
 })
 
-test('장소의 "가자!"와 "골라줘!"는 알림만 띄운다. 빈 종이의 "가자!"는 말할지 그릴지 묻고, 뒤로는 빈 종이다', () => {
+test('장소의 "가자!"는 알림만 띄운다. 빈 종이의 "가자!"는 말할지 그릴지 묻고, 뒤로는 빈 종이다', () => {
   const { at, hots, tap, toast } = play()
-  tap('골라줘!')
   tap('가자!')
-  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 2])
+  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 1])
   tap('앞 장소')
   tap('가자!')
   expect([at(), hots()]).toEqual([PLACE_ASK, ['뒤로', '말할래!', '그릴래!', '음악']])
   tap('말할래!')
   tap('그릴래!')
-  expect([at(), toast.mock.calls.length]).toEqual([PLACE_ASK, 4])
+  expect([at(), toast.mock.calls.length]).toEqual([PLACE_ASK, 3])
   tap('뒤로')
   expect(at()).toBe(LAST)
   tap('홈')
@@ -97,6 +97,36 @@ test('들어올 때마다 처음 장소를 다시 고른다. 넘기는 동안과
   expect(first()).toBe('바닷가')
   part.enter(SCREEN.home, FIRST)
   expect(first()).toBe('숲')
+})
+
+test('"골라줘!"는 한 바퀴 넘게 돌다가 다른 장소에서 멈춰 한 번 묻는다. 도는 동안 바닥은 그대로이고, 홈으로 가면 그만 돈다', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const speak = vi.fn()
+  const view = { items: [], find: () => ({ g: { style: {} } }) } as unknown as View
+  const seen: string[] = []
+  const go = (id: string) => {
+    part.enter(id, seen.at(-1) ?? null)
+    seen.push(id)
+    part.attach(view, id, true)
+  }
+  const part = createPlacesPart({ view: () => null, go } as unknown as Desk, { move: vi.fn(), speak })
+  const hot = (id: string) => flow.screens[FIRST].hots.find((one) => one.id === id)!
+  const floor = () => part.dress(screens[seen.at(-1)!]).layers.find((L) => L.id === 'place-floor')!.k
+  go(FIRST)
+  const before = floor()
+  random.mockReturnValue(0.5)
+  part.press(hot('place-pick'))
+  vi.advanceTimersByTime(300)
+  expect([floor(), part.shuts(hot('place-next')), part.shuts(hot('place-go'))]).toEqual([before, true, true])
+  vi.advanceTimersByTime(5000)
+  // 처음 장소를 뺀 다섯 곳 가운데 셋째이고, 그 앞에 한 바퀴를 돈다
+  expect(seen).toEqual([FIRST, ...PLACE_SCREENS.slice(1), ...PLACE_SCREENS.slice(0, 4)])
+  expect([floor() === before, part.shuts(hot('place-go')), speak.mock.calls.map(([text]) => text)]).toEqual([false, false, ['숲! 여기 갈까요?', '바닷가! 여기 갈까요?']])
+  part.press(hot('place-pick'))
+  part.press(flow.screens[FIRST].hots.find(({ n }) => n.startsWith('홈'))!)
+  const { length } = seen
+  vi.advanceTimersByTime(5000)
+  expect(seen.length).toBe(length)
 })
 
 test('바닥은 그 장소의 색으로 칠한다: 풀밭은 풀밭 색, 길은 길 색, 앞면의 빈 곳은 골판지', () => {
