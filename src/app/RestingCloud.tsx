@@ -19,10 +19,12 @@ const FACES: Face[] = ['sleep', 'yawn', 'awake']
 const HOME = file('p35b5988ce3')
 /** 잠방울: 가운데 x, 가운데 y, 반지름 */
 const BUBBLES: Record<Face, [x: number, y: number, r: number][]> = {
-  sleep: [[725, 281, 11], [757, 246, 17], [800, 204, 26]],
-  yawn: [[721, 286, 13], [737, 238, 20], [793, 208, 15], [825, 148, 30], [703, 192, 12]],
+  sleep: [[725, 281, 14], [761, 242, 22], [809, 194, 34]],
+  yawn: [[721, 286, 16], [737, 234, 25], [798, 206, 18], [834, 140, 38], [700, 186, 15]],
   awake: [],
 }
+/** 줄이면 바느질 테두리가 사라져서 작은 방울은 그림이 따로 있다 */
+const bubble = (r: number) => file(r < 20 ? 'cloud-bubble-small' : 'cloud-bubble')
 
 /** 정한 친구가 그려진 대화창. 그린 친구("mine~번호")는 빈 대화창에 그림을 얹는다 */
 const paperOf = (key: string) => file(['say-bubble', key.split('~')[0]].filter(Boolean).join('-'))
@@ -85,12 +87,15 @@ export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, shelf
           <img alt="" src={file(one.k!)} />
         </button>
       ))}
-      <button type="button" aria-label="쉬는 구름" hidden={asking} disabled={awake} data-hot={3} className="kid-cloud-body">
-        {/* 얼굴이 바뀔 때 깜빡이지 않게 세 장을 겹쳐 둔다 */}
-        {FACES.map((one) => <img key={one} alt="" src={file(`cloud-${one}`)} style={{ visibility: one === face ? 'visible' : 'hidden' }} />)}
-      </button>
-      <div key={`${face}${yawn}`} aria-hidden="true" hidden={asking}>
-        {BUBBLES[face].map(([x, y, r], n) => <i key={n} className="kid-cloud-dot" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2, animationDelay: `${n * 0.28}s` }} />)}
+      {/* 묻는 동안에는 작아져서 '그만 볼래!' 위에 앉는다 */}
+      <div className={asking ? 'kid-cloud-perch' : undefined}>
+        <button type="button" aria-label="쉬는 구름" disabled={awake} data-hot={3} className="kid-cloud-body">
+          {/* 얼굴이 바뀔 때 깜빡이지 않게 세 장을 겹쳐 둔다 */}
+          {FACES.map((one) => <img key={one} alt="" src={file(`cloud-${one}`)} style={{ visibility: one === face ? 'visible' : 'hidden' }} />)}
+        </button>
+        <div key={`${face}${yawn}`} aria-hidden="true">
+          {BUBBLES[face].map(([x, y, r], n) => <img key={n} alt="" src={bubble(r)} className="kid-cloud-dot" style={{ left: x - r, top: y - r, width: r * 2, animationDelay: `${n * 0.28}s` }} />)}
+        </div>
       </div>
       {long && !asking && cloud === 'lost' && <p role="status" className="kid-cloud-adult">보호자님, 인터넷 연결을 확인해 주세요</p>}
       <div role="status" className="kid-cloud-say">

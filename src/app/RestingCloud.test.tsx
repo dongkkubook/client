@@ -73,7 +73,7 @@ test('하던 이야기가 있으면 나가기 전에 묻고, "더 볼래!"는 �
   telling = true
   show('lost')
   press('홈')
-  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['더 볼까요,그만 볼까요?', ['더 볼래!', '그만 볼래!'], 0])
+  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['더 볼까요,그만 볼까요?', ['더 볼래!', '그만 볼래!', '쉬는 구름'], 0])
   // 묻는 동안에도 쉰 시간은 이어서 센다
   pass(LONG_MS)
   expect(adult()).toBe(undefined)
@@ -162,7 +162,7 @@ test('띄우지 않을 때도 그림을 품고 숨어 있고, 다시 끊기면 �
   const root = () => container.querySelector<HTMLElement>('.kid-cloud')!
   show(null)
   const pictures = [...container.querySelectorAll('img')]
-  expect([root().hidden, pictures.length]).toEqual([true, 7])
+  expect([root().hidden, pictures.length]).toEqual([true, 10])
   pass(LONG_MS)
   show('lost')
   // 끊긴 뒤에 새로 받는 그림이 없다

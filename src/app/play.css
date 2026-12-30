@@ -162,17 +162,19 @@
 .kid-cloud.awake { background: rgb(0 0 0 / .16); backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); animation: kid-cloud-out .3s calc(var(--awake) - .3s) forwards; }
 .kid-cloud > * { position: absolute; }
 .kid-cloud img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.kid-cloud > button { padding: 0; border: 0; background: none; cursor: pointer; }
-.kid-cloud > button:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
+.kid-cloud button { padding: 0; border: 0; background: none; cursor: pointer; }
+.kid-cloud button:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
 .kid-cloud > .kid-cloud-home { left: 34px; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); }
 .kid-cloud > .kid-cloud-pick { transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
 .kid-cloud > :is(.kid-cloud-home, .kid-cloud-pick):active { scale: .9; transition-duration: .09s; }
+/* "그만 볼래!" 버튼의 가운데 위: 구름과 방울을 함께 줄인다 */
+.kid-cloud > .kid-cloud-perch { transform: translate(441px, -31px) scale(.55); }
 /* 누를 곳은 구름의 몸이다. 그림은 방울 자리까지 있어 더 크다 */
-.kid-cloud > .kid-cloud-body { left: 413px; top: 243px; width: 357px; height: 236px; border-radius: 110px; transition: top .5s cubic-bezier(.34, 1.56, .64, 1), scale .3s cubic-bezier(.34, 1.56, .64, 1); animation: kid-cloud-breath 3.6s ease-in-out infinite alternate; }
+.kid-cloud .kid-cloud-body { position: absolute; left: 413px; top: 243px; width: 357px; height: 236px; border-radius: 110px; transition: top .5s cubic-bezier(.34, 1.56, .64, 1), scale .3s cubic-bezier(.34, 1.56, .64, 1); animation: kid-cloud-breath 3.6s ease-in-out infinite alternate; }
 .kid-cloud-body > img { inset: -97px auto auto -28px; width: 448px; height: 378px; }
-.yawn > .kid-cloud-body { scale: 1.04 .97; }
-.awake > .kid-cloud-body { top: 193px; animation: none; }
-.kid-cloud-dot { position: absolute; border-radius: 50%; background: #8cc7e8; box-shadow: 0 0 0 4px #fff9ec, 0 5px 0 4px #c49463; animation: kid-cloud-dot 3.2s ease-out infinite both; }
+.yawn .kid-cloud-body { scale: 1.04 .97; }
+.awake .kid-cloud-body { top: 193px; animation: none; }
+.kid-cloud .kid-cloud-dot { inset: auto; height: auto; animation: kid-cloud-dot 3.2s ease-out infinite both; }
 .kid-cloud > .kid-cloud-say { left: 219px; top: 569px; width: 756px; height: 241px; }
 /* 보호자에게만 하는 말이라 부모 모드의 알림 모양이다 */
 .kid-cloud > .kid-cloud-adult { left: 50%; top: 62px; display: flex; align-items: center; gap: 12px; height: 52px; margin: 0; padding: 0 22px 0 18px; border-radius: 26px; background: #fffdf7; box-shadow: 0 12px 32px rgb(59 40 27 / .24); font-size: 16px; font-weight: 500; white-space: nowrap; translate: -50%; animation: kid-cloud-in .3s; }
