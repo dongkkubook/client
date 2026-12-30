@@ -2,8 +2,10 @@
 import type { Command } from '../../drawing-engine'
 import { dressMusic } from '../../screen-player/music'
 import type { Desk, ScreenPart } from '../../screen-player/part'
+import { PLACE_ARRIVE } from '../../figma/ids'
 import { createTimers } from '../../screen-player/timers'
 import type { Item } from '../../screen-player/view'
+import { TURN_RISE } from '../../screen-player/turn'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
 import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
@@ -184,7 +186,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!talkingAfter(next)) off = false
       handing = undefined
       shownAt = performance.now()
-      if (STORY_STARTS.includes(next)) standing = new Set()
+      if (STORY_STARTS.includes(next) || next === PLACE_ARRIVE) standing = new Set()
       const step = cloudStepOf(next)
       if (step) stage.enter(step)
       talk.clear()
@@ -227,11 +229,11 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       }))
       return true
     },
-    attach(view, _id, fresh) {
+    attach(view, id, fresh) {
       if (fresh) {
         silent = ''
         makeBooks(view)
-        standing = raisePopup(view, standing)
+        standing = raisePopup(view, standing, id === PLACE_ARRIVE ? TURN_RISE : 0)
       }
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())

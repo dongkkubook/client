@@ -1,10 +1,12 @@
 // 장소 고르기 담당: 넘길 때 무대가 옆으로 밀리고, 주인공이 뛰며 장소 이름과 함께 묻는다. "골라줘!"는 빠르게 넘기다가 한 곳에서 멈춘다.
-import { PLACE_SCREENS } from '../../figma/ids'
+import { PLACE_ARRIVE, PLACE_SCREENS } from '../../figma/ids'
 import { calm } from '../../screen-player/calm'
 import type { Desk, ScreenPart } from '../../screen-player/part'
 import type { Layer, ScreenDef } from '../../screen-player/types'
 import { sizeOf } from '../../screen-player/say'
-import type { Item } from '../../screen-player/view'
+import { TURN_MS, TURN_RISE, turnPage } from '../../screen-player/turn'
+import type { Item, View } from '../../screen-player/view'
+import { HERO, SAY, SHADE, withArrival } from './arrival'
 import { floorOf } from './floor'
 import { askAt, BUBBLE, DOOR_ID, isHero, isPlace, PICK, placeAt, PLACES, SIGN, skyOf, SLIDES, slotOf, startAt, TOGETHER, withPlaces, type Place } from './places'
 
@@ -17,6 +19,12 @@ const paceOf = (left: number) => [0, 320, 220, 150][left] ?? 110
 const STOP = '.6s cubic-bezier(.3, .55, .4, 1)'
 /** 누른 문은 바닥을 딛고 움츠렸다가 통 튀어 오른다 */
 const POP = [{ scale: 1 }, { scale: 0.93, offset: 0.2 }, { scale: 1.06, offset: 0.55 }, { scale: 0.985, offset: 0.8 }, { scale: 1 }]
+/** 도착한 주인공은 무대의 조각처럼 발끝을 축으로 일어선다 */
+const RISE = [{ opacity: 0, transform: 'perspective(1500px) rotateX(86deg)' }, { opacity: 1, offset: 0.05 }, { transform: 'perspective(1500px) scale(.97, 1.06)', offset: 0.5 }, { transform: 'perspective(1500px) scale(1.01, .98)', offset: 0.75 }, { transform: 'none' }]
+const FADE = [{ opacity: 0 }, { opacity: 1 }]
+/** 넘어가기 시작해서 주인공이 일어설 때와 말할 때까지(ms) */
+const HERO_AT = TURN_RISE + 460
+const SAY_AT = HERO_AT + 500
 const anyOrder = () => startAt(Math.floor(Math.random() * PLACES.length))
 
 /** 그림에서 머리 꼭대기가 있는 높이의 비율. 친구마다, 아이 그림마다 키가 다르다 */
@@ -83,8 +91,25 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     }
   }
 
+  /** 책장이 넘어간 뒤 무대와 함께 주인공이 일어서고, 다 서면 안내 친구가 어디에 왔는지 말한다 */
+  const arrive = (view: View) => {
+    const [shade, hero, say] = [view.find(SHADE)!, view.find(HERO)!, view.named(SAY)!]
+    const show = ({ g }: Item, frames: Keyframe[], delay: number, duration = 600) => g.animate(frames, { duration, delay, easing: 'ease-out', fill: 'backwards' })
+    show(shade, FADE, HERO_AT)
+    hero.g.style.transformOrigin = '50% 100%'
+    show(hero, RISE, HERO_AT)
+    show(say, FADE, SAY_AT, 250)
+    timer = setTimeout(() => {
+      if (away) return
+      voice = new AbortController()
+      speak(say.L.txt!.replace(' / ', ' '), voice.signal)
+    }, SAY_AT)
+    const before = view.root.previousElementSibling
+    if (before) turnPage(before as HTMLElement, view.root, view.named('종이 틀')?.g)
+  }
+
   return {
-    dress: (def: ScreenDef) => withPlaces(def, order, spin?.still),
+    dress: (def: ScreenDef) => withArrival(withPlaces(def, order, spin?.still), order[slot] ?? order[0]),
     // 멈출 곳의 하늘과 바닥은 도는 동안 받아 둔다
     images(_, id) {
       if (!spin || !isPlace(id)) return []
@@ -100,11 +125,16 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
         return
       }
       stop()
+      // 도착한 무대는 떠나온 장소의 것이다
+      if (next === PLACE_ARRIVE) return
       slot = -1
       // 다음에 들어올 때는 다른 곳에서 시작한다. 그 그림을 미리 받게 떠날 때 정해 둔다
-      if (isPlace(from)) order = anyOrder()
+      if (isPlace(from) || from === PLACE_ARRIVE) order = anyOrder()
     },
+    // 책장이 넘어가는 동안 앞 화면을 치우지 않는다
+    appear: ({ next, from }) => (next === PLACE_ARRIVE && from ? { whole: true, fade: TURN_MS } : undefined),
     attach(view, id, fresh) {
+      if (id === PLACE_ARRIVE && fresh) arrive(view)
       if (!isPlace(id)) return
       for (const o of view.items) if (o.L.p === SLIDES && !o.change) slides(o)
       for (const one of TOGETHER) {
@@ -157,7 +187,9 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     shuts: (hot) => !!spin && !/^(홈|음악)/.test(hot.n),
     pause(on) {
       away = on
-      if (on) hush()
+      if (!on) return
+      hush()
+      if (!spin) clearTimeout(timer)
     },
     dispose() {
       hush()

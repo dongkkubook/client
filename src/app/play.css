@@ -156,3 +156,14 @@
 .kid-pen-box > .kid-on { opacity: 0; transform: translateX(38px); }
 .kid-pen[data-on] .kid-on { opacity: 1; transform: none; }
 .kid-pen[data-on] .kid-off { opacity: 0; transform: translateX(-30px); }
+/* 책장처럼 넘기기 (screen-player/turn.ts) */
+.kid-turn { position: absolute; inset: 0; z-index: 99; perspective: 2800px; pointer-events: none; }
+.kid-turn-stay { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
+.kid-turn-page { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.kid-turn-page > div { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
+.kid-turn-page .kid-view { width: 200%; }
+.kid-turn-front > .kid-view { left: -100%; }
+.kid-turn-under { transform: rotateY(180deg); }
+.kid-turn-shade { position: absolute; inset: 0; background: #372819; opacity: 0; }
+.kid-turn-right { left: 50%; }
+.kid-turn-left { right: 50%; }

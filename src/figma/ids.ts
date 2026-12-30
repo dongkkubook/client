@@ -62,6 +62,8 @@ export const FRIEND_PAPER = { hello: SCREEN.friendHello, turn: `${SCREEN.friendH
 /** "내가 만들어요!"의 장소 고르기: 자리마다 한 장씩(마지막은 빈 종이), 빈 종이에서 "가자!"를 누른 뒤. Figma에는 아직 없다 (features/places/places.ts) */
 export const PLACE_SCREENS = [1, 2, 3, 4, 5, 6, 7].map((n) => `place-${n}`)
 export const PLACE_ASK = 'place-ask'
+/** 장소에서 "가자!"를 눌러 도착한 무대 (features/places/arrival.ts) */
+export const PLACE_ARRIVE = 'place-arrive'
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */
 export const TALE_SCREEN = {
   hood: { start: '685:19973', event: '685:19992', question: '685:20009' },

@@ -85,9 +85,10 @@ export const PLAIN_PAPER = 'say-bubble-mine'
 /** Figma에서는 말이 글자까지 그려진 그림이다. 종이만 그림으로 쓰고, 말은 층의 txt를 텍스트로 얹는다 (screen-player/say.ts) */
 export const onPaper = (L: Layer): Layer => (L.n.endsWith('내레이션') ? { ...L, k: TALK_PAPER } : L.k === 'pa6e43181ab' ? { ...L, k: 'say-friend' } : L)
 /** 이야기와 안내의 대화창에서 정한 친구가 이름표를 달고 말하게 한다. Figma의 txt는 조각을 " / "로 잇고 끝에 콩이의 이름이 붙기도 한다 */
-export const withFriend = (def: ScreenDef, { key, name }: HomeFriend): ScreenDef => {
-  const own = (k: string) => (key ? `${k}-${key}` : k)
+export const withFriend = (def: ScreenDef, guide: HomeFriend, hero = guide): ScreenDef => {
   const speak = (L: Layer): Layer => {
+    const { key, name } = L.n === '안내 친구 내레이션' ? guide : hero
+    const own = (k: string) => (key ? `${k}-${key}` : k)
     // 친구 바꾸기의 띠에는 이미 말이 있다
     if (L.k === HERO_BAND && !L.say) {
       const band = bandOf(`${callOf(name)}랑`, '갈까요?')

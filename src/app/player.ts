@@ -1,10 +1,10 @@
 // 화면 담당 엮기: 화면 바꾸는 쪽(screen-player/switcher.ts)에 기능마다의 담당과 화면을 꾸미는 순서를 건넨다. 기능을 아는 곳은 여기뿐이다. React를 모른다.
 import type { ShelfBook } from '../api/booksClient'
-import { FRIEND_PAPER } from '../figma/ids'
+import { FRIEND_PAPER, PLACE_ARRIVE } from '../figma/ids'
 import { createDrawingPart, DRAW, HERO_DRAW, withNote } from '../features/drawing'
 import { createFriendsPart, CUT, respond, respondWith, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
-import { createPlacesPart, isPlace, type PlacesPartOptions } from '../features/places'
+import { createPlacesPart, hasHero, type PlacesPartOptions } from '../features/places'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
 import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type StoryStageControl } from '../features/story'
 import type { Microphone } from '../native/microphone'
@@ -79,7 +79,10 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       dress: [
         places.dress, // 넘겨 볼 장소
         faces, // 액자
-        (def) => withFriend(def, isPlace(def.id) ? companion() : friend()), // 정한 친구
+        (def) => { // 정한 친구와 주인공. 도착하면 주인공이 무대에 서고 정한 친구가 말한다
+          const hero = hasHero(def.id) ? companion() : friend()
+          return withFriend(def, def.id === PLACE_ARRIVE ? friend() : hero, hero)
+        },
         (def) => withTale(def, hero()), // 완성 책의 동화
         (def) => withNote(def, hero()), // 도화지의 쪽지
         (def) => withGuest(def, guest()), // 이야기의 손님(아이 그림)

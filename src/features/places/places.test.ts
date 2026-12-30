@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { screenData } from '../../app/screenData'
-import { PLACE_ASK, PLACE_SCREENS, SCREEN } from '../../figma/ids'
+import { PLACE_ARRIVE, PLACE_ASK, PLACE_SCREENS, SCREEN } from '../../figma/ids'
 import { createGuide, initialGuideState, type GuideHost } from '../../screen-player/guide'
 import type { Desk } from '../../screen-player/part'
 import type { View } from '../../screen-player/view'
@@ -45,16 +45,19 @@ test('일곱 장이 양쪽으로 빙 이어진다. 맨 끝 빈 종이에서 오�
   expect(at()).toBe(PLACE_SCREENS.at(-2))
 })
 
-test('장소의 "가자!"는 알림만 띄운다. 빈 종이의 "가자!"는 말할지 그릴지 묻고, 뒤로는 빈 종이다', () => {
+test('장소의 "가자!"는 그 무대에 도착하고, 거기서는 홈으로 간다. 빈 종이의 "가자!"는 말할지 그릴지 묻고, 뒤로는 빈 종이다', () => {
+  const arrived = play()
+  arrived.tap('가자!')
+  expect([arrived.at(), arrived.hots()]).toEqual([PLACE_ARRIVE, ['홈', '음악']])
+  arrived.tap('홈')
+  expect(arrived.at()).toBe(SCREEN.home)
   const { at, hots, tap, toast } = play()
-  tap('가자!')
-  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 1])
   tap('앞 장소')
   tap('가자!')
   expect([at(), hots()]).toEqual([PLACE_ASK, ['뒤로', '말할래!', '그릴래!', '음악']])
   tap('말할래!')
   tap('그릴래!')
-  expect([at(), toast.mock.calls.length]).toEqual([PLACE_ASK, 3])
+  expect([at(), toast.mock.calls.length]).toEqual([PLACE_ASK, 2])
   tap('뒤로')
   expect(at()).toBe(LAST)
   tap('홈')
@@ -73,11 +76,12 @@ test('양옆의 문을 누르면 그쪽으로 넘어간다', () => {
 })
 
 test('가운데 문을 눌러도 "가자!"와 같다. 문 앞의 주인공을 누르면 떠나지 않는다', () => {
-  const { at, tap, toast } = play()
-  tap('주인공 / 함께 갈 친구')
-  expect(toast).not.toHaveBeenCalled()
-  tap('가운데 문')
-  expect([at(), toast.mock.calls.length]).toEqual([FIRST, 1])
+  const arrived = play()
+  arrived.tap('주인공 / 함께 갈 친구')
+  expect(arrived.at()).toBe(FIRST)
+  arrived.tap('가운데 문')
+  expect(arrived.at()).toBe(PLACE_ARRIVE)
+  const { at, tap } = play()
   tap('앞 장소')
   tap('가운데 문')
   expect(at()).toBe(PLACE_ASK)
@@ -139,6 +143,33 @@ test('들어올 때마다 처음 장소를 다시 고른다. 넘기는 동안과
   expect(first()).toBe('바닷가')
   part.enter(SCREEN.home, FIRST)
   expect(first()).toBe('숲')
+})
+
+test('도착한 무대와 말은 "가자!"를 누른 장소의 것이고, 다음에 들어올 때는 처음 장소를 다시 고른다', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+  const view = { items: [], find: () => ({ g: { style: {} } }) } as unknown as View
+  const part = createPlacesPart({ view: () => null } as unknown as Desk, { move: vi.fn(), speak: vi.fn() })
+  const came = PLACES.map((_, slot) => {
+    part.enter(PLACE_SCREENS[slot], null)
+    part.attach(view, PLACE_SCREENS[slot], false)
+    part.enter(PLACE_ARRIVE, PLACE_SCREENS[slot])
+    const { layers } = part.dress(screens[PLACE_ARRIVE])
+    part.enter(SCREEN.home, PLACE_ARRIVE)
+    return [layers[0].k, layers.find(({ n }) => n === '안내 친구 내레이션')!.txt]
+  })
+  expect(came).toEqual([
+    ['stage-forest~forest', '우리는 숲에 / 도착했어요!'],
+    ['stage-flower~flower_field', '우리는 꽃밭에 / 도착했어요!'],
+    ['story-v-sky~place_village', '우리는 마을에 / 도착했어요!'],
+    ['stage-beach~place_beach', '우리는 바닷가에 / 도착했어요!'],
+    ['stage-snow~place_snow', '우리는 눈 나라에 / 도착했어요!'],
+    ['stage-space~place_space', '우리는 우주에 / 도착했어요!'],
+  ])
+  random.mockReturnValue(0.5)
+  part.enter(PLACE_SCREENS[0], null)
+  part.enter(PLACE_ARRIVE, PLACE_SCREENS[0])
+  part.enter(SCREEN.home, PLACE_ARRIVE)
+  expect(part.dress(screens[FIRST]).layers.find((L) => L.id === 'place-sign')!.txt).toBe('바닷가')
 })
 
 test('"골라줘!"는 한 바퀴 넘게 돌다가 다른 장소에서 멈춰 한 번 묻는다. 도는 동안 바닥은 그대로이고, 화면을 보고 있지 않으면 묻지 않고, 홈으로 가면 그만 돈다', () => {
