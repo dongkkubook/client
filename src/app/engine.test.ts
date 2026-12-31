@@ -893,6 +893,15 @@ test('그림에 이름을 말한 뒤 새 종이 확인에서 돌아오면 그 �
   expect([usePlay.getState().cur, said.at(-1)]).toEqual([FOREST.met, '덤불 뒤에서 괴물이 나왔어요!'])
 })
 
+test('숲에서 말을 보내다가 인터넷이 끊기면, 다시 이어졌을 때 같은 말을 다시 보내 이어 간다', async () => {
+  const { tap, speak, sign, agains } = await forestAsk(FOREST.meet, 'cut', 'cut', { keyword: '괴물' })
+  await tap('말할래!')
+  await speak()
+  expect([usePlay.getState().cloud, sign()]).toEqual(['lost', undefined])
+  await wait(9000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains.length]).toEqual([null, heardOf(FOREST.meet), '괴물맞아요?', 3])
+})
+
 test('숲에서 말을 듣다가 인터넷이 끊겨도 이야기 중으로 본다. 홈에서는 아니다', async () => {
   const { engine, tap, speak } = await forestAsk(FOREST.meet, 'cut', 'cut')
   await tap('말할래!')
