@@ -82,6 +82,8 @@ export const GUIDES = ['draw-friend', 'pebdf4a0a86', HERO_DOLL]
 export const TALK_PAPER = 'say-bubble'
 /** 친구가 서 있지 않은 대화창 종이. 방금 그린 주인공이 뒤에 있을 때 쓴다 */
 export const PLAIN_PAPER = 'say-bubble-mine'
+/** 콩이가 걱정하는 대화창 종이. 걱정하는 그림이 없는 다른 친구는 늘 쓰던 종이다 */
+export const WORRY_PAPER = 'say-bubble-worry'
 /** Figma에서는 말이 글자까지 그려진 그림이다. 종이만 그림으로 쓰고, 말은 층의 txt를 텍스트로 얹는다 (screen-player/say.ts) */
 export const onPaper = (L: Layer): Layer => (L.n.endsWith('내레이션') ? { ...L, k: TALK_PAPER } : L.k === 'pa6e43181ab' ? { ...L, k: 'say-friend' } : L)
 /** 이야기와 안내의 대화창에서 정한 친구가 이름표를 달고 말하게 한다. Figma의 txt는 조각을 " / "로 잇고 끝에 콩이의 이름이 붙기도 한다 */
@@ -94,7 +96,7 @@ export const withFriend = (def: ScreenDef, guide: HomeFriend, hero = guide): Scr
       const band = bandOf(`${callOf(name)}랑`, '갈까요?')
       return { ...L, ...band, b: undefined, txt: band.say.lines.join(' / ') }
     }
-    if (L.k === TALK_PAPER || L.k === PLAIN_PAPER) return { ...L, k: L.k === TALK_PAPER ? own(L.k) : L.k, say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
+    if (L.k === TALK_PAPER || L.k === PLAIN_PAPER || L.k === WORRY_PAPER) return { ...L, k: L.k === PLAIN_PAPER || !key ? L.k : own(TALK_PAPER), say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
     return L.k && GUIDES.includes(L.k) ? { ...L, k: own(L.k) } : L
   }
   return { ...def, layers: def.layers.map(speak) }

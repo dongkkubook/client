@@ -72,7 +72,7 @@ const TELLS: Record<string, { lines: (said: Said) => string[]; stars: number; ne
   [FOREST.crossed]: { lines: (said) => waysIn(said)[0], stars: 3, next: FOREST.crossedMore },
   [FOREST.crossedMore]: { lines: (said) => waysIn(said).at(-1)!, stars: 3, next: FOREST.walk },
   [FOREST.walk]: { lines: () => ['언덕을 넘어서', '타박타박 걸어가요!'], stars: 3, next: FOREST.found },
-  [FOREST.found]: { lines: (said) => ['버섯 숲에서', `${josa(goalIn(said).word, '을', '를')} 찾았어요!`], stars: 3, next: FOREST.dance },
+  [FOREST.found]: { lines: (said) => ['버섯 숲에서', `${josa(goalName(said), '을', '를')} 찾았어요!`], stars: 3, next: FOREST.dance },
   [FOREST.dance]: { lines: (said) => [josa(friendIn(said).word, '이', '가'), '빙글빙글 춤을 춰요!'], stars: 3, next: FOREST.end },
   [FOREST.end]: { lines: () => ['우리는 집에', '잘 돌아왔어요!'], stars: 3, next: FOREST.endMore },
   // shortcut: 마지막 말 뒤에 갈 곳이 아직 정해지지 않아 여기에 머문다. 정해지면 next를 적는다
@@ -91,6 +91,11 @@ const THINGS: Record<string, string> = {
 /** 만난 친구의 가족은 친구의 그림으로 보여 준다. 수는 찾았을 때 친구보다 큰 정도 */
 const FAMILY: Record<string, number> = { 엄마: 1.6, 아빠: 1.6, 동생: 0.6 }
 const lastWord = (word: string) => word.split(' ').at(-1)!
+/** 찾은 것을 부르는 말. 가족은 누구의 가족인지 붙인다. "새 엄마"는 다른 뜻이 되므로 새만 붙이지 않는다 */
+const goalName = (said: Said) => {
+  const [{ word: friend }, { word }] = [friendIn(said), goalIn(said)]
+  return Object.hasOwn(FAMILY, word) && lastWord(friend) !== '새' ? `${friend} ${word}` : word
+}
 
 /** 친구가 먼저 언덕을 넘어 보는 모습: 발끝, 키, 기운 정도(도), 말, 둘레에 그리는 줄(무대 좌표) */
 type Tried = { x: number; y: number; h: number; turn: number; lines: string[]; marks: string }
@@ -106,7 +111,8 @@ const triedBy = (said: Said) => TRIED[lastWord(friendIn(said).word)] ?? SLIP
 const bodyOf = ({ word, art }: Answer): Body => {
   if (art) return { k: `${ART_KEY}~${art.n}`, w: art.box[2], h: art.box[3] }
   const cast = CAST[FRIENDS[lastWord(word)]]
-  if (cast) return { k: cast.key, w: cast.w, h: cast.h }
+  // 다람쥐만 왼쪽을 보고 있어 가는 쪽을 보게 뒤집는다
+  if (cast) return { k: cast.key, w: cast.w, h: cast.h, flip: cast.key === 'cast-squirrel' }
   const thing = THINGS[lastWord(word)]
   // shortcut: 앱에 없는 것을 AI가 그리게 하려면 서버에 부를 곳이 있어야 한다. 생기면 guestArt의 paint로 받아 세운다
   return thing ? { k: `hint-${thing}`, w: 400, h: 380 } : { say: word, w: 300, h: Math.min(200, 330 / word.length) }
@@ -120,9 +126,9 @@ const goalOf = (said: Said): [Body, number?] => {
   return [family ? friend : bodyOf(goal), family]
 }
 /** 층의 자리 안에 그림을 비율대로 세운다. 바닥과 가운데를 맞추고, grow만큼 키운다 */
-const fit = (L: Layer, { k, w, h, say }: Body, grow = 1): Layer => {
+const fit = (L: Layer, { w, h, k, say, flip }: Body, grow = 1): Layer => {
   const size = Math.min(L.w / w, L.h / h) * grow
-  return { ...L, k, say, x: L.x + (L.w - w * size) / 2, y: L.y + L.h - h * size, w: w * size, h: h * size }
+  return { ...L, k, say, flip, x: L.x + (L.w - w * size) / 2, y: L.y + L.h - h * size, w: w * size, h: h * size }
 }
 
 /** 발끝 가운데(x, y)에서 이 크기까지 서는 자리 */
@@ -161,7 +167,8 @@ const SCENES: Record<string, { stage?: string; hero?: number; back?: Layer[]; th
   [FOREST.meet]: { glow: [BUSH, piece('덤불 앞 버섯', 'mushroom')] },
   [FOREST.met]: { things: [mate(822)] },
   [FOREST.metMore]: { things: [mate(822)] },
-  [FOREST.seek]: { stage: ROAD, hero: 480, things: [mate(672)] },
+  // 버튼에 가리지 않는 오른쪽 자리
+  [FOREST.seek]: { stage: ROAD, hero: 480, glow: [spot(MATE, 'forest-friend', 1068, 545, 196, 190)] },
   [FOREST.sought]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
   [FOREST.soughtMore]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
   [FOREST.hill]: { stage: ROAD, hero: 400, back: [hill(685)], things: [mate(590)] },
@@ -273,7 +280,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
       const now = answersAt(def.id)
       const scene = def.id.replace(/-(leave|rest)$/, '')
       const put = (layers: Layer[], lines: string[]) => layers.flatMap((L) => {
-        if (L.n === BUBBLE) return { ...L, txt: lines.join(' / ') }
+        if (L.n === BUBBLE) return { ...L, ...(scene === FOREST.slip && { k: 'say-bubble-worry' }), txt: lines.join(' / ') }
         if (L.n === MATE) {
           const { x, y, h } = triedBy(now)
           return fit(scene === FOREST.slip ? { ...L, x: x - L.w / 2, y: y - h, h } : L, bodyOf(friendIn(now)))
@@ -342,8 +349,9 @@ export function moveForest(view: View, id: string) {
   view.find(BRIGHT_HILL.id)?.g.classList.add('kid-hiding')
   moveCrossing(view)
   const [friend, hero] = [view.named(MATE), view.named('주인공 / 도착한 친구')]
+  friend?.g.classList.toggle('kid-hiding', id === FOREST.seek)
   // 이어 그린 화면에서는 앞 장면의 움직임도 남아 있다
-  if (!calm) for (const one of [friend, hero]) for (const old of one?.i.getAnimations() ?? []) if (old.id === MOVING) old.cancel()
+  if (!calm) for (const el of [friend?.g, friend?.i, hero?.i]) for (const old of el?.getAnimations() ?? []) if (old.id === MOVING) old.cancel()
   const climbing = view.find('forest-hill')
   climbing?.g.querySelector('svg')?.remove()
   const slipping = id.startsWith(FOREST.slip) && climbing && friend
@@ -356,7 +364,7 @@ export function moveForest(view: View, id: string) {
   if (id === FOREST.met) move(friend.g, OUT_OF_BUSH, 700, { easing: 'ease-out' })
   // 종이 글자는 뒤집으면 읽을 수 없다
   const flips = !friend.L.say
-  if (id === FOREST.metMore) move(friend.i, flips ? LOOK : STEPS, 2200)
+  if (id === FOREST.metMore) move(friend.g, flips ? LOOK : STEPS, 2200)
   // 구름이 몽글 떠오른 뒤에 찾는 것이 나타난다
   if (id === FOREST.sought) CLOUD.forEach((L, i) => move(view.find(L.id)?.g, POP, 480, { delay: 500 + i * 380, easing: 'ease-out', fill: 'backwards' }))
   if (id === FOREST.hill && climbing) {
@@ -372,7 +380,7 @@ export function moveForest(view: View, id: string) {
   // 무대가 거의 선 뒤에 찾던 것이 나타난다
   if (id === FOREST.found) move(view.find(FOUND)?.g, POP, 600, { delay: 1300, easing: 'ease-out', fill: 'backwards' })
   if (id === FOREST.dance) {
-    move(friend.i, flips ? DANCE : STEPS, 2600)
+    move(friend.g, flips ? DANCE : STEPS, 2600)
     move(hero?.i, STEPS, 2600)
   }
 }

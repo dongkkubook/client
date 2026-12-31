@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { FOREST, PLACE_ARRIVE, SCREEN, TALE_SCREEN } from '../../figma/ids'
 import { DRAW } from '../drawing'
+import { withFriend } from '../friends'
 import { createForest } from './forest'
 import { heardOf } from './heardSign'
 import { withLive } from './live'
@@ -224,6 +225,22 @@ test('한마디로 넘는 방법은 둘째 장면을 건너뛰고, 준비하지 
 
 test('친구가 먼저 넘어 볼 때 걷는 친구는 미끄러지고, 나는 친구는 밀리고, 뛰는 친구는 닿지 않는다', () => {
   expect(['문어', '파란 새', '토끼'].map((word) => crossing(word, '별', '사다리').line(FOREST.slip)!.text)).toEqual(['아이쿠, 자꾸 미끄러져요!', '바람이 너무 세요! 아이쿠, 자꾸 밀려나요!', '언덕이 너무 높아요! 폴짝 뛰어도 안 닿아요!'])
+})
+
+test('찾은 가족은 누구의 가족인지 말하고, 새의 엄마만 엄마라고 한다', () => {
+  const found = (friend: string, goal: string) => crossing(friend, goal, '사다리').line(FOREST.found)!.text
+  expect([['문어', '엄마'], ['다람쥐', '동생'], ['새', '아빠'], ['파란 새', '엄마'], ['문어', '토끼 엄마'], ['문어', '별']].map(([a, b]) => found(a, b))).toEqual(['문어 엄마를', '다람쥐 동생을', '아빠를', '엄마를', '토끼 엄마를', '별을'].map((one) => `버섯 숲에서 ${one} 찾았어요!`))
+})
+
+test('찾는 것을 물을 때 친구는 두 버튼 옆에 있고, 넘어 볼 때는 콩이가 걱정하고, 다람쥐만 뒤집는다', () => {
+  const forest = crossing('다람쥐', '별', '사다리')
+  const layers = layersOf(forest, FOREST.seek)
+  const [mate, draw] = ['같이 온 친구', '그릴래!'].map((name) => layers.find((L) => L.n === name)!)
+  expect(mate.x).toBeGreaterThan(draw.x + draw.w)
+  expect(layers.indexOf(mate)).toBeGreaterThan(layers.findIndex((L) => L.n === '어두운 층'))
+  const paper = (id: string, key?: string) => withFriend({ ...screens[id], layers: layersOf(forest, id) }, { id: '', name: '콩이', key }).layers.find((L) => L.n === '안내 친구 내레이션')!.k
+  expect([paper(FOREST.slip), paper(FOREST.climb), paper(FOREST.slip, 'whale')]).toEqual(['say-bubble-worry', 'say-bubble', 'say-bubble-whale'])
+  expect(['다람쥐', '토끼', '문어'].map((one) => !!layersOf(crossing(one, '별', '사다리'), FOREST.climb).find((L) => L.n === '같이 온 친구')!.flip)).toEqual([true, false, false])
 })
 
 test('엄마를 찾으면 버섯 숲에서도 집에서도 친구의 그림이 친구보다 크게, 동생이면 작게 나온다', () => {

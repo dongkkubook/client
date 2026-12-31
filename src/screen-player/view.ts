@@ -41,6 +41,7 @@ export class View {
     // 그림 없이 말만 있으면 종이 글자다
     const i = L.k ? this.face(L.k, L.say) : typeof L.say === 'string' ? paperLetters(L.say, L.w, L.h) : g
     if (L.turn) i.style.rotate = `${L.turn}deg`
+    if (L.flip) i.style.scale = '-1 1'
     if (i !== g) g.append(i)
     g.append(...(L.parts ?? []).map((part) => this.make(part).g))
     return { g, i, L, m: new Motion(), wait: 0 }

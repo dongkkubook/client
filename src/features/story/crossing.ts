@@ -5,7 +5,7 @@ import type { View } from '../../screen-player/view'
 import { josa } from './photoPick'
 
 /** 그림과 그 그림의 본래 크기 */
-export type Body = Pick<Layer, 'w' | 'h'> & Partial<Pick<Layer, 'k' | 'say'>>
+export type Body = Pick<Layer, 'w' | 'h'> & Partial<Pick<Layer, 'k' | 'say' | 'flip'>>
 export type Way = 'ladder' | 'rope' | 'balloon' | 'rocket' | 'wings' | 'trampoline' | 'grow'
 
 const WAYS: Record<string, Way> = { 사다리: 'ladder', 밧줄: 'rope', 줄: 'rope', 풍선: 'balloon', 열기구: 'balloon', 로켓: 'rocket', 날개: 'wings', 트램펄린: 'trampoline' }
@@ -32,9 +32,9 @@ type Cast = { hero: Body; friend: Body; thing?: Body }
 const layer = (id: string, box: Pick<Layer, 'x' | 'y' | 'w' | 'h'>, more: Partial<Layer>): Layer => ({ id: `cross-${id}`, n: `건너기 / ${id}`, p: '장면', ...box, ...more })
 const THING = 'cross-thing'
 /** 발끝 가운데(x, y)에 세운다. 키에 맞추고, 옆으로 넓은 그림은 키의 1.2배까지만 넓어진다 */
-const stand = (id: 'hero' | 'friend', { w, h, k, say }: Body, x: number, y: number, tall: number, turn?: number) => {
+const stand = (id: 'hero' | 'friend', { w, h, k, say, flip }: Body, x: number, y: number, tall: number, turn?: number) => {
   const size = Math.min(tall / h, (tall * 1.2) / w)
-  return layer(id, { x: x - (w * size) / 2, y: y - h * size, w: w * size, h: h * size }, { k, say, turn })
+  return layer(id, { x: x - (w * size) / 2, y: y - h * size, w: w * size, h: h * size }, { k, say, flip, turn })
 }
 
 /** 커진 것이 서는 자리: 가운데, 바닥, 가장 큰 너비와 높이 */
