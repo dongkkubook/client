@@ -37,6 +37,10 @@ test.each([story, DRAW.drawn, DRAW.confirm, DRAW.leave, DRAW.wiped])('띠는 질
   }
 })
 
+test.each([DRAW.drawn, DRAW.confirm, DRAW.leave, DRAW.wiped])('그림판(%s)의 별도 답한 만큼 찬다', (id) => {
+  expect([0, 1, 2, 3].map((stars) => slotsOf(starOf(id, stars, 4)))).toEqual(['☆☆☆☆', '★☆☆☆', '★★☆☆', '★★★☆'])
+})
+
 test('묻지 않는 이야기에는 빈 띠가 나오지 않는다', () => {
   expect(starOf(story, 0, 0)).toBeUndefined()
 })
