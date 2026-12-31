@@ -226,15 +226,16 @@ test('친구가 먼저 넘어 볼 때 걷는 친구는 미끄러지고, 나는 �
   expect(['문어', '파란 새', '토끼'].map((word) => crossing(word, '별', '사다리').line(FOREST.slip)!.text)).toEqual(['아이쿠, 자꾸 미끄러져요!', '바람이 너무 세요! 아이쿠, 자꾸 밀려나요!', '언덕이 너무 높아요! 폴짝 뛰어도 안 닿아요!'])
 })
 
-test('엄마를 찾으면 버섯 숲에서 친구의 그림이 친구보다 크게, 동생이면 작게 나온다', () => {
-  const size = (goal: string) => {
-    const layers = layersOf(crossing('토끼', goal, '사다리'), FOREST.found)
+test('엄마를 찾으면 버섯 숲에서도 집에서도 친구의 그림이 친구보다 크게, 동생이면 작게 나온다', () => {
+  const size = (goal: string, scene: string = FOREST.found) => {
+    const layers = layersOf(crossing('토끼', goal, '사다리'), scene)
     const [mate, found] = ['같이 온 친구', '찾는 것'].map((name) => layers.find((L) => L.n === name)!)
     expect(found.k).toBe(mate.k)
     return found.h / mate.h
   }
   expect(size('엄마')).toBeGreaterThan(1.2)
   expect(size('동생')).toBeLessThan(0.7)
+  for (const goal of ['엄마', '동생']) expect(size(goal, FOREST.endMore)).toBeCloseTo(size(goal))
 })
 
 test('어떤 방법으로 넘어도 주인공과 친구가 위쪽의 별과 버튼에 가리지 않는다', () => {

@@ -39,8 +39,8 @@ const stand = (id: 'hero' | 'friend', { w, h, k, say }: Body, x: number, y: numb
 
 /** 커진 것이 서는 자리: 가운데, 바닥, 가장 큰 너비와 높이 */
 const GROWN = { x: 760, y: 560, w: 400, h: 330 }
-/** 주인공의 발이 커진 것의 위에서 이만큼 내려온다. 그림의 위쪽 여백에 뜨지 않게 한다 */
-const SINK = 46
+/** 주인공의 발이 커진 것의 위에서 이만큼 내려온다. 그림의 위쪽 여백에 뜨지 않게 한다. 글자는 여백이 적다 */
+const [SINK, LETTER_SINK] = [46, 28]
 
 /** 방법마다의 물건과 주인공과 친구. 아래에서 위 순서이고, 자리는 확정한 그림에서 위쪽 별과 버튼에 가리지 않을 만큼만 내렸다. 아이가 그린 것(thing)이 있으면 준비한 물건 대신 나온다. 커지는 답에는 늘 있어야 한다 */
 export function crossLayers(way: Way, { hero, friend, thing }: Cast, step = 0): Layer[] {
@@ -70,7 +70,7 @@ export function crossLayers(way: Way, { hero, friend, thing }: Cast, step = 0): 
     case 'grow': {
       const grown = prop('thing', '', GROWN.x - GROWN.w / 2, GROWN.y - GROWN.h, GROWN.w, GROWN.h)
       grown.y = GROWN.y - grown.h
-      return [grown, me(GROWN.x, grown.y + SINK, 140), mate(500, 572, 200)]
+      return [grown, me(GROWN.x, grown.y + (thing?.say ? LETTER_SINK : SINK), 140), mate(500, 572, 200)]
     }
   }
 }

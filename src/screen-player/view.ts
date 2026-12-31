@@ -39,7 +39,7 @@ export class View {
     Object.assign(g.style, rect(L))
     if (L.under) g.style.background = L.under
     // 그림 없이 말만 있으면 종이 글자다
-    const i = L.k ? this.face(L.k, L.say) : typeof L.say === 'string' ? paperLetters(L.say, L.w) : g
+    const i = L.k ? this.face(L.k, L.say) : typeof L.say === 'string' ? paperLetters(L.say, L.w, L.h) : g
     if (L.turn) i.style.rotate = `${L.turn}deg`
     if (i !== g) g.append(i)
     g.append(...(L.parts ?? []).map((part) => this.make(part).g))

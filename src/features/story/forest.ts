@@ -102,14 +102,14 @@ const TRIED: Record<string, Tried> = { 새: WIND, 나비: WIND, 벌: WIND, 독�
 // shortcut: 처음 보는 친구는 모두 미끄러진다. 친구가 걷는지 나는지를 AI가 알려 주면 여기서 고른다
 const triedBy = (said: Said) => TRIED[lastWord(friendIn(said).word)] ?? SLIP
 
-/** 답을 보여 주는 그림과 그 크기: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자 */
+/** 답을 보여 주는 그림과 그 크기: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자(paperLetters가 쓰는 높이) */
 const bodyOf = ({ word, art }: Answer): Body => {
   if (art) return { k: `${ART_KEY}~${art.n}`, w: art.box[2], h: art.box[3] }
   const cast = CAST[FRIENDS[lastWord(word)]]
   if (cast) return { k: cast.key, w: cast.w, h: cast.h }
   const thing = THINGS[lastWord(word)]
   // shortcut: 앱에 없는 것을 AI가 그리게 하려면 서버에 부를 곳이 있어야 한다. 생기면 guestArt의 paint로 받아 세운다
-  return thing ? { k: `hint-${thing}`, w: 400, h: 380 } : { say: word, w: 300, h: 200 }
+  return thing ? { k: `hint-${thing}`, w: 400, h: 380 } : { say: word, w: 300, h: Math.min(200, 330 / word.length) }
 }
 /** 찾는 것의 그림과, 버섯 숲부터 커지는 정도 */
 const goalOf = (said: Said): [Body, number?] => {
@@ -128,6 +128,8 @@ const fit = (L: Layer, { k, w, h, say }: Body, grow = 1): Layer => {
 /** 발끝 가운데(x, y)에서 이 크기까지 서는 자리 */
 const spot = (n: string, id: string, x: number, y: number, w: number, h: number): Layer => ({ n, id, p: '장면', x: x - w / 2, y: y - h, w, h })
 const GOAL = '찾는 것'
+/** 집에서 가족이 서는 자리. 버섯 숲에서 찾았을 때와 같은 크기다 */
+const FAMILY_HOME = { x: 852, y: 402, w: 200, h: 170 }
 const mate = (x: number, y = 572) => spot(MATE, 'forest-friend', x, y, 220, 200)
 /** 이름을 묻는 동안 아이의 그림을 보여 주는 자리 */
 const DRAWN: Layer = { ...spot('그린 그림', 'forest-drawn', 1048, 518, 224, 212), p: '화면 요소' }
@@ -278,7 +280,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
         }
         if (L.n === GOAL) {
           const [body, grow] = goalOf(now)
-          return fit(L, body, L.id === FOUND ? grow : 1)
+          return fit(grow && scene.startsWith(FOREST.end) ? { ...L, ...FAMILY_HOME } : L, body, L.id === FOUND ? grow : 1)
         }
         if (L.n !== CROSSING) return L
         const [way, answer] = [wayIn(now), saidAt(now, FOREST.cross)]

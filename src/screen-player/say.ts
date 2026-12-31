@@ -35,10 +35,10 @@ export const tagSize = (name: string) => (name.length > 3 ? `${Math.floor(82 / n
 /** 종이 글자의 색과, 글자마다 기운 정도(도)와 크기. 글자가 더 많으면 처음부터 되풀이한다 */
 const LETTER_COLORS = ['#e8604f', '#e9791f']
 const LETTER_LEANS = [[-6, 1], [4, 0.93], [-3, 0.98], [6, 0.92]]
-/** 그림이 없는 낱말을 색종이 글자로 크게 세운다. 길면 폭(w)에 맞춰 작아진다 */
-export function paperLetters(text: string, w: number) {
+/** 그림이 없는 낱말을 색종이 글자로 크게 세운다. 폭(w)과 높이(h) 안에서 가장 크게 쓴다 */
+export function paperLetters(text: string, w: number, h: number) {
   const row = Object.assign(document.createElement('div'), { className: 'kid-letters' })
-  row.style.fontSize = `${Math.min(150, Math.floor(w / text.length))}px`
+  row.style.fontSize = `${Math.floor(Math.min(h / 1.1, w / text.length))}px`
   row.append(...[...text].map((one, i) => {
     const letter = add('span', one)
     const [turn, scale] = LETTER_LEANS[i % LETTER_LEANS.length]
