@@ -41,7 +41,7 @@ export function shotOf(screen: ScreenDef, scene: Scene, art: string): Shot | nul
   const [x, y, w, h] = DECK
   // 자리만 쓴다. 그림은 여백을 재서 이 칸에 맞춘다
   const spot: GuestArt = { n: 0, box: [x - w / 2, y - h / 2, w, h] }
-  const { layers } = withLive(screen, { scene, page: scene.lines.length - 1, again: false, stars: 0, book: [] }, spot)
+  const { layers } = withLive(screen, { scene, page: scene.lines.length - 1, again: false, stars: 0, asks: 0, book: [] }, spot)
   const back = layers.find(({ n }) => n === '무대 배경')?.k
   const stage = stageOf(back)
   const mate = layers.find(({ n }) => n === MATE)

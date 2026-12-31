@@ -3,34 +3,42 @@ import { expect, test } from 'vitest'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
 import { TALE_SCREEN } from '../../figma/ids'
+import type { ScreenDef } from '../../screen-player/types'
 import { DRAW } from '../drawing/screens'
 import { cloudOf } from './cloudScreens'
 import { TALES, tellOf, withLive } from './live'
 
-/** 답한 질문이 stars개일 때 그 화면의 별. 답하기 전에는 없다 */
-const starOf = (id: string, stars: number) => {
-  const scene = { scene_no: 1, lines: [], background: {} } as unknown as Scene
-  return withLive(screenData.screens[id], { scene, page: 0, again: false, stars, book: [] }).layers.find((L) => L.n === '진행 별')
-}
-
+const { screens } = screenData
 const story = tellOf(TALE_SCREEN.hood.question)
+const starIn = (def: ScreenDef) => def.layers.find((L) => L.n === '진행 별')!
+/** 질문이 asks개인 이야기에서 stars번 답했을 때 그 화면의 별 */
+const starOf = (id: string, stars: number, asks: number) => {
+  const scene = { scene_no: 1, lines: [], background: {} } as unknown as Scene
+  return starIn(withLive(screens[id], { scene, page: 0, again: false, stars, asks, book: [] }))
+}
+/** 별 칸을 왼쪽부터. ★은 찬 칸, ☆은 빈 칸 */
+const slotsOf = (L: ReturnType<typeof starOf>) => L.parts!.map(({ k }) => (k === 'star-on' ? '★' : k === 'star-off' ? '☆' : '')).join('')
 
-test('별은 답하기 전에는 없고, 답할 때마다 하나씩 늘어나는 그림으로 바뀐다', () => {
-  expect(starOf(story, 0)).toBeUndefined()
-  const keys = [1, 2, 3, 4, 5].map((stars) => starOf(story, stars)!.k)
-  expect(new Set(keys).size).toBe(5)
-  for (const key of keys) expect(existsSync(`public/assets/kid/layers/${key}.webp`), key).toBe(true)
+test('별 칸은 이야기의 질문 수만큼 있고, 답한 만큼 왼쪽부터 찬다', () => {
+  expect([0, 1, 2, 3].map((stars) => slotsOf(starOf(story, stars, 3)))).toEqual(['☆☆☆', '★☆☆', '★★☆', '★★★'])
+  expect(slotsOf(starOf(story, 2, 4))).toBe('★★☆☆')
+  expect(slotsOf(starOf(story, 5, 6))).toBe('★★★★★☆')
+  for (const { k } of starOf(story, 1, 2).parts!) expect(existsSync(`public/assets/kid/layers/${k}.webp`), k).toBe(true)
 })
 
-test.each([DRAW.drawn, DRAW.confirm, DRAW.leave, DRAW.wiped])('그림판(%s)의 별도 이야기 화면과 같은 그림이고, 자리와 크기는 그대로다', (id) => {
-  const { x, y, w, h } = screenData.screens[id].layers.find((L) => L.n === '진행 별')!
-  expect(starOf(id, 0)).toBeUndefined()
-  for (const stars of [1, 2, 3, 4]) expect(starOf(id, stars)).toMatchObject({ k: starOf(story, stars)!.k, x, y, w, h })
+test.each([story, DRAW.drawn, DRAW.confirm, DRAW.leave, DRAW.wiped])('띠는 질문이 많을수록 길어지고, 정한 자리(%s)를 벗어나지 않는다', (id) => {
+  const room = starIn(screens[id])
+  const bands = [3, 4, 5, 8].map((asks) => starOf(id, 1, asks))
+  expect(bands[1].w).toBeGreaterThan(bands[0].w)
+  for (const band of bands) {
+    expect(band.w).toBeLessThanOrEqual(room.w + 0.01)
+    expect(band.h).toBeLessThanOrEqual(room.h + 0.01)
+    expect(band.x + band.w / 2).toBeCloseTo(room.x + room.w / 2)
+  }
 })
 
-test('서버 없이 보는 이야기도 답하기 전에는 별이 없고, 답한 뒤에 하나가 보인다', () => {
-  const stars = (id: string) => withLive(screenData.screens[id], null).layers.filter((L) => L.n === '진행 별').map((L) => L.k)
-  for (const { start, event } of TALES) expect([...stars(start), ...stars(event)]).toEqual([])
-  expect(stars(DRAW.drawn)).toEqual([])
-  expect(stars(cloudOf(TALE_SCREEN.hood.question, 'play'))).toEqual([starOf(story, 1)!.k])
+test('서버 없이 보는 이야기는 질문이 하나라 칸도 하나이고, 답한 뒤에 찬다', () => {
+  const slots = (id: string) => slotsOf(starIn(withLive(screens[id], null)))
+  for (const { start, event } of TALES) expect([slots(start), slots(event)]).toEqual(['☆', '☆'])
+  expect(slots(cloudOf(TALE_SCREEN.hood.question, 'play'))).toBe('★')
 })
