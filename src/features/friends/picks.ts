@@ -96,7 +96,8 @@ export const withFriend = (def: ScreenDef, guide: HomeFriend, hero = guide): Scr
       const band = bandOf(`${callOf(name)}랑`, '갈까요?')
       return { ...L, ...band, b: undefined, txt: band.say.lines.join(' / ') }
     }
-    if (L.k === TALK_PAPER || L.k === PLAIN_PAPER || L.k === WORRY_PAPER) return { ...L, k: L.k === PLAIN_PAPER || !key ? L.k : own(TALK_PAPER), say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
+    // 숲에서 그린 것이 제 이름을 물을 때는 이미 이름표와 말이 있다
+    if (!L.say && (L.k === TALK_PAPER || L.k === PLAIN_PAPER || L.k === WORRY_PAPER)) return { ...L, k: L.k === PLAIN_PAPER || !key ? L.k : own(TALK_PAPER), say: { name, lines: L.txt!.split(' / ').filter((line) => line !== HOME_FRIENDS[FIRST].name) } }
     return L.k && GUIDES.includes(L.k) ? { ...L, k: own(L.k) } : L
   }
   return { ...def, layers: def.layers.map(speak) }

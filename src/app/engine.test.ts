@@ -829,7 +829,7 @@ const forestAsk = async (ask: string, ...hears: Heard[]) => {
   return made
 }
 
-test.each([[FOREST.meet, '누구를', FOREST.met], [FOREST.seek, '무엇을', FOREST.sought], [FOREST.cross, '무엇을', FOREST.crossed]])('숲에서 그리고 말하지 않으면(%s) 한 번 더 묻고 그 그림으로 이어 간다. 앞에서 아니라고 한 말은 남지 않고, 빈 녹음을 보내지 않는다', async (ask, what, next) => {
+test.each([[FOREST.meet, '나는 누구', FOREST.met], [FOREST.seek, '이것은 무엇', FOREST.sought], [FOREST.cross, '이것은 무엇', FOREST.crossed]])('숲에서 그리고 말하지 않으면(%s) 한 번 더 묻고 그 그림으로 이어 간다. 앞에서 아니라고 한 말은 남지 않고, 빈 녹음을 보내지 않는다', async (ask, what, next) => {
   const { tap, speak, said, agains } = await forestAsk(ask, { keyword: '괴물' })
   await tap('그릴래!')
   await draw()
@@ -839,7 +839,7 @@ test.each([[FOREST.meet, '누구를', FOREST.met], [FOREST.seek, '무엇을', FO
   // 뒤로 갔다가 다시 다 했다고 해도 같다
   await tap('뒤로')
   await tap('다 했어요!')
-  const drew = `${what} 그렸나요? 말해 봐요!`
+  const drew = `${what}일까요? 말해 봐요!`
   const from = said.length
   await wait(HELP_MS + 500)
   expect([usePlay.getState().cur, said.slice(from - 1)]).toEqual([turnOf(ask), [drew, drew]])
