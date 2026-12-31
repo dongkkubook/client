@@ -289,9 +289,10 @@ export function createForest(heard: () => string | null | undefined, art: () => 
       if (!isDraw(id)) asking = ask
       at = id
     },
-    /** 소리 내어 할 말과, 다 말하면(wait만큼 답이 없으면) 갈 곳 */
-    line(id: string): { text: string; next?: string; wait?: number } | undefined {
-      if (naming && asking && id === turnOf(asking)) return { text: `${ASKS[asking].drew} 말해 봐요!` }
+    /** 소리 내어 할 말과, 다 말하면(wait만큼 답이 없으면) 갈 곳. times만큼 되풀이한 뒤에 간다 */
+    line(id: string): { text: string; next?: string; wait?: number; times?: number } | undefined {
+      // 그린 것의 이름은 한 번 더 묻고, 그래도 말이 없으면 "새 친구"로 이어 간다
+      if (naming && asking && id === turnOf(asking)) return { text: `${ASKS[asking].drew} 말해 봐요!`, next: ASKS[asking].next, wait: HELP_MS, times: 2 }
       if (ASKS[id]) return { text: (helping ? helpOf(id) : ASKS[id].lines(said)).join(' '), next: helping ? photosOf(id) : id, wait: HELP_MS }
       // 도와줘도 누르지 않으면 콩이가 찾아 준다
       if (id === FOREST.hide) return { text: tellOf(id, said).join(' '), next: helping ? FOREST.found : id, wait: HELP_MS }

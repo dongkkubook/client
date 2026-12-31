@@ -180,7 +180,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
           goOn(scene)
         },
       })
-    } else if (line) heardAsk.start({ text: line.text, wait: line.wait ?? TOLD_MS, unread: line.wait ?? READ * 1000, then: () => { if (line.next && (!photosAt(line.next) || photos.length)) guide.follow(line.next, GLIDE) } })
+    } else if (line) heardAsk.start({ text: line.text, times: line.times, wait: line.wait ?? TOLD_MS, unread: line.wait ?? READ * 1000, then: () => { if (line.next && (!photosAt(line.next) || photos.length)) guide.follow(line.next, GLIDE) } })
     else heardAsk.stop()
   }
   /** 못 알아들은 뒤에 갈 화면. 사진을 보여 줄 때(due)여도 맞는 사진이 없으면 한 번 더 듣는다 */
@@ -316,6 +316,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       pressed(hot) {
         naming.pressed(hot)
         if (hot.n === NO && heard) askBack.refuse(heard.keyword)
+        // 지운 그림의 이름이 새 그림에 붙지 않게 한다
+        if (hot.n === '지울래!') drawingWord = undefined
         const photo = askBack.photos()[photoIndex(hot.id)]
         if (photo) heard = { keyword: photo.keyword, url: null }
         // 넘어가는 사이에 기다리는 시간이 끝나도 아이가 고른 것이 남는다
@@ -405,7 +407,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       guide.follow(HOME, GLIDE)
     },
     /** 나가면 처음부터 다시 봐야 할 이야기가 있는지 */
-    telling: () => !!live.now(),
+    telling: () => !!live.now() || forest.asking(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
       away = on
