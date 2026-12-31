@@ -163,12 +163,15 @@
 .kid-pen[data-on] .kid-on { opacity: 1; transform: none; }
 .kid-pen[data-on] .kid-off { opacity: 0; transform: translateX(-30px); }
 /* 책장처럼 넘기기 (screen-player/turn.ts) */
-.kid-turn { position: absolute; inset: 0; z-index: 99; perspective: 2800px; pointer-events: none; }
+/* --bleed는 무대보다 옆으로 긴 화면에서 양옆에 더 보이는 너비다. 책장은 그 끝까지 넘어가고, 안의 화면은 무대의 제자리에 둔다 */
+.kid-turn { position: absolute; inset: 0 calc(-1 * var(--bleed, 0px)); z-index: 99; perspective: 2800px; pointer-events: none; }
 .kid-turn-stay { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
 .kid-turn-page { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
 .kid-turn-page > div { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
-.kid-turn-page .kid-view { width: 200%; }
-.kid-turn-front > .kid-view { left: -100%; }
+.kid-turn-stay > .kid-view { inset-inline: var(--bleed, 0px); }
+.kid-turn-page .kid-view { inset-inline: var(--bleed, 0px) auto; width: calc(200% - 2 * var(--bleed, 0px)); }
+.kid-turn-front > .kid-view { left: calc(var(--bleed, 0px) - 100%); }
+.kid-turn > .kid-wide { margin-left: 0; }
 .kid-turn-under { transform: rotateY(180deg); }
 .kid-turn-shade { position: absolute; inset: 0; background: #372819; opacity: 0; }
 .kid-turn-right { left: 50%; }
