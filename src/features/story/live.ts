@@ -26,7 +26,7 @@ export type Telling = { scene: Scene; page: number; again: boolean; stars: numbe
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
 /** 낭독 파일이 없을 때 글 하나를 듣는 시간(초) */
-const READ = 7
+export const READ = 7
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'

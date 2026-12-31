@@ -42,7 +42,7 @@ export type PlacesPartOptions = {
   /** 말풍선(bubble)이 머리에 붙은 채 뛰거나(hop) 춤춘다(dance) */
   move: (hero: Item, bubble: Item | undefined, how: 'hop' | 'dance') => void
   /** 소리 내어 읽는다 */
-  speak: (text: string, signal: AbortSignal) => void | Promise<void>
+  speak: (text: string, signal: AbortSignal) => unknown
 }
 
 export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions) {

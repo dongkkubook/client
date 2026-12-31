@@ -41,8 +41,8 @@ export function photosFor(question: Question | null | undefined, refused: readon
   return left.length > 1 ? left.slice(0, 2) : []
 }
 
-/** 낱말 끝에 받침이 있으면 some, 없으면 none을 붙인다 */
-export const josa = (word: string, some: string, none: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? some : none)
+/** 낱말 끝에 받침이 있으면 some, 없으면 none을 붙인다. 숫자와 영어 글자는 읽는 소리로 본다 */
+export const josa = (word: string, some: string, none: string) => word + ((/[가-힣]$/.test(word) ? (word.charCodeAt(word.length - 1) - 0xac00) % 28 : /[013678lmnr]$/i.test(word)) ? some : none)
 /** 사진 앞에서 친구가 하는 말. 사진이 없으면 할 말도 없다 */
 export const photoLines = (id: string, [first, second]: Photo[]): string[] | undefined => {
   const scene = photosAt(id)

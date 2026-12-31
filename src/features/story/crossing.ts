@@ -9,10 +9,10 @@ export type Body = Pick<Layer, 'w' | 'h'> & Partial<Pick<Layer, 'k' | 'say'>>
 export type Way = 'ladder' | 'rope' | 'balloon' | 'rocket' | 'wings' | 'trampoline' | 'grow'
 
 const WAYS: Record<string, Way> = { 사다리: 'ladder', 밧줄: 'rope', 줄: 'rope', 풍선: 'balloon', 열기구: 'balloon', 로켓: 'rocket', 날개: 'wings', 트램펄린: 'trampoline' }
-/** 답에 맞는 방법. "빨간 로켓"이나 "로켓 타고"처럼 낱말이 더 붙어도 찾는다 */
+/** 답에 맞는 방법. "빨간 로켓"이나 "사다리로"처럼 말이 더 붙어도 찾는다 */
 export const wayOf = (word: string): Way =>
   // shortcut: 준비하지 않은 답은 모두 커진다. 타기, 날기, 딛기 가운데 AI가 고른 것을 서버가 알려 주면 여기서 고른다
-  WAYS[word.split(' ').reverse().find((one) => Object.hasOwn(WAYS, one)) ?? ''] ?? 'grow'
+  WAYS[word.split(' ').map((one) => one.replace(/(으로|로|을|를)$/, '')).reverse().find((one) => Object.hasOwn(WAYS, one)) ?? ''] ?? 'grow'
 
 /** 장면마다 말풍선의 두 조각 */
 export const crossLines = (way: Way, word: string, friend: string): string[][] => {

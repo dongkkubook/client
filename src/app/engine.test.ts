@@ -3,7 +3,7 @@ import { endSession, sessionRevision, startSession } from '../api/access'
 import { readEnding, type ShelfBook } from '../api/booksClient'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, PLACE_ASK, PLACE_SCREENS, TALE_SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FOREST, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, PLACE_ASK, PLACE_SCREENS, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
@@ -213,6 +213,7 @@ async function greet() {
   vi.useFakeTimers()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  Element.prototype.getAnimations = () => []
   let sound = 0
   /** 마이크를 켠 횟수와 끈 횟수 */
   const [asked, stopped] = [vi.fn(), vi.fn()]
@@ -729,6 +730,34 @@ test('"아니야!"와 뒤로는 다시 말하기로 가고, "아니야!" 뒤에�
   // 떠난 뒤에는 묻지도, 저절로 넘어가지도 않는다
   await wait(ANSWER_MS * 3)
   expect([usePlay.getState().cur, answers]).toEqual([turnOf(ask), []])
+})
+
+test('숲에서 그린 친구의 이름을 두 번 "아니야!"라고 하면, 아니라고 한 이름이 아니라 "새 친구"로 이어 간다', async () => {
+  const { engine, tap, speak, sign, said } = await answering('silence', { keyword: '괴물' }, { keyword: '공룡' })
+  engine.open(FOREST.meet)
+  await wait(1500)
+  await tap('그릴래!')
+  const paper = document.querySelector('.kid-view:last-child .kid-draw-input')!
+  for (const [type, at] of [['pointerdown', 0.2], ['pointermove', 0.6], ['pointerup', 0.6]] as const) paper.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: at, clientY: at }), { pointerId: 1, isPrimary: true, pointerType: 'touch' }))
+  await wait(10000)
+  await tap('다 했어요!')
+  await speak()
+  expect(sign()).toBe('괴물맞아요?')
+  await tap('아니야!')
+  await speak()
+  expect(sign()).toBe('공룡맞아요?')
+  await tap('아니야!')
+  expect([usePlay.getState().cur, said.at(-1)]).toEqual([FOREST.met, '덤불 뒤에서 새 친구가 나왔어요!'])
+})
+
+test('소리 내어 읽지 못하는 기기에서는 숲 이야기의 말을 7초 동안 보여 준다', async () => {
+  const { engine } = await answering('silence')
+  vi.stubGlobal('SpeechSynthesisUtterance', undefined)
+  engine.open(FOREST.hill)
+  await wait(6500)
+  expect(usePlay.getState().cur).toBe(FOREST.hill)
+  await wait(1500)
+  expect(usePlay.getState().cur).toBe(FOREST.climb)
 })
 
 test('답이 없으면 한 번 더 묻고, 또 없으면 들은 말로 넘어간다. 앱을 나가 있는 동안에는 기다린다', async () => {

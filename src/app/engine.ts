@@ -2,7 +2,7 @@
 import { ApiError } from '../api/request'
 import { readEnding } from '../api/booksClient'
 import { hearChild, hearScene } from '../api/storyClient'
-import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, CAME_FROM, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
+import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, CAME_FROM, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, READ, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -102,7 +102,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { asked: unknown; keyword: string } | undefined
-  const forest = createForest(() => nameIn(heard?.keyword ?? drawingWord?.keyword ?? ''), art.art)
+  const forest = createForest(() => heard?.keyword ?? drawingWord?.keyword, art.art, nameIn)
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
@@ -176,13 +176,17 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
           goOn(scene)
         },
       })
-    } else if (line) heardAsk.start({ text: line.text, wait: line.wait ?? TOLD_MS, then: () => { if (line.next && (!photosAt(line.next) || photos.length)) guide.follow(line.next, GLIDE) } })
+    } else if (line) heardAsk.start({ text: line.text, wait: line.wait ?? TOLD_MS, unread: line.wait ?? READ * 1000, then: () => { if (line.next && (!photosAt(line.next) || photos.length)) guide.follow(line.next, GLIDE) } })
     else heardAsk.stop()
   }
   /** 못 알아들은 뒤에 갈 화면. 사진을 보여 줄 때(due)여도 맞는 사진이 없으면 한 번 더 듣는다 */
   const askAgain = (turn: string, due: boolean) => {
     // 그린 것의 이름은 한 번만 듣고, 못 알아들으면 "새 친구"로 이어 간다
-    if (forest.naming()) return forest.next()!
+    if (forest.naming()) {
+      // 아니라고 한 말이 답으로 남지 않게 한다
+      heard = null
+      return forest.next()!
+    }
     if (due && askBack.photos().length) return photosOf(talkScene(turn))
     return (retryTurn = turn)
   }

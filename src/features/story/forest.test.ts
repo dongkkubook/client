@@ -246,3 +246,31 @@ test('어떤 방법으로 넘어도 주인공과 친구가 위쪽의 별과 버�
     for (const L of riders) for (const top of tops) expect(L.x < top.x + top.w && L.x + L.w > top.x && L.y < top.y + top.h - 12, `${way} ${friend} ${top.n} ${[L.x, L.y, L.w, L.h].map(Math.round)} / ${[top.x, top.y, top.w, top.h].map(Math.round)}`).toBe(false)
   }
 })
+
+test('길게 답해도 넘는 방법을 찾고, 말풍선에는 줄인 말이 나온다', () => {
+  const cross = (heard: string) => {
+    const forest = createForest(() => heard, () => undefined, (word) => word.split(' ').at(-1))
+    for (const id of [PLACE_ARRIVE, FOREST.cross, heardOf(FOREST.cross), FOREST.crossed]) forest.entered(id)
+    return forest.line(FOREST.crossed)!.text
+  }
+  expect(cross('로켓 타고 날아가기')).toBe('로켓을 타고 슝 날아가요!')
+  expect(cross('사다리로')).toBe('새 친구가 사다리를 꼭 잡아 줘요!')
+  expect(cross('노란 바나나')).toBe('바나나가 엄청 커졌어요!')
+  expect(['TV', '숫자 2', '숫자 3'].map(cross)).toEqual(['TV가 엄청 커졌어요!', '2가 엄청 커졌어요!', '3이 엄청 커졌어요!'])
+})
+
+test('종이 글자인 친구가 엄마를 찾으면 구름 속에 친구 이름이 아니라 엄마가 나온다', () => {
+  expect(layersOf(crossing('문어', '엄마', '사다리'), FOREST.sought).find((L) => L.n === '찾는 것')).toMatchObject({ say: '엄마' })
+})
+
+test('그린 것의 이름은 말로 답하기와 다른 물음이라, 앞에서 아니라고 한 말을 함께 쓰지 않는다', () => {
+  const forest = createForest(() => null, () => undefined)
+  forest.entered(PLACE_ARRIVE)
+  forest.entered(FOREST.meet)
+  const asked = forest.asked(FOREST.meet)
+  expect(forest.asked(turnOf(FOREST.meet))).toBe(asked)
+  forest.entered(DRAW.blank)
+  forest.reroute(`${TALE_SCREEN.hood.question}-cloud`, DRAW.drawn, false)
+  expect(forest.naming()).toBe(true)
+  expect(forest.asked(turnOf(FOREST.meet))).not.toBe(asked)
+})

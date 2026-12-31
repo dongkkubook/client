@@ -17,7 +17,7 @@ import { ROWS } from './popupStages'
 import { talkingOf, talkScene, turnOf } from './talk'
 
 /** 아이의 답. art는 그려서 답했을 때의 그림 */
-type Answer = { word: string; art?: GuestArt }
+type Answer = { word: string; /** 줄이지 않은 말 */ heard?: string | null; art?: GuestArt }
 /** 묻는 장면 → 답 */
 type Said = Partial<Record<string, Answer>>
 /** 묻는 장면의 답. 아직 없거나 못 알아들었으면 부를 말만 있다 */
@@ -25,7 +25,7 @@ const saidAt = (said: Said, ask: string): Answer => said[ask] ?? { word: ASKS[as
 const friendIn = (said: Said) => saidAt(said, FOREST.meet)
 const goalIn = (said: Said) => saidAt(said, FOREST.seek)
 /** 언덕을 넘는 방법과, 장면마다의 말 */
-const wayIn = (said: Said) => wayOf(saidAt(said, FOREST.cross).word)
+const wayIn = (said: Said) => wayOf(saidAt(said, FOREST.cross).heard ?? '')
 const waysIn = (said: Said) => crossLines(wayIn(said), saidAt(said, FOREST.cross).word, friendIn(said).word)
 
 /** 답이 없으면 이만큼(ms) 기다렸다가 말로 돕고, 또 이만큼 기다렸다가 사진을 건다 */
@@ -114,8 +114,10 @@ const bodyOf = ({ word, art }: Answer): Body => {
 /** 찾는 것의 그림과, 버섯 숲부터 커지는 정도 */
 const goalOf = (said: Said): [Body, number?] => {
   const goal = goalIn(said)
-  const family = goal.art ? undefined : FAMILY[lastWord(goal.word)]
-  return [bodyOf(family ? friendIn(said) : goal), family]
+  const friend = bodyOf(friendIn(said))
+  // 종이 글자인 친구는 이름이 두 번 나오므로 찾는 것을 그대로 적는다
+  const family = goal.art || !friend.k ? undefined : FAMILY[lastWord(goal.word)]
+  return [family ? friend : bodyOf(goal), family]
 }
 /** 층의 자리 안에 그림을 비율대로 세운다. 바닥과 가운데를 맞추고, grow만큼 키운다 */
 const fit = (L: Layer, { k, w, h, say }: Body, grow = 1): Layer => {
@@ -206,11 +208,11 @@ export function linkForest(flow: Flow) {
 /** 도와줄 때 하는 말 */
 const helpOf = (ask: string) => ASKS[ask].hints.slice(0, 2).map(({ keyword }) => ASKS[ask].help?.(keyword) ?? `${keyword}일까요?`)
 
-/** 아이의 답을 기억해 장면의 말과 그림에 담는다. heard는 지금까지 알아들은 말, art는 마지막에 그린 그림이다 */
-export function createForest(heard: () => string | null | undefined, art: () => GuestArt | undefined) {
+/** 아이의 답을 기억해 장면의 말과 그림에 담는다. heard는 지금까지 알아들은 말, art는 마지막에 그린 그림, short는 말풍선에 들어가게 줄이는 일이다 */
+export function createForest(heard: () => string | null | undefined, art: () => GuestArt | undefined, short: (heard: string) => string | undefined = (word) => word) {
   let said: Said = {}
-  /** 지금 묻는 것. 같은 물음인 동안에는 같은 것을 돌려준다 (askBack.ts) */
-  let asked: { ask: string; question: Question } | undefined
+  /** 지금 묻는 것. 같은 물음인 동안에는 같은 것을 돌려준다 (askBack.ts). 그린 것의 이름은 다른 물음이다 */
+  let asked: { ask: string; naming: boolean; question: Question } | undefined
   /** 묻는 중인 장면. 답하러 그림판에 가 있는 동안에도 남는다 */
   let asking: string | undefined
   /** 답이 없어 말로 돕고 있다 */
@@ -223,7 +225,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
   const answersAt = (id: string): Said => {
     if (id === PLACE_ARRIVE) return {}
     const answered = asking && ASKS[asking].next === id && (isDraw(at) || askIn(at ?? ''))
-    return answered ? { ...said, [asking!]: { word: heard() || ASKS[asking!].unknown, art: naming || isDraw(at) ? art() : undefined } } : said
+    return answered ? { ...said, [asking!]: { word: short(heard() ?? '') || ASKS[asking!].unknown, heard: heard(), art: naming || isDraw(at) ? art() : undefined } } : said
   }
   const isDraw = (id: string | null) => !!id && DRAW_IDS.includes(id)
   return {
@@ -233,7 +235,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     asked(id: string | null) {
       const ask = isDraw(id) ? asking : askIn(id ?? '')
       if (!ask) return
-      if (asked?.ask !== ask) asked = { ask, question: { text: ASKS[ask].lines(said).join(' '), hints: ASKS[ask].hints } }
+      if (asked?.ask !== ask || asked.naming !== naming) asked = { ask, naming, question: { text: ASKS[ask].lines(said).join(' '), hints: ASKS[ask].hints } }
       return asked
     },
     /** 물음에 답하면 갈 곳 */
@@ -323,6 +325,7 @@ const TRY: Record<'slip' | 'wind' | 'hop', Keyframe[]> = {
 /** 빙글빙글 돌며 통통 뛴다 */
 const DANCE: Keyframe[] = Array.from({ length: 9 }, (_, i) => ({ scale: `${i % 4 === 2 ? -1 : i % 2 ? 0.12 : 1} 1`, translate: `0 ${i % 2 ? -26 : 0}px` }))
 
+const MOVING = 'forest'
 /** 숲 이야기의 화면에 움직임을 건다. 새로 띄웠거나 이어 그린 뒤에 부른다 */
 export function moveForest(view: View, id: string) {
   const bush = id === FOREST.meet && view.find(BUSH.id)
@@ -337,6 +340,8 @@ export function moveForest(view: View, id: string) {
   view.find(BRIGHT_HILL.id)?.g.classList.add('kid-hiding')
   moveCrossing(view)
   const [friend, hero] = [view.named(MATE), view.named('주인공 / 도착한 친구')]
+  // 이어 그린 화면에서는 앞 장면의 움직임도 남아 있다
+  if (!calm) for (const one of [friend, hero]) for (const old of one?.i.getAnimations() ?? []) if (old.id === MOVING) old.cancel()
   const climbing = view.find('forest-hill')
   climbing?.g.querySelector('svg')?.remove()
   const slipping = id.startsWith(FOREST.slip) && climbing && friend
@@ -345,7 +350,7 @@ export function moveForest(view: View, id: string) {
   if (friend) friend.i.style.rotate = slipping ? `${tried.turn}deg` : ''
   if (slipping) climbing.g.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 1194 834" fill="none" stroke="#fff6e2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" ${tried === HOP ? 'stroke-dasharray="4 20"' : ''} style="position:absolute;left:${-climbing.L.x}px;top:${-climbing.L.y}px;width:1194px;height:834px"><path d="${tried.marks}"/></svg>`)
   if (!friend || calm) return
-  const move = (el: Element | undefined, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}) => el?.animate(frames, { duration, easing: 'ease-in-out', ...more })
+  const move = (el: Element | undefined, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}) => el?.animate(frames, { id: MOVING, duration, easing: 'ease-in-out', ...more })
   if (id === FOREST.met) move(friend.g, OUT_OF_BUSH, 700, { easing: 'ease-out' })
   // 종이 글자는 뒤집으면 읽을 수 없다
   const flips = !friend.L.say
