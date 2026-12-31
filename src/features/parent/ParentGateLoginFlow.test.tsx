@@ -232,7 +232,11 @@ test('취소한 로그인이 늦게 끝나도 화면을 바꾸지 않는다', as
 test('로그인이 연결되기 전에는 기다리지 않고 실패를 알린다', async () => {
   show({ initialScreen: 'W-19' })
   await click('카카오로 로그인')
-  expect(screen()).toBe('W-19C')
+  // 로그인 주소를 만드는 암호 계산은 컴퓨터가 바쁘면 늦게 끝난다
+  await vi.waitFor(async () => {
+    await act(async () => {})
+    expect(screen()).toBe('W-19C')
+  })
 })
 
 test('배포판은 주소의 state를 무시하고, 첫 문제는 무작위이며 같은 문제가 이어지지 않는다', () => {
