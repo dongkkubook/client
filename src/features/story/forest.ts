@@ -6,7 +6,7 @@ import type { Action, Flow, Hot, Layer, ScreenDef } from '../../screen-player/ty
 import type { View } from '../../screen-player/view'
 import type { Question } from './askBack'
 import { CAST } from './cast'
-import { BUBBLE, MATE } from './live'
+import { BUBBLE, MATE, STAR, starBand } from './live'
 import { josa } from './photoPick'
 import { ROWS } from './popupStages'
 import { talkingOf } from './talk'
@@ -21,10 +21,12 @@ const friendIn = (said: Said) => said[FOREST.meet] ?? NEW
 const ASKS: Record<string, { lines: string[]; next: string; hints: Question['hints'] }> = {
   [FOREST.meet]: { lines: ['덤불 뒤에', '누가 있을까요?'], next: FOREST.met, hints: [{ key: 'rabbit', keyword: '토끼' }, { key: 'bird', keyword: '새' }, { key: 'squirrel', keyword: '다람쥐' }, { key: 'dog', keyword: '강아지' }] },
 }
-/** 들려주는 장면: 말과, 다 말하면 갈 곳 */
-const TELLS: Record<string, { lines: (said: Said) => string[]; next?: string }> = {
-  [FOREST.met]: { lines: (said) => ['덤불 뒤에서', `${josa(friendIn(said), '이', '가')} 나왔어요!`], next: FOREST.metMore },
-  [FOREST.metMore]: { lines: () => ['두리번두리번,', '무언가 찾고 있어요!'] },
+/** 이야기 속 질문의 수. 갈 곳을 고른 것은 세지 않는다 */
+const QUESTIONS = 3
+/** 들려주는 장면: 말과, 지금까지 찬 별과, 다 말하면 갈 곳 */
+const TELLS: Record<string, { lines: (said: Said) => string[]; stars: number; next?: string }> = {
+  [FOREST.met]: { lines: (said) => ['덤불 뒤에서', `${josa(friendIn(said), '이', '가')} 나왔어요!`], stars: 1, next: FOREST.metMore },
+  [FOREST.metMore]: { lines: () => ['두리번두리번,', '무언가 찾고 있어요!'], stars: 1 },
 }
 /** 그 화면이 든 묻는 장면. 내 차례, 팻말, 사진처럼 뒤에 이름이 더 붙은 화면도 찾는다 */
 const askIn = (id: string) => Object.keys(ASKS).find((ask) => id.startsWith(ask))
@@ -55,7 +57,6 @@ export function addForest(screens: Record<string, ScreenDef>, flow: Flow, notYet
   const scene = screens[PLACE_ARRIVE].layers.filter((L) => L.p === '배경' || L.p === '장면')
   const from = (id: string, name: string) => screens[id].layers.find((L) => L.n === name)!
   const [frame, dim, home, music, talk, draw, line, pause] = [...['종이 틀', DARK, '홈', '음악'].map((n) => from(question, n)), ...['말할래!', '그릴래!', BUBBLE].map((n) => from(PLACE_ASK, n)), from(start, '멈춤')]
-  const stars: Layer = { ...from(start, '진행 별'), k: 'stars-2' }
   const hot = (L: Layer, a: Action[]): Hot => ({ id: L.id, n: L.n, layer: L.id, box: boxOf(L), on: click(a) })
   const add = (id: string, layers: Layer[], hots: Hot[]) => {
     // 아직 화면 번호가 없다
@@ -64,10 +65,10 @@ export function addForest(screens: Record<string, ScreenDef>, flow: Flow, notYet
   }
   add(FOREST.meet, [frame, dim, BUSH, piece('덤불 앞 버섯', 'mushroom'), home, music, talk, draw, line], [hot(talk, go(SCREEN.turn)), hot(draw, notYet)])
   const friend: Layer = { n: MATE, id: 'forest-friend', p: '장면', x: 0, y: 0, w: 0, h: 0 }
-  for (const [id, { next }] of Object.entries(TELLS)) {
+  for (const [id, { next, stars }] of Object.entries(TELLS)) {
     // 말풍선을 누르면 기다리지 않고 넘어간다
     const skip: Hot[] = next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(next)) }] : []
-    add(id, [friend, frame, home, stars, pause, music, line], [hot(pause, go(SCREEN.rest)), ...skip])
+    add(id, [friend, frame, home, starBand(from(start, STAR), stars, QUESTIONS), pause, music, line], [hot(pause, go(SCREEN.rest)), ...skip])
   }
 }
 

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { FOREST, PLACE_ARRIVE, SCREEN } from '../../figma/ids'
 import { createForest } from './forest'
+import { withLive } from './live'
 import { talkingOf } from './talk'
 
 const { screens, flow } = screenData
@@ -26,6 +27,12 @@ test('답한 친구가 받침에 맞는 말과 그림으로 나오고, 그림이
     expect([x + w / 2, y + h].map(Math.round)).toEqual([822, 572])
   }
   expect(['문어', ''].map((word) => { const { k, say } = met(word).friend; return [k, say] })).toEqual([[undefined, '문어'], [undefined, '새 친구']])
+})
+
+test('별은 세 칸이고 친구가 나오면 한 칸이 찬다. 도착과 묻는 장면에는 없다', () => {
+  const stars = (id: string) => withLive(screens[id], null).layers.find((L) => L.n === '진행 별')?.parts?.flatMap(({ k }) => (/star-o/.test(k!) ? [k] : []))
+  for (const id of [FOREST.met, FOREST.metMore]) expect(stars(id)).toEqual(['star-on', 'star-off', 'star-off'])
+  expect([PLACE_ARRIVE, FOREST.meet].map(stars)).toEqual([undefined, undefined])
 })
 
 test('뒤로 가서 다시 답하면 새 답으로 바뀌고, 숲에 다시 도착하면 지난 답을 잊는다', () => {
@@ -53,7 +60,7 @@ test('숲 장면은 도착한 무대를 그대로 쓰고, 홈은 나가기 확�
   for (const id of Object.values(FOREST)) {
     expect(screens[id].layers[0]).toEqual(screens[PLACE_ARRIVE].layers[0])
     expect(go(id, '홈')).toContain('leave')
-    for (const { k } of screens[id].layers) if (k) expect(files, k).toContain(`${k.split('~')[0]}.webp`)
+    for (const { k } of screens[id].layers.flatMap((L) => [L, ...(L.parts ?? [])])) if (k) expect(files, k).toContain(`${k.split('~')[0]}.webp`)
   }
   expect(go(FOREST.met, '멈춤')).toBeDefined()
   expect(SCREEN.rest).toBeTruthy()

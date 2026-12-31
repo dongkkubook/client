@@ -30,12 +30,12 @@ const READ = 7
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'
-const STAR = '진행 별'
+export const STAR = '진행 별'
 /** 별 한 칸의 폭과 띠의 높이. 띠의 양 끝은 반 칸씩이다 */
 const SLOT = 88
 const BAND = 116
 /** 질문 수만큼 칸이 있고 답한 만큼 별이 찬 띠. 층의 자리 가운데에 놓고, 칸이 많아 넘치면 줄인다 */
-const starBand = (L: Layer, stars: number, asks: number): Layer => {
+export const starBand = (L: Layer, stars: number, asks: number): Layer => {
   const full = (asks + 1) * SLOT
   const size = Math.min(L.h / BAND, L.w / full)
   const [w, h] = [full * size, BAND * size]
@@ -118,8 +118,8 @@ const sceneImage = (fallback: string | undefined, url?: string | null) =>
 
 /** 정한 친구가 말하는 화면(withFriend)에 서버의 글과 지금까지의 진행을 담는다 */
 export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): ScreenDef {
-  // 서버 없이 보는 이야기는 질문이 하나이고, 답한 뒤의 장면(SCR-07A)에서 찬다
-  if (!now) return { ...def, layers: def.layers.map((L) => (L.n === STAR ? starBand(L, cloudStepOf(def.id) === 'play' ? 1 : 0, 1) : L)) }
+  // 서버 없이 보는 이야기는 질문이 하나이고, 답한 뒤의 장면(SCR-07A)에서 찬다. 숲 이야기의 띠는 미리 만들어 둔다(forest.ts)
+  if (!now) return { ...def, layers: def.layers.map((L) => (L.n === STAR && !L.parts ? starBand(L, cloudStepOf(def.id) === 'play' ? 1 : 0, 1) : L)) }
   const { scene } = now
   const actor = scene.actors?.find(a => a.role === 'hero')
   const heroKey = actor?.bundled_key
