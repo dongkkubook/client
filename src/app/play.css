@@ -158,13 +158,14 @@
 .kid-pen[data-on] .kid-off { opacity: 0; transform: translateX(-30px); }
 /* 인터넷이 끊겼을 때의 구름(RestingCloud.tsx): 하던 화면을 어둡게 덮고, 깨면 걷힌다. 그동안 뒤 화면의 위쪽 막대, 대화창, 마이크, 알림은 숨긴다 */
 .kid-asleep :is([data-kind='top'], [data-kind='bubble'], .kid-mic), .kid-asleep > [role='status'] { visibility: hidden; }
-.kid-cloud { position: absolute; inset: 0; z-index: 20; overflow: hidden; color: var(--text-primary); background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: background .4s, backdrop-filter .4s, -webkit-backdrop-filter .4s; animation: kid-cloud-in .3s; }
+/* --bleed는 무대보다 옆으로 긴 화면에서 양옆에 더 보이는 너비다. 없으면 무대만 덮는다. 홈은 화면 끝에 맞추고 나머지는 무대의 제자리에 둔다 */
+.kid-cloud { position: absolute; inset: 0 calc(-1 * var(--bleed, 0px)); z-index: 20; overflow: hidden; color: var(--text-primary); background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: background .4s, backdrop-filter .4s, -webkit-backdrop-filter .4s; animation: kid-cloud-in .3s; }
 .kid-cloud.awake { background: rgb(0 0 0 / .16); backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); animation: kid-cloud-out .3s calc(var(--awake) - .3s) forwards; }
-.kid-cloud > * { position: absolute; }
+.kid-cloud > * { position: absolute; margin-left: var(--bleed, 0px); }
 .kid-cloud img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .kid-cloud button { padding: 0; border: 0; background: none; cursor: pointer; }
 .kid-cloud button:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
-.kid-cloud > .kid-cloud-home { left: 34px; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
+.kid-cloud > .kid-cloud-home { left: 34px; margin-left: 0; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
 .kid-cloud > .kid-cloud-home:active { scale: .9; transition-duration: .09s; }
 /* 누를 곳은 구름의 몸이다. 그림은 방울 자리까지 있어 더 크다 */
 .kid-cloud .kid-cloud-body { position: absolute; left: 413px; top: 243px; width: 357px; height: 236px; border-radius: 110px; transition: top .5s cubic-bezier(.34, 1.56, .64, 1), scale .3s cubic-bezier(.34, 1.56, .64, 1); animation: kid-cloud-breath 3.6s ease-in-out infinite alternate; }
