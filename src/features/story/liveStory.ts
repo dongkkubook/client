@@ -292,8 +292,9 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     now(): Telling | null {
       if (!run?.shown) return null
       const { shown: scene, page, again, book, outline } = run
-      const stars = outline.slice(0, scene.scene_no - (scene.status === 'ready' ? 0 : 1)).filter((kind) => kind === 'participate').length
-      return { scene, page, again, stars, book }
+      const asksIn = (kinds: string[]) => kinds.filter((kind) => kind === 'participate').length
+      const stars = asksIn(outline.slice(0, scene.scene_no - (scene.status === 'ready' ? 0 : 1)))
+      return { scene, page, again, stars, asks: asksIn(outline), book }
     },
     dispose: stop,
   }

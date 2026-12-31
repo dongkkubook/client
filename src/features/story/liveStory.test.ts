@@ -74,7 +74,7 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   now = scene(2, { question: asked().question, lines: ['가득 찼어요.', '친구 등장!'] })
   await vi.advanceTimersByTimeAsync(1000)
   // 강이 아닌 장면은 구름 뒤에서 바로 원래 무대로 간다
-  expect([cur, live.now()?.page, live.now()?.stars]).toEqual([TELL, 0, 1])
+  expect([cur, live.now()?.page, live.now()?.stars, live.now()?.asks]).toEqual([TELL, 0, 1, 1])
   await move(BOOK_COVER)
   expect([cur, live.now()?.page, client.next.mock.calls.length]).toEqual([TELL, 1, 1])
   now = null
@@ -265,6 +265,8 @@ describe('두 번째 답의 그림', () => {
     await say('사탕 나무')
     await move(OPEN)
     expect([cur, paint.mock.calls.length, dress.mock.calls.length]).toEqual([TELL, 0, 0])
+    // 질문 둘에 모두 답했다
+    expect([live.now()?.stars, live.now()?.asks]).toEqual([2, 2])
     // 다음 장면에 제 그림이 오면 그때 나온다
     put(scene(4, { actors: [FRIEND('b')] }))
     await move(BOOK_COVER)

@@ -28,7 +28,7 @@ test('인물을 적지 않으면 주인공이 나오고, 적었는데 주인공�
 
 const shown = (id: string, cast: string[], prefab_key: string, art?: GuestArt) => {
   const now = scene({ background: { url: null, prefab_key, cast, turns: [] } })
-  const { layers } = withLive(screenData.screens[id], { scene: now, page: 0, again: false, stars: 0, book: [] }, art)
+  const { layers } = withLive(screenData.screens[id], { scene: now, page: 0, again: false, stars: 0, asks: 0, book: [] }, art)
   return (name: string) => layers.find((L) => L.n.startsWith(name))
 }
 
