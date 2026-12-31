@@ -45,6 +45,14 @@ export function createNarration(next: () => void) {
     stop()
     if (inBook) timers.after(READ * 1000, next)
   }
+  /** 책의 소리가 오류도 없이 멈춰 있으면(먹통인 인터넷) 소리가 없는 줄처럼 넘어간다 */
+  function watch(audio: HTMLAudioElement, from = 0) {
+    timers.after(READ * 1000, () => {
+      if (audio.currentTime > from) return watch(audio, audio.currentTime)
+      stop()
+      next()
+    })
+  }
   async function play(audio: HTMLAudioElement) {
     try {
       await audio.play()
@@ -62,6 +70,7 @@ export function createNarration(next: () => void) {
       next()
     }
     audio.onerror = () => { if (active === audio) fail() }
+    if (inBook) watch(audio)
     if (!held) void play(audio)
   }
 

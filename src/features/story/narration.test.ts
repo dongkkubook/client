@@ -24,8 +24,9 @@ test('책의 장도 이야기처럼 줄마다 낭독 파일을 쓰고, 없으면
 
 test('책의 소리를 내지 못하면 7초 뒤에 다음 줄로 가고, 보고 있지 않은 동안에는 기다린다. 이야기는 말풍선을 기다린다', () => {
   vi.useFakeTimers()
-  const made: { onerror?: (() => void) | null }[] = []
+  const made: { currentTime: number; onerror?: (() => void) | null }[] = []
   vi.stubGlobal('Audio', class {
+    currentTime = 0
     onerror?: () => void
     constructor() { made.push(this) }
     play = async () => {}
@@ -52,4 +53,12 @@ test('책의 소리를 내지 못하면 7초 뒤에 다음 줄로 가고, 보고
   lose(tellOf(TALES[0].question))
   vi.advanceTimersByTime(8000)
   expect(next).toHaveBeenCalledTimes(1)
+  // 오류도 없이 멈춰 있어도 넘어간다. 7초보다 긴 소리는 나는 동안 기다린다
+  narration.read(PAGES[0], now)
+  vi.advanceTimersByTime(6000)
+  made.at(-1)!.currentTime = 5
+  vi.advanceTimersByTime(7000)
+  expect(next).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(1000)
+  expect(next).toHaveBeenCalledTimes(2)
 })
