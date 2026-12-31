@@ -36,6 +36,7 @@ export class View {
   make(L: Layer): Item {
     const g = document.createElement('div')
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
+    g.dataset.kind = kindOf(L)
     Object.assign(g.style, rect(L))
     if (L.under) g.style.background = L.under
     // 그림 없이 말만 있으면 종이 글자다

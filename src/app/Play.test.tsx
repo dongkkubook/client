@@ -7,6 +7,7 @@ import { screenData } from './screenData'
 import { setFriendList, useSession } from '../stores/session'
 import { drawnId, FRIEND_COUNT, FRIEND_PICK, friendIds, friendVars, homeFriend } from '../features/friends/picks'
 import { BOOKS } from '../features/shelf/books'
+import { BARE_SHELF } from '../features/shelf/shelf'
 import { createEngine } from './engine'
 import { resolveScreen } from './screen'
 import { freshState, usePlay } from './store'
@@ -15,6 +16,7 @@ import { HOME } from '../features/home/home'
 import { SHELF } from '../features/shelf/bookScreens'
 import { endSession, sessionRevision, startSession } from '../api/access'
 import { booksClient, type ShelfBook } from '../api/booksClient'
+import { ApiError } from '../api/request'
 
 vi.mock('./engine')
 
@@ -38,7 +40,7 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 834)
   apps = []
   vi.mocked(createEngine).mockImplementation(() => {
-    const app = { open: vi.fn(), hold: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
+    const app = { open: vi.fn(), hold: vi.fn(), goHome: vi.fn(), telling: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })
@@ -416,6 +418,42 @@ test('아이가 없으면 예시 책을 쓰고, 아이가 있으면 서버 목�
   expect(removeBook).not.toHaveBeenCalled()
 })
 
+test('책을 한 번도 못 받은 채 빈 책장에 가면 구름을 띄우고, 이어지면 책을 넣는다. 책이 정말 없으면 띄우지 않는다', async () => {
+  vi.useFakeTimers()
+  const fetchBooks = vi.spyOn(booksClient, 'books').mockRejectedValue(new ApiError('NETWORK_ERROR'))
+  const go = (cur: string) => act(async () => { usePlay.setState({ cur }) })
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const cloud = () => usePlay.getState().cloud
+  try {
+    act(() => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+    await act(async () => { useSession.setState({ profile: { id: 'c1' } }) })
+    await go(HOME)
+    expect(cloud()).toBe(null)
+    await go(BARE_SHELF)
+    expect(cloud()).toBe('lost')
+    // 구름에서 홈으로 가면 구름도 걷힌다
+    await go(HOME)
+    expect(cloud()).toBe(null)
+    await go(BARE_SHELF)
+    fetchBooks.mockResolvedValue([book('b1')])
+    // 다시 이어졌다는 소식이 먼저 와도 구름은 깬 뒤에 걷힌다
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await pass(3000)
+    expect(cloud()).toBe('awake')
+    await pass(2500)
+    expect(cloud()).toBe(null)
+    expect(apps.at(-1)!.setBooks).toHaveBeenLastCalledWith([book('b1')])
+
+    fetchBooks.mockResolvedValue([])
+    await go(HOME)
+    fetchBooks.mockRejectedValue(new ApiError('NETWORK_ERROR'))
+    await go(BARE_SHELF)
+    expect(cloud()).toBe(null)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('앞 아이의 늦은 응답은 바뀐 아이의 목록을 덮어쓰지 않는다', async () => {
   const first = deferred<ShelfBook[]>()
   const late = deferred<ShelfBook[]>()
@@ -439,11 +477,12 @@ test('앞 아이의 늦은 응답은 바뀐 아이의 목록을 덮어쓰지 않
 })
 
 const kids = ['1', '2'].map((n) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nickname: `별${n}`, age: 5, filter_level: 'active_protection' }))
-/** 로그인한 채 앱을 켠다 */
-async function launch({ agreed = true, children = kids, saved = '', cur = null as string | null } = {}) {
-  const send = vi.fn<typeof fetch>(async (url) => Response.json(String(url).includes('/consents/')
+const answer = ({ agreed = true, children = kids }): typeof fetch => async (url) => Response.json(String(url).includes('/consents/')
     ? { agreed, version: agreed ? '2026-12' : null, latest_version: '2026-12' }
-    : String(url).endsWith('/children') ? { children } : { stories: [] }))
+    : String(url).endsWith('/children') ? { children } : { stories: [] })
+/** 로그인한 채 앱을 켠다. online이 false면 인터넷이 끊긴 채 켠다 */
+async function launch({ agreed = true, children = kids, saved = '', cur = null as string | null, online = true } = {}) {
+  const send = vi.fn<typeof fetch>(online ? answer({ agreed, children }) : async () => { throw new TypeError('offline') })
   vi.stubGlobal('fetch', send)
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
   startSession('synthetic', '팀 테스트')
@@ -476,6 +515,75 @@ test('켤 때 인터넷이 끊겨 있었으면 다시 연결될 때 아이를 �
     ? { agreed: true, version: '2026-12', latest_version: '2026-12' } : String(url).endsWith('/children') ? { children: [kids[0]] } : { stories: [] }))
   await act(async () => { window.dispatchEvent(new Event('online')) })
   expect(id()).toBe(kids[0].id)
+  endSession(sessionRevision())
+  localStorage.clear()
+})
+
+test('켤 때부터 끊겨 누구인지 모르면 예시 책 대신 구름을 띄우고, 이어지면 아이와 책을 함께 받는다', async () => {
+  const { send, id } = await launch({ saved: kids[1].id, online: false, cur: HOME })
+  vi.useFakeTimers()
+  try {
+    expect(usePlay.getState().cloud).toBe(null)
+    expect(apps[0].setBooks).toHaveBeenLastCalledWith([])
+    await act(async () => { usePlay.setState({ cur: BARE_SHELF }) })
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(usePlay.getState().cloud).toBe('lost')
+    send.mockImplementation(answer({}))
+    const fetchBooks = vi.spyOn(booksClient, 'books').mockResolvedValue([book('b1')])
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    // 책까지 받은 뒤에 깬다
+    expect(usePlay.getState().cloud).toBe('awake')
+    expect(fetchBooks).toHaveBeenCalledWith(kids[1].id, expect.anything())
+    await act(() => vi.advanceTimersByTimeAsync(2500))
+    expect(usePlay.getState().cloud).toBe(null)
+    expect(id()).toBe(kids[1].id)
+    expect(apps).toHaveLength(1)
+    expect(apps[0].setBooks).toHaveBeenLastCalledWith([book('b1')])
+  } finally {
+    vi.useRealTimers()
+    endSession(sessionRevision())
+    localStorage.clear()
+  }
+})
+
+test('로그아웃하고 다시 로그인한 뒤 누구인지 모르면 예시 책 대신 구름을 띄운다', async () => {
+  const { send } = await launch({ cur: HOME })
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith(BOOKS)
+  send.mockImplementation(async () => { throw new TypeError('offline') })
+  await act(async () => { endSession(sessionRevision()); startSession('synthetic-next', '팀 테스트') })
+  await act(async () => { usePlay.setState({ cur: BARE_SHELF }) })
+  expect(apps.at(-1)!.setBooks).toHaveBeenLastCalledWith([])
+  expect(usePlay.getState().cloud).toBe('lost')
+  endSession(sessionRevision())
+  localStorage.clear()
+})
+
+test('구름에서 홈으로 가는 사이에 책이 와도 책장으로 끌려가지 않고, 홈이 나올 때까지 구름이 덮고 있다', async () => {
+  vi.useFakeTimers()
+  const fetchBooks = vi.spyOn(booksClient, 'books').mockRejectedValue(new ApiError('NETWORK_ERROR'))
+  try {
+    useSession.setState({ profile: { id: 'c1' } })
+    act(() => root.render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>))
+    await act(async () => { usePlay.setState({ cur: BARE_SHELF }) })
+    expect(usePlay.getState().cloud).toBe('lost')
+    const before = vi.mocked(apps[0].setBooks).mock.calls.length
+    fetchBooks.mockResolvedValue([book('b1')])
+    await act(async () => { usePlay.setState({ leaving: 'lost' }) })
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect([usePlay.getState().cloud, vi.mocked(apps[0].setBooks).mock.calls.length]).toEqual([null, before])
+    expect([container.querySelector<HTMLElement>('.kid-cloud')!.hidden, container.querySelector<HTMLElement>('[data-testid=kid-stage]')!.hasAttribute('inert')]).toEqual([false, true])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('끊겼다 이어졌는데 고를 아이가 없으면 예시 책을 보인다', async () => {
+  const { send, id } = await launch({ online: false, cur: HOME })
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith([])
+  send.mockImplementation(answer({}))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(id()).toBeUndefined()
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith(BOOKS)
   endSession(sessionRevision())
   localStorage.clear()
 })
