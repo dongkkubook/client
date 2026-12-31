@@ -24,6 +24,9 @@ const STORY = `$${VARIABLE.tale}`
  */
 const WAIT: Record<CloudStep, number> = { cloud: 12, last: 8, open: 1.8, play: 8 }
 
+/** 서버 이야기에서 놀이 중 연결 장애 안내를 미루는 시간 */
+export const CLOUD_WAIT_MS = WAIT.cloud * 1000
+
 type Rider = Pick<Layer, 'n' | 'k' | 'x' | 'y' | 'w' | 'h' | 'b'>
 /** 고른 동화의 순서대로: 질문 화면 id, 새 친구를 타고 앉은 주인공, 강을 건너는 말 */
 const STORIES: { question: string; rider: Rider; txt: string }[] = [
@@ -35,6 +38,11 @@ const STORIES: { question: string; rider: Rider; txt: string }[] = [
 export const cloudOf = (question: string, step: CloudStep) => `${question}-${step}`
 /** 구름 화면이면 어느 단계인지. 나가기 확인과 멈춤은 아니다 */
 export const cloudStepOf = (id: string) => CLOUD_STEPS.find((step) => STORIES.some(({ question }) => id === cloudOf(question, step)))
+export function waitingCloud(id: string | null) {
+  const step = id && cloudStepOf(id)
+  return step === 'cloud' || step === 'last'
+}
+
 
 /** 구름 화면의 다음 단계. 강을 건너면 책이다 */
 export const cloudNext = (id: string) => (id.endsWith('play') ? BOOK : id.replace(/[a-z]+$/, (step) => CLOUD_STEPS[CLOUD_STEPS.indexOf(step as CloudStep) + 1]))

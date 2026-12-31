@@ -8,7 +8,7 @@ import type { Item } from '../../screen-player/view'
 import { TURN_RISE } from '../../screen-player/turn'
 import { DRAW_IDS } from '../drawing'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
-import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
+import { cloudNext, cloudStepOf, waitingCloud, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
 import { moveForest } from './forest'
 import { isFor, type Guest } from './guest'
@@ -48,8 +48,7 @@ export type StoryPartOptions = {
 }
 
 function direct(from: string | null, next: string) {
-  const step = from && cloudStepOf(from)
-  return (step === 'cloud' || step === 'last') && (isLive(next) || cloudStepOf(next) === 'play')
+  return waitingCloud(from) && (isLive(next) || cloudStepOf(next) === 'play')
 }
 
 export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
