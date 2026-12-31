@@ -14,49 +14,88 @@ import { josa, photosOf } from './photoPick'
 import { ROWS } from './popupStages'
 import { talkingOf, talkScene, turnOf } from './talk'
 
-/** 이름을 못 알아들은 친구 */
-const NEW = '새 친구'
-/** 아이의 답. drawn은 그려서 답했는지 */
-type Answer = { word: string; drawn: boolean }
+/** 아이의 답. art는 그려서 답했을 때의 그림 */
+type Answer = { word: string; art?: GuestArt }
 /** 묻는 장면 → 답 */
 type Said = Partial<Record<string, Answer>>
-const friendIn = (said: Said): Answer => said[FOREST.meet] ?? { word: NEW, drawn: false }
+/** 묻는 장면의 답. 아직 없거나 못 알아들었으면 부를 말만 있다 */
+const saidAt = (said: Said, ask: string): Answer => said[ask] ?? { word: ASKS[ask].unknown }
+const friendIn = (said: Said) => saidAt(said, FOREST.meet)
+const goalIn = (said: Said) => saidAt(said, FOREST.seek)
 
 /** 답이 없으면 이만큼(ms) 기다렸다가 말로 돕고, 또 이만큼 기다렸다가 사진을 건다 */
 const HELP_MS = 15000
-/** 묻는 장면: 물음, 그림의 이름을 묻는 말, 이미 찬 별, 답한 뒤에 갈 곳, 보기(앞의 둘로 돕고, 사진도 그 둘부터 건다) */
-const ASKS: Record<string, { lines: string[]; drew: string; stars: number; next: string; hints: Question['hints'] }> = {
-  [FOREST.meet]: { lines: ['덤불 뒤에', '누가 있을까요?'], drew: '누구를 그렸나요?', stars: 0, next: FOREST.met, hints: [{ key: 'rabbit', keyword: '토끼' }, { key: 'bird', keyword: '새' }, { key: 'squirrel', keyword: '다람쥐' }, { key: 'dog', keyword: '강아지' }] },
+type Ask = {
+  lines: (said: Said) => string[]
+  /** 그린 것의 이름을 묻는 말과, 그래도 모를 때 부르는 말 */
+  drew: string
+  unknown: string
+  /** 이미 찬 별 */
+  stars: number
+  /** 답한 뒤에 갈 곳 */
+  next: string
+  /** 보기. 앞의 둘로 돕고, 사진도 그 둘부터 건다 */
+  hints: Question['hints']
+}
+const ASKS: Record<string, Ask> = {
+  [FOREST.meet]: {
+    lines: () => ['덤불 뒤에', '누가 있을까요?'], drew: '누구를 그렸나요?', unknown: '새 친구', stars: 0, next: FOREST.met,
+    hints: [{ key: 'rabbit', keyword: '토끼' }, { key: 'bird', keyword: '새' }, { key: 'squirrel', keyword: '다람쥐' }, { key: 'dog', keyword: '강아지' }],
+  },
+  [FOREST.seek]: {
+    lines: (said) => [josa(friendIn(said).word, '이', '가'), '무엇을 찾고 있을까요?'], drew: '무엇을 그렸나요?', unknown: '이것', stars: 1, next: FOREST.sought,
+    hints: [{ key: 'star', keyword: '별' }, { key: 'gift', keyword: '선물 상자' }, { key: 'carrot', keyword: '당근' }, { key: 'key', keyword: '열쇠' }],
+  },
 }
 /** 이야기 속 질문의 수. 갈 곳을 고른 것은 세지 않는다 */
 const QUESTIONS = 3
 /** 들려주는 장면: 말과, 지금까지 찬 별과, 다 말하면 갈 곳 */
 const TELLS: Record<string, { lines: (said: Said) => string[]; stars: number; next?: string }> = {
   [FOREST.met]: { lines: (said) => ['덤불 뒤에서', `${josa(friendIn(said).word, '이', '가')} 나왔어요!`], stars: 1, next: FOREST.metMore },
-  [FOREST.metMore]: { lines: () => ['두리번두리번,', '무언가 찾고 있어요!'], stars: 1 },
+  [FOREST.metMore]: { lines: () => ['두리번두리번,', '무언가 찾고 있어요!'], stars: 1, next: FOREST.seek },
+  [FOREST.sought]: { lines: (said) => [`${josa(friendIn(said).word, '이', '가')} ${josa(goalIn(said).word, '을', '를')}`, '찾고 있대요!'], stars: 2, next: FOREST.soughtMore },
+  [FOREST.soughtMore]: { lines: () => ['우리 함께', '찾아봐요!'], stars: 2 },
 }
 /** 그 화면이 든 묻는 장면. 내 차례, 팻말, 사진처럼 뒤에 이름이 더 붙은 화면도 찾는다 */
 const askIn = (id: string) => Object.keys(ASKS).find((ask) => id.startsWith(ask))
 
-/** 앱에 그림이 있는 친구 */
+/** 앱에 그림이 있는 친구와 물건. 물건은 사진으로 걸던 그림(hint-)을 쓴다 */
 const FRIENDS: Record<string, string> = { 토끼: 'rabbit_home', 새: 'helper_bird', 강아지: 'helper_dog', 다람쥐: 'squirrel', 거북이: 'tortoise_left' }
-/** 그림을 세우는 자리: 발끝 가운데와 가장 큰 크기 */
-type Spot = { x: number; y: number; w: number; h: number }
-const FRIEND_AT: Spot = { x: 822, y: 572, w: 220, h: 200 }
+const THINGS: Record<string, string> = {
+  별: 'star', 선물: 'gift', 상자: 'gift', 당근: 'carrot', 열쇠: 'key', 꽃: 'flower', 버섯: 'mushroom', 우산: 'umbrella', 풍선: 'balloon', 자전거: 'bicycle', 자동차: 'car', 버스: 'bus',
+  깃털: 'feather', 무지개: 'rainbow', 나비: 'butterfly', 고래: 'whale', 북: 'drum', 베개: 'pillow', 방패: 'shield', 지팡이: 'wand', 썰매: 'sled', 돛단배: 'sailboat', 조랑말: 'pony',
+  나뭇잎: 'leaf', 나뭇가지: 'branch', 로켓: 'spaceship', 우주선: 'spaceship', 열기구: 'hot_air_balloon', 사다리: 'ladder',
+}
+/** 만난 친구의 가족은 친구의 그림으로 보여 준다. 수는 찾았을 때 친구보다 큰 정도 */
+const FAMILY: Record<string, number> = { 엄마: 1.6, 아빠: 1.6, 동생: 0.6 }
+const lastWord = (word: string) => word.split(' ').at(-1)!
+
+/** 답을 보여 주는 그림과 그 크기: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자 */
+type Body = Pick<Layer, 'k' | 'w' | 'h' | 'say'>
+const bodyOf = ({ word, art }: Answer): Body => {
+  if (art) return { k: `${ART_KEY}~${art.n}`, w: art.box[2], h: art.box[3] }
+  const cast = CAST[FRIENDS[lastWord(word)]]
+  if (cast) return { k: cast.key, w: cast.w, h: cast.h }
+  const thing = THINGS[lastWord(word)]
+  // shortcut: 앱에 없는 것을 AI가 그리게 하려면 서버에 부를 곳이 있어야 한다. 생기면 guestArt의 paint로 받아 세운다
+  return thing ? { k: `hint-${thing}`, w: 400, h: 380 } : { say: word, w: 300, h: 200 }
+}
+const goalOf = (said: Said) => {
+  const goal = goalIn(said)
+  return bodyOf(!goal.art && FAMILY[lastWord(goal.word)] ? friendIn(said) : goal)
+}
+/** 층의 자리 안에 그림을 비율대로 세운다. 바닥과 가운데를 맞추고, grow만큼 키운다 */
+const fit = (L: Layer, { k, w, h, say }: Body, grow = 1): Layer => {
+  const size = Math.min(L.w / w, L.h / h) * grow
+  return { ...L, k, say, x: L.x + (L.w - w * size) / 2, y: L.y + L.h - h * size, w: w * size, h: h * size }
+}
+
+/** 발끝 가운데(x, y)에서 이 크기까지 서는 자리 */
+const spot = (n: string, id: string, x: number, y: number, w: number, h: number): Layer => ({ n, id, p: '장면', x: x - w / 2, y: y - h, w, h })
+const GOAL = '찾는 것'
+const mate = (x: number, y = 572) => spot(MATE, 'forest-friend', x, y, 220, 200)
 /** 이름을 묻는 동안 아이의 그림을 보여 주는 자리 */
-const DRAWN_AT: Spot = { x: 1048, y: 518, w: 224, h: 212 }
-const stand = (spot: Spot, k: string, w: number, h: number): Partial<Layer> => {
-  const size = Math.min(spot.w / w, spot.h / h)
-  return { k, x: spot.x - (w * size) / 2, y: spot.y - h * size, w: w * size, h: h * size }
-}
-const drawing = (spot: Spot, art: GuestArt) => stand(spot, `${ART_KEY}~${art.n}`, art.box[2], art.box[3])
-/** 친구의 그림: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자 */
-const friendArt = ({ word, drawn }: Answer, art?: GuestArt): Partial<Layer> => {
-  if (drawn && art) return drawing(FRIEND_AT, art)
-  const cast = CAST[FRIENDS[word.split(' ').at(-1)!]]
-  // shortcut: 앱에 없는 친구를 AI가 그리게 하려면 서버에 부를 곳이 있어야 한다. 생기면 guestArt의 paint로 받아 세운다
-  return cast ? stand(FRIEND_AT, cast.key, cast.w, cast.h) : { x: FRIEND_AT.x - 150, y: FRIEND_AT.y - FRIEND_AT.h, w: 300, h: FRIEND_AT.h, say: word }
-}
+const DRAWN: Layer = { ...spot('그린 그림', 'forest-drawn', 1048, 518, 224, 212), p: '화면 요소' }
 
 const piece = (n: string, name: string): Layer => {
   const [, x, y, w, h] = ROWS.forest.find(([one]) => one === name)!
@@ -65,25 +104,38 @@ const piece = (n: string, name: string): Layer => {
 /** 누가 숨은 덤불. 앞의 버섯도 함께 밝게 남는다 */
 const BUSH = piece('숨은 덤불', 'bush2')
 const DARK = '어두운 층'
+/** 친구가 찾는 것을 떠올리는 구름 */
+const CLOUD: Layer[] = [{ n: '생각 구름', id: 'forest-cloud', p: '장면', k: 'forest-cloud', x: 720, y: 165, w: 340, h: 184.7 }, spot(GOAL, 'forest-wish', 901, 308, 170, 112)]
+
+/** 숲길. 무대는 "바탕 그림~무대 이름"이고 조각은 종이 무대가 세운다 (popup.ts) */
+const ROAD = 'stage-race-path~race_path'
+/** 장면마다의 무대(없으면 도착한 숲), 주인공의 발끝, 함께 서는 것. glow는 어두운 층 위에 밝게 남는 것 */
+const SCENES: Record<string, { stage?: string; hero?: number; things?: Layer[]; glow?: Layer[] }> = {
+  [FOREST.meet]: { glow: [BUSH, piece('덤불 앞 버섯', 'mushroom')] },
+  [FOREST.met]: { things: [mate(822)] },
+  [FOREST.metMore]: { things: [mate(822)] },
+  [FOREST.seek]: { stage: ROAD, hero: 480, things: [mate(672)] },
+  [FOREST.sought]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
+  [FOREST.soughtMore]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
+}
 
 /** addPlaces 다음, 나가기 확인과 멈춤과 말하기를 붙이기 전에 부른다 */
 export function addForest(screens: Record<string, ScreenDef>, flow: Flow) {
   const { start, question } = TALE_SCREEN.hood
-  const scene = screens[PLACE_ARRIVE].layers.filter((L) => L.p === '배경' || L.p === '장면')
+  const [ground, ...hero] = screens[PLACE_ARRIVE].layers.filter((L) => L.p === '배경' || L.p === '장면')
   const from = (id: string, name: string) => screens[id].layers.find((L) => L.n === name)!
   const [frame, dim, home, music, talk, draw, line, pause] = [...['종이 틀', DARK, '홈', '음악'].map((n) => from(question, n)), ...['말할래!', '그릴래!', BUBBLE].map((n) => from(PLACE_ASK, n)), from(start, '멈춤')]
   const hot = (L: Layer, a: Action[]): Hot => ({ id: L.id, n: L.n, layer: L.id, box: boxOf(L), on: click(a) })
-  const add = (id: string, layers: Layer[], hots: Hot[]) => {
-    // 아직 화면 번호가 없다
-    screens[id] = { id, code: '', name: '숲 이야기', bg: screens[question].bg, layers: [...scene, ...layers] }
-    flow.screens[id] = { hots: [hot(home, go(SCREEN.leaveAsk)), hot(music, [{ toggle: 'music' }]), ...hots] }
-  }
-  add(FOREST.meet, [frame, dim, BUSH, piece('덤불 앞 버섯', 'mushroom'), home, music, talk, draw, line], [hot(talk, go(SCREEN.turn)), hot(draw, go(DRAW.blank))])
-  const friend: Layer = { n: MATE, id: 'forest-friend', p: '장면', x: 0, y: 0, w: 0, h: 0 }
-  for (const [id, { next, stars }] of Object.entries(TELLS)) {
+  /** 도착한 주인공의 발끝. 그늘도 함께 옮긴다 */
+  const foot = hero.at(-1)!.x + hero.at(-1)!.w / 2
+  for (const [id, { stage, hero: x = foot, things = [], glow = [] }] of Object.entries(SCENES)) {
+    const tell = TELLS[id]
+    const top = tell ? [frame, home, starBand(from(start, STAR), tell.stars, QUESTIONS), pause, music, line] : [frame, dim, ...glow, home, music, talk, draw, line]
     // 말풍선을 누르면 기다리지 않고 넘어간다
-    const skip: Hot[] = next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(next)) }] : []
-    add(id, [friend, frame, home, starBand(from(start, STAR), stars, QUESTIONS), pause, music, line], [hot(pause, go(SCREEN.rest)), ...skip])
+    const skip: Hot[] = tell?.next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(tell.next)) }] : []
+    // 아직 화면 번호가 없다
+    screens[id] = { id, code: '', name: '숲 이야기', bg: screens[question].bg, layers: [{ ...ground, k: stage ?? ground.k }, ...hero.map((L) => ({ ...L, x: L.x + x - foot })), ...things, ...top] }
+    flow.screens[id] = { hots: [hot(home, go(SCREEN.leaveAsk)), hot(music, [{ toggle: 'music' }]), ...(tell ? [hot(pause, go(SCREEN.rest)), ...skip] : [hot(talk, go(SCREEN.turn)), hot(draw, go(DRAW.blank))])] }
   }
 }
 
@@ -99,8 +151,8 @@ export function linkForest(flow: Flow) {
 /** 도와줄 때 하는 말 */
 const helpOf = (ask: string) => ASKS[ask].hints.slice(0, 2).map(({ keyword }) => `${keyword}일까요?`)
 
-/** 아이의 답을 기억해 장면의 말과 그림에 담는다. heard는 지금까지 알아들은 말이다 */
-export function createForest(heard: () => string | null | undefined) {
+/** 아이의 답을 기억해 장면의 말과 그림에 담는다. heard는 지금까지 알아들은 말, art는 마지막에 그린 그림이다 */
+export function createForest(heard: () => string | null | undefined, art: () => GuestArt | undefined) {
   let said: Said = {}
   /** 지금 묻는 것. 같은 물음인 동안에는 같은 것을 돌려준다 (askBack.ts) */
   let asked: { ask: string; question: Question } | undefined
@@ -116,7 +168,7 @@ export function createForest(heard: () => string | null | undefined) {
   const answersAt = (id: string): Said => {
     if (id === PLACE_ARRIVE) return {}
     const answered = asking && ASKS[asking].next === id && (isDraw(at) || askIn(at ?? ''))
-    return answered ? { ...said, [asking!]: { word: heard() || NEW, drawn: naming || isDraw(at) } } : said
+    return answered ? { ...said, [asking!]: { word: heard() || ASKS[asking!].unknown, art: naming || isDraw(at) ? art() : undefined } } : said
   }
   const isDraw = (id: string | null) => !!id && DRAW_IDS.includes(id)
   return {
@@ -126,7 +178,7 @@ export function createForest(heard: () => string | null | undefined) {
     asked(id: string | null) {
       const ask = isDraw(id) ? asking : askIn(id ?? '')
       if (!ask) return
-      if (asked?.ask !== ask) asked = { ask, question: { text: ASKS[ask].lines.join(' '), hints: ASKS[ask].hints } }
+      if (asked?.ask !== ask) asked = { ask, question: { text: ASKS[ask].lines(said).join(' '), hints: ASKS[ask].hints } }
       return asked
     },
     /** 물음에 답하면 갈 곳 */
@@ -153,24 +205,30 @@ export function createForest(heard: () => string | null | undefined) {
     /** 소리 내어 할 말과, 다 말하면(wait만큼 답이 없으면) 갈 곳 */
     line(id: string): { text: string; next?: string; wait?: number } | undefined {
       if (naming && asking && id === turnOf(asking)) return { text: `${ASKS[asking].drew} 말해 봐요!` }
-      if (ASKS[id]) return { text: (helping ? helpOf(id) : ASKS[id].lines).join(' '), next: helping ? photosOf(id) : id, wait: HELP_MS }
+      if (ASKS[id]) return { text: (helping ? helpOf(id) : ASKS[id].lines(said)).join(' '), next: helping ? photosOf(id) : id, wait: HELP_MS }
       return TELLS[id] && { text: TELLS[id].lines(said).join(' '), next: TELLS[id].next }
     },
-    dress(def: ScreenDef, art?: GuestArt): ScreenDef {
+    dress(def: ScreenDef): ScreenDef {
+      const now = answersAt(def.id)
+      const put = (layers: Layer[], lines: string[]) => layers.map((L) => {
+        if (L.n === BUBBLE) return { ...L, txt: lines.join(' / ') }
+        if (L.n === MATE) return fit(L, bodyOf(friendIn(now)))
+        return L.n === GOAL ? fit(L, goalOf(now)) : L
+      })
       const ask = askIn(def.id)
       if (ask) {
-        const lines = naming ? [ASKS[ask].drew, '말해 봐요!'] : helping && def.id === ask ? helpOf(ask) : ASKS[ask].lines
-        const layers = def.layers.map((L) => (L.n === BUBBLE ? { ...L, txt: lines.join(' / ') } : L))
-        return { ...def, layers: naming && art && talkScene(def.id) !== def.id ? [...layers, { n: '그린 그림', id: 'forest-drawn', p: '화면 요소', x: 0, y: 0, w: 0, h: 0, ...drawing(DRAWN_AT, art) }] : layers }
+        const lines = naming ? [ASKS[ask].drew, '말해 봐요!'] : helping && def.id === ask ? helpOf(ask) : ASKS[ask].lines(now)
+        const mine = naming && talkScene(def.id) !== def.id && art()
+        return { ...def, layers: put(mine ? [...def.layers, fit(DRAWN, bodyOf({ word: '', art: mine }))] : def.layers, lines) }
       }
       if (asking && isDraw(def.id)) {
         const { lines, stars } = ASKS[asking]
+        const text = lines(now).join(' ')
         // 쪽지는 옛날 동화의 장면이라 뺀다
-        return { ...def, layers: def.layers.filter((L) => L.n !== '이야기 장면 쪽지').map((L) => (L.n === STAR ? starBand(L, stars, QUESTIONS) : L.n === '안내 띠' ? { ...L, k: 'say-strip', say: lines.join(' '), txt: lines.join(' ') } : L)) }
+        return { ...def, layers: def.layers.filter((L) => L.n !== '이야기 장면 쪽지').map((L) => (L.n === STAR ? starBand(L, stars, QUESTIONS) : L.n === '안내 띠' ? { ...L, k: 'say-strip', say: text, txt: text } : L)) }
       }
-      const now = answersAt(def.id)
-      const lines = TELLS[def.id.replace(/-(leave|rest)$/, '')]?.lines(now)
-      return lines ? { ...def, layers: def.layers.map((L) => (L.n === BUBBLE ? { ...L, txt: lines.join(' / ') } : L.n === MATE ? { ...L, ...friendArt(friendIn(now), art) } : L)) } : def
+      const tell = TELLS[def.id.replace(/-(leave|rest)$/, '')]
+      return tell ? { ...def, layers: put(def.layers, tell.lines(now)) } : def
     },
   }
 }
@@ -184,12 +242,15 @@ const OUT_OF_BUSH: Keyframe[] = [{ translate: '230px -10px', scale: 0.5 }, { tra
 /** 두리번두리번 돌아본다 */
 const LOOK: Keyframe[] = [1, 1, -1, -1, 1, 1].map((x, i) => ({ scale: `${x} 1`, offset: [0, 0.2, 0.26, 0.6, 0.66, 1][i] }))
 
+/** 몽글 커지며 나타난다 */
+const POP: Keyframe[] = [{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1.08, offset: 0.7 }, { opacity: 1, scale: 1 }]
+
 /** 숲 이야기의 화면에 움직임을 건다. 새로 띄웠거나 이어 그린 뒤에 부른다 */
 export function moveForest(view: View, id: string) {
   const bush = id === FOREST.meet && view.find(BUSH.id)
   if (bush) {
     // 말로 도울 때는 더 크게 흔들린다
-    const lean = view.named(BUBBLE)?.L.txt === ASKS[id].lines.join(' / ') ? 4 : 9
+    const lean = view.named(BUBBLE)?.L.txt === helpOf(id).join(' / ') ? 9 : 4
     if (!bush.g.querySelector('svg')) bush.g.insertAdjacentHTML('beforeend', SHAKE)
     bush.g.classList.add('kid-hiding')
     for (const el of calm ? [] : bush.g.children) for (const one of el.getAnimations()) one.cancel()
@@ -199,4 +260,6 @@ export function moveForest(view: View, id: string) {
   if (!friend || calm) return
   if (id === FOREST.met) friend.g.animate(OUT_OF_BUSH, { duration: 700, easing: 'ease-out' })
   if (id === FOREST.metMore) friend.i.animate(LOOK, { duration: 2200, easing: 'ease-in-out' })
+  // 구름이 몽글 떠오른 뒤에 찾는 것이 나타난다
+  if (id === FOREST.sought) CLOUD.forEach((L, i) => view.find(L.id)!.g.animate(POP, { duration: 480, delay: 500 + i * 380, easing: 'ease-out', fill: 'backwards' }))
 }

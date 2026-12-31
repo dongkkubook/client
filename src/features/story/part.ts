@@ -55,10 +55,10 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   const lastLine = () => drawn()?.at(-1) ?? null
   let handing: { line: ReturnType<typeof lastLine>; done: boolean; wait: Promise<void> } | undefined
   /** 도화지의 그림을 넘겨받는다. 기다리는 사이에 또 눌러도 처음부터 다시 오리지 않는다 */
-  const hand = () => {
+  const hand = (more: boolean) => {
     const line = lastLine()
     if (handing && handing.line === line) return handing.wait
-    const mine = { line, done: false, wait: art.take(drawn()).then(() => { mine.done = true }) }
+    const mine = { line, done: false, wait: art.take(drawn(), more).then(() => { mine.done = true }) }
     handing = mine
     return mine.wait
   }
@@ -139,7 +139,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   /** 그림을 넘겨받고, 무대를 열고, 마이크를 켠다. 마이크를 묻는 동안 그림을 함께 받는다 */
   const prepare = async (one: string, load: () => Promise<unknown>) => {
     const at = desk.id()
-    if (starts(one)) await hand()
+    if (starts(one)) await hand(isForest(one))
     if (unsettled(one)) {
       // 무대를 바꾸면 되돌릴 수 없으므로 층의 그림부터 받는다
       await Promise.all([cover(), ...desk.waits(one).map(images.ensure)])
@@ -189,6 +189,8 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       handing = undefined
       shownAt = performance.now()
       if (STORY_STARTS.includes(next) || next === PLACE_ARRIVE) standing = new Set()
+      // 새로 온 곳에는 앞에서 그린 그림이 남지 않는다
+      if (next === PLACE_ARRIVE) void art.take(null)
       const step = cloudStepOf(next)
       if (step) stage.enter(step)
       talk.clear()

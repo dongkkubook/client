@@ -102,7 +102,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { asked: unknown; keyword: string } | undefined
-  const forest = createForest(() => nameIn(heard?.keyword ?? drawingWord?.keyword ?? ''))
+  const forest = createForest(() => nameIn(heard?.keyword ?? drawingWord?.keyword ?? ''), art.art)
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
@@ -245,7 +245,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     art,
     made,
     easel,
-    faces: (def) => forest.dress(naming.dress(withFriends(screenData.screens, def, usePlay.getState().vars)), art.art()),
+    faces: (def) => forest.dress(naming.dress(withFriends(screenData.screens, def, usePlay.getState().vars))),
     draw: (id) => guide.go(id, GLIDE),
     // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
     draws: () => (naming.isAt('turn') ? naming.paper()!.named : orDraw()),
@@ -280,6 +280,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         const word = heard?.keyword ?? (drawingWord?.asked === asking ? drawingWord?.keyword : undefined)
         live.entered(id, from, word)
         forest.entered(id)
+        // 말하기를 거치지 않고 사진이 걸려도 앞의 물음에서 그리던 화면으로 가지 않는다
+        if (forest.asked(id)?.ask === id) setVars({ [CAME_FROM]: 0 })
         if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
         const asked = askedAt(id)
         askBack.at(asked, cloudStepOf(id) === 'cloud')

@@ -6,6 +6,7 @@ import { createForest } from './forest'
 import { heardOf } from './heardSign'
 import { withLive } from './live'
 import { photosOf } from './photoPick'
+import { stageOf } from './popup'
 import { talkingOf, turnOf } from './talk'
 
 const { screens, flow } = screenData
@@ -13,7 +14,7 @@ const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).
 
 /** 덤불 뒤의 친구를 word로 답하고 나온 장면 */
 const met = (word: string) => {
-  const forest = createForest(() => word)
+  const forest = createForest(() => word, () => undefined)
   forest.entered(PLACE_ARRIVE)
   forest.entered(FOREST.meet)
   forest.entered(heardOf(FOREST.meet))
@@ -41,7 +42,7 @@ test('별은 세 칸이고 친구가 나오면 한 칸이 찬다. 도착과 묻�
 
 test('뒤로 가서 다시 답하면 새 답으로 바뀌고, 숲에 다시 도착하면 지난 답을 잊는다', () => {
   let word = ''
-  const forest = createForest(() => word)
+  const forest = createForest(() => word, () => undefined)
   const said = () => forest.line(FOREST.met)!.text
   const answer = (one: string) => {
     word = one
@@ -61,17 +62,17 @@ test('뒤로 가서 다시 답하면 새 답으로 바뀌고, 숲에 다시 도�
 })
 
 test('묻는 것은 답할 때까지 같은 것이고, 답하면 친구가 나오는 장면으로 간다', () => {
-  const forest = createForest(() => undefined)
+  const forest = createForest(() => undefined, () => undefined)
   expect(forest.asked(FOREST.meet)).toBe(forest.asked(talkingOf(FOREST.meet)))
   expect([forest.asked(PLACE_ARRIVE), forest.asked(FOREST.met)]).toEqual([undefined, undefined])
   expect(flow.screens[talkingOf(FOREST.meet)].hots.find(({ n }) => n === '다 했어요!')!.on[0].a).toMatchObject([{ go: FOREST.met }])
   expect([forest.next(FOREST.meet), forest.answers(FOREST.met), forest.answers(FOREST.metMore)]).toEqual([FOREST.met, true, false])
 })
 
-test('숲 장면은 도착한 무대를 그대로 쓰고, 홈은 나가기 확인을 먼저 띄우고, 이야기 중에는 멈출 수 있다', () => {
+test('숲 장면은 준비된 무대를 쓰고, 홈은 나가기 확인을 먼저 띄우고, 이야기 중에는 멈출 수 있다', () => {
   const go = (id: string, name: string) => JSON.stringify(flow.screens[id].hots.find(({ n }) => n === name)?.on)
   for (const id of Object.values(FOREST)) {
-    expect(screens[id].layers[0]).toEqual(screens[PLACE_ARRIVE].layers[0])
+    expect(stageOf(screens[id].layers[0].k)!.one).toBeDefined()
     expect(go(id, '홈')).toContain('leave')
     for (const { k } of screens[id].layers.flatMap((L) => [L, ...(L.parts ?? [])])) if (k) expect(files, k).toContain(`${k.split('~')[0]}.webp`)
   }
@@ -82,14 +83,14 @@ test('숲 장면은 도착한 무대를 그대로 쓰고, 홈은 나가기 확�
 const ART = { n: 7, box: [0, 0, 300, 150] }
 /** 묻는 장면에서 그림판으로 간 때 */
 const board = (word?: string) => {
-  const forest = createForest(() => word)
+  const forest = createForest(() => word, () => ART)
   forest.entered(PLACE_ARRIVE)
   forest.entered(FOREST.meet)
   forest.entered(DRAW.blank)
   forest.entered(DRAW.drawn)
   return forest
 }
-const friendOf = (forest: ReturnType<typeof createForest>) => forest.dress(screens[FOREST.met], ART).layers.find((L) => L.n === '같이 온 친구')!
+const friendOf = (forest: ReturnType<typeof createForest>) => forest.dress(screens[FOREST.met]).layers.find((L) => L.n === '같이 온 친구')!
 
 test('그림판의 버튼은 옛날 동화가 아니라 숲으로 이어지고, 별 세 칸과 숲의 물음이 보인다', () => {
   const forest = board()
@@ -101,8 +102,8 @@ test('그림판의 버튼은 옛날 동화가 아니라 숲으로 이어지고, 
   expect(layers.map((L) => L.n)).not.toContain('이야기 장면 쪽지')
   expect(forest.dress(screens[DRAW.blank]).layers.find((L) => L.n === '안내 띠')!.say).toBe('덤불 뒤에 누가 있을까요?')
   // 옛날 동화에서 온 그림판은 그대로다
-  expect(createForest(() => undefined).reroute(question, DRAW.drawn, false)).toBe(question)
-  expect(createForest(() => undefined).dress(screens[DRAW.drawn])).toBe(screens[DRAW.drawn])
+  expect(createForest(() => undefined, () => undefined).reroute(question, DRAW.drawn, false)).toBe(question)
+  expect(createForest(() => undefined, () => undefined).dress(screens[DRAW.drawn])).toBe(screens[DRAW.drawn])
 })
 
 test('다 그리면 누구인지 묻고, 들은 이름과 아이의 그림으로 이어 간다. 못 알아들으면 새 친구다', () => {
@@ -112,7 +113,7 @@ test('다 그리면 누구인지 묻고, 들은 이름과 아이의 그림으로
     expect(forest.reroute(cloud, DRAW.drawn, false)).toBe(turnOf(FOREST.meet))
     forest.entered(turnOf(FOREST.meet))
     expect([forest.naming(), forest.line(turnOf(FOREST.meet))!.text]).toEqual([true, '누구를 그렸나요? 말해 봐요!'])
-    expect(forest.dress(screens[turnOf(FOREST.meet)], ART).layers.at(-1)!.k).toBe('story-art~7')
+    expect(forest.dress(screens[turnOf(FOREST.meet)]).layers.at(-1)!.k).toBe('story-art~7')
     forest.entered(talkingOf(FOREST.meet))
     forest.entered(FOREST.met)
     expect([forest.line(FOREST.met)!.text, forest.naming()]).toEqual([said, false])
@@ -135,7 +136,7 @@ test('그리다가 이름을 말했으면 다시 묻지 않고, 그림 없이 �
 })
 
 test('답이 없으면 15초 뒤 말로 돕고, 또 15초 뒤 사진으로 간다. 나갔다 오면 처음부터 묻는다', () => {
-  const forest = createForest(() => undefined)
+  const forest = createForest(() => undefined, () => undefined)
   const line = () => forest.line(FOREST.meet)
   forest.entered(FOREST.meet)
   expect(line()).toEqual({ text: '덤불 뒤에 누가 있을까요?', next: FOREST.meet, wait: 15000 })
@@ -144,4 +145,46 @@ test('답이 없으면 15초 뒤 말로 돕고, 또 15초 뒤 사진으로 간�
   forest.entered(`${FOREST.meet}-leave`)
   forest.entered(FOREST.meet)
   expect(line()!.next).toBe(FOREST.meet)
+})
+
+/** 친구와 찾는 것을 차례로 답한 이야기. 앞에 *가 붙은 답은 그린 것이다 */
+const seeking = (friend: string, goal: string) => {
+  let [word, n] = ['', 0]
+  const forest = createForest(() => word, () => ({ n, box: [0, 0, 100, 100] }))
+  forest.entered(PLACE_ARRIVE)
+  for (const [ask, next, said] of [[FOREST.meet, FOREST.met, friend], [FOREST.seek, FOREST.sought, goal]]) {
+    word = said.replace('*', '')
+    n++
+    forest.entered(ask)
+    if (said !== word) forest.reroute(`${TALE_SCREEN.hood.question}-cloud`, DRAW.drawn, true)
+    forest.entered(said === word ? heardOf(ask) : DRAW.drawn)
+    forest.entered(next)
+  }
+  const { layers } = forest.dress(screens[FOREST.sought])
+  const [mate, goalArt] = ['같이 온 친구', '찾는 것'].map((name) => layers.find((L) => L.n === name)!)
+  return { forest, said: forest.line(FOREST.sought)!.text, mate, goal: goalArt }
+}
+
+test('친구가 찾는 것을 받침에 맞게 말하고 구름 속에 보여 준다. 그림이 없으면 종이 글자다', () => {
+  expect([['문어', '별'], ['곰', '사과'], ['', '']].map(([a, b]) => seeking(a, b).said)).toEqual(['문어가 별을 찾고 있대요!', '곰이 사과를 찾고 있대요!', '새 친구가 이것을 찾고 있대요!'])
+  expect(seeking('문어', '노란 별').goal.k).toBe('hint-star')
+  expect(seeking('문어', '토끼').goal.k).toMatch(/^cast-rabbit/)
+  expect(seeking('문어', '아이스크림').goal).toMatchObject({ k: undefined, say: '아이스크림' })
+  const { x, y, w, h } = seeking('문어', '별').goal
+  expect([x > 740, y > 175, x + w < 1040, y + h < 330]).toEqual([true, true, true, true])
+})
+
+test('친구와 찾는 것을 둘 다 그리면 저마다의 그림이 나오고, 엄마를 찾으면 친구의 그림으로 보여 준다', () => {
+  const both = seeking('*문어', '*별')
+  expect([both.mate.k, both.goal.k]).toEqual(['story-art~1', 'story-art~2'])
+  expect(seeking('*문어', '엄마').goal.k).toBe('story-art~1')
+  expect(seeking('*문어', '*엄마').goal.k).toBe('story-art~2')
+})
+
+test('찾는 것을 물을 때는 친구의 이름으로 묻고, 그림이 있는 물건은 모두 파일이 있다', () => {
+  const { forest } = seeking('문어', '별')
+  forest.entered(FOREST.seek)
+  expect(forest.line(FOREST.seek)!.text).toBe('문어가 무엇을 찾고 있을까요?')
+  expect(forest.asked(FOREST.seek)!.question.text).toBe('문어가 무엇을 찾고 있을까요?')
+  for (const word of ['별', '선물 상자', '당근', '열쇠', '꽃', '버섯', '우산', '풍선', '자전거', '자동차', '버스', '깃털', '무지개', '나비', '고래', '북', '베개', '방패', '지팡이', '썰매', '돛단배', '조랑말', '나뭇잎', '나뭇가지', '우주선', '열기구', '사다리']) expect(files, word).toContain(`${seeking('문어', word).goal.k}.webp`)
 })

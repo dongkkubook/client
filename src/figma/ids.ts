@@ -64,8 +64,13 @@ export const PLACE_SCREENS = [1, 2, 3, 4, 5, 6, 7].map((n) => `place-${n}`)
 export const PLACE_ASK = 'place-ask'
 /** 장소에서 "가자!"를 눌러 도착한 무대 (features/places/arrival.ts) */
 export const PLACE_ARRIVE = 'place-arrive'
-/** 자유 동화의 숲 이야기: 덤불 뒤에 누가 있는지 묻기, 친구가 나온 뒤의 두 마디. 이름의 -ask와 -tell은 이야기의 다른 장면과 뜻이 같다 (features/story/forest.ts) */
-export const FOREST = { meet: 'forest-meet-ask', met: 'forest-meet-tell', metMore: 'forest-meet-tell-more' }
+/** 자유 동화의 숲 이야기: 덤불 뒤의 친구, 친구가 찾는 것. 이름의 -ask는 묻는 장면, -tell은 들려주는 장면으로 이야기의 다른 장면과 뜻이 같다 (features/story/forest.ts) */
+export const FOREST = {
+  meet: 'forest-meet-ask', met: 'forest-meet-tell', metMore: 'forest-meet-tell-more',
+  seek: 'forest-seek-ask', sought: 'forest-seek-tell', soughtMore: 'forest-seek-tell-more',
+}
+/** 그중 아이에게 묻는 장면 */
+export const FOREST_ASKS = [FOREST.meet, FOREST.seek]
 /** 숲 이야기의 화면인지 */
 export const isForest = (id: string) => id.startsWith('forest-')
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */

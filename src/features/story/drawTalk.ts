@@ -1,6 +1,6 @@
 // 이야기 속 그리기와 말하기를 오간다. 그리다가 말하기에 갔으면 뒤로를 눌러 그리던 화면으로 온다.
 import { go } from '../../screen-player/actions'
-import { FOREST, TALE_SCREEN, VARIABLE } from '../../figma/ids'
+import { FOREST_ASKS, TALE_SCREEN, VARIABLE } from '../../figma/ids'
 import { DRAW, STORY_DRAWS } from '../drawing'
 import { linkTo } from './leaveAsk'
 import { askOf } from './live'
@@ -12,7 +12,7 @@ import type { Action, Expr, Flow } from '../../screen-player/types'
 /** 고른 동화의 질문. 맨 앞은 빨간 모자이고, 동화를 고르지 않고 주소로 바로 열었을 때도 쓴다 */
 const QUESTIONS = Object.values(TALE_SCREEN).map(({ question }) => question)
 /** 강가와 마을의 질문 화면과, 숲 이야기에서 묻는 화면 */
-export const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf), FOREST.meet]
+export const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf), ...FOREST_ASKS]
 /** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
 export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id), heardOf(id), photosOf(id), pickedOf(id)])
 /** "말할래!"를 누른 그리기 화면(1부터). 질문에서 바로 갔으면 0이다. 말하기의 뒤로가 이것을 보고 돌아갈 곳을 정한다 */

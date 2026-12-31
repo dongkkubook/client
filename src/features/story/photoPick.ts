@@ -15,7 +15,7 @@ export const photosAt = (id: string | null) => id?.match(/^(.+)-(photos|picked)$
 /** 사진 한 장. key는 그림(public/assets/kid/layers/hint-<key>.webp)이고, 서버의 힌트와 같은 이름을 쓴다 */
 export type Photo = { key: string; keyword: string }
 /** 앱에 그림이 있는 힌트 */
-const DRAWN = 'bicycle turtle candy_tree rainbow umbrella shield key wand straw leaf dog bird sled pony drum feather squirrel butterfly bridge whale carrot spaceship balloon branch rabbit'.split(' ')
+const DRAWN = 'bicycle turtle candy_tree rainbow umbrella shield key wand straw leaf dog bird sled pony drum feather squirrel butterfly bridge whale carrot spaceship balloon branch rabbit star gift'.split(' ')
 /** 아이가 아니라고 한 말의 자리를 채울 사진 두 장. 질문은 첫 힌트로 알아본다 */
 const SPARE: Record<string, [Photo, Photo]> = {
   bicycle: [{ key: 'bus', keyword: '버스' }, { key: 'hot_air_balloon', keyword: '열기구' }],
