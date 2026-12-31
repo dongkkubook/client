@@ -30,6 +30,10 @@ const set = (file: keyof typeof ROWS, without: string[] = []): Piece[] =>
 const stage = (name: string, file: keyof typeof ROWS, hero: [number, number], without?: string[], dark?: string): [string, PopupStage] =>
   [name, { base: `stage-${file}`, pieces: set(file, without), hero, dark }]
 
+// 버섯 숲은 바탕과 먼 나무, 앞 흙이 숲과 같아서 그림을 다시 싣지 않고 가운데 조각만 바꾼다
+const [farTrees, front] = ['far-trees', 'front'].map((name) => set('forest').find((p) => p.key === `stage-forest-${name}`)!)
+const mushroom: PopupStage = { base: 'stage-forest', pieces: [farTrees, ...set('mushroom'), front], hero: [430, 579] }
+
 const OPENED = ['wardrobe-open', 'sh-wardrobe']
 const CLOSED = ['wardrobe', 'sh2']
 const DOOR = ['house-open', 'sh-open']
@@ -38,6 +42,7 @@ const LOT = ['lot', 'sh4']
 /** 배경 이름 → 무대. 여기에 없으면 첫 장면의 마을이다 */
 export const STAGES: Record<string, PopupStage> = Object.fromEntries([
   stage('forest', 'forest', [335, 573]),
+  ['mushroom_forest', mushroom],
   stage('flower_field', 'flower', [420, 573]),
   stage('grandma_house', 'house', [430, 573], DOOR),
   stage('grandma_house_open', 'house', [430, 573], ['house', 'sh4']),

@@ -4,7 +4,7 @@
 export type Row = [name: string, x: number, y: number, w: number, h: number, wave: number, hinge?: number]
 
 type Name =
-  | 'forest' | 'flower' | 'house' | 'room'
+  | 'forest' | 'mushroom' | 'flower' | 'house' | 'room'
   | 'pig-field' | 'pig-forest' | 'pig-hill'
   | 'race-start' | 'race-road' | 'race-forest' | 'race-path' | 'race-finish'
   | 'beach' | 'snow' | 'space'
@@ -36,6 +36,28 @@ export const ROWS: Record<Name, Row[]> = {
     ['bush3', 0, 497, 133, 84, 5, 573],
     ['grass1', 181, 542, 44, 35, 5, 576],
     ['front', 0, 664, 1194, 158, 6, 824],
+  ],
+  // 숲의 먼 나무와 앞 흙은 forest의 것을 함께 쓴다 (popup.ts)
+  mushroom: [
+    ['sh', 0, 460, 1172, 132, 0],
+    ['bush1', -47, 362, 170, 122, 1, 464],
+    ['bush2', 125, 364, 162, 120, 1, 464],
+    ['bush3', 1051, 370, 178, 114, 1, 464],
+    ['far-cream', 285, 235, 178, 248, 1, 463],
+    ['far-purple', 704, 235, 204, 248, 1, 463],
+    ['far-yellow', 463, 317, 94, 166, 1, 463],
+    ['far-red', 634, 337, 112, 146, 1, 463],
+    ['small-yellow', 519, 399, 58, 87, 2, 466],
+    ['small-cream', 703, 398, 74, 90, 2, 468],
+    ['small-red', 404, 380, 96, 114, 2, 474],
+    ['small-purple', 779, 378, 106, 119, 2, 477],
+    ['mid-yellow', 231, 322, 130, 198, 3, 500],
+    ['mid-cream', 869, 347, 142, 176, 3, 503],
+    ['big-red', -45, 144, 354, 432, 4, 556],
+    ['big-purple', 883, 144, 346, 432, 4, 556],
+    ['baby-yellow', 204, 478, 72, 108, 5, 566],
+    ['baby-red', 1101, 488, 86, 100, 5, 568],
+    ['baby-cream', 929, 501, 70, 85, 5, 566],
   ],
   flower: [
     ['sh0', 0, 322, 986, 133, 0],
