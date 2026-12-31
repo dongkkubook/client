@@ -42,7 +42,7 @@ const GROWN = { x: 760, y: 560, w: 400, h: 330 }
 /** 주인공의 발이 커진 것의 위에서 이만큼 내려온다. 그림의 위쪽 여백에 뜨지 않게 한다 */
 const SINK = 46
 
-/** 방법마다의 물건과 주인공과 친구. 아래에서 위 순서이고, 자리는 확정한 그림 그대로다. 아이가 그린 것(thing)이 있으면 준비한 물건 대신 나온다. 커지는 답에는 늘 있어야 한다 */
+/** 방법마다의 물건과 주인공과 친구. 아래에서 위 순서이고, 자리는 확정한 그림에서 위쪽 별과 버튼에 가리지 않을 만큼만 내렸다. 아이가 그린 것(thing)이 있으면 준비한 물건 대신 나온다. 커지는 답에는 늘 있어야 한다 */
 export function crossLayers(way: Way, { hero, friend, thing }: Cast, step = 0): Layer[] {
   /** 방법과 몇째 장면인지를 적어 두고 moveCrossing이 읽는다. 이름은 같아야 두 장면이 이어진다 */
   const note = { n: `방법 / ${way}`, p: `장면/${step}` }
@@ -58,15 +58,15 @@ export function crossLayers(way: Way, { hero, friend, thing }: Cast, step = 0): 
     case 'ladder':
       return [prop('thing', 'ladder', 780, 252, 198, 310, 14), me(874, 315, 140), mate(710, 572, 200)]
     case 'rope':
-      return [mate(972, 163, 135), prop('thing', 'rope', 822, 122, 79, 330, 15), me(807, 410, 140, 8)]
+      return [prop('thing', 'rope', 815, 212, 79, 300, 15), mate(975, 290, 135), me(800, 485, 140, 8)]
     case 'balloon':
-      return [prop('thing', 'balloon', 590, 34, 322, 400), mate(792, 336, 100), me(714, 346, 108), ...(thing ? [] : [prop('front', 'balloon-front', 590, 34, 322, 400)])]
+      return [prop('thing', 'balloon', 590, 94, 322, 400), mate(792, 396, 100), me(714, 406, 108), ...(thing ? [] : [prop('front', 'balloon-front', 590, 94, 322, 400)])]
     case 'rocket':
-      return [me(703, 213, 125), mate(810, 170, 130), prop('thing', 'rocket', 665, 70, 219, 310, 62)]
+      return [me(703, 313, 125), mate(810, 270, 130), prop('thing', 'rocket', 665, 170, 219, 310, 62)]
     case 'wings':
-      return [prop('thing', 'wings', 590, 170, 270, 139), me(725, 305, 145), prop('wings2', 'wings', 790, 62, 250, 129), mate(915, 185, 140)]
+      return [prop('thing', 'wings', 590, 230, 270, 139), me(725, 365, 145), prop('wings2', 'wings', 790, 167, 250, 129), mate(915, 290, 140)]
     case 'trampoline':
-      return [prop('thing', 'trampoline', 555, 425, 270, 160), me(639, 310, 140), mate(817, 230, 145)]
+      return [prop('thing', 'trampoline', 555, 425, 270, 160), me(639, 330, 140), mate(817, 285, 145)]
     case 'grow': {
       const grown = prop('thing', '', GROWN.x - GROWN.w / 2, GROWN.y - GROWN.h, GROWN.w, GROWN.h)
       grown.y = GROWN.y - grown.h
@@ -76,7 +76,7 @@ export function crossLayers(way: Way, { hero, friend, thing }: Cast, step = 0): 
 }
 
 /** 트램펄린에서 뛰어오른 길 */
-const HOP = '<svg viewBox="0 0 270 160" fill="none" stroke="#fff6e2" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 20" style="position:absolute;inset:0;overflow:visible"><path d="M85 15Q85-125 100-135M180 15Q205-145 245-195"/></svg>'
+const HOP = '<svg viewBox="0 0 270 160" fill="none" stroke="#fff6e2" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 20" style="position:absolute;inset:0;overflow:visible"><path d="M85 15Q85-105 95-105M180 15Q205-110 240-145"/></svg>'
 /** 움직임 한 줄: 움직이는 층, 자세들, 걸리는 시간(ms), 빠르기, 처음 기다리는 시간(ms) */
 type Move = [ids: string[], frames: Keyframe[], ms: number, easing?: string, wait?: number]
 const at = (...spots: [x: number, y: number][]): Keyframe[] => spots.map(([x, y]) => ({ translate: `${x}px ${y}px` }))
@@ -108,8 +108,8 @@ const MOVES: Record<Exclude<Way, 'grow'>, Move[][]> = {
     [['thing', 'wings2'], again(6, { scale: '1 1' }, { scale: '.8 1.08' }), 2300, 'ease-in-out'],
   ]],
   trampoline: [[
-    [['hero'], bounce(25, 165), 1700],
-    [['friend'], bounce(-70, 245), 1700, undefined, 200],
+    [['hero'], bounce(25, 145), 1700],
+    [['friend'], bounce(-70, 190), 1700, undefined, 200],
     [['thing'], [{ scale: '1 .88' }, { scale: '1 1.04', offset: 0.12 }, { scale: '1 1', offset: 0.45 }, { scale: '1 .88', offset: 0.56 }, { scale: '1 1.04', offset: 0.68 }, { scale: '1 1' }], 1900],
   ]],
 }

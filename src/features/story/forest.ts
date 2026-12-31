@@ -95,8 +95,8 @@ const lastWord = (word: string) => word.split(' ').at(-1)!
 /** 친구가 먼저 언덕을 넘어 보는 모습: 발끝, 키, 기운 정도(도), 말, 둘레에 그리는 줄(무대 좌표) */
 type Tried = { x: number; y: number; h: number; turn: number; lines: string[]; marks: string }
 const SLIP: Tried = { x: 872, y: 485, h: 200, turn: -14, lines: ['아이쿠,', '자꾸 미끄러져요!'], marks: 'M985 250l20-26M1010 292l28-18M1000 338l32-8' }
-const WIND: Tried = { x: 755, y: 262, h: 165, turn: -16, lines: ['바람이 너무 세요!', '아이쿠, 자꾸 밀려나요!'], marks: 'M1010 150H880q-32 0-32-24t24-22q18 2 18 18M1040 190H850M1000 232H880q-26 0-26 22t20 20q15-2 15-16' }
-const HOP: Tried = { x: 770, y: 360, h: 200, turn: -8, lines: ['언덕이 너무 높아요!', '폴짝 뛰어도 안 닿아요!'], marks: 'M640 520Q690 330 755 385' }
+const WIND: Tried = { x: 755, y: 312, h: 165, turn: -16, lines: ['바람이 너무 세요!', '아이쿠, 자꾸 밀려나요!'], marks: 'M1010 210H880q-32 0-32-24t24-22q18 2 18 18M1040 250H850M1000 292H880q-26 0-26 22t20 20q15-2 15-16' }
+const HOP: Tried = { x: 770, y: 360, h: 200, turn: -8, lines: ['언덕이 너무 높아요!', '폴짝 뛰어도 안 닿아요!'], marks: 'M735 520Q738 350 775 385' }
 /** 나는 친구와 뛰는 친구. 나머지는 걷는 친구로 본다 */
 const TRIED: Record<string, Tried> = { 새: WIND, 나비: WIND, 벌: WIND, 독수리: WIND, 부엉이: WIND, 토끼: HOP, 개구리: HOP, 캥거루: HOP }
 // shortcut: 처음 보는 친구는 모두 미끄러진다. 친구가 걷는지 나는지를 AI가 알려 주면 여기서 고른다
@@ -318,7 +318,7 @@ const STEPS: Keyframe[] = Array.from({ length: 13 }, (_, i) => ({ translate: `0 
 const TRY: Record<'slip' | 'wind' | 'hop', Keyframe[]> = {
   slip: [{ translate: '0 0' }, { translate: '34px -62px', offset: 0.45 }, { translate: '36px -60px', offset: 0.55 }, { translate: '-34px 52px', offset: 0.88 }, { translate: '0 0' }],
   wind: [{ translate: '0 0' }, { translate: '58px -8px', offset: 0.35 }, { translate: '-74px 14px', offset: 0.75 }, { translate: '0 0' }],
-  hop: [{ translate: '-96px 200px' }, { translate: '-96px 200px', offset: 0.12 }, { translate: '0 0', offset: 0.5 }, { translate: '-30px 60px', offset: 0.68 }, { translate: '-96px 200px', offset: 0.9 }, { translate: '0 0' }],
+  hop: [{ translate: '-14px 200px' }, { translate: '-14px 200px', offset: 0.12 }, { translate: '0 0', offset: 0.5 }, { translate: '-30px 60px', offset: 0.68 }, { translate: '-14px 200px', offset: 0.9 }, { translate: '0 0' }],
 }
 /** 빙글빙글 돌며 통통 뛴다 */
 const DANCE: Keyframe[] = Array.from({ length: 9 }, (_, i) => ({ scale: `${i % 4 === 2 ? -1 : i % 2 ? 0.12 : 1} 1`, translate: `0 ${i % 2 ? -26 : 0}px` }))
@@ -347,7 +347,9 @@ export function moveForest(view: View, id: string) {
   if (!friend || calm) return
   const move = (el: Element | undefined, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}) => el?.animate(frames, { duration, easing: 'ease-in-out', ...more })
   if (id === FOREST.met) move(friend.g, OUT_OF_BUSH, 700, { easing: 'ease-out' })
-  if (id === FOREST.metMore) move(friend.i, LOOK, 2200)
+  // 종이 글자는 뒤집으면 읽을 수 없다
+  const flips = !friend.L.say
+  if (id === FOREST.metMore) move(friend.i, flips ? LOOK : STEPS, 2200)
   // 구름이 몽글 떠오른 뒤에 찾는 것이 나타난다
   if (id === FOREST.sought) CLOUD.forEach((L, i) => move(view.find(L.id)?.g, POP, 480, { delay: 500 + i * 380, easing: 'ease-out', fill: 'backwards' }))
   if (id === FOREST.hill && climbing) {
@@ -363,7 +365,7 @@ export function moveForest(view: View, id: string) {
   // 무대가 거의 선 뒤에 찾던 것이 나타난다
   if (id === FOREST.found) move(view.find(FOUND)?.g, POP, 600, { delay: 1300, easing: 'ease-out', fill: 'backwards' })
   if (id === FOREST.dance) {
-    move(friend.i, DANCE, 2600)
+    move(friend.i, flips ? DANCE : STEPS, 2600)
     move(hero?.i, STEPS, 2600)
   }
 }

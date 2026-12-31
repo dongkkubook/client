@@ -236,3 +236,13 @@ test('엄마를 찾으면 버섯 숲에서 친구의 그림이 친구보다 크�
   expect(size('엄마')).toBeGreaterThan(1.2)
   expect(size('동생')).toBeLessThan(0.7)
 })
+
+test('어떤 방법으로 넘어도 주인공과 친구가 위쪽의 별과 버튼에 가리지 않는다', () => {
+  const tops = withLive(screens[FOREST.crossed], null).layers.filter(({ n }) => ['진행 별', '멈춤', '음악'].includes(n))
+  expect(tops).toHaveLength(3)
+  for (const way of ['사다리', '밧줄', '열기구', '로켓', '날개', '트램펄린', '우산']) for (const friend of ['문어', '토끼', '거북이']) {
+    const riders = layersOf(crossing(friend, '별', way), FOREST.crossedMore).filter(({ id }) => ['cross-hero', 'cross-friend'].includes(id))
+    expect(riders).toHaveLength(2)
+    for (const L of riders) for (const top of tops) expect(L.x < top.x + top.w && L.x + L.w > top.x && L.y < top.y + top.h - 12, `${way} ${friend} ${top.n} ${[L.x, L.y, L.w, L.h].map(Math.round)} / ${[top.x, top.y, top.w, top.h].map(Math.round)}`).toBe(false)
+  }
+})
