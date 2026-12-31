@@ -36,13 +36,14 @@ const SLOT = 88
 const BAND = 116
 /** 질문 수만큼 칸이 있고 답한 만큼 별이 찬 띠. 층의 자리 가운데에 놓고, 칸이 많아 넘치면 줄인다 */
 const starBand = (L: Layer, stars: number, asks: number): Layer => {
-  const size = Math.min(L.h / BAND, L.w / ((asks + 1) * SLOT))
-  const [w, h] = [(asks + 1) * SLOT * size, BAND * size]
+  const full = (asks + 1) * SLOT
+  const size = Math.min(L.h / BAND, L.w / full)
+  const [w, h] = [full * size, BAND * size]
   const part = (k: string, x: number, wide: number) => partOf(k, k, [x, 0, wide, BAND], size)
-  const ends = [part('star-band-left', 0, SLOT / 2), part('star-band-right', (asks + 0.5) * SLOT, SLOT / 2)]
-  const slots = Array.from({ length: asks }, (_, i) => part(i < stars ? 'star-on' : 'star-off', (i + 0.5) * SLOT, SLOT))
   // 이은 곳에 틈이 보이지 않게 가운데를 양 끝과 2px씩 겹친다. 그림판에서는 띠가 줄어 1px로는 모자란다
-  return { ...L, k: undefined, b: undefined, x: L.x + (L.w - w) / 2, y: L.y + (L.h - h) / 2, w, h, parts: [part('star-band', SLOT / 2 - 2, asks * SLOT + 4), ...ends, ...slots] }
+  const band = [part('star-band', SLOT / 2 - 2, full - SLOT + 4), part('star-band-left', 0, SLOT / 2), part('star-band-right', full - SLOT / 2, SLOT / 2)]
+  const slots = Array.from({ length: asks }, (_, i) => part(i < stars ? 'star-on' : 'star-off', (i + 0.5) * SLOT, SLOT))
+  return { ...L, k: undefined, b: undefined, x: L.x + (L.w - w) / 2, y: L.y + (L.h - h) / 2, w, h, parts: [...band, ...slots] }
 }
 /** 새 친구가 서는 층. '아이 그림 / '으로 시작하면 강을 건너는 장면으로 본다 (guest.ts) */
 export const MATE = '같이 온 친구'

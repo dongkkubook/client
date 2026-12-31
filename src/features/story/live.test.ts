@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
 import { TALE_SCREEN } from '../../figma/ids'
-import type { ScreenDef } from '../../screen-player/types'
+import type { Layer, ScreenDef } from '../../screen-player/types'
 import { DRAW } from '../drawing/screens'
 import { cloudOf } from './cloudScreens'
 import { TALES, tellOf, withLive } from './live'
@@ -17,7 +17,7 @@ const starOf = (id: string, stars: number, asks: number) => {
   return starIn(withLive(screens[id], { scene, page: 0, again: false, stars, asks, book: [] }))
 }
 /** 별 칸을 왼쪽부터. ★은 찬 칸, ☆은 빈 칸 */
-const slotsOf = (L: ReturnType<typeof starOf>) => L.parts!.map(({ k }) => (k === 'star-on' ? '★' : k === 'star-off' ? '☆' : '')).join('')
+const slotsOf = (L: Layer) => L.parts!.map(({ k }) => (k === 'star-on' ? '★' : k === 'star-off' ? '☆' : '')).join('')
 
 test('별 칸은 이야기의 질문 수만큼 있고, 답한 만큼 왼쪽부터 찬다', () => {
   expect([0, 1, 2, 3].map((stars) => slotsOf(starOf(story, stars, 3)))).toEqual(['☆☆☆', '★☆☆', '★★☆', '★★★'])

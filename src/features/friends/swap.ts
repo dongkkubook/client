@@ -27,7 +27,7 @@ const FACES: Record<string, { k: string; at: number[]; tag: string }> = {
   toto: { k: 'friend-turtle', at: [51, 156, 256, 131], tag: 'p99f84f2c29' },
 }
 const DRAWN = [39, 41, 280, 280]
-const part = (n: string, k: string, box: number[], size = SIZE) => partOf(n, k, box, size)
+const part = (n: string, k: string, box: number[]) => partOf(n, k, box, SIZE)
 const faceOf = (id: string) => FACES[id] ?? { k: id.replace('mine', FACE), at: DRAWN }
 
 /** 이름표까지 한 덩어리로 움직이는 액자. 이름이 없는 그린 친구는 이름표가 없다 */
