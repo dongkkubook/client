@@ -1,61 +1,257 @@
-import { storyClient } from '../../api/storyClient'
+import { createTimers } from '../../screen-player/timers'
+import { storyClient, type Scene } from '../../api/storyClient'
 import { cloudStepOf } from './cloudScreens'
-import { TALES, tellOf, type Telling } from './live'
+import { READ, TALES, tellOf, type Telling } from './live'
 
 const POLL_MS = 1000
-const LIMIT_MS = 15000
+const START_MS = 3000
+export const LIMIT_MS = 15000
 
-/** 파일이 있거나 현재 줄을 만드는 중이면 화면 타이머 대신 낭독이 진행을 맡는다. */
+type FirstLine = {
+  audio?: HTMLAudioElement
+  playable?: string
+  alternate?: string
+  detach?: () => void
+  deadline: number
+  speech?: SpeechSynthesisUtterance
+  text: string
+}
+const prepared = new WeakMap<Scene, FirstLine>()
+
+function deviceVoice(text: string) {
+  try {
+    if (!window.speechSynthesis?.speak || !window.SpeechSynthesisUtterance) return
+    const voices = speechSynthesis.getVoices?.() ?? []
+    const korean = voices.find(voice => /^ko(-|$)/i.test(voice.lang))
+    if (voices.length && !korean) return
+    const line = new SpeechSynthesisUtterance(text)
+    line.lang = 'ko-KR'
+    if (korean) line.voice = korean
+    return line
+  } catch {
+    return
+  }
+}
+
+function release(audio: HTMLAudioElement) {
+  audio.onplaying = audio.onended = audio.onerror = null
+  audio.pause()
+  audio.removeAttribute('src')
+  audio.load()
+}
+
+async function load(url: string, signal: AbortSignal, deadline: number) {
+  signal.throwIfAborted()
+  if (performance.now() >= deadline) return
+  const audio = new Audio()
+  const playable = await new Promise<boolean>((resolve) => {
+    const end = (ok: boolean) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', fail)
+      audio.oncanplay = audio.onerror = null
+      resolve(ok)
+    }
+    const fail = () => end(false)
+    const timer = setTimeout(fail, deadline - performance.now())
+    signal.addEventListener('abort', fail, { once: true })
+    audio.oncanplay = () => end(performance.now() < deadline)
+    audio.onerror = fail
+    audio.preload = 'auto'
+    audio.src = url
+  })
+  if (playable && !signal.aborted) return audio
+  release(audio)
+  signal.throwIfAborted()
+}
+
+/** 서버는 줄마다 선택 음성이 없거나 실패하면 기본 성우를 준다. 전체 파일도 한 줄일 때만 같은 대사다. */
+export async function prepareFirstLine(scene: Scene, signal: AbortSignal, deadline: number) {
+  signal.throwIfAborted()
+  const url = lineUrl(scene, 0)
+  const whole = wholeUrl(scene)
+  const first: FirstLine = { deadline, text: scene.lines[0], speech: deviceVoice(scene.lines[0]) }
+  if (url) first.audio = await load(url, signal, deadline)
+  if (whole && whole !== url) {
+    if (first.audio) first.alternate = whole
+    else first.audio = await load(whole, signal, deadline)
+  }
+  if (first.audio) first.playable = first.audio.src
+  const discard = () => {
+    if (first.audio) release(first.audio)
+    if (prepared.get(scene) === first) prepared.delete(scene)
+  }
+  if (signal.aborted) {
+    discard()
+    signal.throwIfAborted()
+  }
+  signal.addEventListener('abort', discard, { once: true })
+  first.detach = () => signal.removeEventListener('abort', discard)
+  const previous = prepared.get(scene)
+  previous?.detach?.()
+  if (previous?.audio) release(previous.audio)
+  prepared.set(scene, first)
+}
+
+const wholeUrl = ({ narration, lines }: Scene) =>
+  lines.length === 1 && narration?.status === 'ready' ? narration.url : null
+const lineUrl = (scene: Scene, page: number) => scene.narration?.line_urls?.[page] || wholeUrl(scene)
+
+/** 준비한 첫 줄은 발화 오류로 자막으로 바뀌어도 진행을 계속 맡는다. */
 export function lineSource(id: string, now: Telling | null) {
   if (!now || now.scene.status !== 'ready') return
   if (cloudStepOf(id) !== 'play' && !TALES.some(t => id === t.start || id === tellOf(t.question))) return
-  const { narration, lines } = now.scene
+  if (!now.page && prepared.has(now.scene)) return { url: null }
+  const { narration } = now.scene
   if (!narration) return
-  // 이전 장면 전체 파일은 한 줄일 때만 줄별 파일과 같다.
-  const url = narration.line_urls?.[now.page] || (lines.length === 1 && narration.status === 'ready' ? narration.url : null)
+  const url = lineUrl(now.scene, now.page)
   if (url) return { url }
   if (narration.status === 'generating') return { url: null }
 }
 
 export function createNarration(next: () => void) {
   let active: HTMLAudioElement | undefined
+  let current: FirstLine | undefined
+  let attempt = 0
+  let waitingForAudio = false
   let held = false
   let cancel: (() => void) | undefined
+  let resume: (() => void) | undefined
+  let speech: SpeechSynthesisUtterance | undefined
+  const captions = createTimers()
+  const starting = createTimers()
   function stop() {
+    current = undefined
+    waitingForAudio = false
     cancel?.()
-    cancel = undefined
+    cancel = resume = undefined
+    captions.clear()
+    starting.clear()
+    if (speech) {
+      speech.onstart = speech.onend = speech.onerror = null
+      speech = undefined
+      speechSynthesis.cancel()
+      if (held) speechSynthesis.resume()
+    }
     const audio = active
     active = undefined
-    if (!audio) return
-    audio.onended = audio.onerror = null
-    audio.pause()
-    audio.removeAttribute('src')
-    audio.load()
+    if (audio) release(audio)
+  }
+
+  function speak(line?: SpeechSynthesisUtterance) {
+    if (!line) return captions.after(READ * 1000, next)
+    if (held) {
+      resume = () => speak(line)
+      return
+    }
+    speech = line
+    const finish = (ok: boolean, cancelPending = false) => {
+      if (speech !== line) return
+      speech = undefined
+      starting.clear()
+      line.onstart = line.onend = line.onerror = null
+      if (cancelPending) speechSynthesis.cancel()
+      if (held) speechSynthesis.resume()
+      if (!ok) captions.after(READ * 1000, next)
+      else if (held) resume = next
+      else next()
+    }
+    // 시작만 감시한다. 시작한 낭독은 길이에 관계없이 실제 종료까지 기다린다.
+    starting.after(START_MS, () => finish(false, true))
+    line.onstart = () => { if (speech === line) starting.clear() }
+    line.onend = () => finish(true)
+    line.onerror = () => finish(false)
+    try {
+      speechSynthesis.speak(line)
+    } catch {
+      finish(false)
+    }
+  }
+
+  function speakFirst(first: FirstLine) {
+    const line = first.speech ?? deviceVoice(first.text)
+    first.speech = undefined
+    speak(line)
+  }
+
+  function fallback(first: FirstLine) {
+    const url = first.alternate
+    if (!url) return speakFirst(first)
+    const controller = new AbortController()
+    cancel = () => controller.abort()
+    void load(url, controller.signal, first.deadline).then(audio => {
+      if (controller.signal.aborted) {
+        if (audio) release(audio)
+        return
+      }
+      first.alternate = undefined
+      if (audio) start(url, first, audio)
+      else speakFirst(first)
+    }, () => {
+      if (!controller.signal.aborted) speakFirst(first)
+    })
+  }
+
+  function failed(audio: HTMLAudioElement) {
+    if (active !== audio) return
+    starting.clear()
+    const first = current
+    active = undefined
+    release(audio)
+    if (first) {
+      first.playable = undefined
+      fallback(first)
+    }
   }
   async function play(audio: HTMLAudioElement) {
+    // 시작 전에 멈췄다면 기존 타이머가 남은 시간부터 이어진다.
+    if (current && !waitingForAudio) {
+      waitingForAudio = true
+      starting.after(LIMIT_MS, () => failed(audio))
+    }
+    const mine = ++attempt
+    const started = () => {
+      if (active !== audio || mine !== attempt) return
+      waitingForAudio = false
+      starting.clear()
+    }
+    audio.onplaying = started
     try {
       await audio.play()
+      started()
     } catch {
-      // 자동 재생이 차단되면 말풍선으로 진행한다.
-      if (active === audio && !held) stop()
+      if (!held && mine === attempt) failed(audio)
     }
   }
-  function start(url: string) {
+  function start(url: string, first?: FirstLine, loaded?: HTMLAudioElement) {
     stop()
-    const audio = active = new Audio(url)
+    current = first
+    const audio = active = loaded ?? new Audio(url)
+    if (first) first.playable = audio.src
     audio.onended = () => {
-      if (active !== audio || held) return
+      if (active !== audio) return
       stop()
-      next()
+      if (held) resume = next
+      else next()
     }
-    audio.onerror = () => { if (active === audio) stop() }
+    audio.onerror = () => failed(audio)
     if (!held) void play(audio)
   }
 
   function read(id: string, now: Telling | null) {
-    stop()
     const source = lineSource(id, now)
-    if (!source || !now) return
+    const first = source && now && !now.page && prepared.get(now.scene)
+    if (first && first === current) return
+    stop()
+    if (!now || !source) return
+    if (first) {
+      current = first
+      first.detach?.()
+      first.detach = undefined
+      const audio = first.audio
+      first.audio = undefined
+      if (first.playable) return start(first.playable, first, audio)
+      return fallback(first)
+    }
     if (source.url) return start(source.url)
 
     const controller = new AbortController()
@@ -67,16 +263,16 @@ export function createNarration(next: () => void) {
       clearTimeout(timer)
       controller.abort()
     }
-    const current = now
+    const telling = now
     async function refresh() {
-      const { scene } = current
+      const { scene } = telling
       try {
         const fresh = await storyClient.scene(scene.id, signal)
         if (signal.aborted) return
         if (fresh.id !== scene.id || fresh.status !== 'ready') return stop()
         // liveStory의 장면 참조는 유지하고 다음 줄도 새 파일을 쓰게 한다.
         scene.narration = fresh.narration
-        const line = lineSource(id, current)
+        const line = lineSource(id, telling)
         if (!line) return stop()
         if (line.url) return start(line.url)
       } catch {
@@ -92,9 +288,24 @@ export function createNarration(next: () => void) {
     hold(on: boolean) {
       if (held === on) return
       held = on
-      if (!active) return
-      if (on) active.pause()
-      else void play(active)
+      captions.hold(on)
+      starting.hold(on)
+      if (speech) {
+        if (on) speechSynthesis.pause()
+        else speechSynthesis.resume()
+      }
+      if (active) {
+        if (on) {
+          attempt++
+          active.pause()
+        }
+        else void play(active)
+      }
+      if (!on && resume) {
+        const run = resume
+        resume = undefined
+        run()
+      }
     },
   }
 }
