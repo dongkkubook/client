@@ -28,6 +28,16 @@ test('인터넷이 끊긴 것과 서버가 안 되는 것을 나눠 알리고, �
   expect([show.mock.lastCall, done.mock.calls]).toEqual([[null], [['답']]])
 })
 
+test('서버가 보낸 실패는 답을 읽지 못했어도 끊긴 것으로 보지 않는다', async () => {
+  const [refused, gateway] = [403, 502].map((status) => new ApiError('NETWORK_ERROR', status))
+  await expect(createKeep(show)(async () => { throw refused }, left.signal)).rejects.toBe(refused)
+  expect(show).not.toHaveBeenCalled()
+  void createKeep(show)(vi.fn(async () => '답').mockRejectedValueOnce(gateway), left.signal).catch(() => {})
+  await vi.advanceTimersByTimeAsync(0)
+  expect(show.mock.calls).toEqual([['broken']])
+  left.abort()
+})
+
 test('떠나면 구름을 걷고 그만둔다', async () => {
   const ask = vi.fn().mockRejectedValue(cut)
   const failed = vi.fn()

@@ -2,8 +2,8 @@ import { ApiError } from './request'
 
 /** docs의 W-27 */
 export const OFFLINE = '인터넷 구름이 잠시 쉬고 있어요'
-/** 인터넷이 끊겼거나 너무 느리다 */
-export const lost = (error: unknown) => error instanceof ApiError && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT')
+/** 인터넷이 끊겼거나 너무 느리다. 서버가 거절했거나(4xx) 고장 났으면(5xx) 답을 읽지 못했어도 끊긴 것이 아니다 */
+export const lost = (error: unknown) => error instanceof ApiError && error.status < 400 && (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT')
 /** 다시 하면 될 수도 있는 실패. 서버가 잠깐 안 되는 것도 든다 */
 export const passing = (error: unknown) => lost(error) || (error instanceof ApiError && (error.status === 429 || error.status >= 500))
 

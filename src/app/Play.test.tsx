@@ -546,6 +546,18 @@ test('켤 때부터 끊겨 누구인지 모르면 예시 책 대신 구름을 �
   }
 })
 
+test('로그아웃하고 다시 로그인한 뒤 누구인지 모르면 예시 책 대신 구름을 띄운다', async () => {
+  const { send } = await launch({ cur: HOME })
+  expect(apps[0].setBooks).toHaveBeenLastCalledWith(BOOKS)
+  send.mockImplementation(async () => { throw new TypeError('offline') })
+  await act(async () => { endSession(sessionRevision()); startSession('synthetic-next', '팀 테스트') })
+  await act(async () => { usePlay.setState({ cur: BARE_SHELF }) })
+  expect(apps.at(-1)!.setBooks).toHaveBeenLastCalledWith([])
+  expect(usePlay.getState().cloud).toBe('lost')
+  endSession(sessionRevision())
+  localStorage.clear()
+})
+
 test('구름에서 홈으로 가는 사이에 책이 와도 책장으로 끌려가지 않고, 홈이 나올 때까지 구름이 덮고 있다', async () => {
   vi.useFakeTimers()
   const fetchBooks = vi.spyOn(booksClient, 'books').mockRejectedValue(new ApiError('NETWORK_ERROR'))

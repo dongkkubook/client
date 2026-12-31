@@ -651,9 +651,9 @@ test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 �
   expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
 })
 
-type Heard = { keyword: string; transcript?: string | null } | 'retry' | 'silence' | 'cut' | 'down'
+type Heard = { keyword: string; transcript?: string | null } | 'retry' | 'silence' | 'cut' | 'down' | 'late' | 'lost'
 const HINTS = [{ key: 'umbrella', keyword: '우산' }, { key: 'shield', keyword: '방패' }]
-/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이고, 못 알아들었으면 retry, 말이 없었으면 silence, 인터넷이 끊겼으면 cut, 서버가 안 되면 down이다 */
+/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이고, 못 알아들었으면 retry, 말이 없었으면 silence, 인터넷이 끊겼으면 cut, 서버가 안 되면 down, 5초 늦게 답하면 late(우산)나 lost(못 알아들음)다 */
 const answering = (...hears: Heard[]) => answeringTo(HINTS, ...hears)
 async function answeringTo(hints: typeof HINTS, ...hears: Heard[]) {
   const made = await greet()
@@ -673,10 +673,11 @@ async function answeringTo(hints: typeof HINTS, ...hears: Heard[]) {
       agains.push((body as FormData).get('again'))
       const one = hears.shift()!
       if (one === 'cut') throw new TypeError('offline')
+      if (one === 'late' || one === 'lost') await new Promise((done) => setTimeout(done, 5000))
       if (one === 'down') return Response.json({ code: 'STT_FAILED', message: '' }, { status: 503 })
       if (one === 'silence') return Response.json({ code: 'NO_SPEECH', message: '' }, { status: 422 })
-      if (one === 'retry') return Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
-      const { keyword, transcript = keyword } = one
+      if (one === 'retry' || one === 'lost') return Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
+      const { keyword, transcript = keyword }: Exclude<Heard, string> = one === 'late' ? HEARD : one
       return Response.json({ result: 'accepted', transcript, keyword, confirm: { text: `${keyword}!`, audio_url: null } })
     }
     if (path.endsWith('/answer')) {
@@ -739,6 +740,29 @@ test('구름이 쉬는 동안 어른이 앱을 나가 인터넷을 켜고 와도
   engine.hold(false)
   await wait(4000)
   expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains.length]).toEqual([null, heardOf(ask), '우산맞아요?', 3])
+})
+
+test('처음 보내는 동안 앱을 나갔다 와도 한 말을 버리지 않고, 홈으로 가면 그만둔다', async () => {
+  const { engine, ask, agains, sign } = await answering('late')
+  engine.hold(true)
+  await wait(500)
+  engine.hold(false)
+  expect([usePlay.getState().cloud, usePlay.getState().cur]).toEqual([null, talkingOf(ask)])
+  await wait(7000)
+  expect([usePlay.getState().cur, sign(), agains.length]).toEqual([heardOf(ask), '우산맞아요?', 1])
+  engine.dispose()
+
+  const again = await answering('late')
+  again.engine.goHome()
+  await wait(9000)
+  expect([usePlay.getState().cur, again.agains.length]).toEqual([HOME, 1])
+})
+
+test('앱을 나가 있는 동안 못 알아들었으면 다시 묻는 말을 소리 내지 않는다', async () => {
+  const { engine, ask, said } = await answering('lost')
+  engine.hold(true)
+  await wait(7000)
+  expect([usePlay.getState().cur, said]).toEqual([turnOf(ask), []])
 })
 
 test('구름에서 홈으로 가는 동안에는 하던 화면이 저절로 넘어가지 않는다', async () => {

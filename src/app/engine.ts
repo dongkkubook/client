@@ -96,6 +96,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     base: HOME_BASE,
   })
   let hearing: AbortController | undefined
+  /** 화면을 보고 있지 않다 */
+  let away = false
   let heard: { keyword: string; url: string | null } | null = null
   const askBack = createAskBack()
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
@@ -269,7 +271,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         askBack.at(scene, cloudStepOf(id) === 'cloud')
         if (id === retryTurn && askBack.again()) {
           hearing = new AbortController()
-          readConfirmation(againLines(scene?.question?.text).join(' '), null, hearing.signal)
+          if (!away) readConfirmation(againLines(scene?.question?.text).join(' '), null, hearing.signal)
         } else retryTurn = undefined
         if (!heardAt(id)) heard = null
         askAt(id)
@@ -312,11 +314,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
     reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(),
     reroute(next, from, tapped) {
-      const { cloud, leaving } = usePlay.getState()
+      const { leaving } = usePlay.getState()
       // 홈을 기다리는 동안 하던 화면이 저절로 넘어가 홈을 가로채지 않게 한다
       if (leaving && next !== HOME) return null
-      // 한 말을 다시 보내는 중이다. 어른이 인터넷 설정을 열거나 태블릿을 세워도 그 말을 버리지 않는다
-      if (cloud && from && next === turnBefore(from)) return null
+      // 한 말을 보내는 중이다. 어른이 인터넷 설정을 열거나 태블릿을 세워도 그 말을 버리지 않는다
+      if (hearing && from && next === turnBefore(from)) return null
       const to = player.resume(next)
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
@@ -376,6 +378,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     telling: () => !!live.now(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
+      away = on
       narration.hold(on)
       if (on && retryTurn) cancelSpeech()
       heardAsk.hold(on)
