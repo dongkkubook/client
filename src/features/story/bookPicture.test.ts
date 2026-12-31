@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../api/booksClient'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
-import { createBookPictures, frameOf, gather, paintShot, shotOf, withEnding, type Shot } from './bookPicture'
+import { createBookPictures, closest, frameOf, gather, paintShot, shotOf, withEnding, type Shot } from './bookPicture'
 import { TALES, tellOf } from './live'
 
 const screen = screenData.screens[tellOf(TALES[0].question)]
@@ -46,6 +46,10 @@ test('책의 속 장은 아이 그림이 없는 장면과 마을, 강도 만들�
   expect([river.base.split('~')[0], river.pieces, names(river)]).toEqual(['p8c63801ab7', [], ['story-hood', 'me']])
   expect(page('grandma_room_dark', ['wolf_bed']).pieces.at(-1)).toMatchObject({ key: 'stage-room-dark', dark: true })
   expect(page('grandma_room', ['hero']).pieces.some(({ dark }) => dark)).toBe(false)
+  // 좁은 한 쪽에는 아이 그림과 그 옆 사람만 담고, 옆 사람은 오른쪽에서 마주 본다
+  const row = [100, 500, 720].map((x, i) => ({ key: `${i}`, x, y: 0, w: 100, h: 100, mine: i === 1 }))
+  expect([closest(row).map(({ key }) => key), closest(row.slice(2)).length]).toEqual([['2', '1'], 1])
+  expect(closest(row.slice(0, 2))[0]).toMatchObject({ key: '0', x: 900, flip: true })
   // 가로로 넓은 두 쪽에 담아도 무대 밖을 자르지 않는다
   expect(frameOf([{ x: 10, y: 10, w: 1100, h: 800 }], { w: 588, h: 386 })).toMatchObject({ x: 0, w: 1194 })
 })
@@ -114,10 +118,10 @@ test('막 완성한 책의 그림을 장면으로 만들고, 만들지 못하거
   expect(await read({ ...given, paint: vi.fn(async () => { throw new Error() }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => ({ ...given.scene()!, id: 'other' }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => undefined })).toBe('book-art-red~3')
-  // 속 장을 만들지 못하면 책 그림 그대로다
+  // 속 장을 만들지 못하면 아이 그림만 얹은 책 그림이다
   const pictures = createBookPictures(given)
   expect(['p807abc60ae-hood~page:last', 'p807abc60ae-hood'].map(pictures.handles)).toEqual([true, false])
-  expect(await (await pictures.dress('p807abc60ae-hood~page:last', file)).text()).toBe('파일')
+  expect(await (await pictures.dress('p807abc60ae-hood~page:last', file)).text()).toBe('p807abc60ae-hood~page:last')
 })
 
 test('책장의 책은 한 권씩 한 번만 만들고, 실패한 책은 목록을 다시 읽을 때 다시 하고, 없어진 책의 그림은 버린다', async () => {

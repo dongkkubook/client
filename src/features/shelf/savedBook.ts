@@ -2,6 +2,7 @@
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
 import { OFFLINE, passing } from '../../api/offline'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
+import type { ScreenDef } from '../../screen-player/types'
 import { BOOK_SLOT, type Leaf, SHELF } from './bookScreens'
 
 /** 이만큼(ms) 기다리면 가져오는 중이라고 알린다 */
@@ -74,6 +75,14 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
       const n = to === at && id === SECOND && cur !== SECOND ? at + 1 : to
       const page = pageOf(id) < 0 ? undefined : pages()[n]
       return page ? { at: n, text: page.text, mark: markOf(page) } : null
+    },
+    /** 막 완성한 책의 표지 뒤 카드에는 첫 장면을, "우리가 그렸어요" 장에는 마지막으로 답한 장면을 담는다 */
+    stills: (def: ScreenDef): ScreenDef => {
+      const [card, last] = [made()[0], made().filter(({ scene }) => scene.question).at(-1)]
+      return { ...def, layers: def.layers.map((L) => {
+        const page = L.k?.startsWith('pe703dacf30') ? card : L.k?.startsWith('p30cf561ad0') ? last : undefined
+        return page ? { ...L, k: L.k + markOf(page) } : L
+      }) }
     },
     /** 그림 이름에 적힌 장 */
     pageIn: (key: string) => pages().find((page) => key.endsWith(markOf(page))),

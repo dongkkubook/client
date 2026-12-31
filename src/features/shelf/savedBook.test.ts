@@ -35,4 +35,8 @@ test('막 완성한 책은 장 수만큼 넘어간 뒤 "우리가 그렸어요"�
   move(readingOf(second)); move(second); move(BOOK_SLOT); move(second)
   expect(move(BOOK_SLOT)).toEqual([BOOK_SLOT, undefined])
   expect(book.pageIn('p807abc60ae-hood~page:b')?.text).toBe('b')
+  // 표지 뒤 카드에는 첫 장면을, "우리가 그렸어요" 장에는 마지막으로 답한 장면을 담는다
+  made = [pages[0], { ...pages[1], scene: { id: 'b', question: { text: '?' } } as Scene }, pages[2]]
+  const layers = ['pe703dacf30-hood', 'p30cf561ad0-hood-boat~3', 'pc4b4b8f8aa-boat~3'].map((k) => ({ n: k, id: k, k, x: 0, y: 0, w: 1, h: 1 }))
+  expect(book.stills({ id: 'x', code: '', name: '', layers }).layers.map(({ k }) => k)).toEqual(['pe703dacf30-hood~page:a', 'p30cf561ad0-hood-boat~3~page:b', 'pc4b4b8f8aa-boat~3'])
 })

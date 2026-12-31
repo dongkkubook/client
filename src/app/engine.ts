@@ -221,7 +221,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const leaf = saved.now(def.id)
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
-      const shown = withHeard(withEnding(withLive(def, now, art.art()), now, art.art()), heard?.keyword)
+      const shown = withHeard(withEnding(withLive(saved.stills(def), now, art.art()), now, art.art()), heard?.keyword)
       return def.id === retryTurn ? withLines(shown, againLines(now?.scene.question?.text)) : withPhotos(shown, askBack.photos(heard?.keyword))
     },
     art,
