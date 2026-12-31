@@ -1,6 +1,7 @@
 import { storyClient } from '../../api/storyClient'
 import { cloudStepOf } from './cloudScreens'
-import { pageOf } from '../../figma/pages'
+import { pageOf, READ } from '../../figma/pages'
+import { createTimers } from '../../screen-player/timers'
 import { TALES, tellOf, type Telling } from './live'
 
 /** 읽어 줄 장면과, 그 장면의 몇째 글인지 */
@@ -25,7 +26,10 @@ export function createNarration(next: () => void) {
   let active: HTMLAudioElement | undefined
   let held = false
   let cancel: (() => void) | undefined
+  let inBook = false
+  const timers = createTimers()
   function stop() {
+    timers.clear()
     cancel?.()
     cancel = undefined
     const audio = active
@@ -36,12 +40,17 @@ export function createNarration(next: () => void) {
     audio.removeAttribute('src')
     audio.load()
   }
+  /** 소리를 내지 못했다. 이야기는 말풍선으로 진행하고, 책은 말풍선이 다시 듣기라 소리가 없는 줄처럼 넘어간다 */
+  function fail() {
+    stop()
+    if (inBook) timers.after(READ * 1000, next)
+  }
   async function play(audio: HTMLAudioElement) {
     try {
       await audio.play()
     } catch {
-      // 자동 재생이 차단되면 말풍선으로 진행한다.
-      if (active === audio && !held) stop()
+      // 자동 재생이 차단됐다
+      if (active === audio && !held) fail()
     }
   }
   function start(url: string) {
@@ -52,19 +61,20 @@ export function createNarration(next: () => void) {
       stop()
       next()
     }
-    audio.onerror = () => { if (active === audio) stop() }
+    audio.onerror = () => { if (active === audio) fail() }
     if (!held) void play(audio)
   }
 
   function read(id: string, now: Line | null) {
     stop()
+    inBook = pageOf(id) >= 0
     const source = lineSource(id, now)
     if (!source || !now) return
     if (source.url) return start(source.url)
 
     const controller = new AbortController()
     const { signal } = controller
-    const deadline = setTimeout(stop, LIMIT_MS)
+    const deadline = setTimeout(fail, LIMIT_MS)
     let timer = setTimeout(refresh, POLL_MS)
     cancel = () => {
       clearTimeout(deadline)
@@ -77,11 +87,11 @@ export function createNarration(next: () => void) {
       try {
         const fresh = await storyClient.scene(scene.id, signal)
         if (signal.aborted) return
-        if (fresh.id !== scene.id || fresh.status !== 'ready') return stop()
+        if (fresh.id !== scene.id || fresh.status !== 'ready') return fail()
         // liveStory의 장면 참조는 유지하고 다음 줄도 새 파일을 쓰게 한다.
         scene.narration = fresh.narration
         const line = lineSource(id, current)
-        if (!line) return stop()
+        if (!line) return fail()
         if (line.url) return start(line.url)
       } catch {
         if (signal.aborted) return
@@ -96,6 +106,7 @@ export function createNarration(next: () => void) {
     hold(on: boolean) {
       if (held === on) return
       held = on
+      timers.hold(on)
       if (!active) return
       if (on) active.pause()
       else void play(active)
