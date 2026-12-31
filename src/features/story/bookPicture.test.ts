@@ -39,6 +39,17 @@ test('아이 그림이 안 나오거나, 무대나 주인공을 모르면 만들
   none(ending('dinosaur', 'forest', []))
 })
 
+test('책의 속 장은 아이 그림이 없는 장면과 마을, 강도 만들고, 어두운 방은 어둡게 덮는다', () => {
+  const page = (stage: string, cast: string[], art: string | null = null) => shotOf(screen, ending('red_hood', stage, cast), art, true)!
+  expect(names(page('village', ['hero', 'mother']))).toEqual(['cast-mother', 'story-hood'])
+  const river = page('river', [], 'me')
+  expect([river.base.split('~')[0], river.pieces, names(river)]).toEqual(['p8c63801ab7', [], ['story-hood', 'me']])
+  expect(page('grandma_room_dark', ['wolf_bed']).pieces.at(-1)).toMatchObject({ key: 'stage-room-dark', dark: true })
+  expect(page('grandma_room', ['hero']).pieces.some(({ dark }) => dark)).toBe(false)
+  // 가로로 넓은 두 쪽에 담아도 무대 밖을 자르지 않는다
+  expect(frameOf([{ x: 10, y: 10, w: 1100, h: 800 }], { w: 588, h: 386 })).toMatchObject({ x: 0, w: 1194 })
+})
+
 test('멀리 있거나 겹치던 아이 그림은 옆 사람 바로 곁에 서고, 안고 있던 인물은 그대로다. 자른 곳에 모두 들어간다', () => {
   const at = (x: number, w: number, mine = false) => ({ x, y: 400, w, h: 180, mine })
   const boxes = [at(700, 150), at(100, 200, true), at(800, 150)]
@@ -84,8 +95,9 @@ const file = async () => new Blob(['파일'])
 const book = (id: string, cutout: string | null = 'https://art.example/me.png') => ({ id, cutout }) as ShelfBook
 const options = () => ({
   screen, scene: () => ending('red_hood', 'grandma_room_open', ['hero_hug', 'grandma_hug', 'drawn']) as Scene | undefined,
+  page: (key: string) => (key.endsWith('~page:last') ? { text: '글', scene: ending('dinosaur', 'forest', []), drawing: null } : undefined),
   dress: async (key: string) => new Blob([key]),
-  read: vi.fn(async () => ({ scene: ending('red_hood', 'forest', []), drawing: 'https://art.example/me.png' })),
+  read: vi.fn(async () => ({ text: '글', scene: ending('red_hood', 'forest', []), drawing: 'https://art.example/me.png' })),
   ready: vi.fn(), paint: vi.fn(async () => new Blob(['장면'])),
 })
 const stubUrl = () => {
@@ -102,6 +114,10 @@ test('막 완성한 책의 그림을 장면으로 만들고, 만들지 못하거
   expect(await read({ ...given, paint: vi.fn(async () => { throw new Error() }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => ({ ...given.scene()!, id: 'other' }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => undefined })).toBe('book-art-red~3')
+  // 속 장을 만들지 못하면 책 그림 그대로다
+  const pictures = createBookPictures(given)
+  expect(['p807abc60ae-hood~page:last', 'p807abc60ae-hood'].map(pictures.handles)).toEqual([true, false])
+  expect(await (await pictures.dress('p807abc60ae-hood~page:last', file)).text()).toBe('파일')
 })
 
 test('책장의 책은 한 권씩 한 번만 만들고, 실패한 책은 목록을 다시 읽을 때 다시 하고, 없어진 책의 그림은 버린다', async () => {

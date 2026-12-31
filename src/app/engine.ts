@@ -74,6 +74,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const pictures = createBookPictures({
     screen: screens[tellOf(TALES[0].question)],
     scene: () => live.now()?.scene,
+    page: (key) => saved.pageIn(key),
     dress: art.dress,
     read: readEnding,
     ready: (id, url) => player.pictured(id, url),
@@ -109,7 +110,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     paint: art.paint,
     begin: () => void art.take(null),
   })
-  const saved = createSavedBook(toast)
+  const saved = createSavedBook(toast, () => live.now()?.book ?? [])
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
     const { cur } = usePlay.getState()
@@ -217,7 +218,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     speak: (text, signal) => void readConfirmation(text, null, signal),
     hero: () => heroOf(usePlay.getState().vars),
     tell: (def) => {
-      const leaf = saved.now()
+      const leaf = saved.now(def.id)
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
       const shown = withHeard(withEnding(withLive(def, now, art.art()), now, art.art()), heard?.keyword)
@@ -275,7 +276,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       settled(id, around) {
         const scene = live.now() && (turnBefore(id) ? talkScene(id) : heardAt(id))
         const photos = scene && askBack.photos(heard?.keyword).length ? [photosOf(scene)] : []
-        player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...around]))
+        player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...saved.ahead(around)]))
         if (!player.opening()) narration.read(id, live.now())
       },
       pressed(hot) {
@@ -305,7 +306,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     shuts: player.shuts,
     hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()),
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
-    reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(),
+    reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(id),
     reroute(next, from, tapped) {
       const to = player.resume(next)
       const turn = from && turnBefore(from)

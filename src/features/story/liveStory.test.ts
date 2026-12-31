@@ -78,8 +78,27 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   await move(BOOK_COVER)
   expect([cur, live.now()?.page, client.next.mock.calls.length]).toEqual([TELL, 1, 1])
   now = null
+  client.scene.mockRejectedValue(offline())
   await move(BOOK_COVER)
-  expect([cur, live.now()?.book]).toEqual([BOOK_COVER, ['1번 이야기', '가득 찼어요. 친구 등장!']])
+  expect([cur, live.now()?.book.map(({ text }) => text)]).toEqual([BOOK_COVER, ['1번 이야기', '가득 찼어요. 친구 등장!']])
+})
+
+test('책에는 첫 장면과 답한 장면 모두와 마지막 장면을 담고, 늦게 붙은 그림은 다시 읽어 담는다', async () => {
+  await move(START)
+  // 1 듣기, 2·3 답하기, 4 듣기, 5 답하기, 6·7 듣기
+  const question = asked().question
+  const all = [1, 2, 3, 4, 5, 6, 7].map((no) => scene(no, [2, 3, 5].includes(no) ? { question } : {}))
+  for (const one of all.slice(1)) {
+    now = one
+    await move(EVENT)
+  }
+  const drawn = { role: 'drawn', bundled_key: null, asset: { cutout_url: 'https://art.example/me.png' } } as NonNullable<Scene['actors']>[number]
+  // 3번은 다시 읽지 못해도 들려준 글로 담는다
+  client.scene.mockImplementation(async (id: string) => { if (id === 'scene-3') throw offline(); return { ...all.find((one) => one.id === id), actors: [drawn] } })
+  now = null
+  await move(BOOK_COVER)
+  expect(cur).toBe(BOOK_COVER)
+  expect(live.now()?.book.map(({ scene: { id }, drawing }) => [id, !!drawing])).toEqual([['scene-1', true], ['scene-2', true], ['scene-3', false], ['scene-5', true], ['scene-7', true]])
 })
 
 test('강이 나오는 질문은 강가에서 묻고 배로 건넌다', async () => {

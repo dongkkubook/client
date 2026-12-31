@@ -1,0 +1,38 @@
+import { expect, test } from 'vitest'
+import type { BookPage } from '../../api/booksClient'
+import type { Scene } from '../../api/storyClient'
+import { PAGES, readingOf } from '../../figma/pages'
+import { BOOK_COVER, BOOK_SLOT, FIRST } from './bookScreens'
+import { createSavedBook } from './savedBook'
+
+const pages = ['a', 'b', 'c'].map((id): BookPage => ({ text: id, scene: { id } as Scene, drawing: null }))
+const [first, second, mine] = PAGES
+
+test('막 완성한 책은 장 수만큼 넘어간 뒤 "우리가 그렸어요"로 가고, 거기서 앞으로 오면 마지막 장이다', () => {
+  let made: BookPage[] = []
+  const book = createSavedBook(() => {}, () => made)
+  // 이야기를 만드는 동안에는 책이 없다
+  expect([book.now(FIRST), book.route(readingOf(second), first)]).toEqual([null, readingOf(second)])
+  made = pages
+  let cur: string = BOOK_COVER
+  const move = (next: string) => {
+    const to = book.route(next, cur)
+    const shown = book.now(to)?.text
+    book.entered(to)
+    cur = to
+    return [to, shown]
+  }
+  expect([move(FIRST), move(first)]).toEqual([[FIRST, 'a'], [first, 'a']])
+  // 다 읽은 장에서는 다음 장의 그림을 미리 만든다
+  expect([book.ahead([readingOf(second)]), book.now(readingOf(second))?.text]).toEqual([[readingOf(second)], 'b'])
+  expect([move(readingOf(second)), move(second)]).toEqual([[readingOf(second), 'b'], [second, 'b']])
+  expect([book.ahead([first, readingOf(mine)]), book.now(readingOf(second))?.text]).toEqual([[first, readingOf(second)], 'c'])
+  expect([move(readingOf(mine)), move(second)]).toEqual([[readingOf(second), 'c'], [second, 'c']])
+  expect(book.ahead([readingOf(mine)])).toEqual([readingOf(mine)])
+  expect([move(readingOf(mine)), move(mine)]).toEqual([[readingOf(mine), undefined], [mine, undefined]])
+  expect([move(second), move(first), move(first)]).toEqual([[second, 'c'], [second, 'b'], [first, 'a']])
+  // 그린 것이 없으면 마지막 장에서 바로 꽂으러 간다
+  move(readingOf(second)); move(second); move(BOOK_SLOT); move(second)
+  expect(move(BOOK_SLOT)).toEqual([BOOK_SLOT, undefined])
+  expect(book.pageIn('p807abc60ae-hood~page:b')?.text).toBe('b')
+})

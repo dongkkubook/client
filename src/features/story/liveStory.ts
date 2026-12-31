@@ -1,5 +1,6 @@
 // 서버와 함께 이야기를 만든다. 화면은 그대로 쓰고, 다음에 갈 화면과 거기에 쓸 글을 서버의 장면에 맞춘다.
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
+import { toPages, type BookPage } from '../../api/booksClient'
 import { ApiError } from '../../api/request'
 import { OFFLINE, passing } from '../../api/offline'
 import { SCREEN } from '../../figma/ids'
@@ -46,7 +47,9 @@ type Run = {
   shown?: Scene
   page: number
   again: boolean
-  book: string[]
+  /** 들려준 장면들과, 다 만든 뒤에 거기서 고른 완성 책의 장들 */
+  told: Set<Scene>
+  book: BookPage[]
   /** 마지막 답이 말이면 그 말. 그려서 답했으면 비운다 */
   said?: string
   /** 받아 온 서버의 그림과, 화면이 바뀔 때 새 친구로 바꾸는 일 */
@@ -159,7 +162,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
 
   const start = (tale: Tale, from: string | null) => {
     stop()
-    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, book: [], answered: [], old: new Set(), busy: false, wanted: null }
+    const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, told: new Set(), book: [], answered: [], old: new Set(), busy: false, wanted: null }
     run = mine
     host.begin()
     work(mine, async () => {
@@ -209,10 +212,13 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     mine.dress?.()
     Object.assign(mine, { shown: scene, page: 0, again: false, dress: undefined })
     if (scene.status === 'waiting_input') return questionOf(mine, scene)
-    const text = scene.lines.join(' ')
-    mine.book[0] ??= text
-    if (scene.question) mine.book[1] = text
+    mine.told.add(scene)
     return tellOf(tale.question)
+  }
+  /** 완성 책의 장: 첫 장면, 아이가 답한 장면 모두, 마지막 장면. 그림이 늦게 붙었을 수 있어 장면을 다시 읽는다 */
+  const bind = async ({ told, left }: Run) => {
+    const kept = [...told].filter((scene, i, { length }) => !i || i === length - 1 || scene.question)
+    return toPages(await Promise.all(kept.map((scene) => client.scene(scene.id, left.signal).catch(() => scene))))
   }
   /** 다음 글이나 다음 장면. 아직이면 null */
   const advance = (mine: Run): string | null => {
@@ -228,7 +234,10 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
           if (story.current_scene) {
             await watch(mine, story.current_scene.id)
             await fetchPainted(mine)
-          } else mine.scene = null
+          } else {
+            mine.book = await bind(mine)
+            mine.scene = null
+          }
         })
       }
     }

@@ -1,24 +1,30 @@
-// 책장에서 꺼낸 서버의 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
+// 장면마다 한 장씩 넘겨 보는 책: 책장에서 꺼낸 책과 막 완성한 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
 import { OFFLINE, passing } from '../../api/offline'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
-import { type Leaf, SHELF } from './bookScreens'
+import { BOOK_SLOT, type Leaf, SHELF } from './bookScreens'
 
 /** 이만큼(ms) 기다리면 가져오는 중이라고 알린다 */
 const LATE_MS = 800
-const [FIRST_READ, SECOND_READ] = PAGES
+const [FIRST_READ, SECOND_READ, MINE] = PAGES
 const SECOND = readingOf(SECOND_READ)
+/** 다음 장을 누르면 가는 화면. 뒤의 셋은 마지막 장에서만 간다 */
+const AHEAD = [SECOND, readingOf(MINE), BOOK_SLOT, SHELF]
+const markOf = ({ scene }: BookPage) => `~page:${scene.id}`
 
-export function createSavedBook(toast: (text: string) => void, read = readBook) {
+/** made는 막 완성한 책의 장들. 책장에서 꺼낸 책이 있으면 그 책을 보여 준다 */
+export function createSavedBook(toast: (text: string) => void, made: () => BookPage[] = () => [], read = readBook) {
   let request: AbortController | undefined
-  let pages: BookPage[] = []
+  let pulled: BookPage[] = []
+  const pages = () => (pulled.length ? pulled : made())
   /** 보이는 장과 가려는 장. 그림을 기다리는 동안 또 눌러도 한 장만 넘어간다 */
   let at = 0
   let to = 0
+  let cur = ''
 
   const close = () => {
     request?.abort()
-    pages = []
+    pulled = []
     at = to = 0
   }
 
@@ -31,7 +37,7 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
       try {
         const got = await read(id, signal)
         if (signal.aborted) return false
-        pages = got
+        pulled = got
         return true
       } catch (error) {
         if (!signal.aborted) toast(passing(error) ? OFFLINE : '이 책은 펼칠 수 없어요')
@@ -42,13 +48,13 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
     },
     /** 완성 책의 연결은 두 장짜리다. 장 수에 맞게 갈 화면을 바꾼다 */
     route(next: string, from: string | null): string {
-      if (!pages.length || !from || pageOf(from) < 0) return next
+      if (!pages().length || !from || pageOf(from) < 0) return next
       // 다 읽어 귀퉁이가 나올 때는 같은 장이다
       if (readingOf(next) === from) to = at
-      else if (next === SECOND || next === SHELF) {
+      else if (AHEAD.includes(next)) {
         to = at + 1
-        return to < pages.length ? SECOND : SHELF
-      } else if (next === FIRST_READ) {
+        return to < pages().length ? SECOND : next === SECOND ? SHELF : next
+      } else if (next === FIRST_READ || next === SECOND_READ) {
         to = at - 1
         return to ? SECOND_READ : FIRST_READ
       }
@@ -58,8 +64,19 @@ export function createSavedBook(toast: (text: string) => void, read = readBook) 
     entered(id: string) {
       if (pageOf(id) < 0) close()
       else at = to
+      cur = id
     },
-    now: (): Leaf | null => (pages[to] ? { at: to, ...pages[to] } : null),
+    /** 다음에 갈 수 있는 화면들. 다음 장의 그림을 미리 만드는 데 쓴다 */
+    ahead: (ids: string[]) => (pageOf(cur) >= 0 && at + 1 < pages().length ? ids.map((id) => (AHEAD.includes(id) ? SECOND : id)) : ids),
+    /** 그 화면에 담을 장. 책의 장이 아니면 null */
+    now(id: string): Leaf | null {
+      // 아직 넘기지 않았으면, 읽는 화면은 다음 장이다
+      const n = to === at && id === SECOND && cur !== SECOND ? at + 1 : to
+      const page = pageOf(id) < 0 ? undefined : pages()[n]
+      return page ? { at: n, text: page.text, mark: markOf(page) } : null
+    },
+    /** 그림 이름에 적힌 장 */
+    pageIn: (key: string) => pages().find((page) => key.endsWith(markOf(page))),
     dispose: close,
   }
 }

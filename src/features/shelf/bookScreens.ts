@@ -39,14 +39,14 @@ const MINE: Record<string, Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'turn'>> = {
 }
 /** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다. 막 완성한 책은 책장에 꽂히는 표지를 쓴다 */
 export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.n === '내 책' && MINE[def.id] ? { ...L, ...MINE[def.id], k: `shelf-cover-${COVER[hero]}` } : L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
-/** 서버의 책에서 지금 보이는 장. at은 0부터 센다 */
-export type Leaf = { at: number; text: string; river: boolean }
-/** 첫 장과 둘째 장의 화면에 서버의 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
-export const withLeaf = (def: ScreenDef, { at, text, river }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
+/** 책에서 지금 보이는 장. at은 0부터 세고, mark는 그 장면의 그림을 담으라는 표시다 (savedBook.ts) */
+export type Leaf = { at: number; text: string; mark: string }
+/** 첫 장과 둘째 장의 화면에 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
+export const withLeaf = (def: ScreenDef, { at, text, mark }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
   ...def,
   layers: def.layers.flatMap((L) => {
     if (L.n === '쪽 표시') return []
-    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+/, river ? 'p5c7f6b3fce' : 'p807abc60ae') }]
+    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+(-[^-~]+).*/, 'p807abc60ae$1') + mark }]
     return [L.n === '내레이션 말풍선' ? { ...L, k: 'say-book', say: text, txt: text } : L]
   }),
 })
