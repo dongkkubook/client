@@ -4,7 +4,7 @@ import { FRIEND_PAPER } from '../figma/ids'
 import { createDrawingPart, DRAW, HERO_DRAW, withNote } from '../features/drawing'
 import { createFriendsPart, CUT, respond, respondWith, withFriend, withFriendArt, type EaselArtMaker, type FriendArtMaker, type HomeFriend } from '../features/friends'
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
-import { createPlacesPart, isPlace, type PlacesPartOptions } from '../features/places'
+import { createPlacesPart, hasHero, type PlacesPartOptions } from '../features/places'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
 import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type StoryStageControl } from '../features/story'
 import type { Microphone } from '../native/microphone'
@@ -20,7 +20,7 @@ export type PlayerOptions = {
   home: HomeScreen
   /** 정한 친구 */
   friend: () => HomeFriend
-  /** 장소를 함께 고르는 주인공 */
+  /** 자유 동화의 주인공 */
   companion?: () => HomeFriend
   speak?: PlacesPartOptions['speak']
   /** 고른 동화의 주인공 */
@@ -79,7 +79,7 @@ export function createPlayer(root: HTMLElement, { screens, images, home, friend,
       dress: [
         places.dress, // 넘겨 볼 장소
         faces, // 액자
-        (def) => withFriend(def, isPlace(def.id) ? companion() : friend()), // 정한 친구
+        (def) => withFriend(def, hasHero(def.id) ? companion() : friend()), // 정한 친구. 자유 동화에서는 고른 주인공이 직접 말한다
         (def) => withTale(def, hero()), // 완성 책의 동화
         (def) => withNote(def, hero()), // 도화지의 쪽지
         (def) => withGuest(def, guest()), // 이야기의 손님(아이 그림)

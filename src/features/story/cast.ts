@@ -6,7 +6,7 @@ export type Actor = {
   y: number
   w: number
   h: number
-  /** 그림은 모두 오른쪽을 본다 */
+  /** 그림은 다람쥐만 빼고 모두 오른쪽을 본다 */
   flip?: boolean
   /** 이 조각의 뒤에 선다 */
   under?: string

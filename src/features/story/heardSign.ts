@@ -69,7 +69,7 @@ export function withHeard(def: ScreenDef, word: string | undefined): ScreenDef {
 }
 
 /** 소리 내어 묻고 답을 기다린다 */
-type Ask = { text: string; url?: string | null; /** 끝까지 답이 없을 때 할 일 */ then: () => void; times?: number; wait?: number }
+type Ask = { text: string; url?: string | null; /** 끝까지 답이 없을 때 할 일 */ then: () => void; times?: number; wait?: number; /** 소리 내어 읽지 못했을 때 기다리는 시간. 없으면 wait */ unread?: number }
 export function createHeardAsk() {
   const timers = createTimers()
   let now: (Ask & { left: number }) | undefined
@@ -82,10 +82,10 @@ export function createHeardAsk() {
   const ask = async () => {
     quiet()
     if (!now || held) return
-    const [mine, { text, url = null, then, wait = ANSWER_MS }] = [(voice = new AbortController()), now]
-    await readConfirmation(text, url, mine.signal)
+    const [mine, { text, url = null, then, wait = ANSWER_MS, unread = wait }] = [(voice = new AbortController()), now]
+    const read = await readConfirmation(text, url, mine.signal)
     if (mine.signal.aborted) return
-    timers.after(wait, () => {
+    timers.after(read ? wait : unread, () => {
       if (now && --now.left > 0) void ask()
       else then()
     })

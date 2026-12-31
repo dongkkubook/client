@@ -1,7 +1,7 @@
 // 어디로 갈까요: 장소의 문을 하나씩 옆으로 넘겨 보는 화면. Figma에는 아직 없다.
 // 화면은 자리마다 한 장씩 일곱 장이고 양쪽으로 빙 이어진다. 앞의 여섯 자리에 어느 장소가 올지는 들어올 때마다 다르고(withPlaces), 마지막 자리는 늘 빈 종이다.
 import { boxOf, click, go } from '../../screen-player/actions'
-import { HERO_SCREENS, PLACE_ASK, PLACE_SCREENS, SCREEN, TALE_SCREEN } from '../../figma/ids'
+import { HERO_SCREENS, PLACE_ARRIVE, PLACE_ASK, PLACE_SCREENS, SCREEN, TALE_SCREEN } from '../../figma/ids'
 import type { Action, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 import { floorOf } from './floor'
 
@@ -105,8 +105,10 @@ const SHADE = 'place-shade'
 /** 주인공이 비켜설 때 한 몸으로 움직이는 층 */
 export const TOGETHER = [SHADE, HERO, BUBBLE]
 export const SIGN = 'place-sign'
+/** 발끝이 (x, y)인 주인공의 발밑 그늘 */
+export const shadeAt = (id: string, x: number, y: number): Layer => ({ n: '주인공 그늘', id, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: y - 16, w: 144, h: 22 })
 const cast = (x: number, ask = ASK, scale = 1): Layer[] => [
-  { n: '주인공 그늘', id: SHADE, p: '배경', under: 'radial-gradient(closest-side, rgb(62 44 28 / .45), transparent)', x: x - 62, y: 574, w: 144, h: 22 },
+  shadeAt(SHADE, x, 590),
   { n: '주인공 / 함께 갈 친구', id: HERO, p: '장면', k: 'pebdf4a0a86', x: x - 83, y: 405, w: 166, h: 196 },
   { n: '여기 갈까요?', id: BUBBLE, p: '장면', k: 'say-friend-mid', x: x - 124.2, y: 288, w: 248.4, h: 124.2, txt: ask, say: { lines: [ask], scale } },
 ]
@@ -147,15 +149,18 @@ export function addPlaces(screens: Record<string, ScreenDef>, flow: Flow, notYet
   PLACE_SCREENS.forEach((id, slot) => {
     const last = slot === PLACES.length
     const hero = cast(last ? 345 : CENTER).find(isHero)!
-    const leave = last ? go(PLACE_ASK) : notYet
+    const leave = go(last ? PLACE_ASK : PLACE_ARRIVE)
     // 가운데 문을 눌러도 "가자!"다. 앞에 선 주인공이 먼저 눌리게 주인공보다 앞에 적는다
     const door: Hot = { id: DOOR_ID, n: '가운데 문', box: last ? BLANK.gate : DOOR, on: click(leave) }
     // 양옆에 조금 보이는 문을 눌러도 그쪽으로 넘어간다. 빈 종이에서는 비켜선 주인공의 말풍선까지 닿지 않게 좁힌다
     const wide = last ? 200 : 264
     const beyond = (n: string, x: number, to: number): Hot => ({ id: n, n, box: [x, 240, wide, 233], on: click(slide(to)) })
     const sides = [beyond('왼쪽 문', 14, slot - 1), beyond('오른쪽 문', 1180 - wide, slot + 1)]
-    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다. 떠나는 일은 아직 없어 알리기만 한다
+    // 주인공을 누르면 화면은 그대로이고 주인공이 춤춘다. "골라줘!"는 part.ts가 넘긴다.
     add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), ...sides, door, hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, leave)])
   })
   add(PLACE_ASK, '말할지 그릴지', [frame, dim, back, music, talk, draw, line], [hot(back, go(PLACE_SCREENS.at(-1)!)), hot(talk, notYet), hot(draw, notYet)])
+  // 무대와 주인공의 자리는 withArrival이 장소에 맞춘다
+  screens[PLACE_ARRIVE] = { id: PLACE_ARRIVE, code: '', name: '장소에 도착', bg: screens[question].bg, layers: [{ n: '무대 배경', id: 'arrive-stage', p: '배경', k: 'stage-forest~forest', ...FULL }, shadeAt('arrive-shade', 395, 579), { n: '주인공 / 도착한 친구', id: 'arrive-hero', p: '장면', k: 'pebdf4a0a86', x: 314.8, y: 390, w: 160.4, h: 189 }, frame, home, music, line] }
+  flow.screens[PLACE_ARRIVE] = { hots: [hot(home, go(SCREEN.home)), hot(music, [{ toggle: 'music' }])] }
 }
