@@ -37,6 +37,10 @@ test.each([story, DRAW.drawn, DRAW.confirm, DRAW.leave, DRAW.wiped])('띠는 질
   }
 })
 
+test('묻지 않는 이야기에는 빈 띠가 나오지 않는다', () => {
+  expect(starOf(story, 0, 0)).toBeUndefined()
+})
+
 test('서버 없이 보는 이야기는 질문이 하나라 칸도 하나이고, 답한 뒤에 찬다', () => {
   const slots = (id: string) => slotsOf(starIn(withLive(screens[id], null)))
   for (const { start, event } of TALES) expect([slots(start), slots(event)]).toEqual(['☆', '☆'])
