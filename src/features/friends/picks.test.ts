@@ -177,7 +177,7 @@ test('어느 화면에서나 정한 친구가 이름표를 달고 말한다. 종
 })
 
 test('서버가 만든 글도 정한 친구가 이름표를 달고 말한다', () => {
-  const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, book: [] } as unknown as Telling
+  const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, asks: 0, book: [] } as unknown as Telling
   const told = (id: string) => withLive(withFriend(screens['685:19973'], friendOf(id)), now).layers.find((L) => L.say)!
   expect(told(drawnId(3))).toMatchObject({ k: 'say-bubble-mine~3', say: { name: '내 친구', lines: ['숲에 왔어요'] } })
   expect(told('toto')).toMatchObject({ k: 'say-bubble-turtle', say: { name: '토토', lines: ['숲에 왔어요'] } })

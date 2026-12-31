@@ -1,7 +1,7 @@
 // 친구 바꾸기: 친구가 셋일 때 넷째를 그리면 누구랑 바꿀지 고른다(SCR-66E, F). 벽의 액자를 누르면 그 액자가 내려오고 새 친구의 액자가 걸린다. "좋아!"를 누르면 내려온 액자가 치워지고, 벽의 액자 셋이 그대로 커지며 내 친구로 이어진다. 액자의 움직임은 swapFrames.ts에 있다.
 import { click, go } from '../../screen-player/actions'
 import type { Vars } from '../../screen-player/expr'
-import { isFriend } from '../../screen-player/kind'
+import { isFriend, partOf } from '../../screen-player/kind'
 import type { Action, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 import { SCREEN } from '../../figma/ids'
 import { bandOf, callOf, FACE, FRIEND_AT, firstFriends, friendScreen, friendsLink, friendOf, friendVars, HAND_ON_OK, hangNew, HERO_BAND, HOME_FRIENDS, isDrawn, isFrame, NAME_AT, NEW_FRIEND, NEW_NAME, OK, owner, slotOf, SLOTS, whileNew, withFaces } from './picks'
@@ -27,7 +27,7 @@ const FACES: Record<string, { k: string; at: number[]; tag: string }> = {
   toto: { k: 'friend-turtle', at: [51, 156, 256, 131], tag: 'p99f84f2c29' },
 }
 const DRAWN = [39, 41, 280, 280]
-const part = (n: string, k: string, [x, y, w, h]: number[], size = SIZE): Layer => ({ n, id: n, k, x: x * size, y: y * size, w: w * size, h: h * size })
+const part = (n: string, k: string, box: number[]) => partOf(n, k, box, SIZE)
 const faceOf = (id: string) => FACES[id] ?? { k: id.replace('mine', FACE), at: DRAWN }
 
 /** 이름표까지 한 덩어리로 움직이는 액자. 이름이 없는 그린 친구는 이름표가 없다 */
