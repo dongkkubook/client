@@ -1,7 +1,7 @@
 // 사진으로 고르기: 거듭 못 알아들었거나 아이가 아니라고 하면 빨랫줄에 건 사진 두 장에서 고르게 한다. 그래도 답이 없으면 정한 친구가 한 장을 고른다. Figma에는 아직 없다.
 import { click, go } from '../../screen-player/actions'
-import type { Scene } from '../../api/storyClient'
 import type { Flow, Layer, ScreenDef } from '../../screen-player/types'
+import type { Question } from './askBack'
 import { micless } from './heardSign'
 import { BUBBLE } from './live'
 import { turnOf } from './talk'
@@ -15,7 +15,7 @@ export const photosAt = (id: string | null) => id?.match(/^(.+)-(photos|picked)$
 /** 사진 한 장. key는 그림(public/assets/kid/layers/hint-<key>.webp)이고, 서버의 힌트와 같은 이름을 쓴다 */
 export type Photo = { key: string; keyword: string }
 /** 앱에 그림이 있는 힌트 */
-const DRAWN = 'bicycle turtle candy_tree rainbow umbrella shield key wand straw leaf dog bird sled pony drum feather squirrel butterfly bridge whale carrot spaceship balloon branch'.split(' ')
+const DRAWN = 'bicycle turtle candy_tree rainbow umbrella shield key wand straw leaf dog bird sled pony drum feather squirrel butterfly bridge whale carrot spaceship balloon branch rabbit star gift ladder hot_air_balloon'.split(' ')
 /** 아이가 아니라고 한 말의 자리를 채울 사진 두 장. 질문은 첫 힌트로 알아본다 */
 const SPARE: Record<string, [Photo, Photo]> = {
   bicycle: [{ key: 'bus', keyword: '버스' }, { key: 'hot_air_balloon', keyword: '열기구' }],
@@ -34,19 +34,20 @@ const SPARE: Record<string, [Photo, Photo]> = {
 /** 띄어쓰기만 다르면 같은 말이다 */
 export const sameWord = (a: string, b: string) => a.replaceAll(' ', '') === b.replaceAll(' ', '')
 /** 질문에 맞는 사진 두 장. 아이가 아니라고 한 말(refused)은 뺀다. 두 장이 안 되면 비어 있다 */
-export function photosFor(question: Scene['question'] | undefined, refused: readonly string[] = []): Photo[] {
+export function photosFor(question: Question | null | undefined, refused: readonly string[] = []): Photo[] {
   const hints = question?.hints ?? []
   const all = [...hints.filter(({ key }) => DRAWN.includes(key)), ...(SPARE[hints[0]?.key] ?? [])]
   const left = all.filter(({ keyword }) => !refused.some((word) => sameWord(word, keyword)))
   return left.length > 1 ? left.slice(0, 2) : []
 }
 
-const rang = (word: string) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? '이랑' : '랑')
+/** 낱말 끝에 받침이 있으면 some, 없으면 none을 붙인다. 숫자와 영어 글자는 읽는 소리로 본다 */
+export const josa = (word: string, some: string, none: string) => word + ((/[가-힣]$/.test(word) ? (word.charCodeAt(word.length - 1) - 0xac00) % 28 : /[013678lmnr]$/i.test(word)) ? some : none)
 /** 사진 앞에서 친구가 하는 말. 사진이 없으면 할 말도 없다 */
 export const photoLines = (id: string, [first, second]: Photo[]): string[] | undefined => {
   const scene = photosAt(id)
   if (!scene || !second) return
-  return id === pickedOf(scene) ? ['이번에는 내가', '골라 볼게요!'] : [`${rang(first.keyword)} ${second.keyword}도 있어요!`, '눌러 봐요!']
+  return id === pickedOf(scene) ? ['이번에는 내가', '골라 볼게요!'] : [`${josa(first.keyword, '이랑', '랑')} ${second.keyword}도 있어요!`, '눌러 봐요!']
 }
 
 /** 대화창의 둘째 줄에 들어가는 글자 수 */

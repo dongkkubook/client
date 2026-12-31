@@ -1,4 +1,5 @@
 // 움직임 도구. 층마다 겉(g)은 나타나는 움직임, 속(i)은 가만히 있을 때의 움직임을 맡아 서로 부딪히지 않는다.
+import { fold } from '../stages/math'
 import { calm } from './calm'
 
 /** 무대 크기 (Figma 화면 크기) */
@@ -12,6 +13,8 @@ const spring = (d: number, w: number, n = 48) => {
 }
 export const SPRING = spring(5, 9.6)
 const SOFT = spring(6.5, 7)
+/** 발끝을 축으로 일어서는 모습. 조각이 일어서는 것(fold)과 같은 움직임이다 */
+export const STAND: Keyframe[] = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1].map((u) => ({ offset: u, opacity: u ? 1 : 0, transform: fold(u) }))
 export const OUT = 'cubic-bezier(.22,.8,.3,1)'
 
 /** 가만히 있을 때의 한 박자(ms) */

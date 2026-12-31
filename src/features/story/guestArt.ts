@@ -16,6 +16,8 @@ type Made = GuestArt & { cut: Cutout; flat: Cutout; blob: Blob; url: string }
 
 export function createGuestArt() {
   let made: Made | null = null
+  /** 같은 이야기에서 앞에 그린 그림. 숲 이야기는 친구와 찾는 것을 따로 그린다 */
+  let kept: Made[] = []
   let turn = 0
 
   const make = async (commands: Command[], n: number): Promise<Made | null> => {
@@ -40,8 +42,9 @@ export function createGuestArt() {
     return { image: canvas, w: canvas.width - EDGE * 2, h: canvas.height - EDGE * 2, scale: 1, pad: EDGE }
   }
   const drop = () => {
-    if (made) URL.revokeObjectURL(made.url)
+    for (const one of made ? [...kept, made] : kept) URL.revokeObjectURL(one.url)
     made = null
+    kept = []
   }
 
   /** 책 그림 위에 아이 그림을 얹는다 */
@@ -64,12 +67,13 @@ export function createGuestArt() {
 
   return {
     art: (): GuestArt | undefined => made ?? undefined,
-    /** 새 이야기의 그림으로 바꾼다. 그린 것이 없거나(null) 오려 내지 못하면 고래가 나온다 */
-    async take(commands: Command[] | null) {
+    /** 새 이야기의 그림으로 바꾼다. 그린 것이 없거나(null) 오려 내지 못하면 고래가 나온다. more면 앞의 그림도 남긴다 */
+    async take(commands: Command[] | null, more = false) {
       const mine = ++turn
       const next = commands && (await make(commands, mine).catch(() => null))
       if (mine !== turn) return void (next && URL.revokeObjectURL(next.url))
-      drop()
+      if (!more) drop()
+      else if (made) kept.push(made)
       made = next
     },
     /** 말로 답한 것을 서버가 그린 그림을 받아 둔다. 돌려준 것을 부르면 바뀐다. 그림이 없거나(null) 못 받으면 투명한 그림이라 아무도 안 보인다 */
@@ -91,8 +95,8 @@ export function createGuestArt() {
     /** 그림 파일을 받을 때 끼어든다. 얹지 못하면 파일 그대로다 */
     async dress(key: string, load: () => Promise<Blob>) {
       const [file, n] = key.split('~')
-      if (!n || made?.n !== Number(n)) return load()
-      const now = made
+      const now = [...kept, made].find((one) => one?.n === Number(n))
+      if (!now) return load()
       if (file === ART_KEY) return now.blob
       const page = await load()
       return paste(file, page, now).catch(() => page)

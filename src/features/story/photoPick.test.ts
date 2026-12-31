@@ -48,7 +48,7 @@ test.each(ASKS)('%s의 사진: 누르면 "다 했어요!"가 가던 곳으로, �
     const { layers } = withPhotos(screens[id], photos)
     const keys = layers.flatMap((L) => [L, ...(L.parts ?? [])]).flatMap(({ k }) => k ?? [])
     expect(keys.filter((k) => k.startsWith('hint-') && !/photo|rope|clip/.test(k))).toEqual(names.map((_, i) => `hint-${photos[i].key}`))
-    for (const k of keys) expect(files).toContain(`${k}.webp`)
+    for (const k of keys) expect(files).toContain(`${k.split('~')[0]}.webp`)
   }
 })
 

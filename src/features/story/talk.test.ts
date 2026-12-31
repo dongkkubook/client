@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
 import { DRAW } from '../drawing/screens'
 import { friendOf, withFriend } from '../friends/picks'
+import { ASKS } from './drawTalk'
 import { heardOf, withHeard } from './heardSign'
 import { askOf } from './live'
 import { talkingOf, turnBefore, turnOf } from './talk'
@@ -58,6 +59,6 @@ test('팻말 옆에는 정한 친구가 서고, 들은 말이 길어도 글과 �
 })
 
 test('공룡이 서 있는 Figma의 두 장은 남지 않는다', () => {
-  expect(Object.values(screens).filter((def) => /^SCR-05[AB]/.test(def.code))).toHaveLength(12)
+  expect(Object.values(screens).filter((def) => /^SCR-05[AB]/.test(def.code))).toHaveLength(ASKS.length * 2)
   for (const id of ['685:18232', '685:18257']) expect([screens[id], flow.screens[id]]).toEqual([undefined, undefined])
 })
