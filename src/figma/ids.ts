@@ -70,7 +70,7 @@ export const FOREST = {
   seek: 'forest-seek-ask', sought: 'forest-seek-tell', soughtMore: 'forest-seek-tell-more',
   hill: 'forest-hill-tell', climb: 'forest-hill-tell-climb', slip: 'forest-hill-tell-slip',
   cross: 'forest-cross-ask', crossed: 'forest-cross-tell', crossedMore: 'forest-cross-tell-more',
-  walk: 'forest-walk-tell', found: 'forest-found-tell', dance: 'forest-found-tell-dance', end: 'forest-end-tell', endMore: 'forest-end-tell-more',
+  walk: 'forest-walk-tell', hide: 'forest-hide-tell', found: 'forest-found-tell', dance: 'forest-found-tell-dance', end: 'forest-end-tell', endMore: 'forest-end-tell-more',
 }
 /** 그중 아이에게 묻는 장면 */
 export const FOREST_ASKS = [FOREST.meet, FOREST.seek, FOREST.cross]

@@ -208,8 +208,11 @@ const layersOf = (forest: ReturnType<typeof createForest>, id: string) => forest
 test('말풍선을 따라가면 도착부터 집까지 이어지고, 세 답이 뒤의 말에 나온다', () => {
   const forest = crossing('문어', '별', '사다리')
   const said: string[] = []
-  for (let id: string | undefined = FOREST.crossed; id; id = forest.line(id)!.next && forest.reroute(forest.line(id)!.next!, id, false)) said.push(forest.line(id)!.text)
-  expect(said).toEqual(['문어가 사다리를 꼭 잡아 줘요!', '사다리를 한 칸씩 올라가요!', '언덕을 넘어서 타박타박 걸어가요!', '버섯 숲에서 별을 찾았어요!', '문어가 빙글빙글 춤을 춰요!', '우리는 집에 잘 돌아왔어요!', '다음에 또 놀러 가요!'])
+  for (let id: string | undefined = FOREST.crossed; id; id = forest.line(id)!.next && forest.reroute(forest.line(id)!.next!, id, false)) {
+    forest.entered(id)
+    said.push(forest.line(id)!.text)
+  }
+  expect(said).toEqual(['문어가 사다리를 꼭 잡아 줘요!', '사다리를 한 칸씩 올라가요!', '언덕을 넘어서 타박타박 걸어가요!', '별이 어디 숨었을까요? 별을 찾아서 눌러 봐요!', '별이 버섯 뒤에 숨어 있어요!', '버섯 숲에서 별을 찾았어요!', '문어가 빙글빙글 춤을 춰요!', '우리는 집에 잘 돌아왔어요!', '다음에 또 놀러 가요!'])
   const next = (id: string) => forest.line(id)!.next
   expect([FOREST.metMore, FOREST.soughtMore, FOREST.hill, FOREST.climb, FOREST.slip].map(next)).toEqual([FOREST.seek, FOREST.hill, FOREST.climb, FOREST.slip, FOREST.cross])
 })
@@ -241,6 +244,33 @@ test('찾는 것을 물을 때 친구는 두 버튼 옆에 있고, 넘어 볼 �
   const paper = (id: string, key?: string) => withFriend({ ...screens[id], layers: layersOf(forest, id) }, { id: '', name: '콩이', key }).layers.find((L) => L.n === '안내 친구 내레이션')!.k
   expect([paper(FOREST.slip), paper(FOREST.climb), paper(FOREST.slip, 'whale')]).toEqual(['say-bubble-worry', 'say-bubble', 'say-bubble-whale'])
   expect(['다람쥐', '토끼', '문어'].map((one) => !!layersOf(crossing(one, '별', '사다리'), FOREST.climb).find((L) => L.n === '같이 온 친구')!.flip)).toEqual([true, false, false])
+})
+
+test('찾던 것은 버섯 뒤에 반쯤 숨고, 누르거나 두 번 조용하면 찾는다. 가족은 큰 버섯 뒤에 크게 숨는다', () => {
+  const hide = (friend: string, goal: string) => {
+    const forest = crossing(friend, goal, '사다리')
+    forest.entered(FOREST.hide)
+    const layers = layersOf(forest, FOREST.hide)
+    const at = layers.findIndex((L) => L.n === '숨은 것')
+    const [first, cream] = [forest.line(FOREST.hide)!, layers.find((L) => L.k === 'stage-mushroom-mid-cream')!]
+    expect(layers.indexOf(cream)).toBeGreaterThan(at)
+    expect([layers[at].x < cream.x, layers[at].x + layers[at].w > cream.x]).toEqual([true, true])
+    forest.entered(FOREST.hide)
+    for (const end of ['rest', 'leave']) expect(() => forest.dress(screens[`${FOREST.hide}-${end}`])).not.toThrow()
+    return { first, then: forest.line(FOREST.hide)!, hidden: layers[at] }
+  }
+  const star = hide('문어', '별')
+  expect(star.first).toEqual({ text: '별이 어디 숨었을까요? 별을 찾아서 눌러 봐요!', next: FOREST.hide, wait: 15000 })
+  expect(star.then).toEqual({ text: '별이 버섯 뒤에 숨어 있어요!', next: FOREST.found, wait: 15000 })
+  expect(hide('문어', '아이스크림').hidden).toMatchObject({ say: '아이스크림' })
+  const mother = hide('토끼', '엄마')
+  expect(mother.first.text).toBe('토끼 엄마가 어디 있을까요? 엄마를 찾아서 눌러 봐요!')
+  expect(mother.hidden.h).toBeGreaterThan(star.hidden.h * 2)
+  expect(hide('새', '엄마').first.text).toBe('엄마가 어디 있을까요? 엄마를 찾아서 눌러 봐요!')
+  const hot = flow.screens[FOREST.hide].hots.find(({ n }) => n === '숨은 것')!
+  const [left, top, wide, tall] = hot.box!
+  expect(hot.on[0].a).toMatchObject([{ go: FOREST.found }])
+  for (const { hidden: { x, y, w, h } } of [star, mother]) expect([x >= left, y >= top, x + w <= left + wide, y + h <= top + tall]).toEqual([true, true, true, true])
 })
 
 test('엄마를 찾으면 버섯 숲에서도 집에서도 친구의 그림이 친구보다 크게, 동생이면 작게 나온다', () => {

@@ -71,13 +71,16 @@ const TELLS: Record<string, { lines: (said: Said) => string[]; stars: number; ne
   [FOREST.slip]: { lines: (said) => triedBy(said).lines, stars: 2, next: FOREST.cross },
   [FOREST.crossed]: { lines: (said) => waysIn(said)[0], stars: 3, next: FOREST.crossedMore },
   [FOREST.crossedMore]: { lines: (said) => waysIn(said).at(-1)!, stars: 3, next: FOREST.walk },
-  [FOREST.walk]: { lines: () => ['언덕을 넘어서', '타박타박 걸어가요!'], stars: 3, next: FOREST.found },
+  [FOREST.walk]: { lines: () => ['언덕을 넘어서', '타박타박 걸어가요!'], stars: 3, next: FOREST.hide },
+  [FOREST.hide]: { lines: (said) => [`${josa(goalName(said), '이', '가')} 어디 ${Object.hasOwn(FAMILY, goalIn(said).word) ? '있을까요?' : '숨었을까요?'}`, `${josa(goalIn(said).word, '을', '를')} 찾아서 눌러 봐요!`], stars: 3, next: FOREST.found },
   [FOREST.found]: { lines: (said) => ['버섯 숲에서', `${josa(goalName(said), '을', '를')} 찾았어요!`], stars: 3, next: FOREST.dance },
   [FOREST.dance]: { lines: (said) => [josa(friendIn(said).word, '이', '가'), '빙글빙글 춤을 춰요!'], stars: 3, next: FOREST.end },
   [FOREST.end]: { lines: () => ['우리는 집에', '잘 돌아왔어요!'], stars: 3, next: FOREST.endMore },
   // shortcut: 마지막 말 뒤에 갈 곳이 아직 정해지지 않아 여기에 머문다. 정해지면 next를 적는다
   [FOREST.endMore]: { lines: () => ['다음에 또', '놀러 가요!'], stars: 3 },
 }
+/** 찾던 것을 누르지 않을 때 도와주는 말의 둘째 조각 */
+const BEHIND = '숨어 있어요!'
 /** 그 화면이 든 묻는 장면. 내 차례, 팻말, 사진처럼 뒤에 이름이 더 붙은 화면도 찾는다 */
 const askIn = (id: string) => Object.keys(ASKS).find((ask) => id.startsWith(ask))
 
@@ -140,9 +143,9 @@ const mate = (x: number, y = 572) => spot(MATE, 'forest-friend', x, y, 220, 200)
 /** 이름을 묻는 동안 아이의 그림을 보여 주는 자리 */
 const DRAWN: Layer = { ...spot('그린 그림', 'forest-drawn', 1048, 518, 224, 212), p: '화면 요소' }
 
-const piece = (n: string, name: string): Layer => {
-  const [, x, y, w, h] = ROWS.forest.find(([one]) => one === name)!
-  return { n, id: `forest-${name}`, p: '화면 요소', k: `stage-forest-${name}`, x, y, w, h }
+const piece = (n: string, name: string, stage: 'forest' | 'mushroom' = 'forest'): Layer => {
+  const [, x, y, w, h] = ROWS[stage].find(([one]) => one === name)!
+  return { n, id: `forest-${name}`, p: '화면 요소', k: `stage-${stage}-${name}`, x, y, w, h }
 }
 /** 누가 숨은 덤불. 앞의 버섯도 함께 밝게 남는다 */
 const BUSH = piece('숨은 덤불', 'bush2')
@@ -162,6 +165,19 @@ const ROAD = 'stage-race-path~race_path'
 const MUSHROOMS = 'stage-forest~mushroom_forest'
 const VILLAGE = 'story-v-sky~place_village'
 const FOUND = 'forest-goal'
+/** 버섯 뒤에 숨은 것과, 무대의 버섯을 그 앞에 다시 세운 것. 아래에서 위 순서다 */
+const HIDDEN = spot('숨은 것', 'forest-hidden', 0, 0, 0, 0)
+const COVERS = ['mid-cream', 'big-purple', 'baby-cream', 'baby-red'].map((name): Layer => ({ ...piece(`가린 버섯 ${name}`, name, 'mushroom'), p: '장면' }))
+/** 버섯의 왼쪽 끝이 숨은 것을 가리기 시작하는 x */
+const EDGE = 880
+/** 왼쪽 반이 넘게 보이도록 숨긴다. 작은 것은 중간 버섯 뒤, 가족처럼 커진 것은 큰 버섯 뒤다 */
+const tuck = (body: Body, big: boolean): Layer => {
+  const [w, h, foot] = big ? [300, 330, 566] : [200, 130, 505]
+  const L = fit({ ...HIDDEN, y: foot - h, w, h, turn: big ? undefined : -16 }, body)
+  return { ...L, x: EDGE - L.w * 0.45 }
+}
+/** 누르는 자리: 숨은 것과 그 앞의 버섯들. 어느 버섯을 눌러도 찾은 것이다 */
+const SEEK_BOX = [735, 150, 445, 440]
 /** 장면마다의 무대(없으면 도착한 숲), 주인공의 발끝, 주인공의 뒤와 앞에 서는 것. crosses면 언덕을 넘는 모습이 대신 선다. glow는 어두운 층 위에 밝게 남는 것 */
 const SCENES: Record<string, { stage?: string; hero?: number; back?: Layer[]; things?: Layer[]; glow?: Layer[]; crosses?: boolean }> = {
   [FOREST.meet]: { glow: [BUSH, piece('덤불 앞 버섯', 'mushroom')] },
@@ -178,6 +194,7 @@ const SCENES: Record<string, { stage?: string; hero?: number; back?: Layer[]; th
   [FOREST.crossed]: { stage: ROAD, back: [hill(685)], crosses: true },
   [FOREST.crossedMore]: { stage: ROAD, back: [hill(685)], crosses: true },
   [FOREST.walk]: { stage: ROAD, hero: 640, back: [hill(-85)], things: [mate(837)] },
+  [FOREST.hide]: { stage: MUSHROOMS, hero: 430, things: [mate(617, 580), HIDDEN, ...COVERS] },
   [FOREST.found]: { stage: MUSHROOMS, hero: 430, things: [mate(617, 580), spot(GOAL, FOUND, 830, 572, 200, 170)] },
   [FOREST.dance]: { stage: MUSHROOMS, hero: 430, things: [mate(617, 580), spot(GOAL, FOUND, 830, 572, 200, 170)] },
   [FOREST.end]: { stage: VILLAGE, hero: 510, things: [mate(702), spot(GOAL, FOUND, 850, 558, 130, 110)] },
@@ -197,8 +214,8 @@ export function addForest(screens: Record<string, ScreenDef>, flow: Flow) {
   for (const [id, { stage, hero: x = foot, back = [], things = [], glow = [], crosses }] of Object.entries(SCENES)) {
     const tell = TELLS[id]
     const top = tell ? [frame, home, starBand(from(start, STAR), tell.stars, QUESTIONS), pause, music, line] : [frame, dim, ...glow, home, music, talk, draw, line]
-    // 말풍선을 누르면 기다리지 않고 넘어간다
-    const skip: Hot[] = tell?.next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(tell.next)) }] : []
+    // 말풍선을 누르면 기다리지 않고 넘어간다. 숨은 것은 찾아서 눌러야 한다
+    const skip: Hot[] = id === FOREST.hide ? [{ id: HIDDEN.id, n: HIDDEN.n, layer: HIDDEN.id, box: SEEK_BOX, on: click(go(FOREST.found)) }] : tell?.next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(tell.next)) }] : []
     // 아직 화면 번호가 없다
     screens[id] = { id, code: '', name: '숲 이야기', bg: screens[question].bg, layers: [{ ...ground, k: stage ?? ground.k }, ...back, ...(crosses ? [crossing] : hero.map((L) => ({ ...L, x: L.x + x - foot }))), ...things, ...top] }
     flow.screens[id] = { hots: [hot(home, go(SCREEN.leaveAsk)), hot(music, [{ toggle: 'music' }]), ...(tell ? [hot(pause, go(SCREEN.rest)), ...skip] : [hot(talk, go(SCREEN.turn)), hot(draw, go(DRAW.blank))])] }
@@ -236,6 +253,8 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     const answered = asking && ASKS[asking].next === id && (isDraw(at) || askIn(at ?? ''))
     return answered ? { ...said, [asking!]: { word: short(heard() ?? '') || ASKS[asking!].unknown, heard: heard(), art: naming || isDraw(at) ? art() : undefined } } : said
   }
+  /** 들려주는 말. 숨은 것을 찾지 못하면 어디인지 알려 준다 */
+  const tellOf = (id: string, said: Said) => (helping && at === FOREST.hide && id === at ? [`${josa(goalName(said), '이', '가')} 버섯 뒤에`, BEHIND] : TELLS[id].lines(said))
   const isDraw = (id: string | null) => !!id && DRAW_IDS.includes(id)
   return {
     asking: () => !!asking,
@@ -265,7 +284,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     entered(id: string) {
       said = answersAt(id)
       const ask = askIn(id)
-      helping = !!ask && id === at
+      helping = (!!ask || id === FOREST.hide) && id === at
       if (!ask || ask === id) naming = false
       if (!isDraw(id)) asking = ask
       at = id
@@ -274,6 +293,8 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     line(id: string): { text: string; next?: string; wait?: number } | undefined {
       if (naming && asking && id === turnOf(asking)) return { text: `${ASKS[asking].drew} 말해 봐요!` }
       if (ASKS[id]) return { text: (helping ? helpOf(id) : ASKS[id].lines(said)).join(' '), next: helping ? photosOf(id) : id, wait: HELP_MS }
+      // 도와줘도 누르지 않으면 콩이가 찾아 준다
+      if (id === FOREST.hide) return { text: tellOf(id, said).join(' '), next: helping ? FOREST.found : id, wait: HELP_MS }
       return TELLS[id] && { text: TELLS[id].lines(said).join(' '), next: TELLS[id].next }
     },
     dress(def: ScreenDef): ScreenDef {
@@ -287,7 +308,13 @@ export function createForest(heard: () => string | null | undefined, art: () => 
         }
         if (L.n === GOAL) {
           const [body, grow] = goalOf(now)
-          return fit(grow && scene.startsWith(FOREST.end) ? { ...L, ...FAMILY_HOME } : L, body, L.id === FOUND ? grow : 1)
+          const goal = fit(grow && scene.startsWith(FOREST.end) ? { ...L, ...FAMILY_HOME } : L, body, L.id === FOUND ? grow : 1)
+          // 커진 가족이 옆의 친구를 가리지 않게 한다
+          return L.id === FOUND ? { ...goal, x: Math.max(goal.x, 715) } : goal
+        }
+        if (L.n === HIDDEN.n) {
+          const [body, grow = 1] = goalOf(now)
+          return tuck(body, grow > 1)
         }
         if (L.n !== CROSSING) return L
         const [way, answer] = [wayIn(now), saidAt(now, FOREST.cross)]
@@ -305,8 +332,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
         // 쪽지는 옛날 동화의 장면이라 뺀다
         return { ...def, layers: def.layers.filter((L) => L.n !== '이야기 장면 쪽지').map((L) => (L.n === STAR ? starBand(L, stars, QUESTIONS) : L.n === '안내 띠' ? { ...L, k: 'say-strip', say: text, txt: text } : L)) }
       }
-      const tell = TELLS[scene]
-      return tell ? { ...def, layers: put(def.layers, tell.lines(now)) } : def
+      return TELLS[scene] ? { ...def, layers: put(def.layers, tellOf(scene, now)) } : def
     },
   }
 }
@@ -315,8 +341,8 @@ export function createForest(heard: () => string | null | undefined, art: () => 
 const SHAKE = '<svg viewBox="0 0 262 160" fill="none" stroke="#fff6e2" stroke-width="8" stroke-linecap="round"><path d="M14 92q-12 18-2 38M32 50q-18 10-22 26M108 24q4-12 0-22M184 30q12-8 16-20M224 62q12-4 20-12"/></svg>'
 /** 바스락바스락 흔들리고 잠깐 쉰다. lean은 기우는 정도(도) */
 const rustle = (lean: number): Keyframe[] => [0, -lean, lean, -lean, lean, 0, 0].map((turn, i) => ({ rotate: `${turn}deg`, offset: [0, 0.08, 0.18, 0.28, 0.38, 0.46, 1][i] }))
-/** 덤불 뒤에서 통 뛰어나온다 */
-const OUT_OF_BUSH: Keyframe[] = [{ translate: '230px -10px', scale: 0.5 }, { translate: '110px -150px', scale: 0.85, offset: 0.5 }, { translate: '0 0', scale: 1 }]
+/** 숨은 곳(제자리에서 x만큼 옆)에서 폴짝 뛰어나온다. size는 처음 크기 */
+const jumpOut = (x: number, size: number): Keyframe[] => [{ opacity: 1, translate: `${x}px -10px`, scale: size }, { opacity: 1, translate: `${x / 2}px -150px`, scale: (size + 1.2) / 2, offset: 0.5 }, { opacity: 1, translate: '0 0', scale: 1 }]
 /** 두리번두리번 돌아본다 */
 const LOOK: Keyframe[] = [1, 1, -1, -1, 1, 1].map((x, i) => ({ scale: `${x} 1`, offset: [0, 0.2, 0.26, 0.6, 0.66, 1][i] }))
 
@@ -347,6 +373,10 @@ export function moveForest(view: View, id: string) {
     for (const el of calm ? [] : bush.g.children) el.animate(el === bush.i ? rustle(lean) : [{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: 2000, iterations: Infinity, easing: 'ease-in-out' })
   }
   view.find(BRIGHT_HILL.id)?.g.classList.add('kid-hiding')
+  // 숨은 것을 누르지 않으면 가린 버섯과 함께 빛난다
+  const hidden = view.find(HIDDEN.id)
+  const lost = !!hidden && !!view.named(BUBBLE)?.L.txt?.endsWith(BEHIND)
+  for (const one of hidden ? [hidden, view.find(COVERS[hidden.L.turn ? 0 : 1].id)] : []) one?.g.classList.toggle('kid-hiding', lost)
   moveCrossing(view)
   const [friend, hero] = [view.named(MATE), view.named('주인공 / 도착한 친구')]
   friend?.g.classList.toggle('kid-hiding', id === FOREST.seek)
@@ -361,7 +391,7 @@ export function moveForest(view: View, id: string) {
   if (slipping) climbing.g.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 1194 834" fill="none" stroke="#fff6e2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" ${tried === HOP ? 'stroke-dasharray="4 20"' : ''} style="position:absolute;left:${-climbing.L.x}px;top:${-climbing.L.y}px;width:1194px;height:834px"><path d="${tried.marks}"/></svg>`)
   if (!friend || calm) return
   const move = (el: Element | undefined, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}) => el?.animate(frames, { id: MOVING, duration, easing: 'ease-in-out', ...more })
-  if (id === FOREST.met) move(friend.g, OUT_OF_BUSH, 700, { easing: 'ease-out' })
+  if (id === FOREST.met) move(friend.g, jumpOut(230, 0.5), 700, { easing: 'ease-out' })
   // 종이 글자는 뒤집으면 읽을 수 없다
   const flips = !friend.L.say
   if (id === FOREST.metMore) move(friend.g, flips ? LOOK : STEPS, 2200)
@@ -377,8 +407,9 @@ export function moveForest(view: View, id: string) {
     move(climbing.g.querySelector('svg')!, [{ opacity: 0 }, { opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], 2000)
   }
   if (id === FOREST.walk) for (const one of [hero, friend]) move(one?.i, STEPS, 2400, { delay: one === friend ? 130 : 0 })
-  // 무대가 거의 선 뒤에 찾던 것이 나타난다
-  if (id === FOREST.found) move(view.find(FOUND)?.g, POP, 600, { delay: 1300, easing: 'ease-out', fill: 'backwards' })
+  // 버섯이 다 선 뒤에 그 뒤에서 나타난다. 가린 버섯이 먼저 다 보여야 숨은 것이 비치지 않는다
+  if (id === FOREST.hide && !lost) for (const { id: one } of [HIDDEN, ...COVERS]) move(view.find(one)?.g, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: one === HIDDEN.id ? 1600 : 1300, fill: 'backwards' })
+  if (id === FOREST.found) move(view.find(FOUND)?.g, jumpOut(40, 0.8), 700, { easing: 'ease-out' })
   if (id === FOREST.dance) {
     move(friend.g, flips ? DANCE : STEPS, 2600)
     move(hero?.i, STEPS, 2600)
