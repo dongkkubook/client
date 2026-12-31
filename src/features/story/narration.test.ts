@@ -156,3 +156,48 @@ test.each([100, 15000])('전체 음원 준비 중 중단하고 %dms 뒤 돌아�
     expect(synth.speak).not.toHaveBeenCalled()
   } else expect(synth.speak).toHaveBeenCalledOnce()
 })
+
+test.each([true, false])('첫 음원 시작 여부(%s)에 따라 복귀 시 새 기한 또는 남은 기한만 기다린다', async started => {
+  const [audio] = await audioFiles()
+  const play = vi.mocked(audio.play)
+  if (!started) play.mockReturnValueOnce(new Promise(() => {}))
+  read()
+  await vi.advanceTimersByTimeAsync(1000)
+  const stale = audio.onplaying!
+  reader.hold(true)
+  await vi.advanceTimersByTimeAsync(20000)
+  let resolvePlay!: () => void
+  play.mockReturnValueOnce(new Promise<void>(resolve => { resolvePlay = resolve }))
+  reader.hold(false)
+  expect(play).toHaveBeenCalledTimes(2)
+  stale.call(audio, new Event('playing'))
+  const end = audio.onended!
+  await vi.advanceTimersByTimeAsync(started ? 14999 : 13999)
+  expect(synth.speak).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(synth.speak).toHaveBeenCalledOnce()
+  const { onstart, onend } = synth.speak.mock.calls[0][0]
+  resolvePlay()
+  await Promise.resolve()
+  end.call(audio, new Event('ended'))
+  onstart()
+  await vi.advanceTimersByTimeAsync(20000)
+  expect(next).not.toHaveBeenCalled()
+  onend()
+  onend()
+  expect(next).toHaveBeenCalledOnce()
+  expect(synth.speak).toHaveBeenCalledOnce()
+})
+
+test('첫 음원 복귀에 성공하면 15초가 지나도 실제 종료까지 기다린다', async () => {
+  const [audio] = await audioFiles()
+  read()
+  await vi.advanceTimersByTimeAsync(1000)
+  reader.hold(true)
+  reader.hold(false)
+  await vi.advanceTimersByTimeAsync(20000)
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(next).not.toHaveBeenCalled()
+  audio.dispatchEvent(new Event('ended'))
+  expect(next).toHaveBeenCalledOnce()
+})

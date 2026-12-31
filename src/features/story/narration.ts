@@ -112,6 +112,7 @@ export function createNarration(next: () => void) {
   let active: HTMLAudioElement | undefined
   let current: FirstLine | undefined
   let attempt = 0
+  let waitingForAudio = false
   let held = false
   let cancel: (() => void) | undefined
   let resume: (() => void) | undefined
@@ -120,6 +121,7 @@ export function createNarration(next: () => void) {
   const starting = createTimers()
   function stop() {
     current = undefined
+    waitingForAudio = false
     cancel?.()
     cancel = resume = undefined
     captions.clear()
@@ -201,9 +203,16 @@ export function createNarration(next: () => void) {
     }
   }
   async function play(audio: HTMLAudioElement) {
+    // 시작 전에 멈췄다면 기존 타이머가 남은 시간부터 이어진다.
+    if (current && !waitingForAudio) {
+      waitingForAudio = true
+      starting.after(LIMIT_MS, () => failed(audio))
+    }
     const mine = ++attempt
     const started = () => {
-      if (active === audio && mine === attempt) starting.clear()
+      if (active !== audio || mine !== attempt) return
+      waitingForAudio = false
+      starting.clear()
     }
     audio.onplaying = started
     try {
@@ -217,11 +226,7 @@ export function createNarration(next: () => void) {
     stop()
     current = first
     const audio = active = loaded ?? new Audio(url)
-    if (first) {
-      first.playable = audio.src
-      // 복귀 시 새 요청이 멎어도 시작만 감시한다. 대체 파일 준비 기한은 연장하지 않는다.
-      starting.after(LIMIT_MS, () => failed(audio))
-    }
+    if (first) first.playable = audio.src
     audio.onended = () => {
       if (active !== audio) return
       stop()
