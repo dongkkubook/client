@@ -2,7 +2,6 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Cloud } from '../api/offline'
-import { SAME_SPOT_MS } from '../screen-player/guide'
 import { LONG_MS, RestingCloud } from './RestingCloud'
 
 let container: HTMLElement
@@ -69,31 +68,21 @@ test('홈 버튼은 쉬는 동안에만 있고, 다시 이어지면 구름이 �
   expect([face(), says(), adult(), container.querySelector<HTMLElement>('[aria-label="홈"]')!.hidden]).toEqual(['awake', '구름이 깼어요!이어서 가요!', undefined, true])
 })
 
-test('하던 이야기가 있으면 나가기 전에 묻고, "뒤로"는 구름으로 "그만 볼래!"는 홈으로 간다', () => {
-  const seen = () => [...container.querySelectorAll('button')].filter(({ hidden }) => !hidden).map((one) => one.ariaLabel)
+test('하던 이야기가 있으면 홈 버튼은 어른을 부를 때 나오고, 누르면 묻지 않고 홈으로 간다', () => {
+  const home = () => !container.querySelector<HTMLElement>('[aria-label="홈"]')!.hidden
   telling = true
   show('lost')
+  pass(LONG_MS - 1)
+  expect(home()).toBe(false)
+  pass(1)
+  expect([home(), says()]).toEqual([true, '이야기는 그대로 있어요어른을 불러 줄래요?'])
   press('홈')
-  expect([says(), seen(), onHome.mock.calls.length]).toEqual(['구름이 아직 쉬고 있어요그만 볼까요?', ['뒤로', '그만 볼래!', '쉬는 구름'], 0])
-  // 묻는 동안에도 쉰 시간은 이어서 센다
-  pass(LONG_MS)
-  expect(adult()).toBe(undefined)
-  press('뒤로')
-  expect([says(), seen(), !!adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', ['홈', '쉬는 구름'], true])
-  press('홈')
-  press('그만 볼래!')
   expect(onHome).toHaveBeenCalledOnce()
-})
-
-test('묻는 동안 다시 이어지면 물음을 거두고 구름을 깨운다', () => {
-  telling = true
-  show('lost')
-  press('홈')
+  // 다시 이어졌다가 또 끊기면 처음부터 기다린다
   show('awake')
-  expect([face(), says()]).toEqual(['awake', '구름이 깼어요!이어서 가요!'])
   show(null)
   show('lost')
-  expect(says()).toBe('구름이 쉬고 있어요잠깐만 기다려 줄래요?')
+  expect(home()).toBe(false)
 })
 
 /** 손가락이나 펜을 name에 댔다가, 그사이의 일(during)이 지난 뒤 dx만큼 옮겨 뗀다. 브라우저는 펜에만 click을 보낸다 */
@@ -111,39 +100,14 @@ test('누르고 있는 사이에 다시 이어져도 누른 대로 홈으로 간
   show('lost')
   hold('홈', 'touch', { during: () => show('awake') })
   expect(onHome).toHaveBeenCalledOnce()
-  telling = true
-  show('lost')
-  press('홈')
-  hold('그만 볼래!', 'touch', { during: () => show('awake') })
-  expect(onHome).toHaveBeenCalledTimes(2)
 })
 
-test('같은 자리에서 홈이 뒤로로 바뀌므로, 홈을 연달아 두 번 눌러도 물음이 그대로 있다', () => {
-  telling = true
-  show('lost')
-  hold('홈', 'touch')
-  pass(SAME_SPOT_MS - 1)
-  hold('뒤로', 'touch')
-  expect(says()).toBe('구름이 아직 쉬고 있어요그만 볼까요?')
-  pass(1)
-  hold('뒤로', 'touch')
-  expect(says()).toBe('구름이 쉬고 있어요잠깐만 기다려 줄래요?')
-})
-
-test('홈으로 가는 중에는 "뒤로"를 눌러도 되돌아온 척하지 않고, 걷힌 뒤에 뗀 손가락이 다음 구름에서 묻지 않는다', () => {
-  telling = true
-  show('lost')
-  press('홈')
-  press('그만 볼래!')
+test('홈으로 가는 중이거나 이미 걷혔으면 홈을 눌러도 다시 가지 않는다', () => {
   show('lost', true)
-  press('뒤로')
-  press('그만 볼래!')
-  expect([says(), onHome.mock.calls.length]).toEqual(['구름이 아직 쉬고 있어요그만 볼까요?', 1])
-  show(null)
+  press('홈')
   show('lost')
   hold('홈', 'touch', { during: () => show(null) })
-  show('lost')
-  expect(says()).toBe('구름이 쉬고 있어요잠깐만 기다려 줄래요?')
+  expect(onHome).not.toHaveBeenCalled()
 })
 
 test('구름을 누르고 있는 사이에 걷히면 뗀 손가락이 뒤의 화면을 누르지 않는다. 새로 누르면 눌린다', () => {
@@ -175,7 +139,7 @@ test('띄우지 않을 때도 그림을 품고 숨어 있고, 다시 끊기면 �
   const root = () => container.querySelector<HTMLElement>('.kid-cloud')!
   show(null)
   const pictures = [...container.querySelectorAll('img')]
-  expect([root().hidden, pictures.length]).toEqual([true, 10])
+  expect([root().hidden, pictures.length]).toEqual([true, 8])
   pass(LONG_MS)
   show('lost')
   // 끊긴 뒤에 새로 받는 그림이 없다

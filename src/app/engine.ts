@@ -366,14 +366,13 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
 
   return {
     open: (id: string) => guide.go(id),
-    /** 구름이 쉬는 동안 홈으로 간다 */
     /** 구름에서 홈으로 간다. 기다리던 것이 그사이 도착해도 홈이 이기게, 하던 것을 먼저 그만둔다 */
     goHome() {
       usePlay.setState(({ cloud, leaving }) => ({ leaving: cloud ?? leaving }))
       saved.dispose()
       guide.follow(HOME, GLIDE)
     },
-    /** 나가면 잃을 이야기가 있는지 */
+    /** 나가면 처음부터 다시 봐야 할 이야기가 있는지 */
     telling: () => !!live.now(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {

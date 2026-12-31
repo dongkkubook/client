@@ -164,11 +164,8 @@
 .kid-cloud img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .kid-cloud button { padding: 0; border: 0; background: none; cursor: pointer; }
 .kid-cloud button:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
-.kid-cloud > .kid-cloud-home { left: 34px; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); }
-.kid-cloud > .kid-cloud-pick { left: 423px; top: 262px; width: 353px; height: 335px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
-.kid-cloud > :is(.kid-cloud-home, .kid-cloud-pick):active { scale: .9; transition-duration: .09s; }
-/* 구름의 몸을 "그만 볼래!" 버튼의 한가운데 위에 앉힌다. 방울도 함께 줄인다 */
-.kid-cloud > .kid-cloud-perch { transform: translate(183px, -42px) scale(.7); pointer-events: none; }
+.kid-cloud > .kid-cloud-home { left: 34px; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
+.kid-cloud > .kid-cloud-home:active { scale: .9; transition-duration: .09s; }
 /* 누를 곳은 구름의 몸이다. 그림은 방울 자리까지 있어 더 크다 */
 .kid-cloud .kid-cloud-body { position: absolute; left: 413px; top: 243px; width: 357px; height: 236px; border-radius: 110px; transition: top .5s cubic-bezier(.34, 1.56, .64, 1), scale .3s cubic-bezier(.34, 1.56, .64, 1); animation: kid-cloud-breath 3.6s ease-in-out infinite alternate; }
 .kid-cloud-body > img { inset: -97px auto auto -28px; width: 448px; height: 378px; }
