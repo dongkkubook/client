@@ -3,7 +3,7 @@ import { OFFLINE } from '../../api/offline'
 import { boxOf, click, go } from '../../screen-player/actions'
 import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../../figma/ids'
 import { JOIN } from './draw'
-import { NO_STORY } from './heroDraw'
+import { AFTER_NAME } from './heroDraw'
 import { callOf, PLAIN_PAPER, whileNew } from './picks'
 import type { Action, Flow, Hot, ScreenDef } from '../../screen-player/types'
 
@@ -40,18 +40,13 @@ export function nameIn(heard: string): string | undefined {
   return [words.join(' '), words.at(-1)!].find((name) => name && name.length <= LONGEST)
 }
 
-/** 마이크를 켠 뒤로 아이의 목소리가 들렸는지 (story/microphone.ts) */
+/** 마이크를 켠 뒤로 아이의 목소리가 들렸는지 (native/microphone.ts) */
 export const SPOKE = 'spoke'
 /** 이름을 물을 수 있는지. 아이를 고르지 않았거나(로그인과 AI 동의 전) 인터넷이 끊겼으면 묻지 않고 바로 이름을 보여 준다 */
 export const CAN_NAME = 'canName'
 
-/** 말을 듣는 기준. 이야기의 말하기도 voice, settle, start를 함께 쓴다. 태블릿에서 다듬는다. voice는 말로 세는 소리 크기(0~1), 나머지는 초 */
+/** 말을 듣는 기준 중 이름 말하기에만 쓰는 것(나머지는 native/microphone.ts의 BASE_HEARING). 태블릿에서 다듬는다. 초 */
 export const HEARING = {
-  voice: 0.35,
-  /** 말할 때 화면에서 마이크가 켜진 뒤 이만큼은 말로 세지 않는다 */
-  settle: 0.5,
-  /** 이만큼 이어져야 말을 시작한 것이다 */
-  start: 0.2,
   /** 말한 뒤 이만큼 조용하면 "다 했어요!"를 누르지 않아도 넘어간다 */
   done: 2,
   /** 마이크를 켜고 한마디도 없이 이만큼 지나면 말하지 않은 것이다 */
@@ -65,7 +60,7 @@ export function addHeroName(screens: Record<string, ScreenDef>, flow: Flow) {
   flow.vars[CAN_NAME] = { name: '이름을 물을 수 있는지', type: 'BOOLEAN', def: true }
   flow.vars[SPOKE] = { name: '목소리가 들렸는지', type: 'BOOLEAN', def: false }
   screens[FRIEND_PAPER.named] = { ...screens[HERO_PAPER.named], id: FRIEND_PAPER.named }
-  addNaming(screens, flow, HERO_PAPER, NO_STORY)
+  addNaming(screens, flow, HERO_PAPER, AFTER_NAME)
   addNaming(screens, flow, FRIEND_PAPER, JOIN, whileNew)
 }
 

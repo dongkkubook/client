@@ -55,5 +55,15 @@ export function respond(o: Item, order = TURNS) {
   memory.set(o, { order, count: count + 1, now })
 }
 
+const ONCE = { hop: [HOP], dance: [DANCE] }
+/** 말풍선(bubble)이 머리에 붙어 함께 뛰고 들썩인다. 글이 기울거나 눌리지는 않는다 */
+export function respondWith(o: Item, bubble: Item | undefined, how: keyof typeof ONCE) {
+  if (isMoving(o)) return
+  const order = ONCE[how]
+  respond(o, order)
+  const [{ ms, poses }] = order
+  bubble?.g.animate(poses.map(({ at, x = 0, y = 0, e = 'ease-in-out' }) => ({ offset: at, easing: e, transform: `translate(${x}px,${y}px)` })), ms)
+}
+
 /** 누르면 움직이는 곳인지 */
 export const isChosenFriend = (name: string) => name.startsWith('고른 친구 / ')

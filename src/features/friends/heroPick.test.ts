@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { screenData } from '../../app/screenData'
-import { FRIEND_HERO, SCREEN } from '../../figma/ids'
+import { FRIEND_HERO, PLACE_SCREENS, SCREEN } from '../../figma/ids'
 import { HERO_DRAW } from '../drawing'
 import { createGuide, initialGuideState, type GuideHost } from '../../screen-player/guide'
 import { FRIENDS, friendOf, friendVars, HOME_FRIENDS, withFriend } from './picks'
@@ -18,12 +18,10 @@ afterEach(() => vi.useRealTimers())
 const play = (first: string) => {
   let state = initialGuideState(flow)
   Object.assign(state.vars, friendVars(HOME_FRIENDS.slice(0, FRIENDS).map(({ id }) => id)))
-  const toast = vi.fn()
-  const host = { show: () => 0, joins: () => false, appears: () => 0, arrive() {}, settled() {}, pressed() {}, ready: () => true, prepare: async () => {}, toast, toggle() {}, open() {} } as unknown as GuideHost
+  const host = { show: () => 0, joins: () => false, appears: () => 0, arrive() {}, settled() {}, pressed() {}, ready: () => true, prepare: async () => {}, toast() {}, toggle() {}, open() {} } as unknown as GuideHost
   const guide = createGuide({ screens, flow, host, custom: { [SCREEN.homeInvite]: { group: 'home', busy: () => false } }, store: { get: () => state, set: (part) => { state = { ...state, ...part } } } })
   guide.go(first)
   return {
-    toast,
     at: () => state.cur,
     tap(name: string) {
       vi.advanceTimersByTime(2000)
@@ -33,8 +31,8 @@ const play = (first: string) => {
   }
 }
 
-test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]])('%s의 이젤에서 내 친구를 고르거나 이젤을 고른다. 뒤로는 홈이고, 내 친구의 "가자!"는 알림만 띄우고 이젤의 "가자!"는 도화지로 간다', (_, home) => {
-  const { at, tap, toast } = play(home)
+test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]])('%s의 이젤에서 내 친구를 고르거나 이젤을 고른다. 뒤로는 홈이고, 내 친구의 "가자!"는 장소 고르기로, 이젤의 "가자!"는 도화지로 간다', (_, home) => {
+  const { at, tap } = play(home)
   tap('이젤')
   expect(at()).toBe(before)
   tap('뒤로')
@@ -44,11 +42,14 @@ test.each([['홈', SCREEN.home], ['빈 책장에서 온 홈', SCREEN.homeInvite]
   expect(at()).toBe(easel)
   tap(DOLL)
   expect(at()).toBe(after)
-  tap('가자!')
-  expect([at(), toast.mock.calls]).toEqual([after, [['"내가 만들어요!"는 아직 구현하지 않았어요']]])
   tap('고르기 / 이젤')
   tap('뒤로')
   expect(at()).toBe(SCREEN.home)
+  tap('이젤')
+  tap(DOLL)
+  tap('가자!')
+  expect(at()).toBe(PLACE_SCREENS[0])
+  tap('홈')
   tap('이젤')
   tap('고르기 / 이젤')
   tap('가자!')

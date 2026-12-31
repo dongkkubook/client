@@ -4,9 +4,10 @@ import type { StageProps } from '../stages/story/StoryStage'
 import { screenData } from './screenData'
 import { cloudOf } from '../features/story/cloudScreens'
 import { CUT_FADE } from '../features/friends/cut'
+import { BY_DRAWN } from '../features/friends/heroPick'
 import { CUT, FRIEND_ART, HELLO } from '../features/friends/draw'
 import { isCutting } from '../features/friends/draw'
-import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, PLACE_SCREENS, SCREEN } from '../figma/ids'
 import { ART_KEY, type GuestArt } from '../features/story/guest'
 import { DRAW, DRAW_IDS, FRIEND_DRAW, HERO_DRAW, keepsFirst, PAPER, PARTS } from '../features/drawing/screens'
 import { firstFriends, FRIENDS, friendScreen, friendVars, HOME_FRIENDS, NEW_FRIEND } from '../features/friends/picks'
@@ -18,7 +19,7 @@ import type { FriendArtMaker } from '../features/friends/art'
 import type { EaselArtMaker } from '../features/friends/easelArt'
 import type { GuestArtMaker } from '../features/story/guestArt'
 import type { ImageCache } from '../screen-player/images'
-import type { Microphone } from '../features/story/microphone'
+import type { Microphone } from '../native/microphone'
 import { createPlayer } from './player'
 import type { HomeScreen } from '../features/home/home'
 import { GIVE_UP_MS, REST_MS } from '../features/drawing/recognize'
@@ -616,7 +617,7 @@ test('이젤에서 새 종이로 지우고 나갔다 와도 되돌리기로 그�
   expect(state.cur).toBe(HERO_DRAW.drawn)
 })
 
-test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"를 누르면 이름을 말하고, "좋아!"는 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
+test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공을 오린 뒤 "다 그렸어!"를 누르면 이름을 말하고, "좋아!"는 장소 고르기로 가거나 옛날 동화면 알림만 띄우고, "더 그릴래!"와 뒤로는 그림을 지우지 않는다 (고른 동화 %i)', async (tale, [before, , easel]) => {
   const tap = await open(before, tale)
   await toEasel(tap, easel)
   await stroke()
@@ -633,13 +634,17 @@ test.each(EASEL_PICKS.map((ids, i) => [i, ids]))('이젤에서 그린 주인공�
   await tap('다 했어요!', 1500)
   expect([state.cur, shown().includes(`${FRIEND_ART}~1`)]).toEqual([HERO_PAPER.named, true])
   await tap('좋아!', 1500)
-  expect([state.cur, toast.mock.calls]).toEqual([HERO_PAPER.named, [[tale ? '그린 주인공의 이야기는 아직 구현하지 않았어요' : '"내가 만들어요!"는 아직 구현하지 않았어요']]])
+  expect([state.cur, toast.mock.calls]).toEqual(tale ? [HERO_PAPER.named, [['그린 주인공의 이야기는 아직 구현하지 않았어요']]] : [PLACE_SCREENS[0], []])
+  if (!tale) {
+    visit(HERO_PAPER.named)
+    await wait(1500)
+  }
   await tap('바꿀래!', 1500)
   expect(state.cur).toBe(HERO_PAPER.turn)
   await tap('뒤로', 1500)
   expect(state.cur).toBe(HERO_PAPER.hello)
   // 내 친구가 되지 않는다
-  expect(state.vars).toEqual(friends)
+  expect(state.vars).toEqual({ ...friends, [BY_DRAWN]: !tale })
   await tap('더 그릴래!', 1500)
   expect(state.cur).toBe(HERO_DRAW.drawn)
   await stroke()

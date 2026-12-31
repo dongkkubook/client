@@ -12,3 +12,10 @@ export const part = (t: number, from: number, length: number) => clamp01((t - fr
 export const settle = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2
 /** 0 → 1 → 0 */
 export const arc = (k: number) => Math.sin(k * Math.PI)
+/** 누워 있던 종이가 일어서는 모습. 설 때 살짝 늘었다 줄어든다 */
+export function fold(u: number, perspective = 1500) {
+  if (u >= 1) return 'none'
+  const e = spring(u)
+  const over = u > 0.2 ? Math.max(-0.08, Math.min(0.18, e - 1)) : 0
+  return `perspective(${perspective}px) rotateX(${((1 - e) * 86).toFixed(2)}deg) scale(${(1 - over * 0.3).toFixed(4)},${(1 + over * 0.55).toFixed(4)})`
+}

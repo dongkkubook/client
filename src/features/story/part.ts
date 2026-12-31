@@ -2,17 +2,21 @@
 import type { Command } from '../../drawing-engine'
 import { dressMusic } from '../../screen-player/music'
 import type { Desk, ScreenPart } from '../../screen-player/part'
+import { isForest, PLACE_ARRIVE } from '../../figma/ids'
 import { createTimers } from '../../screen-player/timers'
 import type { Item } from '../../screen-player/view'
+import { TURN_RISE } from '../../screen-player/turn'
+import { DRAW_IDS } from '../drawing'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
 import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
+import { moveForest } from './forest'
 import { isFor, type Guest } from './guest'
 import type { GuestArtMaker } from './guestArt'
 import { leaveAskOf } from './leaveAsk'
 import { isLive } from './live'
 import { makeMic, micImages } from './mic'
-import type { Microphone, MicState } from './microphone'
+import type { Microphone, MicState } from '../../native/microphone'
 import { popupImages, raisePopup } from './popup'
 import { restOf } from './rest'
 import { isOver, isScenery, sceneOf, TALK_DELAY, uncover, type StoryStageControl } from './stageControl'
@@ -45,16 +49,16 @@ export type StoryPartOptions = {
 
 export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
   const { screens, images } = desk
-  /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
-  const starts = (id: string) => !!cloudStepOf(id) && !cloudStepOf(sceneOf(desk.id()))
+  /** 새 이야기의 구름으로 처음 들어가거나 그림판에서 숲 이야기로 가는지. 이때 도화지의 그림을 넘겨받는다 */
+  const starts = (id: string) => (cloudStepOf(id) ? !cloudStepOf(sceneOf(desk.id())) : isForest(id) && DRAW_IDS.includes(desk.id()))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
   const lastLine = () => drawn()?.at(-1) ?? null
   let handing: { line: ReturnType<typeof lastLine>; done: boolean; wait: Promise<void> } | undefined
   /** 도화지의 그림을 넘겨받는다. 기다리는 사이에 또 눌러도 처음부터 다시 오리지 않는다 */
-  const hand = () => {
+  const hand = (more: boolean) => {
     const line = lastLine()
     if (handing && handing.line === line) return handing.wait
-    const mine = { line, done: false, wait: art.take(drawn()).then(() => { mine.done = true }) }
+    const mine = { line, done: false, wait: art.take(drawn(), more).then(() => { mine.done = true }) }
     handing = mine
     return mine.wait
   }
@@ -135,7 +139,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
   /** 그림을 넘겨받고, 무대를 열고, 마이크를 켠다. 마이크를 묻는 동안 그림을 함께 받는다 */
   const prepare = async (one: string, load: () => Promise<unknown>) => {
     const at = desk.id()
-    if (starts(one)) await hand()
+    if (starts(one)) await hand(isForest(one))
     if (unsettled(one)) {
       // 무대를 바꾸면 되돌릴 수 없으므로 층의 그림부터 받는다
       await Promise.all([cover(), ...desk.waits(one).map(images.ensure)])
@@ -184,7 +188,9 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       if (!talkingAfter(next)) off = false
       handing = undefined
       shownAt = performance.now()
-      if (STORY_STARTS.includes(next)) standing = new Set()
+      if (STORY_STARTS.includes(next) || next === PLACE_ARRIVE) standing = new Set()
+      // 새로 온 곳에는 앞에서 그린 그림이 남지 않는다
+      if (next === PLACE_ARRIVE) void art.take(null)
       const step = cloudStepOf(next)
       if (step) stage.enter(step)
       talk.clear()
@@ -227,12 +233,13 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       }))
       return true
     },
-    attach(view, _id, fresh) {
+    attach(view, id, fresh) {
       if (fresh) {
         silent = ''
         makeBooks(view)
-        standing = raisePopup(view, standing)
+        standing = raisePopup(view, standing, id === PLACE_ARRIVE ? TURN_RISE : 0)
       }
+      moveForest(view, id)
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())
     },

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { setFriendPick, useSession } from '../../stores/session'
 import { createGuide, initialGuideState, type GuideHost, type GuideState } from '../../screen-player/guide'
 import { freshState, usePlay } from '../../app/store'
-import { FRIEND_PAPER } from '../../figma/ids'
+import { FRIEND_PAPER, PLACE_ARRIVE } from '../../figma/ids'
 import { HOME } from '../home/home'
 import { DRAWN_SPOTS } from './draw'
 import { FRIEND_DRAW } from '../drawing/screens'
@@ -177,7 +177,7 @@ test('어느 화면에서나 정한 친구가 이름표를 달고 말한다. 종
 })
 
 test('서버가 만든 글도 정한 친구가 이름표를 달고 말한다', () => {
-  const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, book: [] } as unknown as Telling
+  const now = { scene: { scene_no: 1, lines: ['숲에 왔어요'], background: {} }, page: 0, again: false, stars: 0, asks: 0, book: [] } as unknown as Telling
   const told = (id: string) => withLive(withFriend(screens['685:19973'], friendOf(id)), now).layers.find((L) => L.say)!
   expect(told(drawnId(3))).toMatchObject({ k: 'say-bubble-mine~3', say: { name: '내 친구', lines: ['숲에 왔어요'] } })
   expect(told('toto')).toMatchObject({ k: 'say-bubble-turtle', say: { name: '토토', lines: ['숲에 왔어요'] } })
@@ -281,4 +281,11 @@ test('말풍선은 어느 자리에서나 체크 위에 떠 있고, 말꼬리는
     expect(bubble.y + bubble.h * 0.66).toBeLessThan(check.y)
     expect(bubble.k).toBe(['say-friend-left', 'say-friend-mid', 'say-friend'][now])
   }
+})
+
+test('도착한 무대에는 직접 그린 주인공이 서고, 아래 말풍선에서는 정한 친구가 말한다', () => {
+  const { layers } = withFriend(screens[PLACE_ARRIVE], friendOf('pung'), friendOf(drawnId(3), '파랑이'))
+  expect(layers.find((L) => L.n === '안내 친구 내레이션')).toMatchObject({ k: `${TALK_PAPER}-whale`, say: { name: '퐁이' } })
+  const hero = { ...layers[0], n: '주인공 / 도착한 친구', k: 'pebdf4a0a86' }
+  expect(withFriend({ ...screens[PLACE_ARRIVE], layers: [hero] }, friendOf('pung'), friendOf(drawnId(3))).layers[0].k).toBe('pebdf4a0a86-mine~3')
 })

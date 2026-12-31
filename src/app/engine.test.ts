@@ -3,10 +3,13 @@ import { endSession, sessionRevision, startSession } from '../api/access'
 import { readEnding, type ShelfBook } from '../api/booksClient'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
 import { screenData } from './screenData'
-import { EASEL_PICKS, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, TALE_SCREEN } from '../figma/ids'
+import { EASEL_PICKS, FOREST, FRIEND_HERO, FRIEND_PAPER, HERO_PAPER, PLACE_ASK, PLACE_SCREENS, TALE_SCREEN } from '../figma/ids'
 import type { MadeFriend } from '../features/friends/art'
 import { useSession } from '../stores/session'
 import { cloudNext, cloudOf } from '../features/story/cloudScreens'
+import { ANSWER_MS, heardOf } from '../features/story/heardSign'
+import { askOf, tellOf } from '../features/story/live'
+import { photosOf, pickedOf } from '../features/story/photoPick'
 import { talkingOf, turnOf } from '../features/story/talk'
 import type { ShelfEntry } from '../features/shelf/books'
 import { DRAW, FRIEND_DRAW } from '../features/drawing/screens'
@@ -166,7 +169,7 @@ test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 �
   expect(cur()).not.toBe(SHELF)
 })
 
-test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고, 앞 장으로도 돌아간다. 받지 못하면 책장에 머문다', async () => {
+test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고, 앞 장으로도 돌아간다. 끊기면 책장에서 기다렸다가 저절로 펼친다', async () => {
   const id = '00000000-0000-4000-8000-000000000001'
   const send = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(Response.json({
     id, title: '거북이의 강', my_drawings: [], credits: null,
@@ -177,10 +180,12 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   startSession('synthetic', '팀 테스트')
   const { cur, tap, views, books } = await openShelf([{ id, title: '거북이의 강', date: '', cover: null, voiceId: null, classic: 'tortoise_hare' }])
   books()[0].click()
-  await wait(5000)
-  expect([cur(), usePlay.getState().toast]).toEqual([SHELF, '인터넷 구름이 잠시 쉬고 있어요'])
-
-  books()[0].click()
+  await wait(0)
+  expect([cur(), usePlay.getState().cloud]).toEqual([SHELF, 'lost'])
+  await wait(3000)
+  expect([cur(), usePlay.getState().cloud]).toEqual([SHELF, 'awake'])
+  await wait(2500)
+  expect([usePlay.getState().cloud, send.mock.calls.length]).toEqual([null, 2])
   await wait(5000)
   expect(String(send.mock.lastCall![0])).toBe(`http://localhost:8000/v1/stories/${id}/book`)
   const text = () => [...views.querySelectorAll('.say-book p')].at(-1)!.textContent
@@ -210,6 +215,7 @@ async function greet() {
   vi.useFakeTimers()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   Element.prototype.animate = vi.fn(() => ({ finish() {}, cancel() {}, finished: Promise.resolve() })) as unknown as Element['animate']
+  Element.prototype.getAnimations = () => []
   let sound = 0
   /** 마이크를 켠 횟수와 끈 횟수 */
   const [asked, stopped] = [vi.fn(), vi.fn()]
@@ -305,8 +311,6 @@ test.each([['아이를 고르기 전', false, true], ['인터넷이 끊긴 때',
   expect(now()).toEqual([HERO_PAPER.hello, undefined])
   await tap('다 그렸어!')
   expect([now(), shown()]).toEqual([[HERO_PAPER.named, '초록'], FIXED])
-  await tap('좋아!')
-  expect(usePlay.getState().toast).toBe('"내가 만들어요!"는 아직 구현하지 않았어요')
   // 보는 동안에는 나타나지 않고, 뒤로는 왔던 곳으로 간다
   useSession.setState({ profile })
   online.mockReturnValue(true)
@@ -369,7 +373,7 @@ test('말로 지은 이름은 색 이름과 글자가 같아도 더 그린 뒤�
   expect(now()[1]).toBe('초록')
 })
 
-test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. 알림과 돌아가는 곳만 다르다', async () => {
+test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름은 "내가 만들어요!"에서도 그대로다. "좋아!"와 돌아가는 곳만 다르다', async () => {
   const { engine, send, tap, say, now } = await greet()
   /** 그 이젤에서 도화지를 열어 다 오린 것으로 친다 */
   const from = async (easel: string) => {
@@ -397,7 +401,12 @@ test('옛날 동화에서 그린 주인공에게도 이름을 묻고, 그 이름
   await from(FRIEND_HERO.easel)
   await tap('다 그렸어!')
   await tap('좋아!')
-  expect([...now(), toast(), send.mock.calls.length]).toEqual([HERO_PAPER.named, '초코', '"내가 만들어요!"는 아직 구현하지 않았어요', 1])
+  await wait(1500)
+  expect([...now(), send.mock.calls.length]).toEqual([PLACE_SCREENS[0], '초코', 1])
+  // 장소는 내 친구가 아니라 그린 주인공과 함께 고른다
+  engine.open(PLACE_ASK)
+  await wait(1500)
+  expect(document.querySelector('.kid-view:last-child')!.textContent).toContain('초코')
 })
 
 test.each([
@@ -455,6 +464,15 @@ test('말할 때 6초 동안 말이 없으면 한 번 다시 묻고, 또 없으�
   await say(VOICE, 500)
   await say(0, 3000)
   expect([...now(), send.mock.calls.length]).toEqual([NAMED, '초코', 1])
+})
+
+test('큰 마이크를 누르고 6초 동안 말이 없으면 서버에 보내지 않고 다시 묻는다', async () => {
+  const { send, tap, say, now } = await greet()
+  await tap('다 그렸어!')
+  await tap('큰 마이크')
+  expect(now()[0]).toBe(TALKING)
+  await say(0, 6000)
+  expect([now()[0], document.body.textContent!.includes('또 듣고 싶어요!'), send.mock.calls.length]).toEqual([TURN, true, 0])
 })
 
 /** 내 친구에서 그린 친구를 오려 내 "안녕!"까지 왔다. 친구는 처음부터 count명이다 */
@@ -580,6 +598,13 @@ test('"더 그릴래!"로 고쳐 그려도 이름은 남고, 새 종이를 쓰�
   expect(now()[1]).toBe('')
 })
 
+test('친구의 새 종이는 빈 도화지를 거치지 않고 바로 그려도 이름을 다시 짓는다', async () => {
+  const { engine, now } = await meet(2)
+  usePlay.setState(({ vars }) => ({ vars: { ...vars, [NEW_NAME]: '초코' } }))
+  engine.open(FRIEND_DRAW.wiped)
+  expect(now()).toEqual([FRIEND_DRAW.wiped, ''])
+})
+
 test('말할 때 뒤로를 누르거나 앱을 나가면 마이크가 바로 꺼지고, 나가 있는 동안에는 켜지지 않다가 돌아오면 다시 켜져 말을 듣는다', async () => {
   const { engine, press, tap, say, now, mic } = await greet()
   await tap('다 그렸어!')
@@ -625,4 +650,391 @@ test.each(Object.values(TALE_SCREEN))('이야기($question)에서도 누르지 �
   usePlay.getState().stage?.onError?.()
   await wait(1500)
   expect([now()[0], ...mic()]).toEqual([cloudOf(question, 'cloud'), 1, false])
+})
+
+type Heard = { keyword: string; transcript?: string | null } | 'retry' | 'silence' | 'cut' | 'down' | 'late' | 'lost'
+const HINTS = [{ key: 'umbrella', keyword: '우산' }, { key: 'shield', keyword: '방패' }]
+/** 서버 이야기의 질문에서 말하기를 연다. hears는 서버가 차례로 알아들은 말이고, 못 알아들었으면 retry, 말이 없었으면 silence, 인터넷이 끊겼으면 cut, 서버가 안 되면 down, 5초 늦게 답하면 late(우산)나 lost(못 알아들음)다 */
+const answering = (...hears: Heard[]) => answeringTo(HINTS, ...hears)
+async function answeringTo(hints: typeof HINTS, ...hears: Heard[]) {
+  const made = await greet()
+  const uuid = (n: number) => `00000000-0000-4000-8000-00000000010${n}`
+  const scene = (n: number, part: object) => ({ id: uuid(n), scene_no: n, status: 'ready', question: null, lines: ['이야기'], background: { url: null, prefab_key: 'forest', turns: [], cast: [] }, ...part })
+  const asking = scene(2, { status: 'waiting_input', lines: [], question: { text: '무엇으로 막을까?', audio_url: null, recall_cutout_url: null, hints } })
+  let no = 1
+  /** 서버에 보낸 답과, 다시 물은 뒤의 말인지 */
+  const [answers, agains]: [unknown[], unknown[]] = [[], []]
+  const said: string[] = []
+  vi.stubGlobal('SpeechSynthesisUtterance', class { onend?: () => void; constructor(public text: string) {} })
+  vi.stubGlobal('speechSynthesis', { speaking: false, cancel() {}, speak: (line: { text: string; onend?: () => void }) => { said.push(line.text); setTimeout(() => line.onend?.(), 1000) } })
+  made.send.mockImplementation(async (url, init) => {
+    const path = String(url instanceof Request ? url.url : url)
+    const body = init?.body
+    if (path.endsWith('/speech')) {
+      agains.push((body as FormData).get('again'))
+      const one = hears.shift()!
+      if (one === 'cut') throw new TypeError('offline')
+      if (one === 'late' || one === 'lost') await new Promise((done) => setTimeout(done, 5000))
+      if (one === 'down') return Response.json({ code: 'STT_FAILED', message: '' }, { status: 503 })
+      if (one === 'silence') return Response.json({ code: 'NO_SPEECH', message: '' }, { status: 422 })
+      if (one === 'retry' || one === 'lost') return Response.json({ result: 'retry', transcript: null, keyword: null, confirm: null })
+      const { keyword, transcript = keyword }: Exclude<Heard, string> = one === 'late' ? HEARD : one
+      return Response.json({ result: 'accepted', transcript, keyword, confirm: { text: `${keyword}!`, audio_url: null } })
+    }
+    if (path.endsWith('/answer')) {
+      answers.push((body as FormData).get('keyword'))
+      return Response.json({ result: 'accepted' })
+    }
+    if (path.endsWith('/next')) no = 2
+    if (/scenes/.test(path)) return Response.json(answers.length ? scene(2, { lines: ['막았어요'] }) : no === 1 ? scene(1, {}) : asking)
+    return Response.json({ id: uuid(9), status: 'in_progress', outline: ['watch', 'participate', 'watch'], current_scene: { id: uuid(no), scene_no: no, kind: 'watch', status: 'ready' } })
+  })
+  const ask = askOf(question)
+  const until = async (id: string) => {
+    for (let i = 0; i < 80 && usePlay.getState().cur !== id; i++) {
+      usePlay.getState().stage?.onError?.()
+      await wait(500)
+    }
+    expect(usePlay.getState().cur).toBe(id)
+    await wait(1500)
+  }
+  made.engine.open(HOOD_PICK)
+  await wait(1500)
+  await made.tap('가자!')
+  await until(ask)
+  await made.tap('말할래!')
+  await until(turnOf(ask))
+  await made.tap('큰 마이크')
+  await made.tap('다 했어요!')
+  /** 말하고 "다 했어요!"를 누른다 */
+  const speak = async () => { await made.tap('큰 마이크'); await made.tap('다 했어요!') }
+  const text = (kind: string) => [...document.querySelectorAll(`.kid-view:last-child ${kind} > p`)].map((p) => p.textContent)
+  return { ...made, ask, answers, agains, said, until, speak, cards: () => text('.hint-photo'), bubble: () => text('.say-bubble')[0], sign: () => document.querySelector('.kid-view:last-child .heard-sign')?.textContent }
+}
+const HEARD = { keyword: '우산' }
+/** 답이 없을 때 기다리는 시간 (story/forest.ts) */
+const HELP_MS = 15000
+const HOOD_PICK = '714:16246'
+const { question } = TALE_SCREEN.hood
+
+test('알아들은 말을 팻말로 묻고, "맞아!"를 누르면 그 말로 이야기를 이어 간다', async () => {
+  const { tap, ask, answers, said, sign, until } = await answering(HEARD)
+  expect([usePlay.getState().cur, sign(), usePlay.getState().toastOn, said]).toEqual([heardOf(ask), '우산맞아요?', false, ['우산 맞아요?']])
+  await tap('맞아!')
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test('말을 듣다가 인터넷이 끊기면 구름을 띄우고, 다시 이어지면 같은 말을 다시 보내 이어 간다', async () => {
+  const { ask, agains, sign } = await answering('cut', 'cut', HEARD)
+  expect([usePlay.getState().cloud, sign()]).toEqual(['lost', undefined])
+  await wait(5000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur]).toEqual(['awake', talkingOf(ask)])
+  await wait(4000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains]).toEqual([null, heardOf(ask), '우산맞아요?', ['false', 'false', 'false']])
+})
+
+test('구름이 쉬는 동안 어른이 앱을 나가 인터넷을 켜고 와도 한 말을 버리지 않는다', async () => {
+  const { engine, ask, agains, sign } = await answering('cut', 'cut', HEARD)
+  engine.hold(true)
+  await wait(500)
+  expect([usePlay.getState().cloud, usePlay.getState().cur]).toEqual(['lost', talkingOf(ask)])
+  await wait(5000)
+  engine.hold(false)
+  await wait(4000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains.length]).toEqual([null, heardOf(ask), '우산맞아요?', 3])
+})
+
+test('처음 보내는 동안 앱을 나갔다 와도 한 말을 버리지 않고, 홈으로 가면 그만둔다', async () => {
+  const { engine, ask, agains, sign } = await answering('late')
+  engine.hold(true)
+  await wait(500)
+  engine.hold(false)
+  expect([usePlay.getState().cloud, usePlay.getState().cur]).toEqual([null, talkingOf(ask)])
+  await wait(7000)
+  expect([usePlay.getState().cur, sign(), agains.length]).toEqual([heardOf(ask), '우산맞아요?', 1])
+  engine.dispose()
+
+  const again = await answering('late')
+  again.engine.goHome()
+  await wait(9000)
+  expect([usePlay.getState().cur, again.agains.length]).toEqual([HOME, 1])
+})
+
+test('앱을 나가 있는 동안 못 알아들었으면 다시 묻는 말을 소리 내지 않는다', async () => {
+  const { engine, ask, said } = await answering('lost')
+  engine.hold(true)
+  await wait(7000)
+  expect([usePlay.getState().cur, said]).toEqual([turnOf(ask), []])
+})
+
+test('구름에서 홈으로 가는 동안에는 하던 화면이 저절로 넘어가지 않는다', async () => {
+  const { engine, ask } = await answering('cut', 'cut', 'cut')
+  const talking = usePlay.getState().cur
+  usePlay.setState({ leaving: 'lost' })
+  engine.hold(true)
+  await wait(500)
+  expect([usePlay.getState().cur, talking]).toEqual([talkingOf(ask), talkingOf(ask)])
+  engine.goHome()
+  await wait(3000)
+  expect([usePlay.getState().cur, usePlay.getState().leaving]).toEqual([HOME, null])
+})
+
+test('구름이 쉬는 동안 홈으로 가면 이야기를 그만두고, 다시 이어져도 돌아오지 않는다', async () => {
+  const { engine, agains } = await answering('cut', HEARD)
+  expect(engine.telling()).toBe(true)
+  engine.goHome()
+  // 홈의 그림을 기다리는 동안에도 구름이 덮고 있다
+  expect([usePlay.getState().cur === HOME, usePlay.getState().leaving]).toEqual([false, 'lost'])
+  await wait(9000)
+  expect([usePlay.getState().cloud, usePlay.getState().leaving, usePlay.getState().cur, agains.length, engine.telling()]).toEqual([null, null, HOME, 1, false])
+})
+
+test('서버가 말을 못 들으면 구름 대신 지금처럼 그리기로 보낸다', async () => {
+  const { ask } = await answering('down')
+  expect(usePlay.getState().cloud).toBe(null)
+  expect([turnOf(ask), talkingOf(ask), heardOf(ask)]).not.toContain(usePlay.getState().cur)
+})
+
+test('"아니야!"와 뒤로는 다시 말하기로 가고, "아니야!" 뒤에는 다시 물은 것으로 알린다', async () => {
+  const { tap, ask, answers, agains, sign } = await answering(HEARD, { keyword: '방패' })
+  await tap('아니야!')
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+  await tap('큰 마이크')
+  await tap('다 했어요!')
+  expect([sign(), agains, answers]).toEqual(['방패맞아요?', ['false', 'true'], []])
+  await tap('뒤로')
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+  // 떠난 뒤에는 묻지도, 저절로 넘어가지도 않는다
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, answers]).toEqual([turnOf(ask), []])
+})
+
+/** 도화지에 선을 하나 긋고, "다 했어요!"가 나올 때까지 기다린다 */
+const draw = async () => {
+  const paper = document.querySelector('.kid-view:last-child .kid-draw-input')!
+  for (const [type, at] of [['pointerdown', 0.2], ['pointermove', 0.6], ['pointerup', 0.6]] as const) paper.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: at, clientY: at }), { pointerId: 1, isPrimary: true, pointerType: 'touch' }))
+  await wait(10000)
+}
+
+/** 옛날 동화를 끝내고 숲 이야기의 물음을 연다 */
+const forestAsk = async (ask: string, ...hears: Heard[]) => {
+  const made = await answering('silence', ...hears)
+  made.engine.goHome()
+  await wait(5000)
+  expect([usePlay.getState().cur, made.engine.telling()]).toEqual([HOME, false])
+  made.engine.open(ask)
+  await wait(1500)
+  made.agains.length = 0
+  return made
+}
+
+test.each([[FOREST.meet, '나는 누구', FOREST.met], [FOREST.seek, '이것은 무엇', FOREST.sought], [FOREST.cross, '이것은 무엇', FOREST.crossed]])('숲에서 그리고 말하지 않으면(%s) 한 번 더 묻고 그 그림으로 이어 간다. 앞에서 아니라고 한 말은 남지 않고, 빈 녹음을 보내지 않는다', async (ask, what, next) => {
+  const { tap, speak, said, agains } = await forestAsk(ask, { keyword: '괴물' })
+  await tap('그릴래!')
+  await draw()
+  await tap('다 했어요!')
+  await speak()
+  await tap('아니야!')
+  // 뒤로 갔다가 다시 다 했다고 해도 같다
+  await tap('뒤로')
+  await tap('다 했어요!')
+  const drew = `${what}일까요? 말해 봐요!`
+  const from = said.length
+  await wait(HELP_MS + 500)
+  expect([usePlay.getState().cur, said.slice(from - 1)]).toEqual([turnOf(ask), [drew, drew]])
+  await wait(HELP_MS + 2000)
+  expect([usePlay.getState().cur, agains.length, said.at(-1)!.includes('괴물')]).toEqual([next, 1, false])
+})
+
+test('숲에서 두 번째로 묻는 동안 말을 시작하면 넘어가지 않고 듣는다', async () => {
+  const { tap, sign } = await forestAsk(FOREST.meet, { keyword: '괴물' })
+  await tap('그릴래!')
+  await draw()
+  await tap('다 했어요!')
+  await wait(HELP_MS + 5000)
+  await tap('큰 마이크')
+  await wait(HELP_MS + 5000)
+  expect(usePlay.getState().cur).toBe(talkingOf(FOREST.meet))
+  await tap('다 했어요!')
+  expect(sign()).toBe('괴물맞아요?')
+})
+
+test.each(['숲', '옛날 동화'])('%s에서 그림에 이름을 말한 뒤 새 종이로 지우면, 새 그림에 앞의 이름이 붙지 않는다', async (where) => {
+  const { tap, speak, answers } = await (where === '숲' ? forestAsk(FOREST.meet, { keyword: '괴물' }) : answering('silence', { keyword: '괴물' }))
+  if (where !== '숲') await tap('뒤로')
+  await tap('그릴래!')
+  await draw()
+  await tap('말할래!')
+  await speak()
+  await tap('맞아!')
+  await tap('새 종이')
+  await tap('더 그릴래!')
+  await tap('새 종이')
+  await tap('지울래!')
+  await draw()
+  await tap('다 했어요!')
+  await wait(8000)
+  if (where === '숲') expect(usePlay.getState().cur).toBe(turnOf(FOREST.meet))
+  // 여기서는 그림을 오려 낼 수 없어 이름이 없으면 보낼 것이 없다
+  expect(answers).toEqual([])
+})
+
+test('그림에 이름을 말한 뒤 새 종이 확인에서 돌아오면 그 이름으로 이어 간다', async () => {
+  const { tap, speak, said } = await forestAsk(FOREST.meet, { keyword: '괴물' })
+  await tap('그릴래!')
+  await draw()
+  await tap('말할래!')
+  await speak()
+  await tap('맞아!')
+  await tap('새 종이')
+  await tap('더 그릴래!')
+  await tap('다 했어요!')
+  expect([usePlay.getState().cur, said.at(-1)]).toEqual([FOREST.met, '덤불 뒤에서 괴물이 나왔어요!'])
+})
+
+test('숲에서 말을 보내다가 인터넷이 끊기면, 다시 이어졌을 때 같은 말을 다시 보내 이어 간다', async () => {
+  const { tap, speak, sign, agains } = await forestAsk(FOREST.meet, 'cut', 'cut', { keyword: '괴물' })
+  await tap('말할래!')
+  await speak()
+  expect([usePlay.getState().cloud, sign()]).toEqual(['lost', undefined])
+  await wait(9000)
+  expect([usePlay.getState().cloud, usePlay.getState().cur, sign(), agains.length]).toEqual([null, heardOf(FOREST.meet), '괴물맞아요?', 3])
+})
+
+test('숲에서 말을 듣다가 인터넷이 끊겨도 이야기 중으로 본다. 홈에서는 아니다', async () => {
+  const { engine, tap, speak } = await forestAsk(FOREST.meet, 'cut', 'cut')
+  await tap('말할래!')
+  await speak()
+  expect([usePlay.getState().cloud, engine.telling()]).toEqual(['lost', true])
+  engine.goHome()
+  await wait(5000)
+  expect([usePlay.getState().cur, engine.telling()]).toEqual([HOME, false])
+})
+
+test('숲에서 그린 친구의 이름을 두 번 "아니야!"라고 하면, 아니라고 한 이름이 아니라 "새 친구"로 이어 간다', async () => {
+  const { engine, tap, speak, sign, said } = await answering('silence', { keyword: '괴물' }, { keyword: '공룡' })
+  engine.open(FOREST.meet)
+  await wait(1500)
+  await tap('그릴래!')
+  await draw()
+  await tap('다 했어요!')
+  await speak()
+  expect(sign()).toBe('괴물맞아요?')
+  await tap('아니야!')
+  await speak()
+  expect(sign()).toBe('공룡맞아요?')
+  await tap('아니야!')
+  expect([usePlay.getState().cur, said.at(-1)]).toEqual([FOREST.met, '덤불 뒤에서 새 친구가 나왔어요!'])
+})
+
+test('소리 내어 읽지 못하는 기기에서는 숲 이야기의 말을 7초 동안 보여 준다', async () => {
+  const { engine } = await answering('silence')
+  vi.stubGlobal('SpeechSynthesisUtterance', undefined)
+  engine.open(FOREST.hill)
+  await wait(6500)
+  expect(usePlay.getState().cur).toBe(FOREST.hill)
+  await wait(1500)
+  expect(usePlay.getState().cur).toBe(FOREST.climb)
+})
+
+test('답이 없으면 한 번 더 묻고, 또 없으면 들은 말로 넘어간다. 앱을 나가 있는 동안에는 기다린다', async () => {
+  const { engine, ask, answers, said, until } = await answering(HEARD)
+  engine.hold(true)
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, said.length]).toEqual([heardOf(ask), 1])
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 100)
+  expect(said.length).toBe(2)
+  await wait(200)
+  expect(said.length).toBe(3)
+  await wait(1000 + ANSWER_MS - 300)
+  expect(usePlay.getState().cur).toBe(heardOf(ask))
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test('서버가 순하게 바꾼 말은 묻지 않고 바로 이야기로 간다', async () => {
+  const { answers, said, until } = await answering({ keyword: '불꽃놀이', transcript: null })
+  await until(tellOf(question))
+  expect([answers, said]).toEqual([['불꽃놀이'], []])
+})
+
+test.each(['retry', 'silence'] as const)('못 알아들으면(%s) 한 번 더 듣고, 또 못 알아들으면 사진 두 장에서 누른 것으로 이야기를 이어 간다', async (miss) => {
+  const { tap, speak, ask, answers, agains, said, bubble, cards, until } = await answering(miss, miss)
+  expect([usePlay.getState().cur, bubble(), said]).toEqual([turnOf(ask), '또 듣고 싶어요!무엇으로 막을까요?', ['또 듣고 싶어요! 무엇으로 막을까요?']])
+  await speak()
+  expect([usePlay.getState().cur, bubble(), cards(), agains]).toEqual([photosOf(ask), '우산이랑 방패도 있어요!눌러 봐요!', ['우산', '방패'], ['false', 'true']])
+  expect(said.at(-1)).toBe('우산이랑 방패도 있어요! 눌러 봐요!')
+  await tap('장면 카드 오른쪽')
+  await until(tellOf(question))
+  expect(answers).toEqual(['방패'])
+})
+
+test('사진 앞에서 답이 없으면 다시 묻지 않고 친구가 첫째 사진을 골라 이어 간다. 앱을 나가 있는 동안에는 기다린다', async () => {
+  const { engine, speak, ask, answers, said, bubble, cards, until } = await answering('retry', 'retry')
+  await speak()
+  engine.hold(true)
+  await wait(ANSWER_MS * 3)
+  expect(usePlay.getState().cur).toBe(photosOf(ask))
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 100)
+  expect(usePlay.getState().cur).toBe(photosOf(ask))
+  await wait(700)
+  expect([usePlay.getState().cur, bubble(), cards(), said.at(-1)]).toEqual([pickedOf(ask), '이번에는 내가골라 볼게요!', ['우산'], '이번에는 내가 골라 볼게요!'])
+  await until(tellOf(question))
+  expect(answers).toEqual(['우산'])
+})
+
+test.each<[string, Heard[], string[]]>([
+  ['또 아니라고 하면', [HEARD, { keyword: '방패' }], ['냄비 뚜껑', '베개']],
+  ['같은 말로 또 들리면', [HEARD, HEARD], ['방패', '냄비 뚜껑']],
+  ['못 알아들으면', [HEARD, 'retry'], ['방패', '냄비 뚜껑']],
+])('"아니야!" 뒤에 %s 바로 사진 두 장을 보여 주고, 아니라고 한 말은 뺀다', async (_, hears, left) => {
+  const { tap, speak, ask, answers, cards, bubble } = await answering(...hears)
+  await tap('아니야!')
+  // 처음 아니라고 했을 때는 질문을 그대로 다시 묻는다
+  expect([usePlay.getState().cur, bubble()]).toEqual([turnOf(ask), '무엇으로 막을까?'])
+  await speak()
+  if (usePlay.getState().cur === heardOf(ask)) await tap('아니야!')
+  expect([usePlay.getState().cur, cards(), answers]).toEqual([photosOf(ask), left, []])
+  await tap('뒤로')
+  await wait(ANSWER_MS * 3)
+  expect([usePlay.getState().cur, answers]).toEqual([turnOf(ask), []])
+})
+
+test('질문에 맞는 사진이 없으면 사진을 보여 주지 않고 계속 듣는다', async () => {
+  const { tap, speak, ask, bubble, sign } = await answeringTo([{ key: 'map', keyword: '지도' }, { key: 'star', keyword: '별' }], 'retry', 'retry', HEARD, HEARD)
+  await speak()
+  expect([usePlay.getState().cur, bubble()]).toEqual([turnOf(ask), '또 듣고 싶어요!무엇으로 막을까요?'])
+  await speak()
+  expect(sign()).toBe('우산맞아요?')
+  await tap('아니야!')
+  await speak()
+  expect(usePlay.getState().cur).toBe(turnOf(ask))
+})
+
+test('나가 있는 동안 사진이 떠도 묻지도 고르지도 않고, 돌아오면 묻는다', async () => {
+  const { engine, tap, speak, ask, answers, said } = await answering(HEARD, { keyword: '방패' })
+  await tap('아니야!')
+  await speak()
+  engine.hold(true)
+  engine.open(photosOf(ask))
+  await wait(ANSWER_MS * 4)
+  expect([usePlay.getState().cur, said.at(-1), answers]).toEqual([photosOf(ask), '방패 맞아요?', []])
+  engine.hold(false)
+  await wait(500)
+  expect(said.at(-1)).toBe('방패랑 냄비 뚜껑도 있어요! 눌러 봐요!')
+})
+
+test('시간이 끝나는 순간에 사진을 눌러도 아이가 누른 것으로 간다', async () => {
+  const { engine, press, speak, until, answers } = await answering('retry', 'retry')
+  await speak()
+  // 나갔다 오면 처음부터 다시 센다
+  engine.hold(true)
+  engine.hold(false)
+  await wait(1000 + ANSWER_MS - 50)
+  press('장면 카드 오른쪽')
+  await until(tellOf(question))
+  expect(answers).toEqual(['방패'])
 })

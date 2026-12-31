@@ -4,7 +4,7 @@ import { click, go } from '../../screen-player/actions'
 import { EASEL_PICKS, HERO_PAPER } from '../../figma/ids'
 import { FRIEND_DRAW, HERO_DRAW } from '../drawing'
 import { CUT, HELLO } from './draw'
-import { NOT_YET } from './heroPick'
+import { toPlaces } from './heroPick'
 import type { Action, Expr, Flow, ScreenDef } from '../../screen-player/types'
 
 /** 친구 그리기의 화면 → 주인공 그리기의 화면 */
@@ -17,10 +17,10 @@ const TWINS: Record<string, string> = {
   [HELLO]: HERO_PAPER.hello,
 }
 
-/** 도화지를 연 누가 나올까요(EASEL_PICKS의 차례). 뒤로와 알림 글이 이것을 본다 */
+/** 도화지를 연 누가 나올까요(EASEL_PICKS의 차례). 뒤로와 "좋아!"가 이것을 본다 */
 const CAME_FROM = 'heroFrom'
-/** 그린 주인공이 이야기에 나오는 일은 아직 없다. 어디서 그렸는지에 따라 알림 글이 다르다 */
-export const NO_STORY: Action[] = [{ if: [{ c: ['EQUALS', `$${CAME_FROM}`, 0], a: NOT_YET }, { c: null, a: [{ toast: '그린 주인공의 이야기는 아직 구현하지 않았어요' }] }] }]
+/** "내가 만들어요!"에서 그렸으면 장소를 고르러 간다. 옛날 동화에 그린 주인공이 나오는 일은 아직 없다 */
+export const AFTER_NAME: Action[] = [{ if: [{ c: ['EQUALS', `$${CAME_FROM}`, 0], a: toPlaces(true) }, { c: null, a: [{ toast: '그린 주인공의 이야기는 아직 구현하지 않았어요' }] }] }]
 
 /** 친구 그리기(addFriendDrawing) 다음에 부른다 */
 export function addHeroDrawing(screens: Record<string, ScreenDef>, flow: Flow) {

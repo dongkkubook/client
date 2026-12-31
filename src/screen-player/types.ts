@@ -14,7 +14,7 @@ export type Layer = {
   h: number
   b?: number[]
   txt?: string
-  /** 그림 위에 글자로 쓰는 말. 서버의 글은 글자 그대로, 앱의 말은 Say다. Figma에는 없고 코드에서만 쓴다 (screen-player/say.ts) */
+  /** 그림 위에 글자로 쓰는 말. 서버의 글은 글자 그대로, 앱의 말은 Say다. 그림(k)이 없으면 종이 글자로 세운다. Figma에는 없고 코드에서만 쓴다 (screen-player/say.ts) */
   say?: string | Say
   /** 기본보다 이만큼(ms) 늦게 나타난다. Figma에는 없고 코드에서만 쓴다 */
   after?: number
@@ -22,6 +22,8 @@ export type Layer = {
   under?: string
   /** 그림이 기운 정도(도). 양수가 시계 방향이다. 코드에서만 쓴다 */
   turn?: number
+  /** 좌우로 뒤집은 그림. 코드에서만 쓴다 */
+  flip?: boolean
   /** 완성 책의 몇째 장인지. Figma에는 없고 코드에서만 쓴다 */
   page?: number
   /** 이 층에 붙어 함께 움직이는 그림. 자리는 이 층의 왼쪽 위부터 잰다. 코드에서만 쓴다 */

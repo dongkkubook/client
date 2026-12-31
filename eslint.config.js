@@ -40,7 +40,7 @@ export default defineConfig(
     ),
   })),
   {
-    files: ['src/{api,components,drawing-engine,figma,screen-player,stages,stores}/**/*.{ts,tsx}'],
+    files: ['src/{api,components,drawing-engine,figma,native,screen-player,stages,stores}/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
     rules: forbid(ban(['app', 'features'], '공통 코드는 app과 features를 가져오지 않습니다.')),
   },

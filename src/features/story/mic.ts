@@ -4,7 +4,8 @@ import { MIC } from './talk'
 import type { Layer } from '../../screen-player/types'
 import { BEAT, OUT } from '../../screen-player/motion'
 import type { Item, View } from '../../screen-player/view'
-import { BAR_MIN, BARS, barHeight, barLevel, EDGE, follow, levelAt, type Bar, type Spring, type Voice } from './micBars'
+import { BAR_MIN, BARS, barHeight, barLevel, EDGE, follow, levelAt, type Bar, type Spring } from './micBars'
+import type { Voice } from '../../native/microphone'
 
 /** 말하는 중(SCR-05B)의 마이크 그림 */
 const TALKING_ART = 'p354f06250a'

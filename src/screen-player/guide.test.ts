@@ -235,7 +235,7 @@ test.each(HEROES)('$hero 인형에서 가자!를 누르면 책이 열리는 동�
   asks(event)
   vi.advanceTimersByTime(6400)
   expect(state.cur).toBe(question)
-  expect(state.hots.map((h) => h.name)).toEqual(['홈', '그릴래!', '말할래!', '음악'])
+  expect(state.hots.map((h) => h.name)).toEqual(['홈', '말할래!', '그릴래!', '음악'])
   asks(question)
   vi.advanceTimersByTime(20000)
   expect(state.cur).toBe(question)
@@ -389,20 +389,20 @@ test('같은 장면에서 누른 자리에 새로 나타난 버튼은 두 번 �
     vi.advanceTimersByTime(SAME_SPOT_MS - 100)
     guide.tap(spot(next), at)
   }
-  twice('말할래!', [780, 380], '큰 마이크')
+  twice('말할래!', [410, 380], '큰 마이크')
   expect(state.cur).toBe(turnOf(question))
   twice('뒤로', [96, 86], '홈')
   expect(state.cur).toBe(question)
   // 큰 버튼 안에서 손가락이 밀려도 같은 자리다. 버튼 밖에 있는 마이크 한가운데는 바로 눌린다
   vi.advanceTimersByTime(SAME_SPOT_MS)
-  guide.tap(spot('말할래!'), [900, 300])
+  guide.tap(spot('말할래!'), [300, 300])
   vi.advanceTimersByTime(FRESH_MS)
-  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(true)
+  expect(guide.resting(spot('큰 마이크'), [550, 520])).toBe(true)
   expect(guide.resting(spot('큰 마이크'), [597, 384])).toBe(false)
   vi.advanceTimersByTime(SAME_SPOT_MS - FRESH_MS)
-  expect(guide.resting(spot('큰 마이크'), [640, 520])).toBe(false)
+  expect(guide.resting(spot('큰 마이크'), [550, 520])).toBe(false)
   // 앱이 멈칫해 이제야 들어왔어도, 화면이 뜬 바로 뒤에 닿은 손가락이면 두 번째 누르기다
-  expect(guide.resting(spot('큰 마이크'), [640, 520], performance.now() - SAME_SPOT_MS + FRESH_MS)).toBe(true)
+  expect(guide.resting(spot('큰 마이크'), [550, 520], performance.now() - SAME_SPOT_MS + FRESH_MS)).toBe(true)
 })
 
 test('서버를 기다렸다가 넘어가도 두 번 톡톡 누른 것에 장면을 건너뛰지 않는다', () => {
@@ -497,6 +497,29 @@ test('누른 것을 따라가기 직전에 다른 것을 눌러도 앞에 누른
   expect(state.cur).toBe(STORIES)
   vi.advanceTimersByTime(150)
   expect(state.cur).toBe(HOME)
+})
+
+test('저절로 넘어갈 화면의 그림이 홈을 누른 순간에 와도 홈으로 간다. 누른 것이 화면을 옮기지 않으면 그대로 넘어간다', async () => {
+  const flow = structuredClone(screenData.flow)
+  const at = '685:18741'
+  const push = async (guide: ReturnType<typeof make>) => {
+    guide.go(at)
+    let done = () => {}
+    host.ready.mockReturnValue(false)
+    host.prepare.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+    vi.advanceTimersByTime(20000)
+    expect([state.cur, host.prepare.mock.calls.length]).toEqual([at, 1])
+    guide.tap(spot('홈'))
+    host.ready.mockReturnValue(true)
+    done()
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+  await push(make())
+  expect(state.cur).toBe(HOME)
+  flow.screens[at].hots.find(({ n }) => n.startsWith('홈'))!.on[0].a = [{ toast: '아직' }]
+  await push(make({ flow }))
+  expect(host.toast).toHaveBeenCalledWith('아직')
+  expect([at, HOME]).not.toContain(state.cur)
 })
 
 test('누른 화면의 그림을 기다리는 동안 다른 것을 골라도 앞에 누른 것이 이루어지고, 화면을 옮기는 버튼은 눌린다', async () => {

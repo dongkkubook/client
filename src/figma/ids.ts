@@ -59,6 +59,23 @@ export const EASEL_PICKS = [Object.values(FRIEND_HERO), ...Object.entries(HERO_S
 export const HERO_PAPER = { blank: 'hero-685:17601', drawn: 'hero-685:17749', confirm: 'hero-draw-confirm', wiped: 'hero-draw-wiped', cut: 'hero-685:17901', hello: 'hero-685:17988', turn: 'hero-685:17988-turn', talking: 'hero-685:17988-talking', named: '746:16871' }
 /** 내 친구에서 그린 친구를 오려 낸 뒤와 이름 말하기. named는 HERO_PAPER의 것을 그대로 베낀다 */
 export const FRIEND_PAPER = { hello: SCREEN.friendHello, turn: `${SCREEN.friendHello}-turn`, talking: `${SCREEN.friendHello}-talking`, named: 'friend-746:16871' }
+/** "내가 만들어요!"의 장소 고르기: 자리마다 한 장씩(마지막은 빈 종이), 빈 종이에서 "가자!"를 누른 뒤. Figma에는 아직 없다 (features/places/places.ts) */
+export const PLACE_SCREENS = [1, 2, 3, 4, 5, 6, 7].map((n) => `place-${n}`)
+export const PLACE_ASK = 'place-ask'
+/** 장소에서 "가자!"를 눌러 도착한 무대 (features/places/arrival.ts) */
+export const PLACE_ARRIVE = 'place-arrive'
+/** 자유 동화의 숲 이야기: 덤불 뒤의 친구, 친구가 찾는 것, 길을 막은 언덕, 언덕을 넘는 방법, 걸어가기, 버섯 숲에서 찾기, 집. 이름의 -ask는 묻는 장면, -tell은 들려주는 장면으로 이야기의 다른 장면과 뜻이 같다 (features/story/forest.ts) */
+export const FOREST = {
+  meet: 'forest-meet-ask', met: 'forest-meet-tell', metMore: 'forest-meet-tell-more',
+  seek: 'forest-seek-ask', sought: 'forest-seek-tell', soughtMore: 'forest-seek-tell-more',
+  hill: 'forest-hill-tell', climb: 'forest-hill-tell-climb', slip: 'forest-hill-tell-slip',
+  cross: 'forest-cross-ask', crossed: 'forest-cross-tell', crossedMore: 'forest-cross-tell-more',
+  walk: 'forest-walk-tell', hide: 'forest-hide-tell', found: 'forest-found-tell', dance: 'forest-found-tell-dance', end: 'forest-end-tell', endMore: 'forest-end-tell-more',
+}
+/** 그중 아이에게 묻는 장면 */
+export const FOREST_ASKS = [FOREST.meet, FOREST.seek, FOREST.cross]
+/** 숲 이야기의 화면인지 */
+export const isForest = (id: string) => id.startsWith('forest-')
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */
 export const TALE_SCREEN = {
   hood: { start: '685:19973', event: '685:19992', question: '685:20009' },

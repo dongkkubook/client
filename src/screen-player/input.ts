@@ -23,7 +23,7 @@ const touchedWhen = (e: Event) => {
 
 /** 화면에 닿은 손가락. shared는 닿아 있는 동안 다른 손가락도 닿았다는 뜻, spent는 밀려났거나 함께 누른 손가락을 이미 눌러 줘서 더는 눌러 주지 않는다는 뜻. as는 함께 누른 버튼에 져서, 대신 누른 것으로 볼 손가락 */
 type Finger = { target: EventTarget | null; x: number; y: number; since: number; blocked: boolean; shared: boolean; spent: boolean; as?: Finger }
-const slipped = (finger: Finger, e: PointerEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
+const slipped = (finger: { x: number; y: number }, e: MouseEvent) => Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= SLIP_DISTANCE
 
 /** 창 좌표를 무대 좌표로. 무대는 창에 맞춰 커지고 작아진다 */
 const onStage = (stage: HTMLElement, e: MouseEvent): Point => {
@@ -56,6 +56,8 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   let blocked = false
   /** 손가락마다의 blocked. 앱이 바쁘면 여러 번 누른 것의 click이 다음 손가락들이 닿은 뒤에 한꺼번에 온다 */
   const verdicts = new Map<number, boolean>()
+  /** 마우스나 펜으로 누른 자리. 손가락과 달리 브라우저는 끌었다 놓아도 click을 보낸다 */
+  let pressedFrom: { id: number; x: number; y: number } | undefined
   /** 지금 화면에 닿아 있는 손가락들. 무대 밖에 닿은 것도 센다 */
   const fingers = new Map<number, Finger>()
   /** 대신 눌러 준 때와, 그 뒤로 새로 닿은 손가락이 없는지. 브라우저가 뒤늦게 click을 또 보내면 한 번만 받는다 */
@@ -73,7 +75,10 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   }
   const onFinger = (e: PointerEvent) => {
     filled = false
-    if (e.pointerType !== 'touch') return
+    if (e.pointerType !== 'touch') {
+      pressedFrom = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      return
+    }
     tapped.delete(e.pointerId)
     // 첫 손가락이 닿았다. 떼었다는 소식을 받지 못한 손가락이 남아 있으면 지운다
     if (e.isPrimary) fingers.clear()
@@ -124,6 +129,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     // 키보드로 누른 click(detail 0)은 막아 둔 손가락과 상관없다
     if (e.detail) {
       const { pointerId } = e as PointerEvent
+      if (pressedFrom && pressedFrom.id === pointerId && slipped(pressedFrom, e)) return
       const verdict = verdicts.get(pointerId)
       verdicts.delete(pointerId)
       // 어느 손가락의 click인지 알려 주지 않는 브라우저에서는 마지막에 닿은 손가락의 것으로 본다
@@ -203,6 +209,28 @@ export function bindRub(stage: HTMLElement, rub: (x: number, y: number, start: b
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onEnd)
     window.removeEventListener('pointercancel', onEnd)
+  }
+}
+
+/** 옆으로 밀면 손을 뗄 때 알린다. 왼쪽으로 밀면 다음(1), 오른쪽으로 밀면 앞(-1)이다. 누르기로 들리는 짧은 손길과 위아래로 민 손길은 뺀다 */
+export function bindSwipe(stage: HTMLElement, swipe: (way: 1 | -1) => void) {
+  const starts = new Map<number, Point>()
+  const onDown = (e: PointerEvent) => { if (!e.button) starts.set(e.pointerId, [e.clientX, e.clientY]) }
+  const onUp = (e: PointerEvent) => {
+    const from = starts.get(e.pointerId)
+    starts.delete(e.pointerId)
+    if (!from) return
+    const [dx, dy] = [e.clientX - from[0], e.clientY - from[1]]
+    if (Math.abs(dx) >= SLIP_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) swipe(dx < 0 ? 1 : -1)
+  }
+  const onCancel = (e: PointerEvent) => { starts.delete(e.pointerId) }
+  stage.addEventListener('pointerdown', onDown)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onCancel)
+  return () => {
+    stage.removeEventListener('pointerdown', onDown)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
   }
 }
 

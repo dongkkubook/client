@@ -7,7 +7,7 @@
 .kid-say > p { position: absolute; display: grid; align-content: center; margin: 0; color: var(--text-primary); font-weight: 800; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
 .kid-say[class*='say-bubble'] > p { inset: 86px 252px 26px 92px; }
 .say-book > p { inset: 42px 70px 24px 92px; }
-.kid-say[class*='say-friend'] > p { inset: 23px 27px 66px; text-align: center; white-space: nowrap; }
+.kid-say[class*='say-friend'] > p { inset: 17% 10% 48.9%; text-align: center; white-space: nowrap; }
 .say-strip > p { inset: 12px 24px 22px; text-align: center; }
 /* 친구 바꾸기: 새 친구의 이름표, "그대로 둘래!" 버튼(왼쪽은 친구 셋의 얼굴) */
 .say-tag > p { inset: 0 0 7px; text-align: center; white-space: nowrap; }
@@ -25,6 +25,21 @@
 /* 이름이 붙은 뒤의 말풍선: 이름이 가장 크다. 왼쪽의 46px은 말꼬리다 */
 .kid-say > p.kid-name { inset: 0 0 12px 46px; justify-items: center; font-size: 38px; line-height: 1.2; white-space: nowrap; }
 .kid-name > mark { margin: 8px 0 0; padding: 0 25px; clip-path: polygon(12px 0, calc(100% - 9px) 2%, 100% 17%, calc(100% - 13px) 33%, 100% 50%, calc(100% - 13px) 67%, 100% 83%, calc(100% - 12px) 100%, 9px 98%, 0 83%, 13px 67%, 0 50%, 13px 33%, 0 17%); }
+/* 들은 말을 적는 팻말(features/story/heardSign.ts): 들은 말이 가장 크고, 밑줄은 따로 있는 층이다 */
+/* 종이 글자 (screen-player/say.ts) */
+.kid-letters { display: flex; width: 100%; height: 100%; align-items: flex-end; justify-content: center; font-family: var(--font-family-kid); font-weight: 800; line-height: 1.1; filter: drop-shadow(0 6px 0 #c79a63); }
+.kid-letters > span { white-space: pre; -webkit-text-stroke: .2em #fff6e2; paint-order: stroke fill; }
+/* 숲 이야기에서 밝게 보이는 것: 누가 숨은 덤불, 넘을 언덕, 찾고 있는 친구 (features/story/forest.ts) */
+.kid-hiding > :is(img, .kid-letters) { transform-origin: 55% 100%; filter: drop-shadow(0 0 5px #fff3b0) drop-shadow(0 0 16px #ffd84d); }
+.kid-hiding > svg { position: absolute; left: -10%; top: -46%; width: 120%; overflow: visible; }
+.heard-sign > p.kid-lines { inset: 0; text-align: center; }
+.heard-sign > .kid-lines > * { position: absolute; left: 50%; margin: 0; padding: 0; translate: -50% -50%; line-height: 1; }
+.heard-sign > .kid-lines > span { top: 213px; width: 460px; translate: -50% -100%; font-weight: 900; line-height: 1.05; white-space: normal; word-break: keep-all; text-wrap: balance; }
+.heard-sign > .kid-lines > mark { top: 278px; font-size: 46px; background: none; clip-path: none; }
+/* 빨랫줄에 건 사진(features/story/photoPick.ts)의 낱말 */
+.hint-photo > p { inset: 259px 24px 69px; text-align: center; white-space: nowrap; }
+/* 장소 고르기(features/places)의 맨 위 팻말 */
+.place-sign > p { inset: 48px 40px 64px; font-weight: 900; line-height: 1; text-align: center; white-space: nowrap; }
 /* 누가 나올까요의 안내 띠 "콩이랑 갈까요?" */
 .kid-say[class*='say-strip'] > p.kid-row { inset: 26px auto auto; font-size: 28px; line-height: 40px; }
 [class*='say-strip'] > .kid-row > span:first-child { padding-right: 9px; }
@@ -147,3 +162,42 @@
 .kid-pen-box > .kid-on { opacity: 0; transform: translateX(38px); }
 .kid-pen[data-on] .kid-on { opacity: 1; transform: none; }
 .kid-pen[data-on] .kid-off { opacity: 0; transform: translateX(-30px); }
+/* 책장처럼 넘기기 (screen-player/turn.ts) */
+/* --bleed는 무대보다 옆으로 긴 화면에서 양옆에 더 보이는 너비다. 책장은 그 끝까지 넘어가고, 안의 화면은 무대의 제자리에 둔다 */
+.kid-turn { position: absolute; inset: 0 calc(-1 * var(--bleed, 0px)); z-index: 99; perspective: 2800px; pointer-events: none; }
+.kid-turn-stay { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
+.kid-turn-page { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.kid-turn-page > div { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
+.kid-turn-stay > .kid-view { inset-inline: var(--bleed, 0px); }
+.kid-turn-page .kid-view { inset-inline: var(--bleed, 0px) auto; width: calc(200% - 2 * var(--bleed, 0px)); }
+.kid-turn-front > .kid-view { left: calc(var(--bleed, 0px) - 100%); }
+.kid-turn > .kid-wide { margin-left: 0; }
+.kid-turn-under { transform: rotateY(180deg); }
+.kid-turn-shade { position: absolute; inset: 0; background: #372819; opacity: 0; }
+.kid-turn-right { left: 50%; }
+.kid-turn-left { right: 50%; }
+/* 인터넷이 끊겼을 때의 구름(RestingCloud.tsx): 하던 화면을 어둡게 덮고, 깨면 걷힌다. 그동안 뒤 화면의 위쪽 막대, 대화창, 마이크, 알림은 숨긴다 */
+.kid-asleep :is([data-kind='top'], [data-kind='bubble'], .kid-mic), .kid-asleep > [role='status'] { visibility: hidden; }
+/* --bleed는 무대보다 옆으로 긴 화면에서 양옆에 더 보이는 너비다. 없으면 무대만 덮는다. 홈은 화면 끝에 맞추고 나머지는 무대의 제자리에 둔다 */
+.kid-cloud { position: absolute; inset: 0 calc(-1 * var(--bleed, 0px)); z-index: 20; overflow: hidden; color: var(--text-primary); background: rgb(0 0 0 / .44); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: background .4s, backdrop-filter .4s, -webkit-backdrop-filter .4s; animation: kid-cloud-in .3s; }
+.kid-cloud.awake { background: rgb(0 0 0 / .16); backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); animation: kid-cloud-out .3s calc(var(--awake) - .3s) forwards; }
+.kid-cloud > * { position: absolute; margin-left: var(--bleed, 0px); }
+.kid-cloud img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.kid-cloud button { padding: 0; border: 0; background: none; cursor: pointer; }
+.kid-cloud button:focus-visible { outline: 4px solid var(--text-primary); outline-offset: 5px; box-shadow: 0 0 0 5px var(--paper-cushion); }
+.kid-cloud > .kid-cloud-home { left: 34px; margin-left: 0; top: 26px; width: 123px; height: 126px; transition: scale .42s cubic-bezier(.3, 1.35, .5, 1); animation: kid-cloud-in .3s; }
+.kid-cloud > .kid-cloud-home:active { scale: .9; transition-duration: .09s; }
+/* 누를 곳은 구름의 몸이다. 그림은 방울 자리까지 있어 더 크다 */
+.kid-cloud .kid-cloud-body { position: absolute; left: 413px; top: 243px; width: 357px; height: 236px; border-radius: 110px; transition: top .5s cubic-bezier(.34, 1.56, .64, 1), scale .3s cubic-bezier(.34, 1.56, .64, 1); animation: kid-cloud-breath 3.6s ease-in-out infinite alternate; }
+.kid-cloud-body > img { inset: -97px auto auto -28px; width: 448px; height: 378px; }
+.yawn .kid-cloud-body { scale: 1.04 .97; }
+.awake .kid-cloud-body { top: 193px; animation: none; }
+.kid-cloud .kid-cloud-dot { inset: auto; height: auto; animation: kid-cloud-dot 3.2s ease-out infinite both; }
+.kid-cloud > .kid-cloud-say { left: 219px; top: 569px; width: 756px; height: 241px; }
+/* 보호자에게만 하는 말이라 부모 모드의 알림 모양이다 */
+.kid-cloud > .kid-cloud-adult { left: 50%; top: 62px; display: flex; align-items: center; gap: 12px; height: 52px; margin: 0; padding: 0 22px 0 18px; border-radius: 26px; background: #fffdf7; box-shadow: 0 12px 32px rgb(59 40 27 / .24); font-size: 16px; font-weight: 500; white-space: nowrap; translate: -50%; animation: kid-cloud-in .3s; }
+.kid-cloud-adult::before { content: '!'; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #c73a2b; color: #fffdf7; font-size: 14px; font-weight: 800; line-height: 1; }
+@keyframes kid-cloud-in { from { opacity: 0; } }
+@keyframes kid-cloud-out { to { opacity: 0; } }
+@keyframes kid-cloud-breath { to { transform: translateY(4px) scale(1.015); } }
+@keyframes kid-cloud-dot { 0% { opacity: 0; transform: translate(-10px, 12px) scale(.5); } 14%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(6px, -12px); } }
