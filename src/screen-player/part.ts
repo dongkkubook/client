@@ -50,6 +50,9 @@ export type ScreenPart = {
   group?(id: string): string[] | undefined
   /** 층으로 그리지 않을 것을 뺀다 */
   trim?(def: ScreenDef): ScreenDef
+  /** 공개에 필수인 부모 층과 그 층에 함께 쓰는 추가 그림 */
+  requiredLayer?(layer: Layer, id: string): boolean
+  requiredImages?(layers: Layer[], id: string): string[]
   /** 층의 그림 말고 더 받아 둘 그림 */
   images?(layers: Layer[], id: string): string[]
   /** 띄우기 전에 다 와 있어야 하는 그림을 따로 정한다. 묶음마다 따로 센다 */

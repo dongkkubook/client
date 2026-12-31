@@ -68,11 +68,16 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
   const drawn = (screenId: string): ScreenDef => parts.reduce((def, part) => part.trim?.(def) ?? def, defOf(screenId))
 
   /** 그 화면을 그리는 데 드는 그림 키 */
-  const needs = (screenId: string): string[] => {
+  const needs = (screenId: string, required = false): string[] => {
     const own = ask((part) => part.needs?.(screenId))
     if (own) return own
-    const layers = (ask((part) => part.group?.(screenId)) ?? [screenId]).flatMap((one) => drawn(one).layers).flatMap((L) => [L, ...(L.parts ?? [])])
-    return [...layers.flatMap((L) => (L.k ? imagesOf(L.k) : [])), ...musicOffImages(layers), ...parts.flatMap((part) => part.images?.(layers, screenId) ?? [])]
+    const parents = (ask((part) => part.group?.(screenId)) ?? [screenId]).flatMap((one) => drawn(one).layers)
+    // 조각에 부모 경로가 없어도 같은 공개 조건을 따른다.
+    const selected = required ? parents.filter(layer => ask(part => part.requiredLayer?.(layer, screenId)) ?? true) : parents
+    const layers = selected.flatMap(layer => [layer, ...(layer.parts ?? [])])
+    const keys = layers.flatMap(layer => layer.k ? imagesOf(layer.k) : [])
+    if (required) return [...keys, ...parts.flatMap(part => part.requiredImages?.(layers, screenId) ?? [])]
+    return [...keys, ...musicOffImages(layers), ...parts.flatMap(part => part.images?.(layers, screenId) ?? [])]
   }
 
   /** 화면을 띄우기 전에 다 와 있어야 하는 그림. 화면마다 따로 센다 */
@@ -195,7 +200,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
       settled(now, around) {
         const near = [now, ...around].filter((one) => !parts.some((part) => part.skips?.(one)))
         const later = parts.flatMap((part) => part.settled?.(now, near, !!hurry) ?? [])
-        images.keep(near.flatMap(needs))
+        images.keep(near.flatMap(one => needs(one)))
         // 한꺼번에 받으면 서로 늦어지므로, 지금 화면부터 누를 곳의 순서대로 받는다. 화면이 바뀌면 남은 것은 부르지 않는다
         void (async () => {
           for (const one of near) {
@@ -225,12 +230,17 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
       },
       shuts: (hot: Hot) => parts.some((part) => part.shuts?.(hot)),
       hides: (hot: Hot) => parts.some((part) => part.hides?.(hot)),
-      ready: (one) => parts.every((part) => part.ready?.(one) ?? true) && waitsFor(one).every((keys) => images.ready(keys, strict(one))),
-      async prepare(one) {
+      ready: (one, required = false) => parts.every((part) => part.ready?.(one) ?? true) && (required && !strict(one) ? images.ready(needs(one, true), true) : waitsFor(one).every(keys => images.ready(keys, strict(one)))),
+      async prepare(one, required = false) {
         const at = id
         let pictures: Promise<unknown> | undefined
         /** 그림을 받기 시작한다. 여러 번 불러도 한 번만 받는다 */
-        const load = () => (pictures ??= Promise.all(waitsFor(one).map(images.ensure)))
+        const essential = required && !strict(one)
+        const load = () => {
+          pictures ??= Promise.all(waitsFor(one).map(images.ensure))
+          // 무대 준비 전후에 정적 대체 그림이 달라질 수 있다.
+          return essential ? images.ensure(needs(one, true)) : pictures
+        }
         for (const part of parts) {
           const went = part.prepare?.(one, load)
           // 기다릴 것이 없으면 바로 다음으로 간다. 그림을 부르는 때가 늦어지지 않는다
@@ -238,7 +248,7 @@ export function createSwitcher(root: HTMLElement, { screens, images, music, rest
         }
         await load()
         // 실패를 준비 완료로 보지 않는 화면은, 길잡이가 아직 기다리는 경우에만 다시 준비한다
-        if (strict(one) && !disposed && id === at) await images.retryFailed(needs(one))
+        if ((required || strict(one)) && !disposed && id === at) await images.retryFailed(needs(one, required && !strict(one)))
       },
       dispose() {
         disposed = true
