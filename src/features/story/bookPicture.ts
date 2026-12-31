@@ -213,19 +213,23 @@ export function createBookPictures({ screen, scene, page, dress, read, ready, pa
     if (!shot) return file
     // 한 쪽은 좁아서, 새 친구와 그 옆 사람만 담는다
     if (w < h) shot.people = closest(shot.people)
-    const [paper, picture] = await Promise.all([file, await paint(shot, open, { w: w / SHARP, h: h / SHARP })].map((one) => createImageBitmap(one)))
-    const { canvas, pen } = sheet(paper.width, paper.height)!
-    pen.drawImage(paper, 0, 0)
-    pen.translate(x, y)
-    pen.rotate((turn * Math.PI) / 180)
-    pen.drawImage(picture, 0, 0, w, h)
-    if (x < SPINE[0] && x + w > SPINE[0]) {
-      pen.fillStyle = 'rgba(0,0,0,.25)'
-      pen.fillRect(SPINE[0] - x, 0, SPINE[1], h)
+    const images: ImageBitmap[] = []
+    try {
+      for (const one of [file, await paint(shot, open, { w: w / SHARP, h: h / SHARP })]) images.push(await createImageBitmap(one))
+      const [paper, picture] = images
+      const { canvas, pen } = sheet(paper.width, paper.height)!
+      pen.drawImage(paper, 0, 0)
+      pen.translate(x, y)
+      pen.rotate((turn * Math.PI) / 180)
+      pen.drawImage(picture, 0, 0, w, h)
+      if (x < SPINE[0] && x + w > SPINE[0]) {
+        pen.fillStyle = 'rgba(0,0,0,.25)'
+        pen.fillRect(SPINE[0] - x, 0, SPINE[1], h)
+      }
+      return await toBlob(canvas)
+    } finally {
+      images.forEach((image) => image.close())
     }
-    paper.close()
-    picture.close()
-    return toBlob(canvas)
   }
 
   const left = new AbortController()

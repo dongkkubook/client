@@ -124,6 +124,20 @@ test('막 완성한 책의 그림을 장면으로 만들고, 만들지 못하거
   expect(await (await pictures.dress('p807abc60ae-hood~page:last', file)).text()).toBe('p807abc60ae-hood~page:last')
 })
 
+test.each([['둘째 그림이 열리지 않으면', 1], ['그리다 멈추면', 2]])('책 속 장을 만들 때 %s 연 그림을 모두 닫는다', async (_, opens) => {
+  const close = vi.fn()
+  let n = 0
+  // 아이 그림을 빼고 한 번 더 해 보므로 두 번 만든다
+  vi.stubGlobal('createImageBitmap', async () => {
+    if (n++ % 2 >= opens) throw new Error()
+    return { width: 10, height: 10, close }
+  })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const given = options()
+  await createBookPictures({ ...given, page: (key) => (key.includes('~page:') ? { scene: given.scene()!, drawing: null } : undefined) }).dress('p807abc60ae-hood~page:last', file)
+  expect(close).toHaveBeenCalledTimes(opens * 2)
+})
+
 test('책장의 책은 한 권씩 한 번만 만들고, 실패한 책은 목록을 다시 읽을 때 다시 하고, 없어진 책의 그림은 버린다', async () => {
   const revoked = stubUrl()
   const given = options()
