@@ -2,10 +2,11 @@
 import type { Command } from '../../drawing-engine'
 import { dressMusic } from '../../screen-player/music'
 import type { Desk, ScreenPart } from '../../screen-player/part'
-import { PLACE_ARRIVE } from '../../figma/ids'
+import { isForest, PLACE_ARRIVE } from '../../figma/ids'
 import { createTimers } from '../../screen-player/timers'
 import type { Item } from '../../screen-player/view'
 import { TURN_RISE } from '../../screen-player/turn'
+import { DRAW_IDS } from '../drawing'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
 import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
@@ -48,8 +49,8 @@ export type StoryPartOptions = {
 
 export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
   const { screens, images } = desk
-  /** 새 이야기의 구름으로 처음 들어가는지. 이때 도화지의 그림을 넘겨받는다 */
-  const starts = (id: string) => !!cloudStepOf(id) && !cloudStepOf(sceneOf(desk.id()))
+  /** 새 이야기의 구름으로 처음 들어가거나 그림판에서 숲 이야기로 가는지. 이때 도화지의 그림을 넘겨받는다 */
+  const starts = (id: string) => (cloudStepOf(id) ? !cloudStepOf(sceneOf(desk.id())) : isForest(id) && DRAW_IDS.includes(desk.id()))
   /** 넘겨받은 그림의 마지막 획. 넘겨받은 뒤 화면이 바뀌기 전에 더 그으면 달라지므로 다시 넘겨받는다 */
   const lastLine = () => drawn()?.at(-1) ?? null
   let handing: { line: ReturnType<typeof lastLine>; done: boolean; wait: Promise<void> } | undefined

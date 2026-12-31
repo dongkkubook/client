@@ -1,7 +1,7 @@
 export { createAskBack } from './askBack'
 export { createBookPictures, withEnding } from './bookPicture'
 export { addClouds, cloudNext, cloudOf, cloudStepOf, linkClouds } from './cloudScreens'
-export { ASKS, drawAfterTalk, linkTalks, previousDrawing, TALK_IDS, talkFrom } from './drawTalk'
+export { ASKS, CAME_FROM, drawAfterTalk, linkTalks, previousDrawing, TALK_IDS, talkFrom } from './drawTalk'
 export { addEaselPicks } from './easelPick'
 export { addForest, createForest, linkForest } from './forest'
 export { withGuest, type Guest } from './guest'

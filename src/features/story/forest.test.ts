@@ -1,19 +1,23 @@
 import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
-import { FOREST, PLACE_ARRIVE, SCREEN } from '../../figma/ids'
+import { FOREST, PLACE_ARRIVE, SCREEN, TALE_SCREEN } from '../../figma/ids'
+import { DRAW } from '../drawing'
 import { createForest } from './forest'
+import { heardOf } from './heardSign'
 import { withLive } from './live'
-import { talkingOf } from './talk'
+import { photosOf } from './photoPick'
+import { talkingOf, turnOf } from './talk'
 
 const { screens, flow } = screenData
 const files = Object.keys(import.meta.glob('/public/assets/kid/layers/*.webp')).map((path) => path.split('/').at(-1))
 
 /** 덤불 뒤의 친구를 word로 답하고 나온 장면 */
 const met = (word: string) => {
-  const forest = createForest()
+  const forest = createForest(() => word)
   forest.entered(PLACE_ARRIVE)
   forest.entered(FOREST.meet)
-  forest.entered(FOREST.met, word)
+  forest.entered(heardOf(FOREST.meet))
+  forest.entered(FOREST.met)
   const { layers } = forest.dress(screens[FOREST.met])
   return { said: forest.line(FOREST.met)!.text, friend: layers.find((L) => L.n === '같이 온 친구')!, line: layers.find((L) => L.n === '안내 친구 내레이션')!.txt }
 }
@@ -36,19 +40,28 @@ test('별은 세 칸이고 친구가 나오면 한 칸이 찬다. 도착과 묻�
 })
 
 test('뒤로 가서 다시 답하면 새 답으로 바뀌고, 숲에 다시 도착하면 지난 답을 잊는다', () => {
-  const forest = createForest()
+  let word = ''
+  const forest = createForest(() => word)
   const said = () => forest.line(FOREST.met)!.text
-  forest.entered(FOREST.met, '토끼')
+  const answer = (one: string) => {
+    word = one
+    forest.entered(FOREST.meet)
+    forest.entered(heardOf(FOREST.meet))
+    forest.entered(FOREST.met)
+  }
+  answer('토끼')
+  word = ''
+  forest.entered(`${FOREST.met}-rest`)
   forest.entered(FOREST.met) // 쉬었다가 돌아온 때
   expect(said()).toBe('덤불 뒤에서 토끼가 나왔어요!')
-  forest.entered(FOREST.met, '곰')
+  answer('곰')
   expect(said()).toBe('덤불 뒤에서 곰이 나왔어요!')
   forest.entered(PLACE_ARRIVE)
   expect(said()).toBe('덤불 뒤에서 새 친구가 나왔어요!')
 })
 
 test('묻는 것은 답할 때까지 같은 것이고, 답하면 친구가 나오는 장면으로 간다', () => {
-  const forest = createForest()
+  const forest = createForest(() => undefined)
   expect(forest.asked(FOREST.meet)).toBe(forest.asked(talkingOf(FOREST.meet)))
   expect([forest.asked(PLACE_ARRIVE), forest.asked(FOREST.met)]).toEqual([undefined, undefined])
   expect(flow.screens[talkingOf(FOREST.meet)].hots.find(({ n }) => n === '다 했어요!')!.on[0].a).toMatchObject([{ go: FOREST.met }])
@@ -64,4 +77,71 @@ test('숲 장면은 도착한 무대를 그대로 쓰고, 홈은 나가기 확�
   }
   expect(go(FOREST.met, '멈춤')).toBeDefined()
   expect(SCREEN.rest).toBeTruthy()
+})
+
+const ART = { n: 7, box: [0, 0, 300, 150] }
+/** 묻는 장면에서 그림판으로 간 때 */
+const board = (word?: string) => {
+  const forest = createForest(() => word)
+  forest.entered(PLACE_ARRIVE)
+  forest.entered(FOREST.meet)
+  forest.entered(DRAW.blank)
+  forest.entered(DRAW.drawn)
+  return forest
+}
+const friendOf = (forest: ReturnType<typeof createForest>) => forest.dress(screens[FOREST.met], ART).layers.find((L) => L.n === '같이 온 친구')!
+
+test('그림판의 버튼은 옛날 동화가 아니라 숲으로 이어지고, 별 세 칸과 숲의 물음이 보인다', () => {
+  const forest = board()
+  const { question } = TALE_SCREEN.hood
+  expect([DRAW.drawn, question, turnOf(question)].map((to) => forest.reroute(to, DRAW.drawn, false))).toEqual([DRAW.drawn, FOREST.meet, turnOf(FOREST.meet)])
+  expect(forest.naming()).toBe(false)
+  const { layers } = withLive(forest.dress(screens[DRAW.drawn]), null)
+  expect(layers.find((L) => L.n === '진행 별')!.parts!.filter(({ k }) => k === 'star-off')).toHaveLength(3)
+  expect(layers.map((L) => L.n)).not.toContain('이야기 장면 쪽지')
+  expect(forest.dress(screens[DRAW.blank]).layers.find((L) => L.n === '안내 띠')!.say).toBe('덤불 뒤에 누가 있을까요?')
+  // 옛날 동화에서 온 그림판은 그대로다
+  expect(createForest(() => undefined).reroute(question, DRAW.drawn, false)).toBe(question)
+  expect(createForest(() => undefined).dress(screens[DRAW.drawn])).toBe(screens[DRAW.drawn])
+})
+
+test('다 그리면 누구인지 묻고, 들은 이름과 아이의 그림으로 이어 간다. 못 알아들으면 새 친구다', () => {
+  const cloud = `${TALE_SCREEN.hood.question}-cloud`
+  for (const [word, said] of [['괴물', '덤불 뒤에서 괴물이 나왔어요!'], [undefined, '덤불 뒤에서 새 친구가 나왔어요!']]) {
+    const forest = board(word)
+    expect(forest.reroute(cloud, DRAW.drawn, false)).toBe(turnOf(FOREST.meet))
+    forest.entered(turnOf(FOREST.meet))
+    expect([forest.naming(), forest.line(turnOf(FOREST.meet))!.text]).toEqual([true, '누구를 그렸나요? 말해 봐요!'])
+    expect(forest.dress(screens[turnOf(FOREST.meet)], ART).layers.at(-1)!.k).toBe('story-art~7')
+    forest.entered(talkingOf(FOREST.meet))
+    forest.entered(FOREST.met)
+    expect([forest.line(FOREST.met)!.text, forest.naming()]).toEqual([said, false])
+    const { k, y, w, h } = friendOf(forest)
+    expect([k, ...[y, w, h].map(Math.round)]).toEqual(['story-art~7', 462, 220, 110])
+  }
+})
+
+test('그리다가 이름을 말했으면 다시 묻지 않고, 그림 없이 다시 답하면 앞의 그림은 나오지 않는다', () => {
+  const forest = board('토끼')
+  expect(forest.reroute(`${TALE_SCREEN.hood.question}-cloud`, DRAW.drawn, true)).toBe(FOREST.met)
+  // 들어가기 전에 그림을 받을 때도 같은 그림이다
+  expect(friendOf(forest).k).toBe('story-art~7')
+  forest.entered(FOREST.met)
+  expect(friendOf(forest).k).toBe('story-art~7')
+  forest.entered(FOREST.meet)
+  forest.entered(heardOf(FOREST.meet))
+  forest.entered(FOREST.met)
+  expect(friendOf(forest).k).toMatch(/^cast-rabbit/)
+})
+
+test('답이 없으면 15초 뒤 말로 돕고, 또 15초 뒤 사진으로 간다. 나갔다 오면 처음부터 묻는다', () => {
+  const forest = createForest(() => undefined)
+  const line = () => forest.line(FOREST.meet)
+  forest.entered(FOREST.meet)
+  expect(line()).toEqual({ text: '덤불 뒤에 누가 있을까요?', next: FOREST.meet, wait: 15000 })
+  forest.entered(FOREST.meet)
+  expect(line()).toEqual({ text: '토끼일까요? 새일까요?', next: photosOf(FOREST.meet), wait: 15000 })
+  forest.entered(`${FOREST.meet}-leave`)
+  forest.entered(FOREST.meet)
+  expect(line()!.next).toBe(FOREST.meet)
 })

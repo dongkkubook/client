@@ -16,7 +16,7 @@ export const ASKS = [...QUESTIONS, ...QUESTIONS.map(askOf), FOREST.meet]
 /** 말하기에 다녀오는 동안에는 그리던 그림을 버리지 않는다 */
 export const TALK_IDS = ASKS.flatMap((id) => [turnOf(id), talkingOf(id), heardOf(id), photosOf(id), pickedOf(id)])
 /** "말할래!"를 누른 그리기 화면(1부터). 질문에서 바로 갔으면 0이다. 말하기의 뒤로가 이것을 보고 돌아갈 곳을 정한다 */
-const CAME_FROM = 'drawTalk'
+export const CAME_FROM = 'drawTalk'
 
 /** 말하기는 고른 동화의 장면에서 한다 */
 const toTalk: Action = { if: QUESTIONS.map((id, i) => ({ c: i ? ['EQUALS', `$${VARIABLE.tale}`, i + 1] as Expr : null, a: go(turnOf(id)) })).reverse() }
