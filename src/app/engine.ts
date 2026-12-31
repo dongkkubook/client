@@ -8,7 +8,8 @@ import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
 import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
-import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { BOOK_COVER, BOOK_NEXT, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { pageOf, PAGES } from '../figma/pages'
 import { ARROWS, createFloorArt, isFloor } from '../features/places'
 import { createGuide, type Guide } from '../screen-player/guide'
 import { childId, freshState, usePlay } from './store'
@@ -111,7 +112,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     begin: () => void art.take(null),
   })
   const saved = createSavedBook(toast, () => live.now()?.book ?? [])
-  const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
+  /** 그 화면에서 읽어 줄 글 */
+  const lineOf = (id: string) => (pageOf(id) < 0 ? live.now() : saved.line(id))
+  const narration = createNarration(() => guide.follow(PAGES[pageOf(usePlay.getState().cur!)] ?? BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
     const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
@@ -277,7 +280,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         const scene = live.now() && (turnBefore(id) ? talkScene(id) : heardAt(id))
         const photos = scene && askBack.photos(heard?.keyword).length ? [photosOf(scene)] : []
         player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...saved.ahead(around)]))
-        if (!player.opening()) narration.read(id, live.now())
+        if (!player.opening()) narration.read(id, lineOf(id))
       },
       pressed(hot) {
         naming.pressed(hot)
@@ -302,10 +305,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
-    holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
+    holds: (id) => isReading(id) || !!saved.line(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()),
-    leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
+    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_NEXT && !saved.line(usePlay.getState().cur!)),
+    leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, lineOf(id)) || (PAGES.includes(id) && !saved.line(id)),
     reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(id),
     reroute(next, from, tapped) {
       const to = player.resume(next)

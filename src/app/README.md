@@ -260,7 +260,7 @@ WebGL을 못 쓰거나, 조각 그림을 못 불러오거나, 9초(`features/hom
 
 예시 책 가운데 속 장이 있는 네 권(`features/shelf/books.ts`의 `insideOf`)을 누르면 책이 가운데로 나와 제목을 보여 주고(SCR-48A~C, `features/shelf/shelf.ts`), 한 번 더 누르면 바로, 누르지 않으면 3초 뒤 그 자리에서 펼쳐져 완성 책의 첫 장이 됨(SCR-48D·E, `features/shelf/pageTurn.ts`의 `openPulled`). 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않고, 끝까지 넘기면 책장에 꽂기를 거치지 않고 밀어 둔 자리 그대로 책장으로 돌아옴(`guest`가 `pulled`인 연결). 나머지 예시 책은 속 장이 없어 알림만 띄움.
 
-서버의 책은 누르면 속 장을 받은 뒤에 꺼냄(`features/shelf/savedBook.ts`). 장면 하나가 한 장이고, 셋째 장부터는 둘째 장 화면에 글과 그림만 바꿔 담음(`features/shelf/bookScreens.ts`의 `withLeaf`). 그림은 그 장면의 무대, 인물, 아이 그림을 표지와 같은 방법으로 그려 펼친 책 위에 얹고(`features/story/bookPicture.ts`), 장을 다 읽으면 다음 장의 그림을 미리 만듦. 만들지 못하면 마을 그림이 나옴. 쪽 표시 그림은 세 쪽까지만 있어 뺌.
+서버의 책은 누르면 속 장을 받은 뒤에 꺼냄(`features/shelf/savedBook.ts`). 장면 하나가 한 장이고, 셋째 장부터는 둘째 장 화면에 글과 그림만 바꿔 담음(`features/shelf/bookScreens.ts`의 `withLeaf`). 그림은 그 장면의 무대, 인물, 아이 그림을 표지와 같은 방법으로 그려 펼친 책 위에 얹고(`features/story/bookPicture.ts`), 장을 다 읽으면 다음 장의 그림을 미리 만듦. 만들지 못하면 마을 그림이 나옴. 쪽 표시 그림은 세 쪽까지만 있어 뺌. 글은 이야기처럼 한 줄씩 보여 주고 읽어 줌(`features/story/narration.ts`). 소리가 없는 줄은 7초 동안 보여 주고, 말풍선을 누르면 바로 다음 줄로 감. 마지막 줄까지 읽으면 귀퉁이가 나옴. 앞 장으로 돌아오면 귀퉁이가 있는 채로 첫 줄부터 다시 읽음.
 
 ## 완성 책의 동화
 

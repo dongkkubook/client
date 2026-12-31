@@ -1,14 +1,18 @@
 import { storyClient } from '../../api/storyClient'
 import { cloudStepOf } from './cloudScreens'
+import { pageOf } from '../../figma/pages'
 import { TALES, tellOf, type Telling } from './live'
+
+/** 읽어 줄 장면과, 그 장면의 몇째 글인지 */
+type Line = Pick<Telling, 'scene' | 'page'>
 
 const POLL_MS = 1000
 const LIMIT_MS = 15000
 
 /** 파일이 있거나 현재 줄을 만드는 중이면 화면 타이머 대신 낭독이 진행을 맡는다. */
-export function lineSource(id: string, now: Telling | null) {
+export function lineSource(id: string, now: Line | null) {
   if (!now || now.scene.status !== 'ready') return
-  if (cloudStepOf(id) !== 'play' && !TALES.some(t => id === t.start || id === tellOf(t.question))) return
+  if (pageOf(id) < 0 && cloudStepOf(id) !== 'play' && !TALES.some(t => id === t.start || id === tellOf(t.question))) return
   const { narration, lines } = now.scene
   if (!narration) return
   // 이전 장면 전체 파일은 한 줄일 때만 줄별 파일과 같다.
@@ -52,7 +56,7 @@ export function createNarration(next: () => void) {
     if (!held) void play(audio)
   }
 
-  function read(id: string, now: Telling | null) {
+  function read(id: string, now: Line | null) {
     stop()
     const source = lineSource(id, now)
     if (!source || !now) return

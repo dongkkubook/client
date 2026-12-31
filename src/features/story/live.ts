@@ -6,7 +6,7 @@ import { cloudOf, cloudStepOf } from './cloudScreens'
 import { ART_KEY, DECK, type GuestArt } from './guest'
 import { drawnIn, heroIn, placeOf, stageKey, STAGES } from './popup'
 import { SCREEN, TALE_SCREEN } from '../../figma/ids'
-import { pageOf } from '../../figma/pages'
+import { pageOf, READ } from '../../figma/pages'
 import type { Flow, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
@@ -25,8 +25,6 @@ export const isLive = (id: string) => /-(ask|tell)(-|$)/.test(id)
 export type Telling = { scene: Scene; page: number; again: boolean; stars: number; book: BookPage[] }
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
-/** 낭독 파일이 없을 때 글 하나를 듣는 시간(초) */
-const READ = 7
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'

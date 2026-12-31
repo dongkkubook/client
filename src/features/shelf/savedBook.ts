@@ -21,12 +21,14 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
   /** 보이는 장과 가려는 장. 그림을 기다리는 동안 또 눌러도 한 장만 넘어간다 */
   let at = 0
   let to = 0
+  /** 보이는 장의 몇째 글인지. 다 읽었으면 글 수와 같다 */
+  let line = 0
   let cur = ''
 
   const close = () => {
     request?.abort()
     pulled = []
-    at = to = 0
+    at = to = line = 0
   }
 
   return {
@@ -50,9 +52,12 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
     /** 완성 책의 연결은 두 장짜리다. 장 수에 맞게 갈 화면을 바꾼다 */
     route(next: string, from: string | null): string {
       if (!pages().length || !from || pageOf(from) < 0) return next
-      // 다 읽어 귀퉁이가 나올 때는 같은 장이다
-      if (readingOf(next) === from) to = at
-      else if (AHEAD.includes(next)) {
+      // 같은 장의 다음 글이다. 다 읽으면 귀퉁이가 나온다
+      if (next === from || readingOf(next) === from) {
+        to = at
+        return ++line < (pages()[at]?.scene.lines.length ?? 0) ? from : next
+      }
+      if (AHEAD.includes(next)) {
         to = at + 1
         return to < pages().length ? SECOND : next === SECOND ? SHELF : next
       } else if (next === FIRST_READ || next === SECOND_READ) {
@@ -64,7 +69,7 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
     /** 화면이 바뀐다 */
     entered(id: string) {
       if (pageOf(id) < 0) close()
-      else at = to
+      else if (at !== to) [at, line] = [to, 0]
       cur = id
     },
     /** 다음에 갈 수 있는 화면들. 다음 장의 그림을 미리 만드는 데 쓴다 */
@@ -74,7 +79,12 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
       // 아직 넘기지 않았으면, 읽는 화면은 다음 장이다
       const n = to === at && id === SECOND && cur !== SECOND ? at + 1 : to
       const page = pageOf(id) < 0 ? undefined : pages()[n]
-      return page ? { at: n, text: page.text, mark: markOf(page) } : null
+      return page ? { at: n, text: page.scene.lines[n === at ? Math.min(line, page.scene.lines.length - 1) : 0], mark: markOf(page) } : null
+    },
+    /** 지금 읽어 줄 글. 다 읽었거나 책의 장이 아니면 null */
+    line(id: string) {
+      const scene = pageOf(id) < 0 ? undefined : pages()[at]?.scene
+      return scene && line < scene.lines.length ? { scene, page: line } : null
     },
     /** 막 완성한 책의 표지 뒤 카드에는 첫 장면을, "우리가 그렸어요" 장에는 마지막으로 답한 장면을 담는다 */
     stills: (def: ScreenDef): ScreenDef => {

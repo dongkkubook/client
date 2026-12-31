@@ -15,7 +15,7 @@ export interface ShelfBook {
 }
 
 /** 책의 한 장(장면 하나). drawing은 거기에 나오는 아이 그림의 주소 */
-export type BookPage = { text: string; scene: Scene; drawing: string | null }
+export type BookPage = { scene: Scene; drawing: string | null }
 
 export interface BooksClient {
   /** 현재 아이의 완성된 동화 전체 목록 */
@@ -32,15 +32,15 @@ const day = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle
 /** 책의 장으로 만든다. 글이 없는 장면은 뺀다 */
 export const toPages = (scenes: Scene[]): BookPage[] => scenes
   // 이야기에서처럼 가장 나중에 그린 그림을 쓴다
-  .map((scene) => ({ scene, text: scene.lines.join(' ').trim(), drawing: coverUrl(scene.actors?.filter(({ role }) => role === 'drawn').at(-1)?.asset?.cutout_url ?? null) }))
-  .filter(({ text }) => text)
+  .map((scene) => ({ scene, drawing: coverUrl(scene.actors?.filter(({ role }) => role === 'drawn').at(-1)?.asset?.cutout_url ?? null) }))
+  .filter(({ scene }) => scene.lines.some((line) => line.trim()))
 
 /** 책의 속 장 */
 export async function readBook(id: string, signal: AbortSignal): Promise<BookPage[]> {
   if (!uuid.test(id)) throw new ApiError('INVALID_REQUEST')
   const data = await apiRequest(`/v1/stories/${id}/book`, { signal }) as components['schemas']['Book'] | null
   if (!Array.isArray(data?.pages) || !data.pages.every(page => Array.isArray(page?.lines))) throw new ApiError('INVALID_RESPONSE')
-  const pages = toPages(data.pages.map(({ scene_id, scene_no, lines, background, actors }) => ({ id: scene_id, scene_no, status: 'ready', question: null, lines, background, actors })))
+  const pages = toPages(data.pages.map(({ scene_id, scene_no, lines, narration, background, actors }) => ({ id: scene_id, scene_no, status: 'ready', question: null, lines, narration, background, actors })))
   if (!pages.length) throw new ApiError('INVALID_RESPONSE')
   return pages
 }

@@ -35,7 +35,8 @@ test('읽어 주는 중에는 귀퉁이가 없고, 다 읽으면 저절로 귀�
     expect(screens[id].layers.some(isCorner)).toBe(false)
     expect(flow.screens[id].hots.some((h) => isCorner(h))).toBe(false)
     expect(waits(id)).toEqual([page])
-    expect(waits(page)).toEqual([])
+    // 앞 장으로 돌아오면 귀퉁이가 있는 채로 첫 줄부터 다시 읽는다
+    expect(waits(page)).toEqual(page === MINE ? [] : [page])
   }
 })
 

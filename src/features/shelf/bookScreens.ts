@@ -4,7 +4,7 @@ import { go } from '../../screen-player/actions'
 import type { Tale } from '../../screen-player/cover'
 import type { Vars } from '../../screen-player/expr'
 import { SCREEN, VARIABLE } from '../../figma/ids'
-import { pageOf, PAGES, readingOf } from '../../figma/pages'
+import { pageOf, PAGES, READ, readingOf } from '../../figma/pages'
 import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 책이 나왔어요(SCR-08A) */
@@ -15,6 +15,8 @@ export const SHELF = SCREEN.shelf
 export const FIRST = SCREEN.bookFirst
 /** 책장에 꽂기(SCR-08F) */
 export const BOOK_SLOT = SCREEN.bookSlot
+/** 책의 다음 줄로 넘기는 말풍선 */
+export const BOOK_NEXT = 'book-next'
 /** 책장 귀퉁이와 그것을 가리키는 손가락 */
 export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */
@@ -77,6 +79,17 @@ export function addStoryBook(screens: Record<string, ScreenDef>, flow: Flow) {
       on.a = on.a.map((a) => ('go' in a && a.go === page ? { ...a, go: id } : a))
     }
   })
+
+  // 글을 한 줄씩 읽어 준다. 다 읽은 화면으로 되돌아왔을 때도 첫 줄부터 다시 읽고, 말풍선을 누르면 다음 줄로 간다
+  for (const page of PAGES.slice(0, 2)) for (const id of [readingOf(page), page]) {
+    const { id: layer, x, y, w, h } = screens[id].layers.find(({ n }) => n === '내레이션 말풍선')!
+    const on = (t: Hot['on'][number]['t']) => [{ t, a: go(page) }]
+    flow.screens[id].hots = [
+      ...flow.screens[id].hots.filter((hot) => !hot.self),
+      { id, n: '(화면)', self: true, on: on({ type: 'AFTER_DELAY', delay: READ }) },
+      { id: BOOK_NEXT, n: '다음 이야기', layer, box: [x, y, w, h], on: on({ type: 'ON_CLICK' }) },
+    ]
+  }
 
   // 그린 것이 없으면 "우리가 그렸어요" 장을 건너뛰고 둘째 장에서 바로 책장에 꽂으러 간다. 책장에서 꺼낸 책은 책장으로 돌아간다
   const next = ({ n }: Hot) => n.startsWith('다음 장')

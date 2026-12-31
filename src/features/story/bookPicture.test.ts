@@ -99,9 +99,9 @@ const file = async () => new Blob(['파일'])
 const book = (id: string, cutout: string | null = 'https://art.example/me.png') => ({ id, cutout }) as ShelfBook
 const options = () => ({
   screen, scene: () => ending('red_hood', 'grandma_room_open', ['hero_hug', 'grandma_hug', 'drawn']) as Scene | undefined,
-  page: (key: string) => (key.endsWith('~page:last') ? { text: '글', scene: ending('dinosaur', 'forest', []), drawing: null } : undefined),
+  page: (key: string) => (key.endsWith('~page:last') ? { scene: ending('dinosaur', 'forest', []), drawing: null } : undefined),
   dress: async (key: string) => new Blob([key]),
-  read: vi.fn(async () => ({ text: '글', scene: ending('red_hood', 'forest', []), drawing: 'https://art.example/me.png' })),
+  read: vi.fn(async () => ({ scene: ending('red_hood', 'forest', []), drawing: 'https://art.example/me.png' })),
   ready: vi.fn(), paint: vi.fn(async () => new Blob(['장면'])),
 })
 const stubUrl = () => {

@@ -80,7 +80,7 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   now = null
   client.scene.mockRejectedValue(offline())
   await move(BOOK_COVER)
-  expect([cur, live.now()?.book.map(({ text }) => text)]).toEqual([BOOK_COVER, ['1번 이야기', '가득 찼어요. 친구 등장!']])
+  expect([cur, live.now()?.book.map(({ scene }) => scene.lines.join(' '))]).toEqual([BOOK_COVER, ['1번 이야기', '가득 찼어요. 친구 등장!']])
 })
 
 test('책에는 첫 장면과 답한 장면 모두와 마지막 장면을 담고, 늦게 붙은 그림은 다시 읽어 담는다', async () => {
