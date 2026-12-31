@@ -47,6 +47,11 @@ export type StoryPartOptions = {
   respond: (o: Item) => void
 }
 
+function direct(from: string | null, next: string) {
+  const step = from && cloudStepOf(from)
+  return (step === 'cloud' || step === 'last') && (isLive(next) || cloudStepOf(next) === 'play')
+}
+
 export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
   const { screens, images } = desk
   /** 새 이야기의 구름으로 처음 들어가거나 그림판에서 숲 이야기로 가는지. 이때 도화지의 그림을 넘겨받는다 */
@@ -142,7 +147,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     if (starts(one)) await hand(isForest(one))
     if (unsettled(one)) {
       // 무대를 바꾸면 되돌릴 수 없으므로 층의 그림부터 받는다
-      await Promise.all([cover(), ...desk.waits(one).map(images.ensure)])
+      await Promise.all([cover(), load()])
       if (!desk.live(at)) return false
       await stage.prepare(desk.def(one))
     }
@@ -167,6 +172,8 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     // 준비해
     /** 층으로 그릴 것. 무대가 그리는 배경과 주인공은 뺀다 */
     trim: (def) => ({ ...def, layers: stage.draws(def) ? def.layers.filter((L) => !isScenery(L.p)) : staticLayers(def.layers) }),
+    requiredLayer: layer => isScenery(layer.p),
+    requiredImages: popupImages,
     images: (layers, id) => [...bookImages(layers), ...micImages(layers), ...storyImages(id), ...curtainImages(layers), ...popupImages(layers)],
     // 장면이 열릴 때는 실패를 준비 완료로 보지 않는다
     strict: (id) => cloudStepOf(id) === 'open',
@@ -219,7 +226,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
           silent = ''
           before.morph(def, 300)
         })
-      } else before.morph(def, duration, late)
+      } else before.morph(def, direct(from, next) ? 0 : duration, late)
       if (from === leaveAskOf(next)) before.returnTop()
       hangCurtain(before)
       return true
@@ -244,7 +251,9 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       showCloudPlay(view, stage.clouds())
     },
     // 무대는 층의 바탕 뒤에 있다. 무대에서 떠날 때는 새 화면이 다 덮은 뒤에 칠한다
-    appear: ({ from }) => ({ behind: staged, leaves: !staged && !!from && stage.draws(desk.def(from)) }),
+    appear: ({ from, next }) => {
+      return { behind: staged, leaves: !staged && !!from && stage.draws(desk.def(from)), ...(direct(from, next) && { fade: 0 }) }
+    },
     painted(id) {
       if (!stage.keeps(screens[id])) stage.drop()
     },
