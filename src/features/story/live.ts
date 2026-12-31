@@ -30,8 +30,8 @@ const READ = 7
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'
 const STAR = '진행 별'
-/** 답한 질문 수(0~4)마다 '진행 별'의 그림. 그림판의 작은 칸에도 같은 그림을 쓴다 */
-const STARS = ['p616e51697d', 'p66109b9866', 'stars-2', 'stars-3', 'stars-4']
+/** 답한 질문 수(1~5)마다 '진행 별'의 그림. 답할 때마다 하나씩 늘어나고, 답하기 전에는 없다 */
+const STARS = ['star-row-1', 'star-row-2', 'star-row-3', 'star-row-4', 'star-row-5']
 /** 새 친구가 서는 층. '아이 그림 / '으로 시작하면 강을 건너는 장면으로 본다 (guest.ts) */
 export const MATE = '같이 온 친구'
 /** 장면이 바뀔 때마다 주인공이 오른쪽으로 걷는 거리(px)와, 강 앞에서 멈추는 걸음 수 */
@@ -105,7 +105,8 @@ const sceneImage = (fallback: string | undefined, url?: string | null) =>
 
 /** 정한 친구가 말하는 화면(withFriend)에 서버의 글과 지금까지의 진행을 담는다 */
 export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): ScreenDef {
-  if (!now) return def
+  // 서버 없이 보는 이야기는 질문이 하나라, 답한 뒤의 장면(SCR-07A)에만 별이 있다
+  if (!now) return cloudStepOf(def.id) === 'play' ? def : { ...def, layers: def.layers.filter((L) => L.n !== STAR) }
   const { scene } = now
   const actor = scene.actors?.find(a => a.role === 'hero')
   const heroKey = actor?.bundled_key
@@ -137,7 +138,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): S
   return {
     ...def,
     layers: def.layers.flatMap((L) => {
-      if (L.n === STAR) return [{ ...L, k: STARS[Math.min(now.stars, 4)] }]
+      if (L.n === STAR) return now.stars ? [{ ...L, k: STARS[Math.min(now.stars, STARS.length) - 1] }] : []
       if (L.n === BUBBLE) return [write(L, L.k!)]
       if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
       // 그리기 화면의 띠와 쪽지
