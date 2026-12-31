@@ -265,6 +265,8 @@ describe('두 번째 답의 그림', () => {
     await say('사탕 나무')
     await move(OPEN)
     expect([cur, paint.mock.calls.length, dress.mock.calls.length]).toEqual([TELL, 0, 0])
+    // 질문 둘에 모두 답했다
+    expect([live.now()?.stars, live.now()?.asks]).toEqual([2, 2])
     // 다음 장면에 제 그림이 오면 그때 나온다
     put(scene(4, { actors: [FRIEND('b')] }))
     await move(BOOK_COVER)

@@ -151,7 +151,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): S
   return {
     ...def,
     layers: def.layers.flatMap((L) => {
-      if (L.n === STAR) return [starBand(L, now.stars, now.asks)]
+      if (L.n === STAR) return now.asks ? [starBand(L, now.stars, now.asks)] : []
       if (L.n === BUBBLE) return [write(L, L.k!)]
       if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
       // 그리기 화면의 띠와 쪽지
