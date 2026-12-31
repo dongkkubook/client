@@ -116,11 +116,11 @@ test('다 그리면 누구인지 묻고, 들은 이름과 아이의 그림으로
     expect(forest.reroute(cloud, DRAW.drawn, false)).toBe(turnOf(FOREST.meet))
     forest.entered(turnOf(FOREST.meet))
     expect([forest.naming(), forest.line(turnOf(FOREST.meet))!.text]).toEqual([true, '나는 누구일까요? 말해 봐요!'])
-    // 그린 친구가 말풍선 안에서 묻고, 말하는 중에는 오른쪽에 선다. 정한 친구의 이름표로 바뀌지 않는다
+    // 그린 친구가 말풍선 안에서 묻고, 말하는 중에는 나오지 않는다. 정한 친구의 이름표로 바뀌지 않는다
     const asker = withFriend(forest.dress(screens[turnOf(FOREST.meet)]), { id: '', name: '퐁이', key: 'pung' }).layers
     expect(asker.at(-1)).toMatchObject({ k: 'story-art~7', x: 729.5, y: 791 - 102.5 })
     expect(asker.find((L) => L.n === '안내 친구 내레이션')).toMatchObject({ k: 'say-bubble-mine', say: { name: '?', lines: ['나는 누구일까요?', '말해 봐요!'] } })
-    expect(forest.dress(screens[talkingOf(FOREST.meet)]).layers.at(-1)).toMatchObject({ k: 'story-art~7', x: 936 })
+    expect(forest.dress(screens[talkingOf(FOREST.meet)]).layers.map((L) => L.k)).not.toContain('story-art~7')
     forest.entered(talkingOf(FOREST.meet))
     forest.entered(FOREST.met)
     expect([forest.line(FOREST.met)!.text, forest.naming()]).toEqual([said, false])

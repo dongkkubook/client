@@ -140,9 +140,7 @@ const GOAL = '찾는 것'
 /** 집에서 가족이 서는 자리. 버섯 숲에서 찾았을 때와 같은 크기다 */
 const FAMILY_HOME = { x: 852, y: 402, w: 200, h: 170 }
 const mate = (x: number, y = 572) => spot(MATE, 'forest-friend', x, y, 220, 200)
-/** 아이의 그림을 보여 주는 자리. 이름을 물을 때는 말풍선 안(friends/draw.ts의 대화창과 같은 자리)이고, 말풍선이 없는 말하는 중에는 오른쪽이다 */
-const DRAWN: Layer = { ...spot('그린 그림', 'forest-drawn', 1048, 518, 224, 212), p: '화면 요소' }
-// 이름이 "내레이션"으로 끝나면 말풍선과 함께 올라온다 (screen-player/kind.ts)
+/** 말풍선에서 이름을 묻는 아이의 그림. 자리는 friends/draw.ts의 대화창과 같고, 이름이 "내레이션"으로 끝나 말풍선과 함께 올라온다 (screen-player/kind.ts) */
 const ASKER: Layer = { ...spot('그린 그림 내레이션', 'forest-asker', 832, 791, 205, 208), p: '화면 요소' }
 
 const piece = (n: string, name: string, stage: 'forest' | 'mushroom' = 'forest'): Layer => {
@@ -326,8 +324,8 @@ export function createForest(heard: () => string | null | undefined, art: () => 
       const ask = askIn(def.id)
       if (ask) {
         const lines = naming ? [ASKS[ask].drew, '말해 봐요!'] : helping && def.id === ask ? helpOf(ask) : ASKS[ask].lines(now)
-        const mine = naming && talkScene(def.id) !== def.id && art()
-        const layers = put(mine ? [...def.layers, fit(def.id === turnOf(ask) ? ASKER : DRAWN, bodyOf({ word: '', art: mine }))] : def.layers, lines)
+        const mine = naming && def.id === turnOf(ask) && art()
+        const layers = put(mine ? [...def.layers, fit(ASKER, bodyOf({ word: '', art: mine }))] : def.layers, lines)
         // 그린 것이 말풍선에서 직접 묻는다. 아직 이름이 없어 이름표는 "?"다
         return { ...def, layers: naming ? layers.map((L) => (L.n === BUBBLE ? { ...L, k: 'say-bubble-mine', say: { name: '?', lines } } : L)) : layers }
       }
