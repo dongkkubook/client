@@ -1,12 +1,12 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
 import { readEnding } from '../api/booksClient'
-import { hearScene, type Scene } from '../api/storyClient'
-import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, createBookPictures, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
+import { hearChild, hearScene, type Scene } from '../api/storyClient'
+import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
-import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
+import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, nameIn, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
 import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { ARROWS, createFloorArt, isFloor } from '../features/places'
@@ -27,6 +27,8 @@ const TOAST_NO_MIC = '오늘은 그림으로 들려줄래?'
 const TOAST_MS = 1800
 /** 친구가 고른 사진을 보여 주고 이야기로 가기까지(ms). 친구가 말을 마친 뒤부터 센다 */
 const PICKED_MS = 2500
+/** 숲 이야기에서 한 마디를 읽어 준 뒤 다음으로 가기까지(ms) */
+const TOLD_MS = 1500
 /** 창 크기가 바뀐 뒤 PaperShell이 배율을 다시 셈할 때까지 기다린다(ms) */
 const REFIT_DELAY = 100
 /** 누르지 않고 화면이 넘어갈 때 */
@@ -97,6 +99,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   let hearing: AbortController | undefined
   let heard: { keyword: string; url: string | null } | null = null
   const askBack = createAskBack()
+  const forest = createForest()
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { scene: Scene; keyword: string } | undefined
@@ -109,6 +112,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     paint: art.paint,
     begin: () => void art.take(null),
   })
+  /** 그 화면에서 아이에게 묻는 것. 서버의 장면이거나 숲 이야기의 물음이다 */
+  const askedAt = (id: string | null) => live.now()?.scene ?? forest.asked(id ?? '')
   const saved = createSavedBook(toast)
   const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
@@ -117,7 +122,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   })
   const setVars = (some: Vars) => usePlay.setState(({ vars }) => ({ vars: { ...vars, ...some } }))
   const mic = createMicrophone(
-    () => (naming.isAt('turn') ? !!childId() : live.now()?.scene.status === 'waiting_input'),
+    () => (naming.isAt('turn') || forest.asked(usePlay.getState().cur ?? '') ? !!childId() : live.now()?.scene.status === 'waiting_input'),
     {
       ...BASE_HEARING,
       ...HEARING,
@@ -147,15 +152,19 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const answered = (to: string, from: string, tapped: boolean) => previousDrawing(usePlay.getState().vars) ?? live.route(to, from, tapped)
   const heardAsk = createHeardAsk()
   /** 들은 말이나 고른 사진으로 이야기를 이어 간다 */
-  const toCloud = (scene: string) => {
+  const goOn = (scene: string) => {
     const tale = TALES.find(({ question }) => scene.startsWith(question))
-    if (tale) guide.follow(cloudOf(tale.question, 'cloud'), GLIDE)
+    const next = tale ? cloudOf(tale.question, 'cloud') : forest.next(scene)
+    if (next) guide.follow(next, GLIDE)
   }
-  /** 팻말이나 사진 앞에서 묻고, 답이 없으면 넘어간다 */
+  /** 답을 마치고 가는 곳인지: 구름이나, 숲 이야기의 다음 장면 */
+  const isAnswered = (to: string) => cloudStepOf(to) === 'cloud' || forest.answers(to)
+  /** 팻말이나 사진 앞에서 묻고, 답이 없으면 넘어간다. 숲 이야기에서는 장면의 말을 읽고 다음으로 간다 */
   const askAt = (id: string) => {
     const [sign, scene, photos] = [heardAt(id), photosAt(id), askBack.photos()]
     const lines = photoLines(id, photos)
-    if (sign && heard) heardAsk.start({ text: askWord(heard.keyword), url: heard.url, times: SIGN_ASKS, then: () => toCloud(sign) })
+    const line = forest.line(id)
+    if (sign && heard) heardAsk.start({ text: askWord(heard.keyword), url: heard.url, times: SIGN_ASKS, then: () => goOn(sign) })
     else if (scene && lines) {
       const picked = id === pickedOf(scene)
       heardAsk.start({
@@ -164,26 +173,33 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         then: () => {
           if (!picked) return guide.follow(pickedOf(scene), GLIDE)
           heard = { keyword: photos[0].keyword, url: null }
-          toCloud(scene)
+          goOn(scene)
         },
       })
-    } else heardAsk.stop()
+    } else if (line) heardAsk.start({ text: line.text, wait: TOLD_MS, then: () => { if (line.next) guide.follow(line.next, GLIDE) } })
+    else heardAsk.stop()
   }
   /** 못 알아들은 뒤에 갈 화면. 사진을 보여 줄 때(due)여도 맞는 사진이 없으면 한 번 더 듣는다 */
   const askAgain = (turn: string, due: boolean) => {
     if (due && askBack.photos().length) return photosOf(talkScene(turn))
     return (retryTurn = turn)
   }
+  /** 말할 수 없을 때 갈 곳. 숲 이야기에는 아직 그리기가 없어 묻는 장면으로 돌아간다 */
+  const orDraw = () => {
+    const { cur, vars } = usePlay.getState()
+    return forest.asked(cur ?? '')?.ask ?? drawAfterTalk(vars)
+  }
   const listen = async (from: string, turn: string, to: string) => {
     const now = live.now()
-    if (!now || hearing) return
+    const asked = askedAt(from)
+    if (!asked || hearing) return
     const request = new AbortController()
     hearing = request
-    const current = () => hearing === request && usePlay.getState().cur === from && live.now()?.scene === now.scene
+    const current = () => hearing === request && usePlay.getState().cur === from && askedAt(from) === asked
     try {
       const audio = await mic.finish()
       if (!current()) return
-      const result = audio.size ? await hearScene(now.scene.id, audio, now.again || askBack.again(), request.signal) : null
+      const result = !audio.size ? null : now ? await hearScene(now.scene.id, audio, now.again || askBack.again(), request.signal) : await hearChild(childId(), audio, request.signal)
       if (!current()) return
       // 아니라고 한 말이 또 들렸으면 못 알아들은 것과 같다
       if (result && result !== 'retry' && (result.softened || !askBack.refused(result.keyword))) {
@@ -197,7 +213,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       if (!current()) return
       if (!(error instanceof ApiError && error.code === 'NO_SPEECH')) {
         toast(error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? '어른에게 먼저 물어봐 주세요' : TOAST_NO_MIC)
-        guide.go(drawAfterTalk(usePlay.getState().vars), GLIDE)
+        guide.go(orDraw(), GLIDE)
         return
       }
     }
@@ -214,22 +230,23 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     home,
     friend,
     companion,
-    speak: (text, signal) => void readConfirmation(text, null, signal),
+    speak: (text, signal) => readConfirmation(text, null, signal),
     hero: () => heroOf(usePlay.getState().vars),
     tell: (def) => {
       const leaf = saved.now()
       if (leaf) return withLeaf(def, leaf)
       const now = live.now()
+      const { cur } = usePlay.getState()
       const shown = withHeard(withEnding(withLive(def, now, art.art()), now, art.art()), heard?.keyword)
-      return def.id === retryTurn ? withLines(shown, againLines(now?.scene.question?.text)) : withPhotos(shown, askBack.photos(heard?.keyword))
+      return def.id === retryTurn ? withLines(shown, againLines(askedAt(cur)?.question?.text)) : withPhotos(shown, askBack.photos(heard?.keyword))
     },
     art,
     made,
     easel,
-    faces: (def) => naming.dress(withFriends(screenData.screens, def, usePlay.getState().vars)),
+    faces: (def) => forest.dress(naming.dress(withFriends(screenData.screens, def, usePlay.getState().vars))),
     draw: (id) => guide.go(id, GLIDE),
     // 이름을 말할 때 마이크를 못 쓰면 알리지 않고 색 이름을 붙인다
-    draws: () => (naming.isAt('turn') ? naming.paper()!.named : drawAfterTalk(usePlay.getState().vars)),
+    draws: () => (naming.isAt('turn') ? naming.paper()!.named : orDraw()),
     mic,
     noMic: () => (naming.isAt('turn') ? naming.keep() : toast(TOAST_NO_MIC)),
     refresh: () => guide.refresh(),
@@ -261,10 +278,12 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         const word = drawingWord?.scene === scene ? drawingWord?.keyword : undefined
         live.entered(id, from, heard?.keyword ?? word)
         if (!DRAW_IDS.includes(id) && !TALK_IDS.includes(id)) drawingWord = undefined
-        askBack.at(scene, cloudStepOf(id) === 'cloud')
+        forest.entered(id, heard ? (nameIn(heard.keyword) ?? '') : undefined)
+        const asked = askedAt(id)
+        askBack.at(asked, cloudStepOf(id) === 'cloud')
         if (id === retryTurn && askBack.again()) {
           hearing = new AbortController()
-          readConfirmation(againLines(scene?.question?.text).join(' '), null, hearing.signal)
+          readConfirmation(againLines(asked?.question?.text).join(' '), null, hearing.signal)
         } else retryTurn = undefined
         if (!heardAt(id)) heard = null
         askAt(id)
@@ -273,7 +292,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         return player.show(id, from, duration)
       },
       settled(id, around) {
-        const scene = live.now() && (turnBefore(id) ? talkScene(id) : heardAt(id))
+        const scene = askedAt(id) && (turnBefore(id) ? talkScene(id) : heardAt(id))
         const photos = scene && askBack.photos(heard?.keyword).length ? [photosOf(scene)] : []
         player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...around]))
         if (!player.opening()) narration.read(id, live.now())
@@ -309,11 +328,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     reroute(next, from, tapped) {
       const to = player.resume(next)
       const turn = from && turnBefore(from)
-      if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
+      if (turn && from && askedAt(from) && isAnswered(to)) {
         void listen(from, turn, to)
         return null
       }
-      if (from && (heardAt(from) || photosAt(from)) && cloudStepOf(to) === 'cloud') return answered(to, from, tapped)
+      if (from && (heardAt(from) || photosAt(from)) && isAnswered(to)) return answered(to, from, tapped)
       if (from && heardAt(from) && heard && askBack.stuck(heard.keyword)) return askAgain(to, true)
       // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
       if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {

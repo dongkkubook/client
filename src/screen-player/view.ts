@@ -4,7 +4,7 @@ import { calm } from './calm'
 import { coverOf } from './cover'
 import { isFriend, kindOf, matchLayers, topGroup, type Kind } from './kind'
 import { BEAT, Motion, OUT, SPRING, type Movable } from './motion'
-import { writeOn } from './say'
+import { paperLetters, writeOn } from './say'
 import { CUE, HOP, hopFrames, HOP_ORIGIN, isPicked, LIGHT, spotsOf, STAR_HOLD } from './pick'
 
 /** 층 하나. wait는 등장이 늦은 층이 보이기 시작할 때까지의 시간(ms). late는 담당이 늦게 나타나게 한 층. kept는 앞 화면에서 이어진 층. change가 있으면 이어 그릴 때 자리와 그림을 스스로 바꾸고, leave가 있으면 없어질 때 스스로 사라진다 */
@@ -38,7 +38,8 @@ export class View {
     g.className = L.n === '어두운 층' ? 'kid-item kid-dim' : 'kid-item'
     Object.assign(g.style, rect(L))
     if (L.under) g.style.background = L.under
-    const i = L.k ? this.face(L.k, L.say) : g
+    // 그림 없이 말만 있으면 종이 글자다
+    const i = L.k ? this.face(L.k, L.say) : typeof L.say === 'string' ? paperLetters(L.say, L.w) : g
     if (L.turn) i.style.rotate = `${L.turn}deg`
     if (i !== g) g.append(i)
     g.append(...(L.parts ?? []).map((part) => this.make(part).g))

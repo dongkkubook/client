@@ -1,5 +1,5 @@
 // 장소 고르기 담당: 넘길 때 무대가 옆으로 밀리고, 주인공이 뛰며 장소 이름과 함께 묻는다. "골라줘!"는 빠르게 넘기다가 한 곳에서 멈춘다.
-import { PLACE_ARRIVE, PLACE_SCREENS } from '../../figma/ids'
+import { FOREST, PLACE_ARRIVE, PLACE_SCREENS } from '../../figma/ids'
 import { calm } from '../../screen-player/calm'
 import { STAND } from '../../screen-player/motion'
 import type { Desk, ScreenPart } from '../../screen-player/part'
@@ -24,6 +24,8 @@ const FADE = [{ opacity: 0 }, { opacity: 1 }]
 /** 넘어가기 시작해서 주인공이 일어설 때와 말할 때까지(ms) */
 const HERO_AT = TURN_RISE + 460
 const SAY_AT = HERO_AT + 500
+/** 도착했다고 말하고 나서 이야기로 가기까지(ms) */
+const NEXT_MS = 1200
 const anyOrder = () => startAt(Math.floor(Math.random() * PLACES.length))
 
 /** 그림에서 머리 꼭대기가 있는 높이의 비율. 친구마다, 아이 그림마다 키가 다르다 */
@@ -40,7 +42,7 @@ export type PlacesPartOptions = {
   /** 말풍선(bubble)이 머리에 붙은 채 뛰거나(hop) 춤춘다(dance) */
   move: (hero: Item, bubble: Item | undefined, how: 'hop' | 'dance') => void
   /** 소리 내어 읽는다 */
-  speak: (text: string, signal: AbortSignal) => void
+  speak: (text: string, signal: AbortSignal) => void | Promise<void>
 }
 
 export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions) {
@@ -52,7 +54,19 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 화면을 보고 있지 않다. 그동안 "골라줘!"가 멈춰도 말하지 않는다 */
   let away = false
+  /** 도착해서 아직 다 하지 못한 말 */
+  let greeting = ''
   const hush = () => { voice?.abort() }
+  /** wait(ms) 뒤에 도착했다고 말한다. 숲은 말을 마치면 이야기가 이어진다 */
+  const greet = (wait: number) => {
+    timer = setTimeout(async () => {
+      const mine = (voice = new AbortController())
+      await speak(greeting, mine.signal)
+      if (mine.signal.aborted) return
+      if (order[slot]?.key === 'forest') timer = setTimeout(() => desk.go(FOREST.meet), NEXT_MS)
+      else greeting = ''
+    }, wait)
+  }
   const act = (how: 'hop' | 'dance') => {
     const view = desk.view()
     const hero = view?.items.find((o) => isHero(o.L))
@@ -90,7 +104,7 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     }
   }
 
-  /** 책장이 넘어간 뒤 무대와 함께 주인공이 일어서고, 다 서면 안내 친구가 어디에 왔는지 말한다 */
+  /** 책장이 넘어간 뒤 무대와 함께 주인공이 일어서고, 다 서면 주인공이 어디에 왔는지 말한다 */
   const arrive = (view: View) => {
     const [shade, hero, say] = [view.find(SHADE)!, view.find(HERO)!, view.named(SAY)!]
     const show = ({ g }: Item, frames: Keyframe[], delay: number, duration = 600) => g.animate(frames, { duration, delay, easing: 'ease-out', fill: 'backwards' })
@@ -98,11 +112,8 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     hero.g.style.transformOrigin = '50% 100%'
     show(hero, STAND, HERO_AT)
     show(say, FADE, SAY_AT, 250)
-    timer = setTimeout(() => {
-      if (away) return
-      voice = new AbortController()
-      speak(say.L.txt!.replace(' / ', ' '), voice.signal)
-    }, SAY_AT)
+    greeting = say.L.txt!.replace(' / ', ' ')
+    if (!away) greet(SAY_AT)
     const before = view.root.previousElementSibling
     if (before) turnPage(before as HTMLElement, view.root, view.named('종이 틀')?.g)
   }
@@ -117,6 +128,7 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     },
     enter(next: string, from: string | null) {
       hush()
+      greeting = ''
       if (isPlace(next)) {
         const pace = !spin ? SLIDE : spin.left ? `${paceOf(spin.left) + 40}ms linear` : STOP
         for (const o of desk.view()?.items ?? []) if (o.L.p === SLIDES) o.g.style.transition = calm ? '' : `transform ${pace}`
@@ -186,7 +198,10 @@ export function createPlacesPart(desk: Desk, { move, speak }: PlacesPartOptions)
     shuts: (hot) => !!spin && !/^(홈|음악)/.test(hot.n),
     pause(on) {
       away = on
-      if (!on) return
+      if (!on) {
+        if (greeting) greet(0)
+        return
+      }
       hush()
       if (!spin) clearTimeout(timer)
     },

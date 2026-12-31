@@ -160,7 +160,7 @@ export function addPlaces(screens: Record<string, ScreenDef>, flow: Flow, notYet
     add(id, last ? '빈 종이' : `${slot + 1}번째 장소`, [frame, home, music, PREV, NEXT, PICK, GO], [hot(home, go(SCREEN.home)), ...sides, door, hot(hero, []), hot(PREV, slide(slot - 1)), hot(NEXT, slide(slot + 1)), hot(PICK, []), hot(GO, leave)])
   })
   add(PLACE_ASK, '말할지 그릴지', [frame, dim, back, music, talk, draw, line], [hot(back, go(PLACE_SCREENS.at(-1)!)), hot(talk, notYet), hot(draw, notYet)])
-  // 무대와 주인공은 withArrival이 세운다
-  screens[PLACE_ARRIVE] = { id: PLACE_ARRIVE, code: '', name: '장소에 도착', bg: screens[question].bg, layers: [{ n: '무대 배경', id: 'arrive-stage', p: '배경', k: 'stage-forest', ...FULL }, frame, home, music, line] }
+  // 무대와 주인공의 자리는 withArrival이 장소에 맞춘다
+  screens[PLACE_ARRIVE] = { id: PLACE_ARRIVE, code: '', name: '장소에 도착', bg: screens[question].bg, layers: [{ n: '무대 배경', id: 'arrive-stage', p: '배경', k: 'stage-forest~forest', ...FULL }, shadeAt('arrive-shade', 395, 579), { n: '주인공 / 도착한 친구', id: 'arrive-hero', p: '장면', k: 'pebdf4a0a86', x: 314.8, y: 390, w: 160.4, h: 189 }, frame, home, music, line] }
   flow.screens[PLACE_ARRIVE] = { hots: [hot(home, go(SCREEN.home)), hot(music, [{ toggle: 'music' }])] }
 }

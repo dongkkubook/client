@@ -9,6 +9,7 @@ import { TURN_RISE } from '../../screen-player/turn'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
 import { cloudNext, cloudStepOf, staticLayers } from './cloudScreens'
 import { curtainImages, hangCurtain, OPENING } from './curtain'
+import { moveForest } from './forest'
 import { isFor, type Guest } from './guest'
 import type { GuestArtMaker } from './guestArt'
 import { leaveAskOf } from './leaveAsk'
@@ -235,6 +236,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
         makeBooks(view)
         standing = raisePopup(view, standing, id === PLACE_ARRIVE ? TURN_RISE : 0)
       }
+      moveForest(view, id)
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())
     },

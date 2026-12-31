@@ -72,18 +72,27 @@ function recorded(audio: Blob) {
   return body
 }
 
+function toHeard(value: unknown) {
+  const data = value as Schemas['SpeechResult'] | null
+  if (data?.result === 'retry') return 'retry' as const
+  if (data?.result !== 'accepted' || typeof data.keyword !== 'string' || !data.keyword.trim()) return null
+  // 서버가 말을 순하게 바꿨으면 아이가 한 말(transcript)을 주지 않는다
+  return { keyword: data.keyword.trim(), softened: data.transcript === null, url: data.confirm?.audio_url ?? null }
+}
+
+/** 서버의 장면 없이 아이의 말을 알아듣는다 */
+export async function hearChild(childId: string, audio: Blob, signal: AbortSignal) {
+  return toHeard(await apiRequest(`${childPath(childId)}/speech`, { method: 'POST', body: recorded(audio), signal }))
+}
+
 /** 이야기를 시작하기 전에 아이의 말에서 알맹이만 알아듣는다. 못 알아들으면 null */
 export async function hearStart(childId: string, audio: Blob, signal: AbortSignal) {
-  const data = await apiRequest(`${childPath(childId)}/speech`, { method: 'POST', body: recorded(audio), signal }) as Schemas['SpeechResult'] | null
-  return data?.result === 'accepted' && typeof data.keyword === 'string' ? data.keyword : null
+  const heard = await hearChild(childId, audio, signal)
+  return heard && heard !== 'retry' ? heard.keyword : null
 }
 
 export async function hearScene(id: string, audio: Blob, again: boolean, signal: AbortSignal) {
   const body = recorded(audio)
   body.set('again', String(again))
-  const data = await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }) as Schemas['SpeechResult'] | null
-  if (data?.result === 'retry') return 'retry' as const
-  if (data?.result !== 'accepted' || typeof data.keyword !== 'string' || !data.keyword.trim()) return null
-  // 서버가 말을 순하게 바꿨으면 아이가 한 말(transcript)을 주지 않는다
-  return { keyword: data.keyword.trim(), softened: data.transcript === null, url: data.confirm?.audio_url ?? null }
+  return toHeard(await apiRequest(`/v1/scenes/${segment(id)}/speech`, { method: 'POST', body, signal }))
 }

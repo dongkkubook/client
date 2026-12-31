@@ -2,15 +2,19 @@
 import type { Scene } from '../../api/storyClient'
 import { photosFor, sameWord } from './photoPick'
 
+/** 물음과 사진으로 걸 보기 */
+export type Question = Pick<NonNullable<Scene['question']>, 'text' | 'hints'>
+type Asked = { question?: Question | null }
+
 export function createAskBack() {
-  let asked: Scene | undefined
+  let asked: Asked | undefined
   let missed = false
   let refused: string[] = []
   const again = () => missed || refused.length > 0
   const isRefused = (word: string) => refused.some((one) => sameWord(one, word))
   return {
     /** 지금 장면. 장면이 바뀌거나 답을 보냈으면(sent) 처음부터 센다 */
-    at(scene: Scene | undefined, sent: boolean) {
+    at(scene: Asked | undefined, sent: boolean) {
       if (scene === asked && !sent) return
       asked = scene
       missed = false
