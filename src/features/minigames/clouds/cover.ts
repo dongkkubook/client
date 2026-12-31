@@ -124,6 +124,13 @@ export function createClouds({ first, puffUp = 0 }: { first: CloudStep; puffUp?:
     },
     /** 다음 단계로 간다. 이미 지난 단계면 그대로다 */
     enter(step: CloudStep) {
+      // 서버 장면이 먼저 열리면 마지막 구름과 흩어지는 연출도 끝난 상태로 넘긴다.
+      if (step === 'play' && !entered.has('open')) {
+        swept.clear()
+        popped = undefined
+        for (const one of CLOUD_STEPS) entered.set(one, now - 99)
+        return
+      }
       for (const one of CLOUD_STEPS.slice(0, CLOUD_STEPS.indexOf(step) + 1)) if (!entered.has(one)) entered.set(one, now)
     },
     cloudAt,

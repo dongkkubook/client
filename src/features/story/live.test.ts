@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
 import { TALE_SCREEN } from '../../figma/ids'
@@ -49,4 +49,50 @@ test('서버 없이 보는 이야기는 질문이 하나라 칸도 하나이고,
   const slots = (id: string) => slotsOf(starIn(withLive(screens[id], null)))
   for (const { start, event } of TALES) expect([slots(start), slots(event)]).toEqual(['☆', '☆'])
   expect(slots(cloudOf(TALE_SCREEN.hood.question, 'play'))).toBe('★')
+})
+
+test.each(['404', 'pending'])('실제 별과 음악이 %s여도 필수 소품만 기다리고 강 직행은 즉시 그린다', async mode => {
+  const { createImageCache } = await import('../../screen-player/images')
+  const { createSwitcher } = await import('../../screen-player/switcher')
+  const { createStoryPart } = await import('./part')
+  const requests: string[] = []
+  const images = createImageCache('/', {
+    async fetch(url) {
+      requests.push(url)
+      if (/star-|music-off/.test(url)) {
+        if (mode === 'pending') await new Promise(() => {})
+        throw Error('404')
+      }
+      return { url, release() {} }
+    },
+    spawn: async () => new Image(), now: () => new Image(),
+  })
+  const scene = { scene_no: 1, lines: [], background: { prefab_key: 'forest', turns: [], cast: ['wolf_tree'] } } as unknown as Scene
+  const { desk, start } = createSwitcher(document.createElement('div'), { screens, images, go() {}, resting: () => false, music: () => true })
+  const part = createStoryPart(desk, {
+    stage: { draws: () => false, settled: () => true, isStaged: () => false, drop() {} },
+    mic: { close() {} }, art: { dispose() {} },
+  } as unknown as Parameters<typeof createStoryPart>[1])
+  const player = start({
+    dress: [def => withLive(def, { scene, page: 0, again: false, stars: 1, asks: 2, book: [] })],
+    parts: [part],
+  })
+  try {
+    const morph = vi.fn()
+    const next = cloudOf(TALE_SCREEN.hood.question, 'play')
+    for (const step of ['cloud', 'last', 'open'] as const) {
+      part.join!({ morph, named() {} } as unknown as Parameters<NonNullable<typeof part.join>>[0],
+        { next, from: cloudOf(TALE_SCREEN.hood.question, step), duration: 300, def: screens[next] })
+      expect(morph.mock.calls.at(-1)![1]).toBe(step === 'open' ? 300 : 0)
+    }
+    const props = part.requiredImages!(desk.def(story).layers)
+    expect(props.length).toBeGreaterThan(0)
+    await player.prepare(story, true)
+    expect(player.ready(story, true)).toBe(true)
+    expect(images.ready(props, true)).toBe(true)
+    await player.prepare(story, true)
+    for (const key of ['star-on', 'star-off', 'star-band', 'music-off']) expect(requests.filter(url => url === '/' + key + '.webp')).toHaveLength(1)
+  } finally {
+    player.dispose()
+  }
 })
