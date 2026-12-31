@@ -71,7 +71,7 @@ export function RestingCloud({ cloud, friend: { name, key = '' }, drawing, shelf
     }
   }, [])
   const face: Face = awake ? 'awake' : yawn ? 'yawn' : 'sleep'
-  const [first, strong] = awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? [`${shelf ? '책은' : '이야기는'} 그대로 있어요`, '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
+  const [first, strong] = awake ? ['구름이 깼어요!', '이어서 가요!'] : long ? [shelf ? '책은 그대로 있어요' : '구름이 아직 쉬고 있어요', '어른을 불러 줄래요?'] : ['구름이 쉬고 있어요', '잠깐만 기다려 줄래요?']
   return (
     <div ref={root} hidden={!on} className={`kid-cloud ${face}`} data-screen={long ? 'SCR-39' : 'SCR-38'} style={{ '--awake': `${AWAKE_MS}ms` } as CSSProperties}>
       {/* 나가면 이야기를 처음부터 다시 봐야 하므로, 이야기 중에는 오래 쉴 때만 보인다 */}

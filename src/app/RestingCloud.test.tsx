@@ -51,10 +51,10 @@ test('오래 끊기면 어른을 부르자고 하고, 보호자에게 알린다.
   pass(LONG_MS - 1)
   expect([says(), adult()]).toEqual(['구름이 쉬고 있어요잠깐만 기다려 줄래요?', undefined])
   pass(1)
-  expect([says(), adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', '보호자님, 인터넷 연결을 확인해 주세요'])
+  expect([says(), adult()]).toEqual(['구름이 아직 쉬고 있어요어른을 불러 줄래요?', '보호자님, 인터넷 연결을 확인해 주세요'])
   show('broken')
-  expect([says(), adult()]).toEqual(['이야기는 그대로 있어요어른을 불러 줄래요?', undefined])
-  // 책장에는 하던 이야기가 없다
+  expect([says(), adult()]).toEqual(['구름이 아직 쉬고 있어요어른을 불러 줄래요?', undefined])
+  // 책장에서는 꽂힌 책이 그대로라고 말한다
   show('lost', false, true)
   expect(says()).toBe('책은 그대로 있어요어른을 불러 줄래요?')
 })
@@ -75,7 +75,7 @@ test('하던 이야기가 있으면 홈 버튼은 어른을 부를 때 나오고
   pass(LONG_MS - 1)
   expect(home()).toBe(false)
   pass(1)
-  expect([home(), says()]).toEqual([true, '이야기는 그대로 있어요어른을 불러 줄래요?'])
+  expect([home(), says()]).toEqual([true, '구름이 아직 쉬고 있어요어른을 불러 줄래요?'])
   press('홈')
   expect(onHome).toHaveBeenCalledOnce()
   // 다시 이어졌다가 또 끊기면 처음부터 기다린다
