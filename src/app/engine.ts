@@ -1,5 +1,6 @@
 // 아이 화면 엔진을 조립한다: 자료 + 길잡이 + 화면 그리기 + 상태. React는 이 파일이 돌려주는 것만 부른다.
 import { ApiError } from '../api/request'
+import { lost } from '../api/offline'
 import { readEnding } from '../api/booksClient'
 import { hearScene, type Scene } from '../api/storyClient'
 import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, createAskBack, createBookPictures, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
@@ -12,7 +13,7 @@ import { BOOK_AGAIN, BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf,
 import { pageOf, PAGES } from '../figma/pages'
 import { ARROWS, createFloorArt, isFloor } from '../features/places'
 import { createGuide, type Guide } from '../screen-player/guide'
-import { childId, freshState, usePlay } from './store'
+import { keep, childId, freshState, usePlay } from './store'
 import { calm } from '../screen-player/calm'
 import type { Vars } from '../screen-player/expr'
 import { browserIo, createImageCache } from '../screen-player/images'
@@ -97,6 +98,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     base: HOME_BASE,
   })
   let hearing: AbortController | undefined
+  /** 화면을 보고 있지 않다 */
+  let away = false
   let heard: { keyword: string; url: string | null } | null = null
   const askBack = createAskBack()
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
@@ -107,11 +110,12 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     cur: () => usePlay.getState().cur,
     go: (id) => guide.go(id, GLIDE),
     toast,
+    keep,
     drawing: art.png,
     paint: art.paint,
     begin: () => void art.take(null),
   })
-  const saved = createSavedBook(toast, () => live.now()?.book ?? [])
+  const saved = createSavedBook(toast, keep, () => live.now()?.book ?? [])
   /** 그 화면에서 읽어 줄 글 */
   const lineOf = (id: string) => (pageOf(id) < 0 ? live.now() : saved.line(id))
   const narration = createNarration(() => guide.follow(PAGES[pageOf(usePlay.getState().cur!)] ?? BOOK_COVER, GLIDE))
@@ -187,7 +191,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     try {
       const audio = await mic.finish()
       if (!current()) return
-      const result = audio.size ? await hearScene(now.scene.id, audio, now.again || askBack.again(), request.signal) : null
+      const again = now.again || askBack.again()
+      // 인터넷이 끊기면 같은 녹음을 다시 보낸다. 서버가 못 알아듣는 때는 기다리지 않고 그리기로 보낸다
+      const result = audio.size ? await keep(() => hearScene(now.scene.id, audio, again, request.signal), request.signal, { when: lost }) : null
       if (!current()) return
       // 아니라고 한 말이 또 들렸으면 못 알아들은 것과 같다
       if (result && result !== 'retry' && (result.softened || !askBack.refused(result.keyword))) {
@@ -259,6 +265,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...player,
       show(id, from, duration) {
         cancelSpeech()
+        usePlay.setState({ leaving: null })
         naming.entered(id, from)
         const scene = live.now()?.scene
         if (scene && heard && id === previousDrawing(usePlay.getState().vars)) drawingWord = { scene, keyword: heard.keyword }
@@ -268,7 +275,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         askBack.at(scene, cloudStepOf(id) === 'cloud')
         if (id === retryTurn && askBack.again()) {
           hearing = new AbortController()
-          readConfirmation(againLines(scene?.question?.text).join(' '), null, hearing.signal)
+          if (!away) readConfirmation(againLines(scene?.question?.text).join(' '), null, hearing.signal)
         } else retryTurn = undefined
         if (!heardAt(id)) heard = null
         askAt(id)
@@ -311,6 +318,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, lineOf(id)) || (PAGES.includes(id) && !saved.line(id)),
     reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(id),
     reroute(next, from, tapped) {
+      const { leaving } = usePlay.getState()
+      // 홈을 기다리는 동안 하던 화면이 저절로 넘어가 홈을 가로채지 않게 한다
+      if (leaving && next !== HOME) return null
+      // 한 말을 보내는 중이다. 어른이 인터넷 설정을 열거나 태블릿을 세워도 그 말을 버리지 않는다
+      if (hearing && from && next === turnBefore(from)) return null
       const to = player.resume(next)
       const turn = from && turnBefore(from)
       if (turn && from && live.now() && cloudStepOf(to) === 'cloud') {
@@ -360,8 +372,17 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
 
   return {
     open: (id: string) => guide.go(id),
+    /** 구름에서 홈으로 간다. 기다리던 것이 그사이 도착해도 홈이 이기게, 하던 것을 먼저 그만둔다 */
+    goHome() {
+      usePlay.setState(({ cloud, leaving }) => ({ leaving: cloud ?? leaving }))
+      saved.dispose()
+      guide.follow(HOME, GLIDE)
+    },
+    /** 나가면 처음부터 다시 봐야 할 이야기가 있는지 */
+    telling: () => !!live.now(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
+      away = on
       narration.hold(on)
       if (on && retryTurn) cancelSpeech()
       heardAsk.hold(on)

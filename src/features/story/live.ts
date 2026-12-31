@@ -7,6 +7,7 @@ import { ART_KEY, DECK, type GuestArt } from './guest'
 import { drawnIn, heroIn, placeOf, stageKey, STAGES } from './popup'
 import { SCREEN, TALE_SCREEN } from '../../figma/ids'
 import { pageOf, READ } from '../../figma/pages'
+import { partOf } from '../../screen-player/kind'
 import type { Flow, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46) */
@@ -21,14 +22,28 @@ export const askOf = (question: string) => `${question}-ask`
 export const tellOf = (question: string) => `${question}-tell`
 export const isLive = (id: string) => /-(ask|tell)(-|$)/.test(id)
 
-/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, book은 다 만들었을 때 완성 책의 장들 */
-export type Telling = { scene: Scene; page: number; again: boolean; stars: number; book: BookPage[] }
+/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, asks는 이야기의 질문 수, book은 다 만들었을 때 완성 책의 장들 */
+export type Telling = { scene: Scene; page: number; again: boolean; stars: number; asks: number; book: BookPage[] }
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'
-const STARS = ['p616e51697d', 'p66109b9866', 'stars-2', 'stars-3', 'stars-4']
+const STAR = '진행 별'
+/** 별 한 칸의 폭과 띠의 높이. 띠의 양 끝은 반 칸씩이다 */
+const SLOT = 88
+const BAND = 116
+/** 질문 수만큼 칸이 있고 답한 만큼 별이 찬 띠. 층의 자리 가운데에 놓고, 칸이 많아 넘치면 줄인다 */
+const starBand = (L: Layer, stars: number, asks: number): Layer => {
+  const full = (asks + 1) * SLOT
+  const size = Math.min(L.h / BAND, L.w / full)
+  const [w, h] = [full * size, BAND * size]
+  const part = (k: string, x: number, wide: number) => partOf(k, k, [x, 0, wide, BAND], size)
+  // 이은 곳에 틈이 보이지 않게 가운데를 양 끝과 2px씩 겹친다. 그림판에서는 띠가 줄어 1px로는 모자란다
+  const band = [part('star-band', SLOT / 2 - 2, full - SLOT + 4), part('star-band-left', 0, SLOT / 2), part('star-band-right', full - SLOT / 2, SLOT / 2)]
+  const slots = Array.from({ length: asks }, (_, i) => part(i < stars ? 'star-on' : 'star-off', (i + 0.5) * SLOT, SLOT))
+  return { ...L, k: undefined, b: undefined, x: L.x + (L.w - w) / 2, y: L.y + (L.h - h) / 2, w, h, parts: [...band, ...slots] }
+}
 /** 새 친구가 서는 층. '아이 그림 / '으로 시작하면 강을 건너는 장면으로 본다 (guest.ts) */
 export const MATE = '같이 온 친구'
 /** 장면이 바뀔 때마다 주인공이 오른쪽으로 걷는 거리(px)와, 강 앞에서 멈추는 걸음 수 */
@@ -102,7 +117,8 @@ const sceneImage = (fallback: string | undefined, url?: string | null) =>
 
 /** 정한 친구가 말하는 화면(withFriend)에 서버의 글과 지금까지의 진행을 담는다 */
 export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): ScreenDef {
-  if (!now) return def
+  // 서버 없이 보는 이야기는 질문이 하나이고, 답한 뒤의 장면(SCR-07A)에서 찬다
+  if (!now) return { ...def, layers: def.layers.map((L) => (L.n === STAR ? starBand(L, cloudStepOf(def.id) === 'play' ? 1 : 0, 1) : L)) }
   const { scene } = now
   const actor = scene.actors?.find(a => a.role === 'hero')
   const heroKey = actor?.bundled_key
@@ -134,7 +150,7 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): S
   return {
     ...def,
     layers: def.layers.flatMap((L) => {
-      if (L.k && STARS.includes(L.k)) return [{ ...L, k: STARS[Math.min(now.stars, 4)] }]
+      if (L.n === STAR) return now.asks ? [starBand(L, now.stars, now.asks)] : []
       if (L.n === BUBBLE) return [write(L, L.k!)]
       if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
       // 쪽 표시 그림은 세 쪽까지만 있다

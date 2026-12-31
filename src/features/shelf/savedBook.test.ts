@@ -10,7 +10,7 @@ const [first, second, mine] = PAGES
 
 test('막 완성한 책은 장 수만큼 넘어간 뒤 "우리가 그렸어요"로 가고, 거기서 앞으로 오면 마지막 장이다', () => {
   let made: BookPage[] = []
-  const book = createSavedBook(() => {}, () => made)
+  const book = createSavedBook(() => {}, (run) => run(), () => made)
   // 이야기를 만드는 동안에는 책이 없다
   expect([book.now(FIRST), book.route(readingOf(second), first)]).toEqual([null, readingOf(second)])
   made = pages
@@ -43,7 +43,7 @@ test('막 완성한 책은 장 수만큼 넘어간 뒤 "우리가 그렸어요"�
 
 test('한 장의 글은 한 줄씩 읽고, 다 읽어야 귀퉁이가 나온다. 앞 장으로 돌아오면 첫 줄부터 다시 읽는다', () => {
   const made = [['가', '나', '다'], ['라']].map((lines, i): BookPage => ({ scene: { id: `${i}`, lines } as Scene, drawing: null }))
-  const book = createSavedBook(() => {}, () => made)
+  const book = createSavedBook(() => {}, (run) => run(), () => made)
   let cur: string = BOOK_COVER
   const move = (next: string, tapped = false) => {
     cur = book.route(next, cur, tapped)

@@ -1,6 +1,6 @@
 // 장면마다 한 장씩 넘겨 보는 책: 책장에서 꺼낸 책과 막 완성한 책. 화면은 완성 책의 첫 장과 둘째 장을 쓰고, 셋째 장부터는 둘째 장에 글과 그림만 바꿔 담는다.
 import { readBook, type BookPage, type ShelfBook } from '../../api/booksClient'
-import { OFFLINE, passing } from '../../api/offline'
+import type { Keep } from '../../api/offline'
 import { pageOf, PAGES, readingOf } from '../../figma/pages'
 import type { ScreenDef } from '../../screen-player/types'
 import { BOOK_SLOT, type Leaf, SHELF } from './bookScreens'
@@ -13,8 +13,8 @@ const SECOND = readingOf(SECOND_READ)
 const AHEAD = [SECOND, readingOf(MINE), BOOK_SLOT, SHELF]
 const markOf = ({ scene }: BookPage) => `~page:${scene.id}`
 
-/** made는 막 완성한 책의 장들. 책장에서 꺼낸 책이 있으면 그 책을 보여 준다 */
-export function createSavedBook(toast: (text: string) => void, made: () => BookPage[] = () => [], read = readBook) {
+/** keep은 인터넷이 끊기면 구름을 띄우고 될 때까지 다시 하는 것이다. made는 막 완성한 책의 장들. 책장에서 꺼낸 책이 있으면 그 책을 보여 준다 */
+export function createSavedBook(toast: (text: string) => void, keep: Keep, made: () => BookPage[] = () => [], read = readBook) {
   let request: AbortController | undefined
   let pulled: BookPage[] = []
   const pages = () => (pulled.length ? pulled : made())
@@ -38,12 +38,12 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
       const { signal } = (request = new AbortController())
       const late = setTimeout(() => { if (!signal.aborted) toast('책을 가져오고 있어요!') }, LATE_MS)
       try {
-        const got = await read(id, signal)
+        const got = await keep(() => read(id, signal), signal)
         if (signal.aborted) return false
         pulled = got
         return true
-      } catch (error) {
-        if (!signal.aborted) toast(passing(error) ? OFFLINE : '이 책은 펼칠 수 없어요')
+      } catch {
+        if (!signal.aborted) toast('이 책은 펼칠 수 없어요')
         return false
       } finally {
         clearTimeout(late)

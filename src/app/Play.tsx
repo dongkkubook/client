@@ -10,10 +10,11 @@ import { friendOf, homeFriend, standUrl } from '../features/friends'
 import { DevBar } from './DevBar'
 import { createEngine } from './engine'
 import { HotSpots, Toast, Waiting } from './Overlay'
+import { RestingCloud } from './RestingCloud'
 import { resolveScreen } from './screen'
-import { usePlay } from './store'
+import { keep, usePlay } from './store'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
-import { useBooks } from '../features/shelf'
+import { BARE_SHELF, SHELF, useBooks } from '../features/shelf'
 import { useSavedChild } from './useSavedChild'
 
 /** 아직 놀이를 시작하지 않은 화면. 첫 화면이 뜨기 전은 null */
@@ -41,7 +42,11 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   const appRef = useRef<ReturnType<typeof createEngine> | null>(null)
   const openGateRef = useRef(onOpenParentGate)
   // 세로 안내에서도 홈에 서 있는 친구가 말한다. 친구 자료가 생겨 친구가 없을 수 있게 되면, 그때는 비워 토끼 친구가 말하게 한다
-  const { id, name: friend, key } = friendOf(usePlay((s) => homeFriend(s.vars).id), usePlay((s) => homeFriend(s.vars).name))
+  const speaker = friendOf(usePlay((s) => homeFriend(s.vars).id), usePlay((s) => homeFriend(s.vars).name))
+  const { id, name: friend, key } = speaker
+  /** 구름에서 홈으로 가는 중이다. 그사이 온 책이 책장으로 데려가지 않게 읽기를 미룬다 */
+  const leaving = usePlay((s) => s.leaving)
+  const cloud = usePlay((s) => s.leaving ?? s.cloud)
   const drawing = usePlay((s) => s.drawings.get(id))
   const hidden = useSyncExternalStore(watchHidden, () => document.hidden)
   /** 태블릿을 세워 들었거나 다른 앱으로 나가 화면을 보고 있지 않다 */
@@ -73,9 +78,9 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
     setLastPlace(place)
     setChanges(0)
   }
-  const books = useBooks(child, covered, usePlay((state) => state.cur === HOME))
   const idle = usePlay((state) => IDLE.includes(state.cur))
-  useSavedChild(idle && !child && !covered)
+  const saved = useSavedChild(idle && !child && !covered)
+  const books = useBooks(child, saved, covered || !!leaving, usePlay((state) => state.cur === HOME), usePlay((state) => state.cur === BARE_SHELF), keep)
 
   useEffect(() => {
     openGateRef.current = onOpenParentGate
@@ -118,13 +123,15 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
   return (
     <div aria-hidden={covered || undefined} inert={covered}>
       <PaperShell friend={image ? { name: friend, image } : undefined}>
-        <div ref={stageRef} data-testid="kid-stage" className="absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none">
+        <div ref={stageRef} data-testid="kid-stage" inert={!!cloud} className={`absolute inset-0 touch-none overflow-hidden text-[var(--text-primary)] select-none ${cloud ? 'kid-asleep' : ''}`}>
           {story && <div className="absolute inset-0 flex"><StoryStage {...story} /></div>}
           <div ref={viewsRef} className="absolute inset-0" />
           <HotSpots />
           <Waiting />
           <Toast />
         </div>
+        {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
+        <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} shelf={usePlay((s) => s.cur === SHELF || s.cur === BARE_SHELF)} telling={() => !!appRef.current?.telling()} going={!!leaving} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>

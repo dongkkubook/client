@@ -73,7 +73,7 @@ test('멀리 있거나 겹치던 아이 그림은 옆 사람 바로 곁에 서�
 test('막 완성한 책의 표지에만, 아이가 그렸고 장면이 끝났을 때 장면을 담는다', () => {
   const layer = (n: string, k: string) => ({ n, id: n, k, x: 0, y: 0, w: 1, h: 1 })
   const def = { id: 'book', code: '', name: '', layers: [layer('내 책', 'shelf-cover-red~3'), layer('토끼와 거북이 책', 'shelf-cover-hare')] }
-  const now = { scene: ending('red_hood', 'forest', []), page: 0, again: false, stars: 0, book: [] }
+  const now = { scene: ending('red_hood', 'forest', []), page: 0, again: false, stars: 0, asks: 0, book: [] }
   const art = { n: 3, box: [0, 0, 1, 1] }
   const keys = (...args: [typeof now | null, typeof art?]) => withEnding(def, ...args).layers.map(({ k }) => k)
   expect(keys(now, art)).toEqual(['shelf-cover-red~end:last~3', 'shelf-cover-hare'])

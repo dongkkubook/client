@@ -38,11 +38,15 @@ export function put(cut: Cutout, { box, size = [0, 0], flat }: DrawnSpot, page?:
   pen.drawImage(cut.image, ...fitIn(cut, box, flat))
   return canvas
 }
-/** 엔진 밖(세로 회전 안내)에서 쓰는 그린 친구의 그림 주소 */
-export const standUrl = (commands: readonly Command[]) => {
+/** 엔진 밖에서 쓰는 그린 친구의 그림 주소 */
+const urlAt = (spot: DrawnSpot) => (commands: readonly Command[]) => {
   const cut = cutWhole(commands)
-  return cut ? put(cut, DRAWN_SPOTS['friend-stand']).toDataURL('image/webp') : ''
+  return cut ? put(cut, spot).toDataURL('image/webp') : ''
 }
+/** 세로 회전 안내에 서는 그림 */
+export const standUrl = urlAt(DRAWN_SPOTS['friend-stand'])
+/** 빈 대화창(say-bubble-mine)과 크기가 같아 그대로 겹치면 되는 그림 */
+export const bubbleUrl = urlAt({ ...DRAWN_SPOTS['say-bubble-mine'], size: [1512, 482] })
 
 /** 입체 홈의 바닥에 선 콩이만 한 크기(장면의 단위): 가운데 x, 가운데 y, 너비, 높이. 바닥은 y가 0인 곳이다 */
 const FLOOR: DrawnSpot['box'] = [0, -112, 205, 206]

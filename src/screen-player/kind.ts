@@ -42,6 +42,9 @@ export function feelOf(L: Layer): Feel {
   return L.n.startsWith('책 / ') ? { press: 1.045, hover: 1.045, lift: 9, sink: -9 } : { press, hover: 1 + clamp(10 / size, 0.015, 0.06), lift: 3, sink: 3 }
 }
 
+/** 한 층에 붙이는 조각(parts). 자리는 줄이지 않은 층의 왼쪽 위부터 재고, size만큼 줄인다 */
+export const partOf = (n: string, k: string, [x, y, w, h]: number[], size: number): Layer => ({ n, id: n, k, x: x * size, y: y * size, w: w * size, h: h * size })
+
 /** 두 화면이 같은 장면인지: 배경(첫 그림)이 같으면 이름이 같은 층을 이어서 바꾼다 */
 export const sameScene = (a: ScreenDef, b: ScreenDef) => !!a.layers[0]?.k && a.layers[0].k === b.layers[0]?.k
 
