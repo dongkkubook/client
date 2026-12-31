@@ -49,13 +49,14 @@ export function createSavedBook(toast: (text: string) => void, made: () => BookP
         clearTimeout(late)
       }
     },
-    /** 완성 책의 연결은 두 장짜리다. 장 수에 맞게 갈 화면을 바꾼다 */
-    route(next: string, from: string | null): string {
+    /** 완성 책의 연결은 두 장짜리다. 장 수에 맞게 갈 화면을 바꾼다. tapped는 눌러서 가는지 */
+    route(next: string, from: string | null, tapped = false): string {
       if (!pages().length || !from || pageOf(from) < 0) return next
-      // 같은 장의 다음 글이다. 다 읽으면 귀퉁이가 나온다
+      // 같은 장의 다음 글이다. 다 읽으면 귀퉁이가 나온다. 말풍선을 눌렀으면 첫 글부터 다시 읽는다
       if (next === from || readingOf(next) === from) {
         to = at
-        return ++line < (pages()[at]?.scene.lines.length ?? 0) ? from : next
+        line = tapped ? 0 : line + 1
+        return tapped || line < (pages()[at]?.scene.lines.length ?? 0) ? from : next
       }
       if (AHEAD.includes(next)) {
         to = at + 1

@@ -8,7 +8,7 @@ import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
 import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
 import { DRAW_IDS, keepsFirst } from '../features/drawing'
-import { BOOK_COVER, BOOK_NEXT, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { BOOK_AGAIN, BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
 import { pageOf, PAGES } from '../figma/pages'
 import { ARROWS, createFloorArt, isFloor } from '../features/places'
 import { createGuide, type Guide } from '../screen-player/guide'
@@ -289,7 +289,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (photo) heard = { keyword: photo.keyword, url: null }
         // 넘어가는 사이에 기다리는 시간이 끝나도 아이가 고른 것이 남는다
         if (photo || hot.n === NO) heardAsk.stop()
-        if (hot.n === '다음 이야기') narration.stop()
+        if (hot.n === '다음 이야기' || hot.id === BOOK_AGAIN) narration.stop()
         player.pressed(hot)
       },
       toast,
@@ -307,7 +307,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || !!saved.line(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_NEXT && !saved.line(usePlay.getState().cur!)),
+    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_AGAIN && !saved.now(usePlay.getState().cur!)),
     leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, lineOf(id)) || (PAGES.includes(id) && !saved.line(id)),
     reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(id),
     reroute(next, from, tapped) {
@@ -328,7 +328,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       // 이미 지은 이름이 있으면 다시 묻지 않는다
       const named = naming.skips(to, from)
       if (named) return named
-      return live.route(saved.route(to, from), from, tapped)
+      return live.route(saved.route(to, from, tapped), from, tapped)
     },
     calm,
   })

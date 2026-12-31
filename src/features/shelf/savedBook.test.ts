@@ -45,14 +45,19 @@ test('한 장의 글은 한 줄씩 읽고, 다 읽어야 귀퉁이가 나온다.
   const made = [['가', '나', '다'], ['라']].map((lines, i): BookPage => ({ scene: { id: `${i}`, lines } as Scene, drawing: null }))
   const book = createSavedBook(() => {}, () => made)
   let cur: string = BOOK_COVER
-  const move = (next: string) => {
-    cur = book.route(next, cur)
+  const move = (next: string, tapped = false) => {
+    cur = book.route(next, cur, tapped)
     book.entered(cur)
     return [cur, book.now(cur)?.text, book.line(cur)?.page]
   }
   expect([move(FIRST), move(first), move(first), move(first)]).toEqual([[FIRST, '가', 0], [FIRST, '나', 1], [FIRST, '다', 2], [first, '다', undefined]])
   expect([move(readingOf(second)), move(second)]).toEqual([[readingOf(second), '라', 0], [second, '라', undefined]])
   expect([move(first), move(first), move(first), move(first)]).toEqual([[first, '가', 0], [first, '나', 1], [first, '다', 2], [first, '다', undefined]])
+  // 말풍선을 누르면 첫 줄부터 다시 읽는다. 처음 읽는 장에서는 귀퉁이가 미리 나오지 않는다
+  expect([move(first, true), move(first), move(first, true)]).toEqual([[first, '가', 0], [first, '나', 1], [first, '가', 0]])
+  move(BOOK_COVER); move(FIRST); move(first)
+  expect(move(first, true)).toEqual([FIRST, '가', 0])
+  move(first); move(first); move(first)
   // 읽는 중에도 다음 장으로 넘길 수 있다
   move(readingOf(second)); move(second); move(first)
   expect(move(readingOf(second))).toEqual([readingOf(second), '라', 0])

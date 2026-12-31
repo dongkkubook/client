@@ -203,13 +203,16 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   await tap('앞 장 (귀퉁이)')
   expect([cur(), text()]).toEqual([second, '둘.'])
   await tap('앞 장 (귀퉁이)')
-  // 돌아온 장은 첫 줄부터 다시 읽고, 말풍선을 누르면 다음 줄로 간다. 다 읽으면 말풍선은 눌리지 않는다
+  // 돌아온 장은 첫 줄부터 다시 읽는다. 말풍선을 누르면 읽는 중에도, 다 읽은 뒤에도 첫 줄부터 다시 들려준다
   expect([cur(), text()]).toEqual([first, '하나.'])
-  await tap('다음 이야기')
+  for (const read of [7000, 16000]) {
+    await wait(read)
+    expect([cur(), text()]).toEqual([first, '하나 더.'])
+    await tap('다시 듣기')
+    expect([cur(), text()]).toEqual([first, '하나.'])
+  }
+  await wait(7000)
   expect([cur(), text()]).toEqual([first, '하나 더.'])
-  await tap('다음 이야기')
-  expect([cur(), text()]).toEqual([first, '하나 더.'])
-  expect(usePlay.getState().hots.map(({ name }) => name)).not.toContain('다음 이야기')
   await tap('다음 장 (귀퉁이)')
   await wait(8000)
   await tap('다음 장 (귀퉁이)')
