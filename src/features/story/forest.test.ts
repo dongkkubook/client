@@ -37,6 +37,8 @@ test('답한 친구가 받침에 맞는 말과 그림으로 나오고, 그림이
 test('별은 세 칸이고 친구가 나오면 한 칸이 찬다. 도착과 묻는 장면에는 없다', () => {
   const stars = (id: string) => withLive(screens[id], null).layers.find((L) => L.n === '진행 별')?.parts?.flatMap(({ k }) => (/star-o/.test(k!) ? [k] : []))
   for (const id of [FOREST.met, FOREST.metMore]) expect(stars(id)).toEqual(['star-on', 'star-off', 'star-off'])
+  for (const id of [FOREST.sought, FOREST.slip]) expect(stars(id)).toEqual(['star-on', 'star-on', 'star-off'])
+  for (const id of [FOREST.crossed, FOREST.endMore]) expect(stars(id)).toEqual(['star-on', 'star-on', 'star-on'])
   expect([PLACE_ARRIVE, FOREST.meet].map(stars)).toEqual([undefined, undefined])
 })
 
@@ -187,4 +189,50 @@ test('찾는 것을 물을 때는 친구의 이름으로 묻고, 그림이 있�
   expect(forest.line(FOREST.seek)!.text).toBe('문어가 무엇을 찾고 있을까요?')
   expect(forest.asked(FOREST.seek)!.question.text).toBe('문어가 무엇을 찾고 있을까요?')
   for (const word of ['별', '선물 상자', '당근', '열쇠', '꽃', '버섯', '우산', '풍선', '자전거', '자동차', '버스', '깃털', '무지개', '나비', '고래', '북', '베개', '방패', '지팡이', '썰매', '돛단배', '조랑말', '나뭇잎', '나뭇가지', '우주선', '열기구', '사다리']) expect(files, word).toContain(`${seeking('문어', word).goal.k}.webp`)
+})
+
+/** 세 가지를 모두 답하고 방법의 장면에 들어간 이야기 */
+const crossing = (friend: string, goal: string, way: string) => {
+  let word = ''
+  const forest = createForest(() => word, () => undefined)
+  forest.entered(PLACE_ARRIVE)
+  for (const [ask, next, said] of [[FOREST.meet, FOREST.met, friend], [FOREST.seek, FOREST.sought, goal], [FOREST.cross, FOREST.crossed, way]]) {
+    word = said
+    for (const id of [ask, heardOf(ask), next]) forest.entered(id)
+  }
+  return forest
+}
+const layersOf = (forest: ReturnType<typeof createForest>, id: string) => forest.dress(screens[id]).layers
+
+test('말풍선을 따라가면 도착부터 집까지 이어지고, 세 답이 뒤의 말에 나온다', () => {
+  const forest = crossing('문어', '별', '사다리')
+  const said: string[] = []
+  for (let id: string | undefined = FOREST.crossed; id; id = forest.line(id)!.next && forest.reroute(forest.line(id)!.next!, id, false)) said.push(forest.line(id)!.text)
+  expect(said).toEqual(['문어가 사다리를 꼭 잡아 줘요!', '사다리를 한 칸씩 올라가요!', '언덕을 넘어서 타박타박 걸어가요!', '버섯 숲에서 별을 찾았어요!', '문어가 빙글빙글 춤을 춰요!', '우리는 집에 잘 돌아왔어요!', '다음에 또 놀러 가요!'])
+  const next = (id: string) => forest.line(id)!.next
+  expect([FOREST.metMore, FOREST.soughtMore, FOREST.hill, FOREST.climb, FOREST.slip].map(next)).toEqual([FOREST.seek, FOREST.hill, FOREST.climb, FOREST.slip, FOREST.cross])
+})
+
+test('한마디로 넘는 방법은 둘째 장면을 건너뛰고, 준비하지 않은 답은 엄청 커진다', () => {
+  const rocket = crossing('문어', '별', '로켓')
+  expect(rocket.reroute(FOREST.crossedMore, FOREST.crossed, false)).toBe(FOREST.walk)
+  const banana = crossing('문어', '별', '바나나')
+  expect(banana.line(FOREST.crossed)!.text).toBe('바나나가 엄청 커졌어요!')
+  expect(layersOf(banana, FOREST.crossed).find(({ id }) => id === 'cross-thing')).toMatchObject({ say: '바나나' })
+  for (const forest of [rocket, banana]) for (const { k } of layersOf(forest, FOREST.crossed)) if (k) expect(files, k).toContain(`${k.split('~')[0]}.webp`)
+})
+
+test('친구가 먼저 넘어 볼 때 걷는 친구는 미끄러지고, 나는 친구는 밀리고, 뛰는 친구는 닿지 않는다', () => {
+  expect(['문어', '파란 새', '토끼'].map((word) => crossing(word, '별', '사다리').line(FOREST.slip)!.text)).toEqual(['아이쿠, 자꾸 미끄러져요!', '바람이 너무 세요! 아이쿠, 자꾸 밀려나요!', '언덕이 너무 높아요! 폴짝 뛰어도 안 닿아요!'])
+})
+
+test('엄마를 찾으면 버섯 숲에서 친구의 그림이 친구보다 크게, 동생이면 작게 나온다', () => {
+  const size = (goal: string) => {
+    const layers = layersOf(crossing('토끼', goal, '사다리'), FOREST.found)
+    const [mate, found] = ['같이 온 친구', '찾는 것'].map((name) => layers.find((L) => L.n === name)!)
+    expect(found.k).toBe(mate.k)
+    return found.h / mate.h
+  }
+  expect(size('엄마')).toBeGreaterThan(1.2)
+  expect(size('동생')).toBeLessThan(0.7)
 })

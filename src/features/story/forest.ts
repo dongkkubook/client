@@ -3,12 +3,14 @@ import { boxOf, click, go } from '../../screen-player/actions'
 import { calm } from '../../screen-player/calm'
 import { FOREST, PLACE_ARRIVE, PLACE_ASK, SCREEN, TALE_SCREEN } from '../../figma/ids'
 import type { Action, Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
+import { STAND } from '../../screen-player/motion'
 import type { View } from '../../screen-player/view'
 import { cloudStepOf } from './cloudScreens'
 import { DRAW, DRAW_IDS } from '../drawing'
 import { ART_KEY, type GuestArt } from './guest'
 import type { Question } from './askBack'
 import { CAST } from './cast'
+import { crossLayers, crossLines, moveCrossing, wayOf, type Body } from './crossing'
 import { BUBBLE, MATE, STAR, starBand } from './live'
 import { josa, photosOf } from './photoPick'
 import { ROWS } from './popupStages'
@@ -22,6 +24,9 @@ type Said = Partial<Record<string, Answer>>
 const saidAt = (said: Said, ask: string): Answer => said[ask] ?? { word: ASKS[ask].unknown }
 const friendIn = (said: Said) => saidAt(said, FOREST.meet)
 const goalIn = (said: Said) => saidAt(said, FOREST.seek)
+/** 언덕을 넘는 방법과, 장면마다의 말 */
+const wayIn = (said: Said) => wayOf(saidAt(said, FOREST.cross).word)
+const waysIn = (said: Said) => crossLines(wayIn(said), saidAt(said, FOREST.cross).word, friendIn(said).word)
 
 /** 답이 없으면 이만큼(ms) 기다렸다가 말로 돕고, 또 이만큼 기다렸다가 사진을 건다 */
 const HELP_MS = 15000
@@ -36,6 +41,8 @@ type Ask = {
   next: string
   /** 보기. 앞의 둘로 돕고, 사진도 그 둘부터 건다 */
   hints: Question['hints']
+  /** 보기를 들려주는 말. 없으면 "~일까요?" */
+  help?: (keyword: string) => string
 }
 const ASKS: Record<string, Ask> = {
   [FOREST.meet]: {
@@ -46,6 +53,10 @@ const ASKS: Record<string, Ask> = {
     lines: (said) => [josa(friendIn(said).word, '이', '가'), '무엇을 찾고 있을까요?'], drew: '무엇을 그렸나요?', unknown: '이것', stars: 1, next: FOREST.sought,
     hints: [{ key: 'star', keyword: '별' }, { key: 'gift', keyword: '선물 상자' }, { key: 'carrot', keyword: '당근' }, { key: 'key', keyword: '열쇠' }],
   },
+  [FOREST.cross]: {
+    lines: () => ['어떻게', '언덕을 넘을까요?'], drew: '무엇을 그렸나요?', unknown: '이것', stars: 2, next: FOREST.crossed, help: (keyword) => `${keyword}로 넘을까요?`,
+    hints: [{ key: 'ladder', keyword: '사다리' }, { key: 'hot_air_balloon', keyword: '열기구' }, { key: 'spaceship', keyword: '로켓' }, { key: 'balloon', keyword: '풍선' }],
+  },
 }
 /** 이야기 속 질문의 수. 갈 곳을 고른 것은 세지 않는다 */
 const QUESTIONS = 3
@@ -54,7 +65,18 @@ const TELLS: Record<string, { lines: (said: Said) => string[]; stars: number; ne
   [FOREST.met]: { lines: (said) => ['덤불 뒤에서', `${josa(friendIn(said).word, '이', '가')} 나왔어요!`], stars: 1, next: FOREST.metMore },
   [FOREST.metMore]: { lines: () => ['두리번두리번,', '무언가 찾고 있어요!'], stars: 1, next: FOREST.seek },
   [FOREST.sought]: { lines: (said) => [`${josa(friendIn(said).word, '이', '가')} ${josa(goalIn(said).word, '을', '를')}`, '찾고 있대요!'], stars: 2, next: FOREST.soughtMore },
-  [FOREST.soughtMore]: { lines: () => ['우리 함께', '찾아봐요!'], stars: 2 },
+  [FOREST.soughtMore]: { lines: () => ['우리 함께', '찾아봐요!'], stars: 2, next: FOREST.hill },
+  [FOREST.hill]: { lines: () => ['커다란 언덕이', '나타났어요!'], stars: 2, next: FOREST.climb },
+  [FOREST.climb]: { lines: (said) => [`${josa(friendIn(said).word, '이', '가')} 먼저`, '올라가요!'], stars: 2, next: FOREST.slip },
+  [FOREST.slip]: { lines: (said) => triedBy(said).lines, stars: 2, next: FOREST.cross },
+  [FOREST.crossed]: { lines: (said) => waysIn(said)[0], stars: 3, next: FOREST.crossedMore },
+  [FOREST.crossedMore]: { lines: (said) => waysIn(said).at(-1)!, stars: 3, next: FOREST.walk },
+  [FOREST.walk]: { lines: () => ['언덕을 넘어서', '타박타박 걸어가요!'], stars: 3, next: FOREST.found },
+  [FOREST.found]: { lines: (said) => ['버섯 숲에서', `${josa(goalIn(said).word, '을', '를')} 찾았어요!`], stars: 3, next: FOREST.dance },
+  [FOREST.dance]: { lines: (said) => [josa(friendIn(said).word, '이', '가'), '빙글빙글 춤을 춰요!'], stars: 3, next: FOREST.end },
+  [FOREST.end]: { lines: () => ['우리는 집에', '잘 돌아왔어요!'], stars: 3, next: FOREST.endMore },
+  // shortcut: 마지막 말 뒤에 갈 곳이 아직 정해지지 않아 여기에 머문다. 정해지면 next를 적는다
+  [FOREST.endMore]: { lines: () => ['다음에 또', '놀러 가요!'], stars: 3 },
 }
 /** 그 화면이 든 묻는 장면. 내 차례, 팻말, 사진처럼 뒤에 이름이 더 붙은 화면도 찾는다 */
 const askIn = (id: string) => Object.keys(ASKS).find((ask) => id.startsWith(ask))
@@ -70,8 +92,17 @@ const THINGS: Record<string, string> = {
 const FAMILY: Record<string, number> = { 엄마: 1.6, 아빠: 1.6, 동생: 0.6 }
 const lastWord = (word: string) => word.split(' ').at(-1)!
 
+/** 친구가 먼저 언덕을 넘어 보는 모습: 발끝, 키, 기운 정도(도), 말, 둘레에 그리는 줄(무대 좌표) */
+type Tried = { x: number; y: number; h: number; turn: number; lines: string[]; marks: string }
+const SLIP: Tried = { x: 872, y: 485, h: 200, turn: -14, lines: ['아이쿠,', '자꾸 미끄러져요!'], marks: 'M985 250l20-26M1010 292l28-18M1000 338l32-8' }
+const WIND: Tried = { x: 755, y: 262, h: 165, turn: -16, lines: ['바람이 너무 세요!', '아이쿠, 자꾸 밀려나요!'], marks: 'M1010 150H880q-32 0-32-24t24-22q18 2 18 18M1040 190H850M1000 232H880q-26 0-26 22t20 20q15-2 15-16' }
+const HOP: Tried = { x: 770, y: 360, h: 200, turn: -8, lines: ['언덕이 너무 높아요!', '폴짝 뛰어도 안 닿아요!'], marks: 'M640 520Q690 330 755 385' }
+/** 나는 친구와 뛰는 친구. 나머지는 걷는 친구로 본다 */
+const TRIED: Record<string, Tried> = { 새: WIND, 나비: WIND, 벌: WIND, 독수리: WIND, 부엉이: WIND, 토끼: HOP, 개구리: HOP, 캥거루: HOP }
+// shortcut: 처음 보는 친구는 모두 미끄러진다. 친구가 걷는지 나는지를 AI가 알려 주면 여기서 고른다
+const triedBy = (said: Said) => TRIED[lastWord(friendIn(said).word)] ?? SLIP
+
 /** 답을 보여 주는 그림과 그 크기: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자 */
-type Body = Pick<Layer, 'k' | 'w' | 'h' | 'say'>
 const bodyOf = ({ word, art }: Answer): Body => {
   if (art) return { k: `${ART_KEY}~${art.n}`, w: art.box[2], h: art.box[3] }
   const cast = CAST[FRIENDS[lastWord(word)]]
@@ -80,9 +111,11 @@ const bodyOf = ({ word, art }: Answer): Body => {
   // shortcut: 앱에 없는 것을 AI가 그리게 하려면 서버에 부를 곳이 있어야 한다. 생기면 guestArt의 paint로 받아 세운다
   return thing ? { k: `hint-${thing}`, w: 400, h: 380 } : { say: word, w: 300, h: 200 }
 }
-const goalOf = (said: Said) => {
+/** 찾는 것의 그림과, 버섯 숲부터 커지는 정도 */
+const goalOf = (said: Said): [Body, number?] => {
   const goal = goalIn(said)
-  return bodyOf(!goal.art && FAMILY[lastWord(goal.word)] ? friendIn(said) : goal)
+  const family = goal.art ? undefined : FAMILY[lastWord(goal.word)]
+  return [bodyOf(family ? friendIn(said) : goal), family]
 }
 /** 층의 자리 안에 그림을 비율대로 세운다. 바닥과 가운데를 맞추고, grow만큼 키운다 */
 const fit = (L: Layer, { k, w, h, say }: Body, grow = 1): Layer => {
@@ -105,18 +138,39 @@ const piece = (n: string, name: string): Layer => {
 const BUSH = piece('숨은 덤불', 'bush2')
 const DARK = '어두운 층'
 /** 친구가 찾는 것을 떠올리는 구름 */
-const CLOUD: Layer[] = [{ n: '생각 구름', id: 'forest-cloud', p: '장면', k: 'forest-cloud', x: 720, y: 165, w: 340, h: 184.7 }, spot(GOAL, 'forest-wish', 901, 308, 170, 112)]
+const WISH = 'forest-wish'
+const CLOUD: Layer[] = [{ n: '생각 구름', id: 'forest-cloud', p: '장면', k: 'forest-cloud', x: 720, y: 165, w: 340, h: 184.7 }, spot(GOAL, WISH, 901, 308, 170, 112)]
+
+/** 길을 막은 언덕. 넘고 나면 왼쪽으로 지나간다. 주인공의 뒤에 선다 */
+const hill = (x: number): Layer => ({ n: '언덕', id: 'forest-hill', p: '장면', k: 'forest-hill', x, y: 112, w: 600, h: 488 })
+const BRIGHT_HILL: Layer = { ...hill(685), n: '넘을 언덕', id: 'forest-hill-bright', p: '화면 요소' }
+/** 언덕을 넘는 모습이 들어갈 자리. 주인공의 그림을 쥐고 있다가 답에 맞는 층들로 바뀐다 */
+const CROSSING = '언덕 넘기'
 
 /** 숲길. 무대는 "바탕 그림~무대 이름"이고 조각은 종이 무대가 세운다 (popup.ts) */
 const ROAD = 'stage-race-path~race_path'
-/** 장면마다의 무대(없으면 도착한 숲), 주인공의 발끝, 함께 서는 것. glow는 어두운 층 위에 밝게 남는 것 */
-const SCENES: Record<string, { stage?: string; hero?: number; things?: Layer[]; glow?: Layer[] }> = {
+const MUSHROOMS = 'stage-forest~mushroom_forest'
+const VILLAGE = 'story-v-sky~place_village'
+const FOUND = 'forest-goal'
+/** 장면마다의 무대(없으면 도착한 숲), 주인공의 발끝, 주인공의 뒤와 앞에 서는 것. crosses면 언덕을 넘는 모습이 대신 선다. glow는 어두운 층 위에 밝게 남는 것 */
+const SCENES: Record<string, { stage?: string; hero?: number; back?: Layer[]; things?: Layer[]; glow?: Layer[]; crosses?: boolean }> = {
   [FOREST.meet]: { glow: [BUSH, piece('덤불 앞 버섯', 'mushroom')] },
   [FOREST.met]: { things: [mate(822)] },
   [FOREST.metMore]: { things: [mate(822)] },
   [FOREST.seek]: { stage: ROAD, hero: 480, things: [mate(672)] },
   [FOREST.sought]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
   [FOREST.soughtMore]: { stage: ROAD, hero: 480, things: [mate(672), ...CLOUD] },
+  [FOREST.hill]: { stage: ROAD, hero: 400, back: [hill(685)], things: [mate(590)] },
+  [FOREST.climb]: { stage: ROAD, hero: 480, back: [hill(685)], things: [mate(760, 545)] },
+  [FOREST.slip]: { stage: ROAD, hero: 600, back: [hill(685)], things: [mate(SLIP.x, SLIP.y)] },
+  [FOREST.cross]: { stage: ROAD, hero: 480, back: [hill(685)], things: [mate(672)], glow: [BRIGHT_HILL] },
+  [FOREST.crossed]: { stage: ROAD, back: [hill(685)], crosses: true },
+  [FOREST.crossedMore]: { stage: ROAD, back: [hill(685)], crosses: true },
+  [FOREST.walk]: { stage: ROAD, hero: 640, back: [hill(-85)], things: [mate(837)] },
+  [FOREST.found]: { stage: MUSHROOMS, hero: 430, things: [mate(617, 580), spot(GOAL, FOUND, 830, 572, 200, 170)] },
+  [FOREST.dance]: { stage: MUSHROOMS, hero: 430, things: [mate(617, 580), spot(GOAL, FOUND, 830, 572, 200, 170)] },
+  [FOREST.end]: { stage: VILLAGE, hero: 510, things: [mate(702), spot(GOAL, FOUND, 850, 558, 130, 110)] },
+  [FOREST.endMore]: { stage: VILLAGE, hero: 510, things: [mate(702), spot(GOAL, FOUND, 850, 558, 130, 110)] },
 }
 
 /** addPlaces 다음, 나가기 확인과 멈춤과 말하기를 붙이기 전에 부른다 */
@@ -128,13 +182,14 @@ export function addForest(screens: Record<string, ScreenDef>, flow: Flow) {
   const hot = (L: Layer, a: Action[]): Hot => ({ id: L.id, n: L.n, layer: L.id, box: boxOf(L), on: click(a) })
   /** 도착한 주인공의 발끝. 그늘도 함께 옮긴다 */
   const foot = hero.at(-1)!.x + hero.at(-1)!.w / 2
-  for (const [id, { stage, hero: x = foot, things = [], glow = [] }] of Object.entries(SCENES)) {
+  const crossing: Layer = { ...hero.at(-1)!, n: CROSSING, id: 'forest-crossing' }
+  for (const [id, { stage, hero: x = foot, back = [], things = [], glow = [], crosses }] of Object.entries(SCENES)) {
     const tell = TELLS[id]
     const top = tell ? [frame, home, starBand(from(start, STAR), tell.stars, QUESTIONS), pause, music, line] : [frame, dim, ...glow, home, music, talk, draw, line]
     // 말풍선을 누르면 기다리지 않고 넘어간다
     const skip: Hot[] = tell?.next ? [{ id: line.id, n: '다음 이야기', layer: line.id, box: [219, 622, 756, 188], on: click(go(tell.next)) }] : []
     // 아직 화면 번호가 없다
-    screens[id] = { id, code: '', name: '숲 이야기', bg: screens[question].bg, layers: [{ ...ground, k: stage ?? ground.k }, ...hero.map((L) => ({ ...L, x: L.x + x - foot })), ...things, ...top] }
+    screens[id] = { id, code: '', name: '숲 이야기', bg: screens[question].bg, layers: [{ ...ground, k: stage ?? ground.k }, ...back, ...(crosses ? [crossing] : hero.map((L) => ({ ...L, x: L.x + x - foot }))), ...things, ...top] }
     flow.screens[id] = { hots: [hot(home, go(SCREEN.leaveAsk)), hot(music, [{ toggle: 'music' }]), ...(tell ? [hot(pause, go(SCREEN.rest)), ...skip] : [hot(talk, go(SCREEN.turn)), hot(draw, go(DRAW.blank))])] }
   }
 }
@@ -149,7 +204,7 @@ export function linkForest(flow: Flow) {
 }
 
 /** 도와줄 때 하는 말 */
-const helpOf = (ask: string) => ASKS[ask].hints.slice(0, 2).map(({ keyword }) => `${keyword}일까요?`)
+const helpOf = (ask: string) => ASKS[ask].hints.slice(0, 2).map(({ keyword }) => ASKS[ask].help?.(keyword) ?? `${keyword}일까요?`)
 
 /** 아이의 답을 기억해 장면의 말과 그림에 담는다. heard는 지금까지 알아들은 말, art는 마지막에 그린 그림이다 */
 export function createForest(heard: () => string | null | undefined, art: () => GuestArt | undefined) {
@@ -187,6 +242,8 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     answers: (to: string) => Object.values(ASKS).some(({ next }) => next === to),
     /** 그림판은 옛날 동화와 함께 쓴다. 숲에서 왔으면 숲으로 돌아가고, 다 그렸는데 이름(named)을 모르면 먼저 묻는다 */
     reroute(to: string, from: string | null, named: boolean) {
+      // 한마디로 넘는 방법에는 둘째 장면이 없다
+      if (to === FOREST.crossedMore && waysIn(said).length < 2) return FOREST.walk
       if (!asking || !isDraw(from) || isDraw(to)) return to
       const done = cloudStepOf(to) === 'cloud'
       naming = done && !named
@@ -210,10 +267,20 @@ export function createForest(heard: () => string | null | undefined, art: () => 
     },
     dress(def: ScreenDef): ScreenDef {
       const now = answersAt(def.id)
-      const put = (layers: Layer[], lines: string[]) => layers.map((L) => {
+      const scene = def.id.replace(/-(leave|rest)$/, '')
+      const put = (layers: Layer[], lines: string[]) => layers.flatMap((L) => {
         if (L.n === BUBBLE) return { ...L, txt: lines.join(' / ') }
-        if (L.n === MATE) return fit(L, bodyOf(friendIn(now)))
-        return L.n === GOAL ? fit(L, goalOf(now)) : L
+        if (L.n === MATE) {
+          const { x, y, h } = triedBy(now)
+          return fit(scene === FOREST.slip ? { ...L, x: x - L.w / 2, y: y - h, h } : L, bodyOf(friendIn(now)))
+        }
+        if (L.n === GOAL) {
+          const [body, grow] = goalOf(now)
+          return fit(L, body, L.id === FOUND ? grow : 1)
+        }
+        if (L.n !== CROSSING) return L
+        const [way, answer] = [wayIn(now), saidAt(now, FOREST.cross)]
+        return crossLayers(way, { hero: L, friend: bodyOf(friendIn(now)), thing: answer.art || way === 'grow' ? bodyOf(answer) : undefined }, scene === FOREST.crossed ? 0 : 1)
       })
       const ask = askIn(def.id)
       if (ask) {
@@ -227,7 +294,7 @@ export function createForest(heard: () => string | null | undefined, art: () => 
         // 쪽지는 옛날 동화의 장면이라 뺀다
         return { ...def, layers: def.layers.filter((L) => L.n !== '이야기 장면 쪽지').map((L) => (L.n === STAR ? starBand(L, stars, QUESTIONS) : L.n === '안내 띠' ? { ...L, k: 'say-strip', say: text, txt: text } : L)) }
       }
-      const tell = TELLS[def.id.replace(/-(leave|rest)$/, '')]
+      const tell = TELLS[scene]
       return tell ? { ...def, layers: put(def.layers, tell.lines(now)) } : def
     },
   }
@@ -245,6 +312,17 @@ const LOOK: Keyframe[] = [1, 1, -1, -1, 1, 1].map((x, i) => ({ scale: `${x} 1`, 
 /** 몽글 커지며 나타난다 */
 const POP: Keyframe[] = [{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1.08, offset: 0.7 }, { opacity: 1, scale: 1 }]
 
+/** 타박타박 걷는다 */
+const STEPS: Keyframe[] = Array.from({ length: 13 }, (_, i) => ({ translate: `0 ${i % 2 ? -9 : 0}px`, rotate: `${i % 2 ? (i % 4 === 1 ? 3 : -3) : 0}deg` }))
+/** 언덕을 넘으려다 되돌아온다. 기운 정도는 층에 적혀 있어 여기서는 자리만 옮긴다 */
+const TRY: Record<'slip' | 'wind' | 'hop', Keyframe[]> = {
+  slip: [{ translate: '0 0' }, { translate: '34px -62px', offset: 0.45 }, { translate: '36px -60px', offset: 0.55 }, { translate: '-34px 52px', offset: 0.88 }, { translate: '0 0' }],
+  wind: [{ translate: '0 0' }, { translate: '58px -8px', offset: 0.35 }, { translate: '-74px 14px', offset: 0.75 }, { translate: '0 0' }],
+  hop: [{ translate: '-96px 200px' }, { translate: '-96px 200px', offset: 0.12 }, { translate: '0 0', offset: 0.5 }, { translate: '-30px 60px', offset: 0.68 }, { translate: '-96px 200px', offset: 0.9 }, { translate: '0 0' }],
+}
+/** 빙글빙글 돌며 통통 뛴다 */
+const DANCE: Keyframe[] = Array.from({ length: 9 }, (_, i) => ({ scale: `${i % 4 === 2 ? -1 : i % 2 ? 0.12 : 1} 1`, translate: `0 ${i % 2 ? -26 : 0}px` }))
+
 /** 숲 이야기의 화면에 움직임을 건다. 새로 띄웠거나 이어 그린 뒤에 부른다 */
 export function moveForest(view: View, id: string) {
   const bush = id === FOREST.meet && view.find(BUSH.id)
@@ -256,10 +334,36 @@ export function moveForest(view: View, id: string) {
     for (const el of calm ? [] : bush.g.children) for (const one of el.getAnimations()) one.cancel()
     for (const el of calm ? [] : bush.g.children) el.animate(el === bush.i ? rustle(lean) : [{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: 2000, iterations: Infinity, easing: 'ease-in-out' })
   }
-  const friend = view.named(MATE)
+  view.find(BRIGHT_HILL.id)?.g.classList.add('kid-hiding')
+  moveCrossing(view)
+  const [friend, hero] = [view.named(MATE), view.named('주인공 / 도착한 친구')]
+  const climbing = view.find('forest-hill')
+  climbing?.g.querySelector('svg')?.remove()
+  const slipping = id.startsWith(FOREST.slip) && climbing && friend
+  // 이어 그린 화면에서는 앞의 기울기가 남아 있으므로 늘 새로 정한다
+  const tried = Object.values({ SLIP, WIND, HOP }).find(({ lines }) => lines.join(' / ') === view.named(BUBBLE)?.L.txt) ?? SLIP
+  if (friend) friend.i.style.rotate = slipping ? `${tried.turn}deg` : ''
+  if (slipping) climbing.g.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 1194 834" fill="none" stroke="#fff6e2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" ${tried === HOP ? 'stroke-dasharray="4 20"' : ''} style="position:absolute;left:${-climbing.L.x}px;top:${-climbing.L.y}px;width:1194px;height:834px"><path d="${tried.marks}"/></svg>`)
   if (!friend || calm) return
-  if (id === FOREST.met) friend.g.animate(OUT_OF_BUSH, { duration: 700, easing: 'ease-out' })
-  if (id === FOREST.metMore) friend.i.animate(LOOK, { duration: 2200, easing: 'ease-in-out' })
+  const move = (el: Element | undefined, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}) => el?.animate(frames, { duration, easing: 'ease-in-out', ...more })
+  if (id === FOREST.met) move(friend.g, OUT_OF_BUSH, 700, { easing: 'ease-out' })
+  if (id === FOREST.metMore) move(friend.i, LOOK, 2200)
   // 구름이 몽글 떠오른 뒤에 찾는 것이 나타난다
-  if (id === FOREST.sought) CLOUD.forEach((L, i) => view.find(L.id)!.g.animate(POP, { duration: 480, delay: 500 + i * 380, easing: 'ease-out', fill: 'backwards' }))
+  if (id === FOREST.sought) CLOUD.forEach((L, i) => move(view.find(L.id)?.g, POP, 480, { delay: 500 + i * 380, easing: 'ease-out', fill: 'backwards' }))
+  if (id === FOREST.hill && climbing) {
+    climbing.g.style.transformOrigin = '50% 100%'
+    move(climbing.g, STAND, 700, { delay: 200, easing: 'ease-out', fill: 'backwards' })
+  }
+  if (id === FOREST.climb) move(friend.i, STEPS, 1500)
+  if (slipping && id === FOREST.slip) {
+    move(friend.i, TRY[tried === WIND ? 'wind' : tried === HOP ? 'hop' : 'slip'], 1500, { iterations: 2 })
+    move(climbing.g.querySelector('svg')!, [{ opacity: 0 }, { opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], 2000)
+  }
+  if (id === FOREST.walk) for (const one of [hero, friend]) move(one?.i, STEPS, 2400, { delay: one === friend ? 130 : 0 })
+  // 무대가 거의 선 뒤에 찾던 것이 나타난다
+  if (id === FOREST.found) move(view.find(FOUND)?.g, POP, 600, { delay: 1300, easing: 'ease-out', fill: 'backwards' })
+  if (id === FOREST.dance) {
+    move(friend.i, DANCE, 2600)
+    move(hero?.i, STEPS, 2600)
+  }
 }
