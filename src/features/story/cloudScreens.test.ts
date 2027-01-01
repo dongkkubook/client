@@ -1,7 +1,7 @@
 import { CLOUD_STEPS } from '../minigames/clouds'
 import { expect, test } from 'vitest'
 import { screenData } from '../../app/screenData'
-import { cloudNext, cloudOf, cloudStepOf, linkClouds } from './cloudScreens'
+import { cloudNext, cloudOf, cloudStepOf, waitingCloud, linkClouds } from './cloudScreens'
 import { leaveAskOf } from './leaveAsk'
 import { CURTAIN, restOf } from './rest'
 import type { Action, Flow } from '../../screen-player/types'
@@ -39,4 +39,10 @@ test('"다 했어요!"는 고른 동화의 구름으로 간다. 말하기는 질
   const to = (question: string) => [expect.objectContaining({ go: cloudOf(question, 'cloud') })]
   for (const question of ['685:20009', '1054:17440']) expect(inner(`${question}-talking`)).toEqual(to(question))
   expect(inner('drawing')).toEqual([{ if: [...STORIES.map(([question], i) => ({ c: ['EQUALS', `$${STORY}`, i + 1], a: to(question) })), { c: null, a: to('685:20009') }] }])
+})
+
+test.each(STORIES)('%s 구름과 마지막 구름에서만 서버 준비를 기다린다', question => {
+  const cloud = cloudOf(question, 'cloud')
+  expect([cloud, cloudOf(question, 'last'), cloudOf(question, 'play'), leaveAskOf(cloud), restOf(cloud)].map(waitingCloud))
+    .toEqual([true, true, false, false, false])
 })

@@ -50,6 +50,12 @@ export type InputHost = {
   wins(layer?: string, other?: string): boolean
 }
 
+/** 화면을 넘길 때 이미 닿은 손길만 끝낸다. 새로 닿는 손가락은 바로 받는다. */
+const CANCEL_CONTACTS = 'cancelcontacts'
+export function cancelContacts(stage: HTMLElement) {
+  stage.dispatchEvent(new Event(CANCEL_CONTACTS))
+}
+
 /** 누르기를 길잡이에 전한다 */
 export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'resting'>, host: InputHost) {
   /** 아직 눌리지 않는 버튼 위에서 누르기 시작했다. 떼는 사이에 눌리게 되어도 아무 일도 하지 않는다. 앱이 바쁘면 click이 한참 뒤에 오므로 그 click이나 다음 손가락이 올 때까지 남겨 둔다 */
@@ -66,6 +72,15 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
   /** 대신 눌러 준 손가락. 앱이 바쁘면 다음 손가락이 닿은 뒤에야 그 손가락의 click이 온다 */
   const tapped = new Set<number>()
 
+  const cancel = () => {
+    // up에서 대신 누르지 않고, 뒤늦은 브라우저 click도 같은 손가락이면 무시한다.
+    for (const id of verdicts.keys()) verdicts.set(id, true)
+    blocked = verdicts.size > 0
+    fingers.clear()
+    pressedFrom = undefined
+    filledAt = -Infinity
+    filled = false
+  }
   const onDown = (e: PointerEvent) => {
     const hot = hotOf(e.target)
     blocked = hot !== null && guide.resting(hot, pointOf(stage, e), touchedWhen(e))
@@ -143,6 +158,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     else guide.tap(hot, pointOf(stage, e))
   }
 
+  stage.addEventListener(CANCEL_CONTACTS, cancel)
   stage.addEventListener('pointerdown', onDown)
   stage.addEventListener('click', onRepeat, true)
   stage.addEventListener('click', onClick)
@@ -156,6 +172,7 @@ export function bindInput(stage: HTMLElement, guide: Pick<Guide, 'tap' | 'restin
     onTouch()
     window.removeEventListener('keydown', onKey)
     window.removeEventListener('pointerdown', onTouch, true)
+    stage.removeEventListener(CANCEL_CONTACTS, cancel)
     stage.removeEventListener('pointerdown', onDown)
     stage.removeEventListener('click', onRepeat, true)
     stage.removeEventListener('click', onClick)
@@ -199,12 +216,15 @@ export function bindRub(stage: HTMLElement, rub: (x: number, y: number, start: b
   // 막지 않으면 휙 문지른 직후 1초쯤은 콕 눌러도 크롬이 click을 보내지 않는다. 버튼 위에서 시작한 손길도 같다
   const onSwipe = (e: TouchEvent) => { if (e.cancelable && rubs()) e.preventDefault() }
   stage.addEventListener('touchmove', onSwipe, { passive: false })
+  const cancel = () => strokes.clear()
+  stage.addEventListener(CANCEL_CONTACTS, cancel)
   stage.addEventListener('pointerdown', onDown)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onEnd)
   window.addEventListener('pointercancel', onEnd)
   return () => {
     stage.removeEventListener('touchmove', onSwipe)
+    stage.removeEventListener(CANCEL_CONTACTS, cancel)
     stage.removeEventListener('pointerdown', onDown)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onEnd)
@@ -224,10 +244,13 @@ export function bindSwipe(stage: HTMLElement, swipe: (way: 1 | -1) => void) {
     if (Math.abs(dx) >= SLIP_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) swipe(dx < 0 ? 1 : -1)
   }
   const onCancel = (e: PointerEvent) => { starts.delete(e.pointerId) }
+  const cancel = () => starts.clear()
+  stage.addEventListener(CANCEL_CONTACTS, cancel)
   stage.addEventListener('pointerdown', onDown)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onCancel)
   return () => {
+    stage.removeEventListener(CANCEL_CONTACTS, cancel)
     stage.removeEventListener('pointerdown', onDown)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onCancel)
@@ -293,6 +316,7 @@ export function bindFeel(stage: HTMLElement, host: FeelHost) {
     host.hover(null)
   }
 
+  stage.addEventListener(CANCEL_CONTACTS, onLeave)
   stage.addEventListener('pointerdown', onDown)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
@@ -305,6 +329,7 @@ export function bindFeel(stage: HTMLElement, host: FeelHost) {
     /** 방금 손가락이나 마우스로 눌렀다 뗐는지 (아니면 키보드로 누른 것이다) */
     touched: () => performance.now() - touchedAt < 400,
     dispose() {
+      stage.removeEventListener(CANCEL_CONTACTS, onLeave)
       stage.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)

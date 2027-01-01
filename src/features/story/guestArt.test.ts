@@ -87,3 +87,15 @@ test('서버가 그린 그림은 부를 때 바뀌고, 못 받으면 고래 대�
   }
   expect(release).toHaveBeenCalledTimes(2)
 })
+
+test('공개 전 취소한 말 그림은 Blob 주소를 만들지 않는다', async () => {
+  fake()
+  const create = vi.spyOn(URL, 'createObjectURL')
+  const guest = createGuestArt()
+  const waiting = guest.paint(null)
+  await vi.waitFor(() => expect(finish).toHaveLength(1))
+  finish.pop()!()
+  await waiting
+  guest.dispose()
+  expect(create).not.toHaveBeenCalled()
+})

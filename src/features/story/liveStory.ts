@@ -2,16 +2,19 @@
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { toPages, type BookPage } from '../../api/booksClient'
 import { ApiError } from '../../api/request'
-import { wait, type Keep } from '../../api/offline'
+import { passing, wait, type Keep } from '../../api/offline'
 import { SCREEN } from '../../figma/ids'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
-import { cloudStepOf } from './cloudScreens'
+import { CLOUD_WAIT_MS, cloudOf, cloudStepOf, waitingCloud } from './cloudScreens'
 import { askOf, isRiver, TALES, tellOf, type Tale, type Telling } from './live'
+import { pollReady, readAhead, until } from './scenePolling'
+import { LIMIT_MS, prepareFirstLine } from './narration'
 import { isOver, sceneOf } from './stageControl'
 
 /** 만드는 중인 장면을 다시 물어보는 간격(ms) */
 const POLL_MS = 1000
+const CUTOUT_MS = 3000
 /** 이만큼(ms) 기다리면 만드는 중이라고 알린다 */
 const LATE_MS = 800
 
@@ -22,7 +25,11 @@ const BROKEN = '이야기를 처음부터 다시 해 볼까요?'
 export type LiveHost = {
   child(): string
   cur(): string | null
-  go(id: string): void
+  go(id: string, immediate?: boolean): void
+  /** 공개할 배경·인물이 기기에서 준비됐는지 */
+  ready(id: string): boolean
+  prepare(id: string): Promise<void>
+  defaultActor(): Promise<void>
   toast(text: string): void
   /** 인터넷이 끊기면 구름을 띄우고 될 때까지 다시 한다 */
   keep: Keep
@@ -62,13 +69,20 @@ type Run = {
   busy: boolean
   /** 서버를 기다리느라 아직 못 간 화면 */
   wanted: string | null
+  /** 이번 답의 첫 화면. 준비 중에도 현재 화면과 책은 바꾸지 않는다. */
+  destination?: string
+  preparing?: boolean
+  stuckAt?: number
+  defaultFriend?: Scene
 }
 
 const picturesOf = ({ actors }: Scene) => actors?.flatMap(({ role, asset }) => (role === 'drawn' && asset ? asset : [])) ?? []
+const usable = (asset: ReturnType<typeof picturesOf>[number]) => asset.status === 'cutout_ready' || asset.status === 'done'
 const messageOf = (error: unknown) => (error instanceof ApiError && error.code === 'CONSENT_REQUIRED' ? NO_CONSENT : BROKEN)
 
 export function createLiveStory(host: LiveHost, client = storyClient) {
   let run: Run | null = null
+  let held = false
 
   const stop = () => {
     run?.left.abort()
@@ -76,27 +90,36 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   }
 
   /** 구름은 다음 화면으로 못 가고 있을 때만 띄운다. 놀고 있거나 나가기 확인을 보는 동안에는 뒤에서 다시 한다 */
+  const stuck = (mine: Run) => !isOver(host.cur() ?? '') && (!!mine.wanted || performance.now() >= (mine.stuckAt ?? Infinity))
   const keep = <T>(mine: Run, ask: () => Promise<T>) =>
-    host.keep(ask, mine.left.signal, { stuck: () => !!mine.wanted && !isOver(host.cur() ?? '') })
+    host.keep(ask, mine.left.signal, { stuck: () => stuck(mine) })
   /** 장면이 다 만들어질 때까지 본다 */
-  const watch = async (mine: Run, id: string) => {
+  const watch = async (mine: Run, id: string, answer = false) => {
+    const { signal } = mine.left
     for (;;) {
-      const scene = await keep(mine, () => client.scene(id, mine.left.signal))
+      const { result: scene, done } = await readAhead(() => client.scene(id, signal), host.keep, signal, () => stuck(mine))
+      signal.throwIfAborted()
+      if (scene.id !== id) throw new ApiError('INVALID_RESPONSE')
       mine.scene = scene
-      if (scene.status !== 'generating') return
+      if (answer && scene.status === 'ready') return { scene, done }
+      await done
+      if (scene.status !== 'generating') return { scene, done }
       if (mine.wanted) host.toast(WAITING)
-      await wait(POLL_MS, mine.left.signal)
+      await wait(POLL_MS, signal)
     }
   }
 
   /** 앞에서 답한 그림인지. 서버는 새 그림이 없으면 앞 그림을 준다. 늦게 온 그림도 제 장면에 붙으므로 그 장면을 다시 읽는다 */
-  const isOld = async (mine: Run, id: string) => {
+  const isOld = async (mine: Run, id: string, signal = mine.left.signal, disconnected?: () => void) => {
     if (mine.old.has(id)) return true
     try {
-      const before = await Promise.all(mine.answered.slice(0, -1).map((one) => client.scene(one, mine.left.signal)))
+      const before = await Promise.all(mine.answered.slice(0, -1).map((one) => client.scene(one, signal)))
+      signal.throwIfAborted()
+      if (before.some((one, i) => one.id !== mine.answered[i] || one.status !== 'ready')) return true
       before.flatMap(picturesOf).forEach((one) => mine.old.add(one.asset_id))
       return mine.old.has(id)
-    } catch {
+    } catch (error) {
+      if (!signal.aborted && passing(error)) disconnected?.()
       // 모르면 틀린 그림보다 없는 쪽이 낫다. 다음 장면에서 다시 본다
       return true
     }
@@ -109,12 +132,64 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     // 앱에 든 고래를 탄다
     if (river && said.includes('고래')) return
     const friend = picturesOf(scene).at(-1)
-    const url = friend && friend.asset_id !== mine.painted && !(await isOld(mine, friend.asset_id)) ? friend.cutout_url : null
+    const url = friend && usable(friend) && friend.asset_id !== mine.painted && !(await isOld(mine, friend.asset_id)) ? friend.cutout_url : null
     mine.left.signal.throwIfAborted()
     if (!url && (mine.painted || !river)) return
     mine.dress = await host.paint(url)
     if (url) mine.painted = friend!.asset_id
     mine.left.signal.throwIfAborted()
+  }
+
+  /** 두 준비 작업은 같은 조회를 공유하지만 각자 기한에 맞춰 결과를 확정한다. */
+  const prepareAnswer = async (mine: Run, scene: Scene, submitted: number, recovered: Promise<void>) => {
+    const { signal } = mine.left
+    const deadline = performance.now() + LIMIT_MS
+    const poll = pollReady(scene, signal, host.keep, () => stuck(mine), client, recovered)
+    const voice = async () => {
+      await until(deadline, signal, async active => {
+        while (scene.narration?.status === 'generating' && !scene.narration.line_urls?.[0]) {
+          const fresh = await poll.next()
+          active.throwIfAborted()
+          scene.narration = fresh.narration
+        }
+      })
+      await prepareFirstLine(scene, signal, deadline)
+    }
+    const actor = async () => {
+      if (mine.said) return fetchPainted(mine)
+      // 이미 승인됐으면 글 생성 시간을 빼고 이전 그림인지 확인할 시간만 따로 둔다.
+      const initial = picturesOf(scene).at(-1)
+      const since = initial && usable(initial) ? performance.now() : submitted
+      const approved = await until(since + CUTOUT_MS, signal, async active => {
+        let asset = picturesOf(scene).at(-1)
+        while (asset?.status === 'processing') {
+          const fresh = await poll.next()
+          active.throwIfAborted()
+          scene.actors = fresh.actors
+          asset = picturesOf(scene).at(-1)
+        }
+        return asset && usable(asset) && !(await isOld(mine, asset.asset_id, active, poll.disconnected))
+      })
+      signal.throwIfAborted()
+      if (!approved) {
+        await host.defaultActor()
+        mine.defaultFriend = scene
+      }
+    }
+    try {
+      await Promise.all([voice(), actor()])
+      // 음원과 그림 기한이 끝나도 이미 확인된 연결 장애는 복구한 뒤에만 공개한다.
+      await poll.recovered()
+    } finally {
+      poll.stop()
+    }
+  }
+
+  const fail = (mine: Run, error: unknown) => {
+    if (run !== mine) return
+    stop()
+    host.toast(messageOf(error))
+    if (mine.shown) host.go(SCREEN.home)
   }
 
   /** 서버의 일을 하고, 그 사이에 못 간 화면이 있으면 간다 */
@@ -125,21 +200,44 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       .then(
         () => {
           mine.busy = false
+          mine.stuckAt = undefined
           if (run === mine) land(mine)
         },
-        (error: unknown) => {
-          if (run !== mine) return
-          stop()
-          host.toast(messageOf(error))
-          if (mine.shown) host.go(SCREEN.home)
-        },
+        (error: unknown) => fail(mine, error),
       )
       .finally(() => clearTimeout(late))
   }
+  const consume = (mine: Run, to: string) => {
+    mine.destination = undefined
+    mine.wanted = null
+    reveal(mine)
+    return to
+  }
   const land = (mine: Run) => {
     const at = host.cur()
-    // 나가기 확인이나 커튼 뒤에 있으면, 이야기로 돌아올 때 간다
-    if (!mine.wanted || !at || isOver(at)) return
+    if (run !== mine || !at || isOver(at)) return
+    const to = mine.destination
+    if (to) {
+      if (held || !waitingCloud(at) || mine.preparing) return
+      if (!host.ready(to)) {
+        mine.preparing = true
+        const missing = new Error('필수 그림 준비 실패')
+        let tries = 0
+        void host.keep(async () => {
+          mine.left.signal.throwIfAborted()
+          await host.prepare(to)
+          if (run !== mine || held || !waitingCloud(host.cur())) return
+          if (!host.ready(to)) throw missing
+        }, mine.left.signal, { when: error => error === missing && ++tries < 3 }).then(() => {
+          mine.preparing = false
+          land(mine)
+        }, (error: unknown) => fail(mine, error))
+        return
+      }
+      host.go(consume(mine, to), true)
+      return
+    }
+    if (!mine.wanted) return
     // 기다리는 사이에 다른 주인공을 골랐다
     if (!mine.shown && at !== mine.from) return stop()
     const next = decide(mine, mine.wanted)
@@ -172,20 +270,40 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       }
       Object.assign(mine, { said: drawing ? undefined : keyword, painted: undefined, dress: undefined })
       const answer = drawing ? { drawing, keyword } : { keyword: keyword! }
+      let submitted = performance.now()
+      mine.stuckAt = submitted + CLOUD_WAIT_MS
       let sent = false
-      const result = await keep(mine, async () => {
+      const sentAnswer = await readAhead(async () => {
         // 답은 닿았는데 응답만 끊겼을 수 있다. 서버가 아직 기다릴 때만 다시 보낸다
-        if (sent && (await client.scene(asked.id, signal)).status !== 'waiting_input') return 'accepted'
+        if (sent) {
+          const current = await client.scene(asked.id, signal)
+          if (current.status === 'ready') return current
+          if (current.status !== 'waiting_input') return 'accepted' as const
+        }
+        if (sent) submitted = performance.now()
         sent = true
         return client.answer(asked.id, answer, signal).catch((error: unknown) => {
           if (error instanceof ApiError && error.code === 'SCENE_NOT_WAITING') return 'accepted' as const
           throw error
         })
-      })
-      if (result === 'accepted') {
+      }, host.keep, signal, () => stuck(mine))
+      const { result } = sentAnswer
+      if (typeof result === 'string') await sentAnswer.done
+      if (result !== 'retry') {
+        const { scene, done } = result === 'accepted' ? await watch(mine, asked.id, true) : { scene: result, done: sentAnswer.done }
+        mine.scene = scene
+        if (scene.status === 'waiting_input') {
+          mine.wanted = mine.tale.question
+          return
+        }
+        if (scene.id !== asked.id || !scene.lines[0]?.trim() || scene.scene_no !== asked.scene_no) throw new ApiError('INVALID_RESPONSE')
         mine.answered.push(asked.id)
-        await watch(mine, asked.id)
-        return fetchPainted(mine)
+        await prepareAnswer(mine, scene, submitted, done)
+        signal.throwIfAborted()
+        mine.dress?.()
+        mine.dress = undefined
+        mine.destination = isRiver(scene) ? cloudOf(mine.tale.question, 'play') : tellOf(mine.tale.question)
+        return
       }
       mine.again = true
       mine.wanted = mine.tale.question
@@ -240,14 +358,6 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (mine.busy) next = null
       else reveal(mine)
     } else if (to === tale.event || to === SCREEN.bookCover) next = advance(mine)
-    else if (step === 'open') {
-      if (mine.busy) next = null
-      else {
-        reveal(mine)
-        // 구름 뒤의 강은 강을 건너는 장면에만 나온다. 다른 장면은 바로 원래 무대로 간다
-        if (mine.shown && !isRiver(mine.shown)) next = tellOf(tale.question)
-      }
-    } else if (step === 'play') next = shown && isRiver(shown) ? to : tellOf(tale.question)
     else if (!step && shown && to.startsWith(tale.question) && !to.startsWith(askOf(tale.question))) next = to.replace(tale.question, questionOf(mine, shown))
     mine.wanted = next ? null : to
     return next
@@ -264,14 +374,28 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       // 나가기 확인이나 커튼을 여는 동안에도 가려던 화면은 잊지 않는다
       if (!run || isOver(to)) return to
       // 나가기 확인이나 커튼에서 이야기로 돌아왔다. 그동안 준비된 화면이 있으면 바로 그리 간다
-      if (over && to === sceneOf(from)) return (run.wanted && decide(run, run.wanted)) || to
-      const waiting = !!run.wanted
+      if (over && to === sceneOf(from)) {
+        if (!held && !run.preparing && waitingCloud(to) && run.destination && host.ready(run.destination)) return consume(run, run.destination)
+        return (run.wanted && decide(run, run.wanted)) || to
+      }
+      // 구름 타이머와 마지막 탭은 서버 답을 대신 공개할 수 없다.
+      const step = cloudStepOf(to)
+      if (step === 'open' || step === 'play' || (step === 'last' && (!from || cloudStepOf(from) !== 'cloud'))) {
+        if (from && waitingCloud(from) && run.busy) run.stuckAt = 0
+        return null
+      }
+      const requested = !!run.wanted
       const next = decide(run, to)
-      if (!next && ((tapped && waiting) || cloudStepOf(to))) host.toast(WAITING)
+      if (!next && ((tapped && requested) || cloudStepOf(to))) host.toast(WAITING)
       return next
     },
     /** 화면이 바뀐다. 구름에 막 들어왔으면 그림이나 말로 답한 것이다 */
     entered(id: string, from: string | null, keyword?: string) {
+      if (run && waitingCloud(id) && run.destination) {
+        const mine = run
+        queueMicrotask(() => land(mine))
+        return
+      }
       if (!run || cloudStepOf(id) !== 'cloud' || (from && cloudStepOf(sceneOf(from)))) return
       if (run.shown?.status === 'waiting_input' && !run.busy) send(run, run.shown, keyword)
     },
@@ -284,13 +408,22 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
         return ['open', 'play'].includes(cloudStepOf(id) ?? '') && !isRiver(shown) ? [tellOf(tale.question)] : [id]
       }))]
     },
+    answerShown: () => !!run?.shown && run.shown.status === 'ready' && run.answered.includes(run.shown.id),
     /** 화면에 담을 장면. 정해진 이야기면 null */
-    now(): Telling | null {
+    now(id?: string): Telling | null {
       if (!run?.shown) return null
-      const { shown: scene, page, again, book, outline } = run
+      const { book, outline } = run
+      const preview = id && id === run.destination ? run.scene : null
+      const scene = preview || run.shown
+      const page = preview ? 0 : run.page
+      const again = !preview && run.again
       const asksIn = (kinds: string[]) => kinds.filter((kind) => kind === 'participate').length
       const stars = asksIn(outline.slice(0, scene.scene_no - (scene.status === 'ready' ? 0 : 1)))
-      return { scene, page, again, stars, asks: asksIn(outline), book }
+      return { scene, page, again, stars, asks: asksIn(outline), book, defaultFriend: run.defaultFriend === scene }
+    },
+    hold(on: boolean) {
+      held = on
+      if (!on && run?.destination) land(run)
     },
     dispose: stop,
   }

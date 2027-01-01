@@ -66,3 +66,11 @@ test('마지막 구름은 화면 밖에 있다가 내려오고, 남은 구름은
 test('구름 그림 파일이 모두 있다', () => {
   for (const { url } of clouds.layers) expect(existsSync(`public${url}`), url).toBe(true)
 })
+
+test('강으로 바로 넘어가면 첫 프레임부터 구름과 덮개와 잔상이 없다', () => {
+  at(1)
+  clouds.enter('last')
+  clouds.enter('play')
+  const frame = at(1)
+  for (const name of ['cover', 'last', 'puff', 'cloud-0', 'cloud-7']) expect(frame[name].opacity).toBe(0)
+})

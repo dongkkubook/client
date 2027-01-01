@@ -20,16 +20,16 @@ export function createGuestArt() {
   let kept: Made[] = []
   let turn = 0
 
-  const make = async (commands: Command[], n: number): Promise<Made | null> => {
+  const make = async (commands: Command[], n: number): Promise<Omit<Made, 'url'> | null> => {
     const [cut, flat] = [cutOut(commands), cutOut(commands, 0)]
     return cut && flat && pack(cut, flat, n)
   }
-  const pack = async (cut: Cutout, flat: Cutout, n: number): Promise<Made> => {
+  const pack = async (cut: Cutout, flat: Cutout, n: number): Promise<Omit<Made, 'url'>> => {
     const box = fitIn(cut, DECK)
     const river = sheet(box[2] * PX, box[3] * PX)!
     river.pen.drawImage(cut.image, 0, 0, river.canvas.width, river.canvas.height)
     const blob = await toBlob(river.canvas)
-    return { n, box, cut, flat, blob, url: URL.createObjectURL(blob) }
+    return { n, box, cut, flat, blob }
   }
   /** 서버가 오려 준 그림. 이미 테두리가 있다 */
   const load = async (url: string): Promise<Cutout> => {
@@ -70,7 +70,8 @@ export function createGuestArt() {
     /** 새 이야기의 그림으로 바꾼다. 그린 것이 없거나(null) 오려 내지 못하면 고래가 나온다. more면 앞의 그림도 남긴다 */
     async take(commands: Command[] | null, more = false) {
       const mine = ++turn
-      const next = commands && (await make(commands, mine).catch(() => null))
+      const packed = commands && (await make(commands, mine).catch(() => null))
+      const next = packed && { ...packed, url: URL.createObjectURL(packed.blob) }
       if (mine !== turn) return void (next && URL.revokeObjectURL(next.url))
       if (!more) drop()
       else if (made) kept.push(made)
@@ -85,7 +86,7 @@ export function createGuestArt() {
       const next = cut && (await pack(cut, cut, 0).catch(() => null))
       return () => {
         drop()
-        made = next && { ...next, n: ++turn, said: true }
+        made = next && { ...next, url: URL.createObjectURL(next.blob), n: ++turn, said: true }
       }
     },
     /** 서버에 보낼 그림. 테두리 없이 그린 그대로다 */
