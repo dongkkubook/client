@@ -333,3 +333,19 @@ it('이전 세션의 늦은 자녀 목록은 새 세션에 전달하지 않는�
   finish(Response.json({ children: [] }))
   await expect(pending).rejects.toMatchObject({ code: 'LOGIN_REQUIRED' })
 })
+
+it('알림은 토큰을 담아 열고, 연결된 뒤에는 9초가 지나도 끊지 않는다', async () => {
+  vi.useFakeTimers()
+  const { apiStream } = await import('./request')
+  let to!: ReadableStreamDefaultController<Uint8Array>
+  send.mockResolvedValueOnce(new Response(new ReadableStream({ start(controller) { to = controller } })))
+  const body = await apiStream('/v1/children/a/events', new AbortController().signal)
+  const [, init] = send.mock.calls[0]
+  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(init?.signal?.aborted).toBe(false)
+  to.enqueue(new Uint8Array([1]))
+  expect((await body.getReader().read()).value).toEqual(new Uint8Array([1]))
+  send.mockResolvedValueOnce(Response.json({ code: 'NOT_FOUND' }, { status: 404 }))
+  await expect(apiStream('/v1/children/a/events', new AbortController().signal)).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 })
+})

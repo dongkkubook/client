@@ -149,7 +149,8 @@
 | 하는 일 | 파일 |
 | --- | --- |
 | 서버 요청 네 개와 응답 검사 | `src/api/storyClient.ts` |
-| 답 보내기, 장면을 1초마다 물어보기, 다음 화면 정하기 | `features/story/liveStory.ts` |
+| 답 보내기, 장면이 되기를 기다리기, 다음 화면 정하기 | `features/story/liveStory.ts` |
+| 장면이 바뀌었다는 서버의 알림(SSE) 받기. 연결하지 못하면 1초마다 물어보기 | `api/sceneNews.ts` |
 | 마을에서 묻는 화면(`<질문 id>-ask`)과 들려주는 화면(`-tell`), 서버의 글과 진행 별 | `features/story/live.ts` |
 | 장면마다 종이 무대를 고르고 세우기 | `features/story/popup.ts`, 조각의 자리는 `popupStages.ts` |
 | 무대에 서는 인물, 주인공의 모습, 아이 그림의 자리 | `features/story/cast.ts` |
