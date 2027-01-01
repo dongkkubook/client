@@ -22,7 +22,7 @@ export const tellOf = (question: string) => `${question}-tell`
 export const isLive = (id: string) => /-(ask|tell)(-|$)/.test(id)
 
 /** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, asks는 이야기의 질문 수, book은 완성 책의 첫 장과 둘째 장에 쓸 글 */
-export type Telling = { scene: Scene; page: number; again: boolean; stars: number; asks: number; book: string[] }
+export type Telling = { defaultFriend?: boolean; scene: Scene; page: number; again: boolean; stars: number; asks: number; book: string[] }
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
 /** 낭독 파일이 없을 때 글 하나를 듣는 시간(초) */
@@ -140,12 +140,19 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): S
   const size = (popup && ON_POPUP[heroImage ?? HERO_ART[stood?.n ?? '']]) || 1
   const moved = (L: Layer): Layer => ({ ...L, x: to[0] + (L.x - from[0]) * size, y: to[1] + (L.y - from[1]) * size, w: L.w * size, h: L.h * size })
   const mate = (): Layer[] => {
-    if (!art || !drawn || !isLive(def.id)) return []
+    if (!drawn || !isLive(def.id)) return []
+    const { x: middle = pose?.friend ?? to[0] - FOOT[0] + BESIDE, y: floor = GROUND + to[1] - from[1], size: s = SMALL } = drawn
+    // 강과 완성 책에서 쓰는 기본 친구인 파란 고래. 종이 무대에서는 그림 자리의 발밑에 맞춘다.
+    if (now.defaultFriend && place) {
+      const w = DECK[2] * s
+      const h = w * 271 / 494
+      return [{ n: MATE, id: 'live-mate', p: '장면', k: 'p64a030d5a8', x: middle - w / 2, y: floor - h, w, h }]
+    }
+    if (!art) return []
     if (scene.actors?.length && !scene.actors.some(a => a.role === 'drawn')) return []
     // 배 위의 자리(DECK)에 맞춘 그림을 주인공 옆의 땅으로 옮긴다
     const [x, y, w, h] = art.box
     const [cx, cy, , deck] = DECK
-    const { x: middle = pose?.friend ?? to[0] - FOOT[0] + BESIDE, y: floor = GROUND + to[1] - from[1], size: s = SMALL } = drawn
     return [{ n: MATE, id: 'live-mate', p: '장면', k: `${ART_KEY}~${art.n}`, x: middle + (x - cx) * s, y: floor + (y - cy - deck / 2) * s, w: w * s, h: h * s }]
   }
   return {

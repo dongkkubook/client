@@ -1,6 +1,6 @@
 export { createAskBack } from './askBack'
 export { createBookPictures, withEnding } from './bookPicture'
-export { addClouds, cloudNext, cloudOf, cloudStepOf, linkClouds } from './cloudScreens'
+export { addClouds, cloudNext, cloudOf, cloudStepOf, waitingCloud, linkClouds } from './cloudScreens'
 export { ASKS, CAME_FROM, drawAfterTalk, linkTalks, previousDrawing, TALK_IDS, talkFrom } from './drawTalk'
 export { addEaselPicks } from './easelPick'
 export { addForest, createForest, linkForest } from './forest'

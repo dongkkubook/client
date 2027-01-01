@@ -957,7 +957,8 @@ test('답이 없으면 한 번 더 묻고, 또 없으면 들은 말로 넘어간
 test('서버가 순하게 바꾼 말은 묻지 않고 바로 이야기로 간다', async () => {
   const { answers, said, until } = await answering({ keyword: '불꽃놀이', transcript: null })
   await until(tellOf(question))
-  expect([answers, said]).toEqual([['불꽃놀이'], []])
+  // 순화된 낱말을 다시 묻지 않고, 음원 없는 첫 줄만 기기에서 읽는다.
+  expect([answers, said]).toEqual([['불꽃놀이'], ['막았어요']])
 })
 
 test.each(['retry', 'silence'] as const)('못 알아들으면(%s) 한 번 더 듣고, 또 못 알아들으면 사진 두 장에서 누른 것으로 이야기를 이어 간다', async (miss) => {
