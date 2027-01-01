@@ -1,6 +1,6 @@
-// 책 표지의 그림: 이야기의 마지막 장면을 그 무대, 인물, 아이 그림으로 다시 세우고, 인물이 꽉 차게 잘라 한 장으로 만든다.
+// 책의 그림: 표지는 이야기의 마지막 장면을, 속 장은 그 장의 장면을 그 무대, 인물, 아이 그림으로 다시 세우고, 인물이 꽉 차게 잘라 한 장으로 만든다.
 // 막 완성한 책은 이야기의 장면으로, 책장의 책은 서버가 준 마지막 장으로 만든다. 둘 다 여기서 만들어 같은 책은 똑같이 보인다.
-import type { Ending, ShelfBook } from '../../api/booksClient'
+import type { BookPage, ShelfBook } from '../../api/booksClient'
 import type { Scene } from '../../api/storyClient'
 import { LAYER_BASE } from '../../figma/assets'
 import { browserIo, type Dress } from '../../screen-player/images'
@@ -13,6 +13,14 @@ import { stageOf } from './popup'
 
 /** 표지의 그림 칸(px)과, 그보다 크게 만드는 배율 */
 const FRAME = { w: 477, h: 395 }
+/** 그림(px)에서 장면을 담는 칸: 펼친 책의 두 쪽, "우리가 그렸어요" 장의 오른쪽 쪽, 표지 뒤의 카드. turn은 왼쪽 위를 잡고 시계 방향으로 기운 정도(도) */
+const SLOTS: Record<string, Rect & { turn?: number }> = {
+  p807abc60ae: { x: 52, y: 54, w: 1176, h: 772 },
+  p30cf561ad0: { x: 650, y: 54, w: 578, h: 772 },
+  pe703dacf30: { x: 51, y: 101, w: 468, h: 321, turn: -7 },
+}
+/** 두 쪽에 걸친 그림 위로 보이는 책등의 왼쪽과 너비 */
+const SPINE = [638, 4]
 const SHARP = 1.25
 /** 인물 사이, 인물과 그림 끝의 간격(px, 무대 기준) */
 const GAP = 6
@@ -26,7 +34,7 @@ const NARROW = 400
 const PEEK = 96
 
 /** 무대 위의 그림 한 장 */
-type Piece = { key: string; x: number; y: number; w: number; h: number; flip?: boolean }
+type Piece = { key: string; x: number; y: number; w: number; h: number; flip?: boolean; /** 방을 어둡게 덮는다 */ dark?: boolean }
 type Person = Piece & { /** 이 조각의 뒤에 선다 */ under?: string; /** 아이 그림 */ mine?: boolean }
 export type Shot = { base: string; pieces: Piece[]; people: Person[] }
 type Rect = { x: number; y: number; w: number; h: number }
@@ -34,20 +42,25 @@ type Rect = { x: number; y: number; w: number; h: number }
 /** 앱에 그림이 있는 주인공 */
 const HEROES = ['red_hood', 'pig', 'tortoise']
 
-/** 장면이 끝났을 때의 무대. 아이 그림이나 무대가 없거나 모르는 주인공이면 null이고, 정해진 표지를 쓴다. screen은 장면을 들려주는 화면이다 */
-export function shotOf(screen: ScreenDef, scene: Scene, art: string): Shot | null {
+/** 장면이 끝났을 때의 무대. 아이 그림이나 무대가 없거나 모르는 주인공이면 null이고, 정해진 표지를 쓴다. screen은 장면을 들려주는 화면이다. 속 장(page)은 아이 그림이 없는 장면과, 무대 조각이 없는 마을과 강도 만든다 */
+export function shotOf(screen: ScreenDef, scene: Scene, art: string | null, page = false): Shot | null {
   const hero = scene.actors?.find(({ role }) => role === 'hero')
   if (!hero?.asset?.cutout_url && !HEROES.includes(hero?.bundled_key ?? '')) return null
   const [x, y, w, h] = DECK
   // 자리만 쓴다. 그림은 여백을 재서 이 칸에 맞춘다
   const spot: GuestArt = { n: 0, box: [x - w / 2, y - h / 2, w, h] }
-  const { layers } = withLive(screen, { scene, page: scene.lines.length - 1, again: false, stars: 0, asks: 0, book: [] }, spot)
+  const { layers } = withLive(screen, { scene, page: scene.lines.length - 1, again: false, stars: 0, asks: 0, book: [] }, art ? spot : undefined)
   const back = layers.find(({ n }) => n === '무대 배경')?.k
   const stage = stageOf(back)
   const mate = layers.find(({ n }) => n === MATE)
-  if (!back || !stage?.one || !mate) return null
+  if (!back || (!page && !(stage?.one && mate))) return null
   const own = layers.filter(({ n }) => n.startsWith('주인공 / ')).map(({ k, x, y, w, h }) => ({ key: k!, x, y, w, h }))
-  return { base: back, pieces: stage.one.pieces, people: [...stage.cast, ...own, { key: art, x: mate.x, y: mate.y, w: mate.w, h: mate.h, mine: true }] }
+  const { pieces = [], dark } = stage?.one ?? {}
+  return {
+    base: back,
+    pieces: [...pieces, ...(dark ? [{ key: dark, x: 0, y: 0, w: W, h: H, dark: true }] : [])],
+    people: [...(stage?.cast ?? []), ...own, ...(art && mate ? [{ key: art, x: mate.x, y: mate.y, w: mate.w, h: mate.h, mine: true }] : [])],
+  }
 }
 
 /** 아이 그림을 옆 사람 바로 곁에, 겹치지 않게 세운다. 나머지 인물 사이는 장면 그대로라 안고 있던 둘은 그대로 안고 있다. 인물마다 옆으로 옮길 거리를 돌려준다. 가운데는 그대로다 */
@@ -68,12 +81,22 @@ export function gather(boxes: (Rect & { mine?: boolean })[]): number[] {
   return boxes.map((box, i) => order.find((one) => one.i === i)!.x + back - box.x)
 }
 
+/** 아이 그림과 그 옆 사람. 넘기는 귀퉁이에 아이 그림이 가려지지 않게 옆 사람을 오른쪽에 세우고 마주 보게 한다. 아이 그림이 없으면 모두 */
+export function closest(people: Person[]): Person[] {
+  const mine = people.find((one) => one.mine)
+  if (!mine) return people
+  const middle = ({ x, w }: Person) => x + w / 2 - mine.x - mine.w / 2
+  const [near] = people.filter((one) => one !== mine).sort((a, b) => Math.abs(middle(a)) - Math.abs(middle(b)))
+  if (!near) return [mine]
+  return [middle(near) < 0 ? { ...near, x: near.x - middle(near) * 2, flip: !near.flip } : near, mine]
+}
+
 /** 인물이 모두 들어가게 무대에서 자를 곳 */
-export function frameOf(boxes: Rect[]): Rect {
+export function frameOf(boxes: Rect[], size = FRAME): Rect {
   const [left, top] = [Math.min(...boxes.map(({ x }) => x)), Math.min(...boxes.map(({ y }) => y))]
   const [right, bottom] = [Math.max(...boxes.map(({ x, w }) => x + w)), Math.max(...boxes.map(({ y, h }) => y + h))]
-  const ratio = FRAME.w / FRAME.h
-  const w = Math.min(Math.max(right - left + SIDE * 2, (bottom - top) * HEAD * ratio, NARROW), H * ratio)
+  const ratio = size.w / size.h
+  const w = Math.min(Math.max(right - left + SIDE * 2, (bottom - top) * HEAD * ratio, NARROW), H * ratio, W)
   const h = w / ratio
   const inside = (at: number, size: number, all: number) => Math.max(0, Math.min(all - size, at))
   return { x: inside((left + right - w) / 2, w, W), y: inside(bottom - h * (1 - FEET), h, H), w, h }
@@ -90,21 +113,21 @@ function tight(image: ImageBitmap): Rect {
   return { x: x / width, y: y / height, w: w / width, h: h / height }
 }
 
-/** 무대를 그려 표지의 그림 한 장으로 만든다. 연 그림은 만들지 못해도 모두 닫는다 */
-export async function paintShot(shot: Shot, open: (key: string) => Promise<ImageBitmap>): Promise<Blob> {
+/** 무대를 그려 그림 칸(size)에 맞는 그림 한 장으로 만든다. 연 그림은 만들지 못해도 모두 닫는다 */
+export async function paintShot(shot: Shot, open: (key: string) => Promise<ImageBitmap>, size = FRAME): Promise<Blob> {
   const keys = [...new Set([shot.base, ...[...shot.pieces, ...shot.people].map(({ key }) => key)])]
   const images = new Map<string, ImageBitmap>()
   const opened = await Promise.allSettled(keys.map(async (key) => images.set(key, await open(key))))
   try {
     const lost = opened.find(({ status }) => status === 'rejected')
     if (lost) throw (lost as PromiseRejectedResult).reason
-    return await toBlob(drawShot(shot, images))
+    return await toBlob(drawShot(shot, images, size))
   } finally {
     images.forEach((image) => image.close())
   }
 }
 
-function drawShot({ base, pieces, people }: Shot, images: ReadonlyMap<string, ImageBitmap>): HTMLCanvasElement {
+function drawShot({ base, pieces, people }: Shot, images: ReadonlyMap<string, ImageBitmap>, size: typeof FRAME): HTMLCanvasElement {
   const cast = people.map((one) => {
     const image = images.get(one.key)!
     const seen = tight(image)
@@ -122,14 +145,15 @@ function drawShot({ base, pieces, people }: Shot, images: ReadonlyMap<string, Im
     cast[i].x += by
     cast[i].box.x += by
   })
-  const frame = frameOf(cast.map(({ box }) => box))
-  const page = sheet(FRAME.w * SHARP, FRAME.h * SHARP)
+  const frame = frameOf(cast.map(({ box }) => box), size)
+  const page = sheet(size.w * SHARP, size.h * SHARP)
   if (!page) throw new Error('캔버스를 쓸 수 없음')
   const { canvas, pen } = page
   const zoom = canvas.width / frame.w
   pen.setTransform(zoom, 0, 0, zoom, -frame.x * zoom, -frame.y * zoom)
-  const draw = ({ key, x, y, w, h, flip }: Piece) => {
+  const draw = ({ key, x, y, w, h, flip, dark }: Piece) => {
     pen.save()
+    if (dark) pen.globalCompositeOperation = 'multiply'
     pen.translate(flip ? x + w : x, y)
     if (flip) pen.scale(-1, 1)
     pen.drawImage(images.get(key)!, 0, 0, w, h)
@@ -156,14 +180,16 @@ export type BookPicturesOptions = {
   scene: () => Scene | undefined
   /** 아이 그림을 얹는 곳 (guestArt.ts) */
   dress: Dress
+  /** 펼친 책의 그림 이름 → 거기에 담을 장 */
+  page: (key: string) => BookPage | undefined
   /** 서버의 책에서 마지막 장을 읽는다 */
-  read: (book: ShelfBook, signal: AbortSignal) => Promise<Ending | null>
+  read: (book: ShelfBook, signal: AbortSignal) => Promise<BookPage | undefined>
   /** 책장의 책 한 권의 그림이 다 됐다 */
   ready: (id: string, url: string) => void
   paint?: typeof paintShot
 }
 
-export function createBookPictures({ screen, scene, dress, read, ready, paint = paintShot }: BookPicturesOptions) {
+export function createBookPictures({ screen, scene, page, dress, read, ready, paint = paintShot }: BookPicturesOptions) {
   const io = browserIo(dress)
   /** 그림 요소로 열면 캔버스에 그릴 때 화면이 멈춘 채 풀린다(6배 느린 CPU에서 1초). 이렇게 열면 뒤에서 풀린다 */
   const open = async (key: string) => {
@@ -177,6 +203,33 @@ export function createBookPictures({ screen, scene, dress, read, ready, paint = 
   const make = (from: Scene, art: string) => {
     const shot = shotOf(screen, from, art)
     return shot && paint(shot, open)
+  }
+  /** 책이나 카드의 그림 칸에 장면을 담는다 */
+  const fill = async (key: string, { scene, drawing }: BookPage, file: Blob) => {
+    const [name, n] = key.split('~')
+    const { x, y, w, h, turn = 0 } = SLOTS[name.split('-')[0]]
+    // 아이 그림을 얹은 책이면 같은 그림을 쓴다
+    const shot = shotOf(screen, scene, drawing && `${ART_KEY}~${Number(n) ? n : `scene:${drawing}`}`, true)
+    if (!shot) return file
+    // 한 쪽은 좁아서, 새 친구와 그 옆 사람만 담는다
+    if (w < h) shot.people = closest(shot.people)
+    const images: ImageBitmap[] = []
+    try {
+      for (const one of [file, await paint(shot, open, { w: w / SHARP, h: h / SHARP })]) images.push(await createImageBitmap(one))
+      const [paper, picture] = images
+      const { canvas, pen } = sheet(paper.width, paper.height)!
+      pen.drawImage(paper, 0, 0)
+      pen.translate(x, y)
+      pen.rotate((turn * Math.PI) / 180)
+      pen.drawImage(picture, 0, 0, w, h)
+      if (x < SPINE[0] && x + w > SPINE[0]) {
+        pen.fillStyle = 'rgba(0,0,0,.25)'
+        pen.fillRect(SPINE[0] - x, 0, SPINE[1], h)
+      }
+      return await toBlob(canvas)
+    } finally {
+      images.forEach((image) => image.close())
+    }
   }
 
   const left = new AbortController()
@@ -195,7 +248,7 @@ export function createBookPictures({ screen, scene, dress, read, ready, paint = 
       if (!book || left.signal.aborted) break
       try {
         const end = await read(book, left.signal)
-        const blob = end && (await make(end.scene, `${ART_KEY}~scene:${end.drawing}`))
+        const blob = end?.drawing && (await make(end.scene, `${ART_KEY}~scene:${end.drawing}`))
         if (left.signal.aborted) break
         if (!books.some(({ id }) => id === book.id)) continue
         const url = blob ? URL.createObjectURL(blob) : null
@@ -221,9 +274,15 @@ export function createBookPictures({ screen, scene, dress, read, ready, paint = 
       void work()
     },
     of: (id: string) => done.get(id) ?? undefined,
-    handles: (key: string) => key.includes(MARK),
-    /** 막 완성한 책의 그림을 만든다. 장면으로 만들지 못하면 정해진 표지에 아이 그림을 얹는다 */
+    handles: (key: string) => key.includes(MARK) || !!page(key),
+    /** 책 속 장의 그림이나, 막 완성한 책의 표지를 만든다. 장면으로 만들지 못하면 정해진 표지에 아이 그림을 얹는다 */
     async dress(key: string, load: () => Promise<Blob>) {
+      const leaf = page(key)
+      if (leaf) {
+        const file = await dress(key, load)
+        // 아이 그림을 못 받으면 그림 없이라도 그 장면을 보여 준다
+        return fill(key, leaf, file).catch(() => fill(key, { ...leaf, drawing: null }, file)).catch(() => file)
+      }
       const [file, mark, n] = key.split('~')
       const now = scene()
       const shot = now && `~${mark}` === `${MARK}${now.id}` ? make(now, `${ART_KEY}~${n}`) : null

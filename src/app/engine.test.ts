@@ -159,9 +159,9 @@ test('내 책장에서 꺼낸 책은 펼쳐져 읽히고, 끝까지 넘기면 �
   expect(cur()).toBe(SHELF)
   await wait(4000)
   expect(cur()).toBe(FIRST)
-  await wait(4000)
+  await wait(8000)
   await tap('다음 장 (귀퉁이)')
-  await wait(4000)
+  await wait(8000)
   await tap('다음 장 (귀퉁이)')
   expect(cur()).toBe(SHELF)
   expect(books()).toHaveLength(2)
@@ -173,7 +173,7 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   const id = '00000000-0000-4000-8000-000000000001'
   const send = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(Response.json({
     id, title: '거북이의 강', my_drawings: [], credits: null,
-    pages: [['하나.', 'forest'], ['둘.', 'river'], ['', 'river'], ['셋.', 'forest']].map(([line, prefab_key]) => ({ lines: [line], background: { url: null, prefab_key } })),
+    pages: [['하나.|하나 더.', 'forest'], ['둘.', 'river'], ['', 'river'], ['셋.', 'forest']].map(([lines, prefab_key]) => ({ lines: lines.split('|'), background: { url: null, prefab_key } })),
   }))
   vi.stubGlobal('fetch', send)
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
@@ -190,22 +190,35 @@ test('서버의 책은 장면 수만큼 글과 그림을 바꿔 가며 넘기고
   expect(String(send.mock.lastCall![0])).toBe(`http://localhost:8000/v1/stories/${id}/book`)
   const text = () => [...views.querySelectorAll('.say-book p')].at(-1)!.textContent
   const [first, second] = PAGES
-  await wait(4000)
-  expect([cur(), text()]).toEqual([first, '하나.'])
+  // 글은 한 줄씩 읽고, 다 읽어야 귀퉁이가 나온다
+  expect([cur(), text()]).toEqual([FIRST, '하나.'])
+  await wait(7000)
+  expect([cur(), text()]).toEqual([FIRST, '하나 더.'])
+  await wait(8000)
+  expect([cur(), text()]).toEqual([first, '하나 더.'])
   await tap('다음 장 (귀퉁이)')
   expect([cur(), text()]).toEqual([readingOf(second), '둘.'])
-  await wait(4000)
+  await wait(8000)
   await tap('다음 장 (귀퉁이)')
   expect([cur(), text()]).toEqual([readingOf(second), '셋.'])
-  await wait(4000)
+  await wait(8000)
   await tap('앞 장 (귀퉁이)')
   expect([cur(), text()]).toEqual([second, '둘.'])
   await tap('앞 장 (귀퉁이)')
+  // 돌아온 장은 첫 줄부터 다시 읽는다. 말풍선을 누르면 읽는 중에도, 다 읽은 뒤에도 첫 줄부터 다시 들려준다
   expect([cur(), text()]).toEqual([first, '하나.'])
+  for (const read of [7000, 16000]) {
+    await wait(read)
+    expect([cur(), text()]).toEqual([first, '하나 더.'])
+    await tap('다시 듣기')
+    expect([cur(), text()]).toEqual([first, '하나.'])
+  }
+  await wait(7000)
+  expect([cur(), text()]).toEqual([first, '하나 더.'])
   await tap('다음 장 (귀퉁이)')
-  await wait(4000)
+  await wait(8000)
   await tap('다음 장 (귀퉁이)')
-  await wait(4000)
+  await wait(8000)
   await tap('다음 장 (귀퉁이)')
   expect(cur()).toBe(SHELF)
 })

@@ -1,7 +1,11 @@
 import { createTimers } from '../../screen-player/timers'
 import { storyClient, type Scene } from '../../api/storyClient'
+import { pageOf, READ } from '../../figma/pages'
 import { cloudStepOf } from './cloudScreens'
-import { READ, TALES, tellOf, type Telling } from './live'
+import { TALES, tellOf, type Telling } from './live'
+
+/** 읽어 줄 장면과, 그 장면의 몇째 글인지 */
+type Line = Pick<Telling, 'scene' | 'page'>
 
 const POLL_MS = 1000
 const START_MS = 3000
@@ -96,11 +100,14 @@ const wholeUrl = ({ narration, lines }: Scene) =>
   lines.length === 1 && narration?.status === 'ready' ? narration.url : null
 const lineUrl = (scene: Scene, page: number) => scene.narration?.line_urls?.[page] || wholeUrl(scene)
 
+/** 구름에서 준비한 첫 줄. 책은 이야기의 장면을 그대로 쓸 때도 제 낭독으로 읽는다 */
+const firstOf = (id: string, { scene, page }: Line) => (pageOf(id) < 0 && !page ? prepared.get(scene) : undefined)
+
 /** 준비한 첫 줄은 발화 오류로 자막으로 바뀌어도 진행을 계속 맡는다. */
-export function lineSource(id: string, now: Telling | null) {
+export function lineSource(id: string, now: Line | null) {
   if (!now || now.scene.status !== 'ready') return
-  if (cloudStepOf(id) !== 'play' && !TALES.some(t => id === t.start || id === tellOf(t.question))) return
-  if (!now.page && prepared.has(now.scene)) return { url: null }
+  if (pageOf(id) < 0 && cloudStepOf(id) !== 'play' && !TALES.some(t => id === t.start || id === tellOf(t.question))) return
+  if (firstOf(id, now)) return { url: null }
   const { narration } = now.scene
   if (!narration) return
   const url = lineUrl(now.scene, now.page)
@@ -114,6 +121,7 @@ export function createNarration(next: () => void) {
   let attempt = 0
   let waitingForAudio = false
   let held = false
+  let inBook = false
   let cancel: (() => void) | undefined
   let resume: (() => void) | undefined
   let speech: SpeechSynthesisUtterance | undefined
@@ -191,16 +199,28 @@ export function createNarration(next: () => void) {
     })
   }
 
+  /** 소리를 내지 못했다. 이야기는 말풍선으로 진행하고, 책은 말풍선이 다시 듣기라 소리가 없는 줄처럼 넘어간다 */
+  function fail() {
+    stop()
+    if (inBook) captions.after(READ * 1000, next)
+  }
+  /** 책의 소리가 오류도 없이 멈춰 있으면(먹통인 인터넷) 소리가 없는 줄처럼 넘어간다 */
+  function watch(audio: HTMLAudioElement, from = 0) {
+    captions.after(READ * 1000, () => {
+      if (audio.currentTime > from) return watch(audio, audio.currentTime)
+      stop()
+      next()
+    })
+  }
   function failed(audio: HTMLAudioElement) {
     if (active !== audio) return
-    starting.clear()
     const first = current
+    if (!first) return fail()
+    starting.clear()
     active = undefined
     release(audio)
-    if (first) {
-      first.playable = undefined
-      fallback(first)
-    }
+    first.playable = undefined
+    fallback(first)
   }
   async function play(audio: HTMLAudioElement) {
     // 시작 전에 멈췄다면 기존 타이머가 남은 시간부터 이어진다.
@@ -234,14 +254,16 @@ export function createNarration(next: () => void) {
       else next()
     }
     audio.onerror = () => failed(audio)
+    if (inBook) watch(audio)
     if (!held) void play(audio)
   }
 
-  function read(id: string, now: Telling | null) {
+  function read(id: string, now: Line | null) {
     const source = lineSource(id, now)
-    const first = source && now && !now.page && prepared.get(now.scene)
+    const first = source && now && firstOf(id, now)
     if (first && first === current) return
     stop()
+    inBook = pageOf(id) >= 0
     if (!now || !source) return
     if (first) {
       current = first
@@ -256,7 +278,7 @@ export function createNarration(next: () => void) {
 
     const controller = new AbortController()
     const { signal } = controller
-    const deadline = setTimeout(stop, LIMIT_MS)
+    const deadline = setTimeout(fail, LIMIT_MS)
     let timer = setTimeout(refresh, POLL_MS)
     cancel = () => {
       clearTimeout(deadline)
@@ -269,11 +291,11 @@ export function createNarration(next: () => void) {
       try {
         const fresh = await storyClient.scene(scene.id, signal)
         if (signal.aborted) return
-        if (fresh.id !== scene.id || fresh.status !== 'ready') return stop()
+        if (fresh.id !== scene.id || fresh.status !== 'ready') return fail()
         // liveStory의 장면 참조는 유지하고 다음 줄도 새 파일을 쓰게 한다.
         scene.narration = fresh.narration
         const line = lineSource(id, telling)
-        if (!line) return stop()
+        if (!line) return fail()
         if (line.url) return start(line.url)
       } catch {
         if (signal.aborted) return

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { ShelfBook } from '../../api/booksClient'
 import type { Scene } from '../../api/storyClient'
 import { screenData } from '../../app/screenData'
-import { createBookPictures, frameOf, gather, paintShot, shotOf, withEnding, type Shot } from './bookPicture'
+import { createBookPictures, closest, frameOf, gather, paintShot, shotOf, withEnding, type Shot } from './bookPicture'
 import { TALES, tellOf } from './live'
 
 const screen = screenData.screens[tellOf(TALES[0].question)]
@@ -37,6 +37,21 @@ test('아이 그림이 안 나오거나, 무대나 주인공을 모르면 만들
   none(ending('pig', 'pig_hill', ['hero', 'drawn'], { actors: [{ role: 'hero', bundled_key: 'pig', asset: null }] }))
   none(ending('pig', 'nowhere', ['hero', 'drawn']))
   none(ending('dinosaur', 'forest', []))
+})
+
+test('책의 속 장은 아이 그림이 없는 장면과 마을, 강도 만들고, 어두운 방은 어둡게 덮는다', () => {
+  const page = (stage: string, cast: string[], art: string | null = null) => shotOf(screen, ending('red_hood', stage, cast), art, true)!
+  expect(names(page('village', ['hero', 'mother']))).toEqual(['cast-mother', 'story-hood'])
+  const river = page('river', [], 'me')
+  expect([river.base.split('~')[0], river.pieces, names(river)]).toEqual(['p8c63801ab7', [], ['story-hood', 'me']])
+  expect(page('grandma_room_dark', ['wolf_bed']).pieces.at(-1)).toMatchObject({ key: 'stage-room-dark', dark: true })
+  expect(page('grandma_room', ['hero']).pieces.some(({ dark }) => dark)).toBe(false)
+  // 좁은 한 쪽에는 아이 그림과 그 옆 사람만 담고, 옆 사람은 오른쪽에서 마주 본다
+  const row = [100, 500, 720].map((x, i) => ({ key: `${i}`, x, y: 0, w: 100, h: 100, mine: i === 1 }))
+  expect([closest(row).map(({ key }) => key), closest(row.slice(2)).length]).toEqual([['2', '1'], 1])
+  expect(closest(row.slice(0, 2))[0]).toMatchObject({ key: '0', x: 900, flip: true })
+  // 가로로 넓은 두 쪽에 담아도 무대 밖을 자르지 않는다
+  expect(frameOf([{ x: 10, y: 10, w: 1100, h: 800 }], { w: 588, h: 386 })).toMatchObject({ x: 0, w: 1194 })
 })
 
 test('멀리 있거나 겹치던 아이 그림은 옆 사람 바로 곁에 서고, 안고 있던 인물은 그대로다. 자른 곳에 모두 들어간다', () => {
@@ -84,6 +99,7 @@ const file = async () => new Blob(['파일'])
 const book = (id: string, cutout: string | null = 'https://art.example/me.png') => ({ id, cutout }) as ShelfBook
 const options = () => ({
   screen, scene: () => ending('red_hood', 'grandma_room_open', ['hero_hug', 'grandma_hug', 'drawn']) as Scene | undefined,
+  page: (key: string) => (key.endsWith('~page:last') ? { scene: ending('dinosaur', 'forest', []), drawing: null } : undefined),
   dress: async (key: string) => new Blob([key]),
   read: vi.fn(async () => ({ scene: ending('red_hood', 'forest', []), drawing: 'https://art.example/me.png' })),
   ready: vi.fn(), paint: vi.fn(async () => new Blob(['장면'])),
@@ -102,6 +118,24 @@ test('막 완성한 책의 그림을 장면으로 만들고, 만들지 못하거
   expect(await read({ ...given, paint: vi.fn(async () => { throw new Error() }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => ({ ...given.scene()!, id: 'other' }) })).toBe('book-art-red~3')
   expect(await read({ ...given, scene: () => undefined })).toBe('book-art-red~3')
+  // 속 장을 만들지 못하면 아이 그림만 얹은 책 그림이다
+  const pictures = createBookPictures(given)
+  expect(['p807abc60ae-hood~page:last', 'p807abc60ae-hood'].map(pictures.handles)).toEqual([true, false])
+  expect(await (await pictures.dress('p807abc60ae-hood~page:last', file)).text()).toBe('p807abc60ae-hood~page:last')
+})
+
+test.each([['둘째 그림이 열리지 않으면', 1], ['그리다 멈추면', 2]])('책 속 장을 만들 때 %s 연 그림을 모두 닫는다', async (_, opens) => {
+  const close = vi.fn()
+  let n = 0
+  // 아이 그림을 빼고 한 번 더 해 보므로 두 번 만든다
+  vi.stubGlobal('createImageBitmap', async () => {
+    if (n++ % 2 >= opens) throw new Error()
+    return { width: 10, height: 10, close }
+  })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  const given = options()
+  await createBookPictures({ ...given, page: (key) => (key.includes('~page:') ? { scene: given.scene()!, drawing: null } : undefined) }).dress('p807abc60ae-hood~page:last', file)
+  expect(close).toHaveBeenCalledTimes(opens * 2)
 })
 
 test('책장의 책은 한 권씩 한 번만 만들고, 실패한 책은 목록을 다시 읽을 때 다시 하고, 없어진 책의 그림은 버린다', async () => {

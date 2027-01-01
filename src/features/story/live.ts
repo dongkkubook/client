@@ -1,11 +1,12 @@
 // 서버와 함께 만드는 이야기의 화면. Figma에는 강을 건너는 장면뿐이라, 나머지 질문과 장면은 종이 무대(popup.ts)나 첫 장면의 마을에서 보여 준다.
 import { go } from '../../screen-player/actions'
+import type { BookPage } from '../../api/booksClient'
 import type { ClassicKey, Scene } from '../../api/storyClient'
 import { cloudOf, cloudStepOf } from './cloudScreens'
 import { ART_KEY, DECK, type GuestArt } from './guest'
 import { drawnIn, heroIn, placeOf, stageKey, STAGES } from './popup'
 import { SCREEN, TALE_SCREEN } from '../../figma/ids'
-import { pageOf } from '../../figma/pages'
+import { pageOf, READ } from '../../figma/pages'
 import { partOf } from '../../screen-player/kind'
 import type { Flow, Layer, ScreenDef } from '../../screen-player/types'
 
@@ -21,12 +22,10 @@ export const askOf = (question: string) => `${question}-ask`
 export const tellOf = (question: string) => `${question}-tell`
 export const isLive = (id: string) => /-(ask|tell)(-|$)/.test(id)
 
-/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, asks는 이야기의 질문 수, book은 완성 책의 첫 장과 둘째 장에 쓸 글 */
-export type Telling = { defaultFriend?: boolean; scene: Scene; page: number; again: boolean; stars: number; asks: number; book: string[] }
+/** 지금 화면에 보이는 장면. again은 다시 물어보는 중, stars는 답한 질문 수, asks는 이야기의 질문 수, book은 다 만들었을 때 완성 책의 장들 */
+export type Telling = { defaultFriend?: boolean; scene: Scene; page: number; again: boolean; stars: number; asks: number; book: BookPage[] }
 export const isRiver = (scene: Scene) => scene.background.prefab_key === 'river'
 
-/** 낭독 파일이 없을 때 글 하나를 듣는 시간(초) */
-export const READ = 7
 /** 그림이나 말을 쓸 수 없을 때 다시 묻는 말 (docs의 W-26) */
 const AGAIN = '우리 더 신나고 멋진 마법 친구를 그려 볼까?'
 export const BUBBLE = '안내 친구 내레이션'
@@ -103,8 +102,8 @@ export function liveFlow(flow: Flow, screens: Record<string, ScreenDef>): Flow {
 }
 
 /** 그 화면에 쓸 서버의 글. 없으면 그림에 든 글을 그대로 둔다 */
-const textOf = (id: string, { scene, page, again, book }: Telling) => {
-  if (pageOf(id) >= 0) return book[pageOf(id)]
+const textOf = (id: string, { scene, page, again }: Telling) => {
+  if (pageOf(id) >= 0) return
   const step = cloudStepOf(id)
   if (step === 'play' || TALES.some(({ start, question }) => id === start || id === tellOf(question))) return scene.lines[page]
   // 구름 놀이는 제 글이 있다
@@ -161,6 +160,8 @@ export function withLive(def: ScreenDef, now: Telling | null, art?: GuestArt): S
       if (L.n === STAR) return now.asks ? [starBand(L, now.stars, now.asks)] : []
       if (L.n === BUBBLE) return [write(L, L.k!)]
       if (L.n === '내레이션 말풍선') return [write(L, 'say-book')]
+      // 쪽 표시 그림은 세 쪽까지만 있다
+      if (L.n === '쪽 표시' && now.book.length) return []
       // 그리기 화면의 띠와 쪽지
       if (L.n === '안내 띠') return [write(L, 'say-strip')]
       if (L.n === '이야기 장면 쪽지') return [isRiver(now.scene) ? L : { ...L, k: `${L.k}-${NOTES[L.k ?? '']?.[placeOf(scene, 0).stage] ?? 'town'}` }]
