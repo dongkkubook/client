@@ -18,6 +18,8 @@ export type StageLayer = {
   name?: string
   /** PNG 왼쪽 위 기준 기준점(px) */
   pivotPx: [number, number]
+  /** 기준점을 그림 크기의 비율로 적는다. 크기를 모르는 그림(아이 그림)에 쓰고, 있으면 pivotPx 대신 쓴다 */
+  anchor?: [number, number]
   /** 장면 좌표(왼쪽 위 원점, y 아래)에서 기준점이 놓이는 위치 */
   position: [number, number]
   /** 장면 좌표에서 PNG 전체 높이. 너비는 PNG 비율을 따른다 */
@@ -29,7 +31,7 @@ export type StageLayer = {
 }
 
 /** position은 StageLayer와 같은 장면 좌표, rotation은 기준점을 축으로 시계 방향(도). scale은 height의 몇 배인지. scale·opacity를 빼면 그대로 둔다 */
-export type LayerPose = { position: [number, number]; rotation: number; scale?: number; opacity?: number }
+export type LayerPose = { position: [number, number]; rotation: number; scale?: number; opacity?: number; /** scale에 더해 가로, 세로로 따로 늘인다. 가로가 음수면 뒤집힌다 */ stretch?: [number, number] }
 
 /** center는 화면 가운데에 놓을 장면 좌표, zoom은 장면 전체를 볼 때의 몇 배로 다가가는지 */
 export type StageCamera = { center: [number, number]; zoom: number }
@@ -43,15 +45,16 @@ export type StageMotion = {
 }
 
 /** layers는 뒤 → 앞 순서. layers의 position은 동작을 시작하기 전 모습이다 */
-export type StageScene = { width: number; height: number; layers: StageLayer[]; motion?: StageMotion }
+export type StageScene = { width: number; height: number; layers: StageLayer[]; motion?: StageMotion; /** 처음부터 동작의 0초 모습으로 그린다. 앞 장면에서 끊기지 않고 이어질 때 쓴다 */ primed?: boolean }
 
 const frameMs = 1000 / 60
 
 type LayerMesh = Mesh<PlaneGeometry, MeshBasicMaterial>
 type LoadedScene = StageScene & { scene: Scene; meshes: LayerMesh[]; view?: StageCamera }
 
-function createLayer({ pivotPx: [px, py], position: [x, y], height, opacity = 1 }: StageLayer, bitmap: ImageBitmap, order: number) {
+function createLayer({ pivotPx, anchor, position: [x, y], height, opacity = 1 }: StageLayer, bitmap: ImageBitmap, order: number) {
   const { width: textureWidth, height: textureHeight } = bitmap
+  const [px, py] = anchor ? [anchor[0] * textureWidth, anchor[1] * textureHeight] : pivotPx
   const texture = new Texture(bitmap)
   texture.flipY = false
   texture.premultiplyAlpha = false
@@ -81,12 +84,14 @@ function disposeMeshes(meshes: LayerMesh[]) {
   }
 }
 
-export function createStage(canvas: HTMLCanvasElement) {
+/** clear면 바탕을 비워 뒤의 화면이 비친다 */
+export function createStage(canvas: HTMLCanvasElement, { clear = false } = {}) {
   // 그림 가장자리가 이미 부드러워 다듬기가 필요 없고, 켜 두면 나중에 그림자 지도를 넣을 때 갤럭시 탭의 GPU 부담이 크게 뛴다
   const context = canvas.getContext('webgl2', { antialias: false })
   if (!context) throw new Error('WebGL2 is unavailable')
 
   const renderer = new WebGLRenderer({ canvas, context })
+  if (clear) renderer.setClearColor(0x000000, 0)
   const loader = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
   const camera = new OrthographicCamera()
   let viewWidth = canvas.width
@@ -121,6 +126,24 @@ export function createStage(canvas: HTMLCanvasElement) {
     camera.position.set(view.center[0], -view.center[1], 1)
     camera.updateProjectionMatrix()
     renderer.render(current.scene, camera)
+  }
+
+  /** 층과 카메라를 동작의 그 시점 모습으로 옮긴다 */
+  function pose(loaded: LoadedScene, seconds: number) {
+    const { motion, layers, meshes } = loaded
+    const poses = motion?.poseAt(seconds) ?? {}
+    loaded.view = motion?.cameraAt?.(seconds)
+    layers.forEach(({ name, height }, i) => {
+      const at = name === undefined ? undefined : poses[name]
+      if (!at) return
+      meshes[i].position.set(at.position[0], -at.position[1], 0)
+      meshes[i].rotation.z = -MathUtils.degToRad(at.rotation)
+      if (at.scale !== undefined || at.stretch) {
+        const [wide, tall] = at.stretch ?? [1, 1]
+        meshes[i].scale.set(height * (at.scale ?? 1) * wide, height * (at.scale ?? 1) * tall, 1)
+      }
+      if (at.opacity !== undefined) meshes[i].material.opacity = at.opacity
+    })
   }
 
   // three.js가 같은 신호를 먼저 받아 다시 준비한 뒤에 그리도록 렌더러를 만든 다음 등록한다
@@ -158,6 +181,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       stopAction()
       if (current) disposeMeshes(current.meshes)
       current = { ...next, scene, meshes }
+      if (next.primed) pose(current, 0)
       draw()
       await new Promise<void>(whenShown)
       if (id !== loadId) throw new DOMException('Scene load was superseded', 'AbortError')
@@ -166,7 +190,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       stopAction()
       if (!current?.motion) return Promise.resolve()
       const playing = current
-      const { motion, layers, meshes } = current
+      const { motion } = current
       return new Promise<void>((resolve, reject) => {
         abortAction = reject
         let elapsed = 0
@@ -182,16 +206,7 @@ export function createStage(canvas: HTMLCanvasElement) {
           last = time
           const done = elapsed >= motion.duration
           const seconds = done ? motion.duration : elapsed
-          const poses = motion.poseAt(seconds)
-          playing.view = motion.cameraAt?.(seconds)
-          layers.forEach(({ name, height }, i) => {
-            const pose = name === undefined ? undefined : poses[name]
-            if (!pose) return
-            meshes[i].position.set(pose.position[0], -pose.position[1], 0)
-            meshes[i].rotation.z = -MathUtils.degToRad(pose.rotation)
-            if (pose.scale !== undefined) meshes[i].scale.set(height * pose.scale, height * pose.scale, 1)
-            if (pose.opacity !== undefined) meshes[i].material.opacity = pose.opacity
-          })
+          pose(playing, seconds)
           draw()
           if (!done) return
           renderer.setAnimationLoop(null)
