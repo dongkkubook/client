@@ -4,6 +4,7 @@ import { createNarration, lineSource } from './narration'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AWAKE_MS, createKeep } from '../../api/offline'
 import { ApiError } from '../../api/request'
+import { sceneNews } from '../../api/sceneNews'
 import type { Scene, StoryClient } from '../../api/storyClient'
 import { BOOK_COVER } from '../shelf/bookScreens'
 import { HOME } from '../home/home'
@@ -62,6 +63,7 @@ beforeEach(async () => {
 })
 afterEach(() => {
   live.dispose()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -91,6 +93,35 @@ test('질문에 답하면 서버가 만든 장면이 나오고, 끝나면 책으
   client.scene.mockRejectedValue(offline())
   await move(BOOK_COVER)
   expect([cur, live.now()?.book.map(({ scene }) => scene.lines.join(' '))]).toEqual([BOOK_COVER, ['1번 이야기', '가득 찼어요. 친구 등장!']])
+})
+
+test('장면이 다 됐다는 알림이 오면 1초를 기다리지 않고 가고, 이야기를 떠나거나 화면을 보지 않으면 연결을 닫는다', async () => {
+  const [open, close] = [vi.spyOn(sceneNews, 'open'), vi.spyOn(sceneNews, 'close')]
+  let news!: () => void
+  const next = vi.spyOn(sceneNews, 'next').mockImplementation(() => new Promise<void>((done) => { news = done }))
+  await toQuestion()
+  expect(open.mock.calls).toEqual([['child']])
+  drawing = new Blob(['png'])
+  now = asked({ status: 'generating' })
+  await move(CLOUD)
+  await vi.advanceTimersByTimeAsync(3000)
+  expect([cur, client.scene.mock.lastCall?.[0], next.mock.lastCall?.[0]]).toEqual([CLOUD, 'scene-2', 'scene-2'])
+  now = scene(2, { question: asked().question })
+  news()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(cur).toBe(TELL)
+  close.mockClear()
+  live.hold(true)
+  expect([open.mock.calls.length, close.mock.calls.length]).toEqual([1, 1])
+  live.hold(false)
+  live.hold(false)
+  expect(open).toHaveBeenCalledTimes(2)
+  await move(HOME)
+  expect(close).toHaveBeenCalledTimes(2)
+  // 이야기가 없으면 돌아와도 연결하지 않는다
+  live.hold(true)
+  live.hold(false)
+  expect(open).toHaveBeenCalledTimes(2)
 })
 
 test('책에는 첫 장면과 답한 장면 모두와 마지막 장면을 담고, 늦게 붙은 그림은 다시 읽어 담는다', async () => {

@@ -1,4 +1,5 @@
 import { createTimers } from '../../screen-player/timers'
+import { sceneNews } from '../../api/sceneNews'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { pageOf, READ } from '../../figma/pages'
 import { cloudStepOf } from './cloudScreens'
@@ -7,7 +8,6 @@ import { TALES, tellOf, type Telling } from './live'
 /** 읽어 줄 장면과, 그 장면의 몇째 글인지 */
 type Line = Pick<Telling, 'scene' | 'page'>
 
-const POLL_MS = 1000
 const START_MS = 3000
 export const LIMIT_MS = 15000
 
@@ -279,13 +279,14 @@ export function createNarration(next: () => void) {
     const controller = new AbortController()
     const { signal } = controller
     const deadline = setTimeout(fail, LIMIT_MS)
-    let timer = setTimeout(refresh, POLL_MS)
     cancel = () => {
       clearTimeout(deadline)
-      clearTimeout(timer)
       controller.abort()
     }
     const telling = now
+    // 앞 글을 듣는 사이에 준비됐으면 바로 읽는다
+    const later = () => sceneNews.next(telling.scene.id, signal).then(refresh, () => {})
+    void later()
     async function refresh() {
       const { scene } = telling
       try {
@@ -300,7 +301,7 @@ export function createNarration(next: () => void) {
       } catch {
         if (signal.aborted) return
       }
-      timer = setTimeout(refresh, POLL_MS)
+      void later()
     }
   }
 

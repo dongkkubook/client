@@ -2,7 +2,8 @@
 // 구름 놀이를 하는 동안 서버가 장면을 만든다. 고른 아이가 없으면(로그인 전 개발 화면) 정해진 이야기 그대로다.
 import { toPages, type BookPage } from '../../api/booksClient'
 import { ApiError } from '../../api/request'
-import { passing, wait, type Keep } from '../../api/offline'
+import { passing, type Keep } from '../../api/offline'
+import { sceneNews } from '../../api/sceneNews'
 import { SCREEN } from '../../figma/ids'
 import { storyClient, type Scene } from '../../api/storyClient'
 import { createId } from '../../api/createId'
@@ -12,8 +13,8 @@ import { pollReady, readAhead, until } from './scenePolling'
 import { LIMIT_MS, prepareFirstLine } from './narration'
 import { isOver, sceneOf } from './stageControl'
 
-/** 만드는 중인 장면을 다시 물어보는 간격(ms) */
-const POLL_MS = 1000
+/** 알림에 연결돼 있으면 이만큼(ms)마다만 물어본다. 혹시 놓친 알림에 대비한다 */
+const SLOW_MS = 5000
 const CUTOUT_MS = 3000
 /** 이만큼(ms) 기다리면 만드는 중이라고 알린다 */
 const LATE_MS = 800
@@ -87,6 +88,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   const stop = () => {
     run?.left.abort()
     run = null
+    sceneNews.close()
   }
 
   /** 구름은 다음 화면으로 못 가고 있을 때만 띄운다. 놀고 있거나 나가기 확인을 보는 동안에는 뒤에서 다시 한다 */
@@ -97,6 +99,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   const watch = async (mine: Run, id: string, answer = false) => {
     const { signal } = mine.left
     for (;;) {
+      sceneNews.reading(id)
       const { result: scene, done } = await readAhead(() => client.scene(id, signal), host.keep, signal, () => stuck(mine))
       signal.throwIfAborted()
       if (scene.id !== id) throw new ApiError('INVALID_RESPONSE')
@@ -104,8 +107,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       if (answer && scene.status === 'ready') return { scene, done }
       await done
       if (scene.status !== 'generating') return { scene, done }
-      if (mine.wanted) host.toast(WAITING)
-      await wait(POLL_MS, signal)
+      await sceneNews.next(id, signal, SLOW_MS)
     }
   }
 
@@ -195,7 +197,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
   /** 서버의 일을 하고, 그 사이에 못 간 화면이 있으면 간다 */
   const work = (mine: Run, job: () => Promise<void>) => {
     mine.busy = true
-    const late = setTimeout(() => { if (run === mine && mine.wanted) host.toast(WAITING) }, LATE_MS)
+    const late = setInterval(() => { if (run === mine && mine.wanted) host.toast(WAITING) }, LATE_MS)
     job()
       .then(
         () => {
@@ -205,7 +207,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
         },
         (error: unknown) => fail(mine, error),
       )
-      .finally(() => clearTimeout(late))
+      .finally(() => clearInterval(late))
   }
   const consume = (mine: Run, to: string) => {
     mine.destination = undefined
@@ -248,6 +250,7 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
     stop()
     const mine: Run = { tale, from, id: createId(), left: new AbortController(), outline: [], page: 0, again: false, told: new Set(), book: [], answered: [], old: new Set(), busy: false, wanted: null }
     run = mine
+    sceneNews.open(host.child())
     host.begin()
     work(mine, async () => {
       const { signal } = mine.left
@@ -422,6 +425,11 @@ export function createLiveStory(host: LiveHost, client = storyClient) {
       return { scene, page, again, stars, asks: asksIn(outline), book, defaultFriend: run.defaultFriend === scene }
     },
     hold(on: boolean) {
+      if (run && held !== on) {
+        // 화면을 보지 않는 동안에는 연결을 쥐고 있지 않는다
+        if (on) sceneNews.close()
+        else sceneNews.open(host.child())
+      }
       held = on
       if (!on && run?.destination) land(run)
     },

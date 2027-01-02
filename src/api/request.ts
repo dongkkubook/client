@@ -138,7 +138,8 @@ const untilAborted = <T>(work: Promise<T>, signal: AbortSignal) => new Promise<T
   work.then(resolve, reject)
 })
 
-export async function apiRequest(path: `/v1/${string}`, options: Options = {}): Promise<unknown> {
+/** 로그인 토큰을 담아 보낸다. 토큰이 만료됐으면 갱신해서 한 번 더 보낸다 */
+function signed<T>(path: `/v1/${string}`, options: Options, read: (response: Response) => Promise<T>): Promise<T> {
   const url = apiUrl(path)
   const revision = sessionRevision()
   if (!currentAccess() && !currentRefresh()) throw new ApiError('LOGIN_REQUIRED')
@@ -153,9 +154,22 @@ export async function apiRequest(path: `/v1/${string}`, options: Options = {}): 
     }
     signal.throwIfAborted()
     if (response.status === 401) endSession(revision)
-    const result = await readResponse(response)
+    const result = await read(response)
     signal.throwIfAborted()
     if (sessionRevision() !== revision) throw new ApiError('LOGIN_REQUIRED', 401)
     return result
+  })
+}
+
+export async function apiRequest(path: `/v1/${string}`, options: Options = {}): Promise<unknown> {
+  return signed(path, options, readResponse)
+}
+
+/** 끝나지 않는 응답(알림)을 연다. 9초는 연결될 때까지만 센다 */
+export async function apiStream(path: `/v1/${string}`, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
+  return signed(path, { signal }, async (response) => {
+    if (response.ok && response.body) return response.body
+    await readResponse(response)
+    throw new ApiError('INVALID_RESPONSE', response.status)
   })
 }

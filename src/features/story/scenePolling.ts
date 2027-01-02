@@ -1,5 +1,6 @@
-import { passing, wait, type Keep } from '../../api/offline'
+import { passing, type Keep } from '../../api/offline'
 import { ApiError } from '../../api/request'
+import { sceneNews } from '../../api/sceneNews'
 import type { Scene, StoryClient } from '../../api/storyClient'
 
 /** 기한이 지나면 진행 중인 조회와 무관하게 대체를 확정한다. */
@@ -43,7 +44,7 @@ export function pollReady(scene: Scene, signal: AbortSignal, keep: Keep, stuck: 
   let awake = initial
   const refresh = async () => {
     await awake
-    await wait(1000, polling.signal)
+    await sceneNews.next(scene.id, polling.signal)
     const { result: fresh, done } = await readAhead(async () => {
       try {
         return await client.scene(scene.id, polling.signal)

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Scene } from '../../api/storyClient'
+import { sceneNews } from '../../api/sceneNews'
+import { storyClient, type Scene } from '../../api/storyClient'
 import { PAGES } from '../../figma/pages'
 import type { Telling } from './live'
 import { TALES, tellOf } from './live'
@@ -266,4 +267,19 @@ test('책이 이야기의 장면을 그대로 써도 구름에서 준비한 첫 
   vi.advanceTimersByTime(60000)
   expect(synth.speak).not.toHaveBeenCalled()
   expect(next).not.toHaveBeenCalled()
+})
+
+test('첫 줄을 듣는 사이에 둘째 줄의 소리가 준비됐다는 알림이 왔으면 1초를 기다리지 않고 읽는다', async () => {
+  const files = await audioFiles()
+  now.scene.lines = ['가', '나']
+  const get = vi.spyOn(storyClient, 'scene').mockResolvedValue({ ...now.scene, narration: { status: 'ready', line_urls: ['line.wav', 'second.wav'], url: null, voice_id: null } })
+  const wait = vi.spyOn(sceneNews, 'next').mockResolvedValue()
+  now.scene.narration!.status = 'generating'
+  now.page = 1
+  read()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(wait.mock.calls[0][0]).toBe('one')
+  expect(files.at(-1)!.src).toMatch(/second.wav$/)
+  get.mockRestore()
+  wait.mockRestore()
 })
