@@ -11,6 +11,7 @@ import { DevBar } from './DevBar'
 import { createEngine } from './engine'
 import { HotSpots, Toast, Waiting } from './Overlay'
 import { RestingCloud } from './RestingCloud'
+import { TypeAnswer } from './TypeAnswer'
 import { resolveScreen } from './screen'
 import { keep, usePlay } from './store'
 import { HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
@@ -133,6 +134,7 @@ export function Play({ onOpenParentGate, covered = false }: PlayProps) {
         {/* 무대 밖에 두어 누른 것이 뒤의 화면에 전해지지 않게 한다 */}
         <RestingCloud cloud={cloud} friend={speaker} drawing={drawing} shelf={usePlay((s) => s.cur === SHELF || s.cur === BARE_SHELF)} telling={() => !!appRef.current?.telling()} going={!!leaving} onHome={() => appRef.current?.goHome()} />
       </PaperShell>
+      {import.meta.env.DEV && <TypeAnswer onAnswer={(text) => appRef.current?.type(text)} />}
       {dev && <DevBar onChange={() => setChanges((n) => n + 1)} />}
     </div>
   )
