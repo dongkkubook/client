@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { staysFirst } from '../features/story/leaveAsk'
-import { bindFeel, bindInput, bindRub, bindSwipe, readingOrder } from './input'
+import { bindFeel, bindInput, bindRub, bindSwipe, cancelContacts, readingOrder } from './input'
 
 let stage: HTMLDivElement
 let button: HTMLButtonElement
@@ -350,4 +350,35 @@ test('문지른 자리를 빠뜨리지 않고 알리고, 위쪽 버튼에서 시
   rubs = false
   expect(swipe()).toBe(false)
   stop()
+})
+
+test('화면을 넘기면 이전 두 손의 문지르기·밀기·대리 탭·늦은 클릭만 버린다', () => {
+  const rub = vi.fn(() => 10)
+  const swipe = vi.fn()
+  const stopRub = bindRub(stage, rub, () => false, () => true)
+  const stopSwipe = bindSwipe(stage, swipe)
+  const touch = (type: string, pointerId: number, clientX = 0) =>
+    button.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', bubbles: true, detail: 1, clientX }))
+  touch('pointerdown', 1)
+  touch('pointerdown', 2)
+  cancelContacts(stage)
+  touch('pointermove', 1, 200)
+  touch('pointerup', 1, 200)
+  touch('pointerup', 2)
+  expect(rub).toHaveBeenCalledTimes(2)
+  expect(swipe).not.toHaveBeenCalled()
+  expect(guide.tap).not.toHaveBeenCalled()
+  touch('pointerdown', 3)
+  touch('click', 1)
+  touch('click', 2)
+  expect(guide.tap).not.toHaveBeenCalled()
+  touch('pointerup', 3)
+  expect(guide.tap).toHaveBeenCalledOnce()
+  touch('pointerdown', 1)
+  touch('pointercancel', 1)
+  touch('pointerdown', 1)
+  touch('pointerup', 1)
+  expect(guide.tap).toHaveBeenCalledTimes(2)
+  stopSwipe()
+  stopRub()
 })

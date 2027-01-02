@@ -9,8 +9,13 @@ export const passing = (error: unknown) => lost(error) || (error instanceof ApiE
 
 export const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((done, fail) => {
-    const timer = setTimeout(done, ms)
-    signal.addEventListener('abort', () => { clearTimeout(timer); fail(signal.reason) }, { once: true })
+    signal.throwIfAborted()
+    const abort = () => { clearTimeout(timer); fail(signal.reason) }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      done()
+    }, ms)
+    signal.addEventListener('abort', abort, { once: true })
   })
 
 /** 끊겼을 때 다시 해 보는 간격(ms) */
@@ -35,6 +40,7 @@ export const createKeep = (show: (cloud: Cloud | null) => void) =>
       for (;;) {
         try {
           const result = await ask()
+          signal.throwIfAborted()
           if (shown) {
             show('awake')
             await wait(AWAKE_MS, signal)

@@ -35,7 +35,8 @@ test('읽어 주는 중에는 귀퉁이가 없고, 다 읽으면 저절로 귀�
     expect(screens[id].layers.some(isCorner)).toBe(false)
     expect(flow.screens[id].hots.some((h) => isCorner(h))).toBe(false)
     expect(waits(id)).toEqual([page])
-    expect(waits(page)).toEqual([])
+    // 앞 장으로 돌아오면 귀퉁이가 있는 채로 첫 줄부터 다시 읽는다
+    expect(waits(page)).toEqual(page === MINE ? [] : [page])
   }
 })
 
@@ -105,16 +106,21 @@ test('책장에서 꺼낼 수 있는 책은 지나가는 장의 그림이 모두
   }
 })
 
-test('서버의 책은 장면의 배경에 맞는 그림과 서버의 글을 쓰고, 세 쪽까지만 있는 쪽 표시는 뺀다', () => {
-  for (const hero of ['dino', 'hood', 'pig', 'turtle']) for (const river of [true, false]) {
-    const { layers } = withLeaf(withTale(screens[SECOND], hero), { at: 4, text: '강을 건너요.', river })
+test('한 장은 그 장면을 담을 그림과 글을 쓰고, 세 쪽까지만 있는 쪽 표시는 뺀다', () => {
+  for (const hero of ['dino', 'hood', 'pig', 'turtle']) {
+    const { layers } = withLeaf(withTale(screens[SECOND], hero), { at: 4, text: '강을 건너요.', mark: '~page:5' })
     const spread = layers.find((L) => L.n === '펼친 책')!
-    expect(spread).toMatchObject({ page: 5, k: `${river ? 'p5c7f6b3fce' : 'p807abc60ae'}-${hero}` })
-    expect(existsSync(`public/assets/kid/layers/${spread.k}.webp`)).toBe(true)
+    expect(spread).toMatchObject({ page: 5, k: `p807abc60ae-${hero}~page:5` })
+    expect(existsSync(`public/assets/kid/layers/${spread.k!.split('~')[0]}.webp`)).toBe(true)
     expect(layers.find((L) => L.n === '내레이션 말풍선')).toMatchObject({ k: 'say-book', say: '강을 건너요.' })
     expect(layers.some((L) => L.n === '쪽 표시')).toBe(false)
   }
-  expect(withLeaf(screens[SHELF], { at: 0, text: '글', river: false })).toBe(screens[SHELF])
+  // 막 완성한 책은 아이 그림이나 분홍 고래를 얹은 다음에 담는다
+  for (const guest of [{ art: { n: 4, box: [0, 0, 1, 1] } }, { pink: true }]) {
+    const { layers } = withLeaf(withGuest(withTale(screens[SECOND], 'hood'), guest), { at: 1, text: '글', mark: '~page:2' })
+    expect(layers.find((L) => L.n === '펼친 책')!.k).toBe('p807abc60ae-hood~page:2')
+  }
+  expect(withLeaf(screens[SHELF], { at: 0, text: '글', mark: '' })).toBe(screens[SHELF])
 })
 
 test('막 완성한 책은 책장에 꽂히는 표지와 같고, 꽂힌 책은 옆 책과 크기가 같다', () => {

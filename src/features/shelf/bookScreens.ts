@@ -4,7 +4,7 @@ import { go } from '../../screen-player/actions'
 import type { Tale } from '../../screen-player/cover'
 import type { Vars } from '../../screen-player/expr'
 import { SCREEN, VARIABLE } from '../../figma/ids'
-import { pageOf, PAGES, readingOf } from '../../figma/pages'
+import { pageOf, PAGES, READ, readingOf } from '../../figma/pages'
 import type { Flow, Hot, Layer, ScreenDef } from '../../screen-player/types'
 
 /** 책이 나왔어요(SCR-08A) */
@@ -15,6 +15,8 @@ export const SHELF = SCREEN.shelf
 export const FIRST = SCREEN.bookFirst
 /** 책장에 꽂기(SCR-08F) */
 export const BOOK_SLOT = SCREEN.bookSlot
+/** 그 장을 첫 줄부터 다시 들려주는 말풍선 */
+export const BOOK_AGAIN = 'book-again'
 /** 책장 귀퉁이와 그것을 가리키는 손가락 */
 export const isCorner = (L: Pick<Layer, 'n'>) => L.n.endsWith('(귀퉁이)')
 /** 책을 읽는 화면. 보고 있지 않은 동안에는 읽는 시간을 멈춘다 */
@@ -39,14 +41,14 @@ const MINE: Record<string, Pick<Layer, 'x' | 'y' | 'w' | 'h' | 'turn'>> = {
 }
 /** Figma의 책은 공룡 이야기 한 벌뿐이라, 고른 동화의 그림으로 바꾼다. 막 완성한 책은 책장에 꽂히는 표지를 쓴다 */
 export const withTale = (def: ScreenDef, hero: string): ScreenDef => ({ ...def, layers: def.layers.map((L) => (L.n === '내 책' && MINE[def.id] ? { ...L, ...MINE[def.id], k: `shelf-cover-${COVER[hero]}` } : L.k && TALE_ART.includes(L.k) ? { ...L, k: `${L.k}-${hero}` } : L)) })
-/** 서버의 책에서 지금 보이는 장. at은 0부터 센다 */
-export type Leaf = { at: number; text: string; river: boolean }
-/** 첫 장과 둘째 장의 화면에 서버의 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
-export const withLeaf = (def: ScreenDef, { at, text, river }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
+/** 책에서 지금 보이는 장. at은 0부터 세고, mark는 그 장면의 그림을 담으라는 표시다 (savedBook.ts) */
+export type Leaf = { at: number; text: string; mark: string }
+/** 첫 장과 둘째 장의 화면에 책 한 장을 담는다. 쪽 표시 그림은 세 쪽까지만 있어 뺀다 */
+export const withLeaf = (def: ScreenDef, { at, text, mark }: Leaf): ScreenDef => (pageOf(def.id) < 0 ? def : {
   ...def,
   layers: def.layers.flatMap((L) => {
     if (L.n === '쪽 표시') return []
-    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+/, river ? 'p5c7f6b3fce' : 'p807abc60ae') }]
+    if (L.n === '펼친 책') return [{ ...L, page: at + 1, k: L.k!.replace(/^[^-]+(-[^-~]+).*/, 'p807abc60ae$1') + mark }]
     return [L.n === '내레이션 말풍선' ? { ...L, k: 'say-book', say: text, txt: text } : L]
   }),
 })
@@ -77,6 +79,17 @@ export function addStoryBook(screens: Record<string, ScreenDef>, flow: Flow) {
       on.a = on.a.map((a) => ('go' in a && a.go === page ? { ...a, go: id } : a))
     }
   })
+
+  // 글을 한 줄씩 읽어 준다. 다 읽은 화면으로 되돌아왔을 때도 첫 줄부터 다시 읽는다. 말풍선을 누르면 그 장을 다시 들려준다
+  for (const page of PAGES.slice(0, 2)) for (const id of [readingOf(page), page]) {
+    const { id: layer, x, y, w, h } = screens[id].layers.find(({ n }) => n === '내레이션 말풍선')!
+    const on = (t: Hot['on'][number]['t']) => [{ t, a: go(page) }]
+    flow.screens[id].hots = [
+      ...flow.screens[id].hots.filter((hot) => !hot.self),
+      { id, n: '(화면)', self: true, on: on({ type: 'AFTER_DELAY', delay: READ }) },
+      { id: BOOK_AGAIN, n: '다시 듣기', layer, box: [x, y, w, h], on: on({ type: 'ON_CLICK' }) },
+    ]
+  }
 
   // 그린 것이 없으면 "우리가 그렸어요" 장을 건너뛰고 둘째 장에서 바로 책장에 꽂으러 간다. 책장에서 꺼낸 책은 책장으로 돌아간다
   const next = ({ n }: Hot) => n.startsWith('다음 장')

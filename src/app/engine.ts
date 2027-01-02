@@ -3,13 +3,14 @@ import { ApiError } from '../api/request'
 import { lost } from '../api/offline'
 import { readEnding } from '../api/booksClient'
 import { hearChild, hearScene } from '../api/storyClient'
-import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, CAME_FROM, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, READ, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
+import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, waitingCloud, CAME_FROM, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
 import { BY_COLOR, BY_DRAWN, callOf, createEaselArt, createFriendArt, createNaming, friendIds, friendOf, friendsOf, HEARING, homeFriend, isCutting, nameIn, NEW_COLOR, NEW_FRIEND, NEW_NAME, SPOKE, withFriends } from '../features/friends'
 import { DRAW, DRAW_IDS, keepsFirst, STORY_DRAWS } from '../features/drawing'
-import { BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { BOOK_AGAIN, BOOK_COVER, createSavedBook, EMPTY_SHELF, heroOf, insideOf, isReading, TALE, withLeaf, type ShelfEntry } from '../features/shelf'
+import { pageOf, PAGES, READ } from '../figma/pages'
 import { ARROWS, createFloorArt, isFloor } from '../features/places'
 import { createGuide, type Guide } from '../screen-player/guide'
 import { keep, childId, freshState, usePlay } from './store'
@@ -17,7 +18,7 @@ import { calm } from '../screen-player/calm'
 import type { Vars } from '../screen-player/expr'
 import { browserIo, createImageCache } from '../screen-player/images'
 import { BASE_HEARING, createMicrophone } from '../native/microphone'
-import { bindInput, bindRub, bindSwipe } from '../screen-player/input'
+import { bindInput, bindRub, bindSwipe, cancelContacts } from '../screen-player/input'
 import { W } from '../screen-player/motion'
 import { createPlayer } from './player'
 import { createHomeScreen, HOME, loadedScreen, loadingScreen, startScreen } from '../features/home'
@@ -77,6 +78,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const pictures = createBookPictures({
     screen: screens[tellOf(TALES[0].question)],
     scene: () => live.now()?.scene,
+    page: (key) => saved.pageIn(key),
     dress: art.dress,
     read: readEnding,
     ready: (id, url) => player.pictured(id, url),
@@ -109,17 +111,22 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
-    go: (id) => guide.go(id, GLIDE),
+    go: (id, immediate) => immediate ? guide.go(id, undefined, undefined, 0) : guide.go(id, GLIDE),
+    ready: (id) => player.ready(id, true),
+    prepare: (id) => player.prepare(id, true),
     toast,
     keep,
     drawing: art.png,
+    defaultActor: () => art.take(null),
     paint: art.paint,
     begin: () => void art.take(null),
   })
   /** 그 화면에서 아이에게 묻는 것. 서버의 장면이거나 숲 이야기의 물음이다 */
   const askedAt = (id: string | null) => live.now()?.scene ?? forest.asked(id)
-  const saved = createSavedBook(toast, keep)
-  const narration = createNarration(() => guide.follow(BOOK_COVER, GLIDE))
+  const saved = createSavedBook(toast, keep, () => live.now()?.book ?? [])
+  /** 그 화면에서 읽어 줄 글 */
+  const lineOf = (id: string) => (pageOf(id) < 0 ? live.now() : saved.line(id))
+  const narration = createNarration(() => guide.follow(PAGES[pageOf(usePlay.getState().cur!)] ?? BOOK_COVER, GLIDE))
   const story = createStoryStageControl((stage) => usePlay.setState({ stage }), art.urlOf, () => {
     const { cur } = usePlay.getState()
     if (cur && story.sails(cur) && !lineSource(cur, live.now())) guide.follow(cloudNext(cur), GLIDE)
@@ -246,11 +253,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     speak: (text, signal) => readConfirmation(text, null, signal),
     hero: () => heroOf(usePlay.getState().vars),
     tell: (def) => {
-      const leaf = saved.now()
+      const leaf = saved.now(def.id)
       if (leaf) return withLeaf(def, leaf)
-      const now = live.now()
+      const now = live.now(def.id)
       const { cur } = usePlay.getState()
-      const shown = withHeard(withEnding(withLive(def, now, art.art()), now, art.art()), heard?.keyword)
+      const shown = withHeard(withEnding(withLive(saved.stills(def), now, art.art()), now, art.art()), heard?.keyword)
       return def.id === retryTurn ? withLines(shown, againLines(askedAt(cur)?.question?.text)) : withPhotos(shown, askBack.photos(heard?.keyword))
     },
     art,
@@ -277,12 +284,16 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     go: (next, hurried) => guide.follow(next, GLIDE, hurried),
     arrive: (id, hurried) => guide.arrive(id, hurried),
   })
+  const direct = (id: string) => live.answerShown() && (id.endsWith('-tell') || cloudStepOf(id) === 'play')
   const guide: Guide = createGuide({
     screens,
     flow: liveFlow(flow, screens),
     store: { get: usePlay.getState, set: usePlay.setState },
     host: {
       ...player,
+      // 첫 장면에서 같은 무대의 다음 줄로 갈 때도 아직 받지 못한 별은 기다리지 않는다.
+      ready: id => player.ready(id, direct(id)) || (direct(id) && live.now()!.page > 0 && player.ready(id)),
+      prepare: id => player.prepare(id, direct(id) && !live.now()!.page),
       show(id, from, duration) {
         cancelSpeech()
         usePlay.setState({ leaving: null })
@@ -290,6 +301,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         const asking = askedAt(id) ?? askedAt(from)
         if (asking && heard && id === previousDrawing(usePlay.getState().vars)) drawingWord = { asked: asking, keyword: heard.keyword }
         const word = heard?.keyword ?? (drawingWord?.asked === asking ? drawingWord?.keyword : undefined)
+        if (live.now() && waitingCloud(from) && cloudStepOf(id) !== 'last') cancelContacts(stage)
         live.entered(id, from, word)
         forest.entered(id)
         // 말하기를 거치지 않고 사진이 걸려도 앞의 물음에서 그리던 화면으로 가지 않는다
@@ -310,8 +322,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       settled(id, around) {
         const scene = askedAt(id) && (turnBefore(id) ? talkScene(id) : heardAt(id))
         const photos = scene && askBack.photos(heard?.keyword).length ? [photosOf(scene)] : []
-        player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...around]))
-        if (!player.opening()) narration.read(id, live.now())
+        player.settled(id, live.ahead([...(scene && turnBefore(id) ? [heardOf(scene)] : []), ...photos, ...saved.ahead(around)]))
+        if (!player.opening()) narration.read(id, lineOf(id))
       },
       pressed(hot) {
         naming.pressed(hot)
@@ -322,7 +334,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
         if (photo) heard = { keyword: photo.keyword, url: null }
         // 넘어가는 사이에 기다리는 시간이 끝나도 아이가 고른 것이 남는다
         if (photo || hot.n === NO) heardAsk.stop()
-        if (hot.n === '다음 이야기') narration.stop()
+        if (hot.n === '다음 이야기' || hot.id === BOOK_AGAIN) narration.stop()
         player.pressed(hot)
       },
       toast,
@@ -338,11 +350,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       ...STORY_STARTS.map((id) => [id, { group: 'story', busy: player.opening }]),
     ]),
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
-    holds: (id) => isReading(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
+    holds: (id) => isReading(id) || !!saved.line(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()),
-    leads: (id) => isCutting(id) || story.sails(id) || !!lineSource(id, live.now()),
-    reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(),
+    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_AGAIN && !saved.now(usePlay.getState().cur!)),
+    leads(id) {
+      // 서버 이야기는 직접 지운 구름만 걷고, 다음 장면이 준비될 때까지 시간으로 넘기지 않는다.
+      return (!!live.now() && waitingCloud(id)) || isCutting(id) || story.sails(id) || !!lineSource(id, lineOf(id)) || (PAGES.includes(id) && !saved.line(id))
+    },
+    reads: (id) => naming.reads(id) || !!live.now() || !!saved.now(id),
     reroute(next, from, tapped) {
       const { leaving } = usePlay.getState()
       // 홈을 기다리는 동안 하던 화면이 저절로 넘어가 홈을 가로채지 않게 한다
@@ -359,16 +374,12 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       }
       if (from && (heardAt(from) || photosAt(from)) && isAnswered(to)) return answered(to, from, tapped)
       if (from && heardAt(from) && heard && askBack.stuck(heard.keyword)) return askAgain(to, true)
-      // 생성 중에는 12초가 지나도 손대지 않은 구름을 한꺼번에 치우지 않는다.
-      if (cloudStepOf(to) === 'last' && from && cloudStepOf(from) === 'cloud' && live.now() && story.clouds()?.cleared() !== 1) {
-        return live.route(cloudNext(to), from, tapped)
-      }
       if (naming.hears(to, from, tapped)) return null
       cancelSpeech()
       // 이미 지은 이름이 있으면 다시 묻지 않는다
       const named = naming.skips(to, from)
       if (named) return named
-      return live.route(saved.route(to, from), from, tapped)
+      return live.route(saved.route(to, from, tapped), from, tapped)
     },
     calm,
   })
@@ -410,12 +421,15 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     telling: () => !!live.now() || forest.asking(),
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
+      const at = usePlay.getState().cur
+      if (on && at && live.now() && waitingCloud(at)) cancelContacts(stage)
       away = on
       narration.hold(on)
       if (on && retryTurn) cancelSpeech()
       heardAsk.hold(on)
       guide.hold(on)
       player.hold(on)
+      live.hold(on)
     },
     /** 완성한 책 목록을 바꾼다. 엔진과 홈 캔버스는 그대로 두고 책장 모습과 숫자만 고친다 */
     setBooks(next: readonly ShelfEntry[]) {
