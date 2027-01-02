@@ -69,7 +69,7 @@ function addNaming(screens: Record<string, ScreenDef>, flow: Flow, { hello, turn
   const scene = screens[hello].layers.filter((L) => /^(상자 바탕|종이 빛줄기|둥근 종이 빛|오리고 남은 종잇조각|살아난 그림)$/.test(L.n))
   for (const [id, code, name] of [[turn, 'SCR-60', '말할 때'], [talking, 'SCR-60B', '말하는 중']]) {
     const over = screens[id].layers.filter((L) => /^(어두운 층|뒤로|음악|큰 마이크|안내 친구 내레이션|다 했어요!)$/.test(L.n))
-    screens[id] = { ...screens[id], code, name: `이름 말하기 · ${name}`, bg: screens[hello].bg, layers: [...scene, ...over.map((L) => (L.n === '안내 친구 내레이션' ? { ...L, k: PLAIN_PAPER, txt: ASK } : L))] }
+    screens[id] = { ...screens[id], code, name: `이름 말하기 · ${name}`, bg: screens[hello].bg, layers: [...scene, ...over.map((L) => (L.n === '안내 친구 내레이션' ? { ...L, k: PLAIN_PAPER, txt: ASK, ...(hello === HERO_PAPER.hello && { say: { name: '?', lines: ['나는', '누구일까요?'] } }) } : L))] }
   }
   screens[named] = { ...screens[named], layers: screens[named].layers.map((L) => (L.n.startsWith(MADE) ? { ...L, n: MADE, k: undefined } : L.n === '친구 이름 말풍선' ? { ...L, n: NAME } : L)) }
 

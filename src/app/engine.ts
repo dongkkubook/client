@@ -2,8 +2,10 @@
 import { ApiError } from '../api/request'
 import { lost } from '../api/offline'
 import { readEnding } from '../api/booksClient'
+import { hearPlay, nextScene, paintPlay } from '../api/playClient'
 import { hearChild, hearScene } from '../api/storyClient'
-import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, waitingCloud, CAME_FROM, createAskBack, createBookPictures, createForest, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
+import { NO_CHILD } from '../figma/ids'
+import { againLines, askWord, cloudNext, cloudOf, cloudStepOf, waitingCloud, CAME_FROM, createAskBack, createBookPictures, createForest, createPaperPlay, createGuestArt, createHeardAsk, createLiveStory, createNarration, createStoryStageControl, drawAfterTalk, heardAt, heardOf, isLive, lineSource, liveFlow, NO, photoIndex, photoLines, photosAt, photosOf, pickedOf, previousDrawing, readConfirmation, SIGN_ASKS, staysFirst, STORY_STARTS, TALES, talkingAfter, talkScene, TALK_IDS, tellOf, turnBefore, withEnding, withHeard, withLines, withLive, withPhotos } from '../features/story'
 import { LAST_CLOUD } from '../features/minigames/clouds'
 import { screenData } from './screenData'
 import { HOME_BASE, LAYER_BASE } from '../figma/assets'
@@ -16,6 +18,7 @@ import { createGuide, type Guide } from '../screen-player/guide'
 import { keep, childId, freshState, usePlay } from './store'
 import { calm } from '../screen-player/calm'
 import type { Vars } from '../screen-player/expr'
+import type { ScreenDef } from '../screen-player/types'
 import { browserIo, createImageCache } from '../screen-player/images'
 import { BASE_HEARING, createMicrophone } from '../native/microphone'
 import { bindInput, bindRub, bindSwipe, cancelContacts } from '../screen-player/input'
@@ -79,7 +82,8 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     screen: screens[tellOf(TALES[0].question)],
     scene: () => live.now()?.scene,
     page: (key) => saved.pageIn(key),
-    dress: art.dress,
+    dress: (key, load) => (/^friend-|-mine~/.test(key) ? made : art).dress(key, load),
+    own: (scene) => play.shot(scene),
     read: readEnding,
     ready: (id, url) => player.pictured(id, url),
   })
@@ -107,7 +111,39 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   /** 못 알아들어 한 번 더 듣는 내 차례 화면 */
   let retryTurn: string | undefined
   let drawingWord: { asked: unknown; keyword: string } | undefined
-  const forest = createForest(() => heard?.keyword ?? drawingWord?.keyword, art.art, nameIn)
+  const woods = createForest(() => heard?.keyword ?? drawingWord?.keyword, art.art, nameIn)
+  /** PoC: 아이를 고르지 않아도 이름과 답을 말로 듣는다 */
+  const child = () => childId() || NO_CHILD
+  const play = createPaperPlay({
+    hero: () => companion().name,
+    face: () => `pebdf4a0a86${companion().key ? `-${companion().key}` : ''}`,
+    heard: () => heard?.keyword ?? drawingWord?.keyword,
+    art: art.art,
+    go: (id) => guide.follow(id, GLIDE),
+    toast,
+    next: nextScene,
+    paint: async (word, signal) => art.add(await paintPlay(word, signal)),
+    redraw: async (id) => {
+      await player.prepare(id)
+      if (usePlay.getState().cur === id) void player.show(id, id, 240)
+    },
+    dolls: async () => (await import('../stages/story/dolls')).createDolls(),
+  })
+  /** 숲 이야기와 종이 인형극은 묻고 답하는 법이 같다. 지금 하는 쪽에 묻는다 */
+  const forest = {
+    asking: () => play.asking() || woods.asking(),
+    naming: () => (play.on() ? play.naming() : woods.naming()),
+    asked: (id: string | null) => (play.on() ? play.asked(id) : woods.asked(id)),
+    next: (scene?: string) => (play.on() ? play.next(scene) : woods.next(scene)),
+    answers: (to: string) => play.answers(to) || woods.answers(to),
+    reroute: (to: string, from: string | null, named: boolean) => (play.on() ? play : woods).reroute(to, from, named),
+    entered(id: string) {
+      woods.entered(id)
+      play.entered(id)
+    },
+    line: (id: string) => (play.on() ? undefined : woods.line(id)),
+    dress: (def: ScreenDef) => (play.on() || play.isPlay(def.id) ? play : woods).dress(def),
+  }
   const live = createLiveStory({
     child: childId,
     cur: () => usePlay.getState().cur,
@@ -123,7 +159,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   })
   /** 그 화면에서 아이에게 묻는 것. 서버의 장면이거나 숲 이야기의 물음이다 */
   const askedAt = (id: string | null) => live.now()?.scene ?? forest.asked(id)
-  const saved = createSavedBook(toast, keep, () => live.now()?.book ?? [])
+  const saved = createSavedBook(toast, keep, () => live.now()?.book ?? play.book())
   /** 그 화면에서 읽어 줄 글 */
   const lineOf = (id: string) => (pageOf(id) < 0 ? live.now() : saved.line(id))
   const narration = createNarration(() => guide.follow(PAGES[pageOf(usePlay.getState().cur!)] ?? BOOK_COVER, GLIDE))
@@ -133,7 +169,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   })
   const setVars = (some: Vars) => usePlay.setState(({ vars }) => ({ vars: { ...vars, ...some } }))
   const mic = createMicrophone(
-    () => (naming.isAt('turn') || forest.asked(usePlay.getState().cur) ? !!childId() : live.now()?.scene.status === 'waiting_input'),
+    () => (naming.isAt('turn') || forest.asked(usePlay.getState().cur) ? !!child() : live.now()?.scene.status === 'waiting_input'),
     {
       ...BASE_HEARING,
       ...HEARING,
@@ -149,8 +185,14 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       silent: () => { if (naming.isAt('turn')) void naming.listen(true) },
     },
   )
+  // PoC: 마이크가 없어도 그리기로 보내지 않고 글자로 답하게 한다
+  const openMic = mic.open
+  mic.open = async (lost) => {
+    const state = await openMic(lost)
+    return state === 'refused' && (play.on() || !childId()) ? 'closed' : state
+  }
   const naming = createNaming({
-    child: childId,
+    child,
     record: mic.finish,
     cur: () => usePlay.getState().cur,
     vars: () => usePlay.getState().vars,
@@ -172,6 +214,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   const isAnswered = (to: string) => cloudStepOf(to) === 'cloud' || forest.answers(to)
   /** 팻말이나 사진 앞에서 묻고, 답이 없으면 넘어간다. 숲 이야기에서는 장면의 말을 읽고 다음으로 간다 */
   const askAt = (id: string) => {
+    const told = play.on() ? play.line(id) : undefined
+    // 소리 내어 읽지 못하는 기기에서는 글을 읽을 만큼 기다린다
+    if (told) return heardAsk.start({ text: told.text, times: told.times, wait: told.wait, unread: Math.max(told.wait, 900 + told.text.length * 90), then: told.done })
     const [sign, scene, photos] = [heardAt(id), photosAt(id), askBack.photos()]
     const lines = photoLines(id, photos)
     const line = forest.line(id)
@@ -216,7 +261,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       const audio = await mic.finish()
       if (!current()) return
       const again = now?.again || askBack.again()
-      const hear = () => (now ? hearScene(now.scene.id, audio, again, request.signal) : hearChild(childId(), audio, request.signal))
+      const hear = () => (now ? hearScene(now.scene.id, audio, again, request.signal) : !play.on() ? hearChild(childId(), audio, request.signal) : hearPlay(audio, request.signal, forest.naming()).then((text) => (text ? { keyword: (forest.naming() && nameIn(text)) || text, url: null, softened: false } : null)))
       // 인터넷이 끊기면 같은 녹음을 다시 보낸다. 서버가 못 알아듣는 때는 기다리지 않고 그리기로 보낸다
       const result = audio.size ? await keep(hear, request.signal, { when: lost }) : null
       if (!current()) return
@@ -230,6 +275,11 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       }
     } catch (error) {
       if (!current()) return
+      // PoC: 말 알아듣는 서버가 없으면 그리기로 보내지 않고 글자로 답하게 한다
+      if (play.on()) {
+        toast('지금은 말을 알아듣지 못해요. 아래에 적어 주세요')
+        return guide.go(turn, GLIDE)
+      }
       if (!(error instanceof ApiError && error.code === 'NO_SPEECH')) {
         if (error instanceof ApiError && error.code === 'CONSENT_REQUIRED') toast('어른에게 먼저 물어봐 주세요')
         else noMic()
@@ -271,6 +321,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     noMic: () => (naming.isAt('turn') ? naming.keep() : noMic()),
     refresh: () => guide.refresh(),
     story,
+    play,
     books: () => books,
     music: () => usePlay.getState().music,
     openBook(book) {
@@ -352,7 +403,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
     // 로딩은 세워 든 동안에도 준비를 마친다. 이야기와 책 읽기만 멈춘다
     holds: (id) => isReading(id) || !!saved.line(id) || isLive(id) || (!!screens[id] && story.keeps(screens[id])),
     shuts: player.shuts,
-    hides: (hot) => player.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_AGAIN && !saved.now(usePlay.getState().cur!)),
+    hides: (hot) => player.hides(hot) || play.hides(hot) || naming.hides(hot) || (hot.id === 'live-next' && !live.now()) || (hot.id === BOOK_AGAIN && !saved.now(usePlay.getState().cur!)),
     leads(id) {
       // 서버 이야기는 직접 지운 구름만 걷고, 다음 장면이 준비될 때까지 시간으로 넘기지 않는다.
       return (!!live.now() && waitingCloud(id)) || isCutting(id) || story.sails(id) || !!lineSource(id, lineOf(id)) || (PAGES.includes(id) && !saved.line(id))
@@ -379,7 +430,10 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       // 이미 지은 이름이 있으면 다시 묻지 않는다
       const named = naming.skips(to, from)
       if (named) return named
-      return live.route(saved.route(to, from, tapped), from, tapped)
+      const last = saved.route(to, from, tapped)
+      // 종이 인형극의 책은 책장에 꽂지 않고, 다 읽으면 홈으로 간다
+      if (!live.now() && play.book().length && from && pageOf(from) >= 0 && pageOf(last) < 0) return HOME
+      return live.route(last, from, tapped)
     },
     calm,
   })
@@ -409,6 +463,9 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
   window.addEventListener('resize', refit)
   window.addEventListener('orientationchange', refit)
 
+  // PoC: 시험이 지금 화면을 읽는다
+  if (import.meta.env.DEV) Object.assign(window, { __play: () => usePlay.getState().cur })
+
   return {
     open: (id: string) => guide.go(id),
     /** 구름에서 홈으로 간다. 기다리던 것이 그사이 도착해도 홈이 이기게, 하던 것을 먼저 그만둔다 */
@@ -418,7 +475,20 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       guide.follow(HOME, GLIDE)
     },
     /** 나가면 처음부터 다시 봐야 할 이야기가 있는지 */
-    telling: () => !!live.now() || forest.asking(),
+    telling: () => !!live.now() || forest.asking() || play.on(),
+    /** PoC: 말하기 화면에서 말 대신 글자로 답한다. 말하기 화면이 아니면 아무 일도 하지 않는다 */
+    type(text: string) {
+      const at = usePlay.getState().cur ?? ''
+      if (naming.isAt('turn') || naming.isAt('talking')) {
+        naming.cancel()
+        naming.keep(nameIn(text) ?? text.slice(0, 8))
+        return guide.go(naming.paper()!.named, GLIDE)
+      }
+      if (!play.on() || !/-(turn|talking)$/.test(at)) return
+      cancelSpeech()
+      heard = { keyword: text, url: null }
+      guide.go(heardOf(talkScene(at)), GLIDE)
+    },
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈추고, 돌아오면 이어 간다 */
     hold(on: boolean) {
       const at = usePlay.getState().cur
@@ -454,6 +524,7 @@ export function createEngine({ stage, views, onOpenParentGate }: EngineOptions) 
       live.dispose()
       saved.dispose()
       pictures.dispose()
+      play.dispose()
       guide.dispose()
       player.dispose()
       home.dispose()

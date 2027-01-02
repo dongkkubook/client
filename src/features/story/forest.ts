@@ -111,7 +111,7 @@ const TRIED: Record<string, Tried> = { 새: WIND, 나비: WIND, 벌: WIND, 독�
 const triedBy = (said: Said) => TRIED[lastWord(friendIn(said).word)] ?? SLIP
 
 /** 답을 보여 주는 그림과 그 크기: 아이가 그린 그림, 앱에 있는 그림, 둘 다 없으면 종이 글자(paperLetters가 쓰는 높이) */
-const bodyOf = ({ word, art }: Answer): Body => {
+export const bodyOf = ({ word, art }: Answer): Body => {
   if (art) return { k: `${ART_KEY}~${art.n}`, w: art.box[2], h: art.box[3] }
   const cast = CAST[FRIENDS[lastWord(word)]]
   // 다람쥐만 왼쪽을 보고 있어 가는 쪽을 보게 뒤집는다
@@ -129,19 +129,19 @@ const goalOf = (said: Said): [Body, number?] => {
   return [family ? friend : bodyOf(goal), family]
 }
 /** 층의 자리 안에 그림을 비율대로 세운다. 바닥과 가운데를 맞추고, grow만큼 키운다 */
-const fit = (L: Layer, { w, h, k, say, flip }: Body, grow = 1): Layer => {
+export const fit = (L: Layer, { w, h, k, say, flip }: Body, grow = 1): Layer => {
   const size = Math.min(L.w / w, L.h / h) * grow
   return { ...L, k, say, flip, x: L.x + (L.w - w * size) / 2, y: L.y + L.h - h * size, w: w * size, h: h * size }
 }
 
 /** 발끝 가운데(x, y)에서 이 크기까지 서는 자리 */
-const spot = (n: string, id: string, x: number, y: number, w: number, h: number): Layer => ({ n, id, p: '장면', x: x - w / 2, y: y - h, w, h })
+export const spot = (n: string, id: string, x: number, y: number, w: number, h: number): Layer => ({ n, id, p: '장면', x: x - w / 2, y: y - h, w, h })
 const GOAL = '찾는 것'
 /** 집에서 가족이 서는 자리. 버섯 숲에서 찾았을 때와 같은 크기다 */
 const FAMILY_HOME = { x: 852, y: 402, w: 200, h: 170 }
 const mate = (x: number, y = 572) => spot(MATE, 'forest-friend', x, y, 220, 200)
 /** 말풍선에서 이름을 묻는 아이의 그림. 자리는 friends/draw.ts의 대화창과 같고, 이름이 "내레이션"으로 끝나 말풍선과 함께 올라온다 (screen-player/kind.ts) */
-const ASKER: Layer = { ...spot('그린 그림 내레이션', 'forest-asker', 832, 791, 205, 208), p: '화면 요소' }
+export const ASKER: Layer = { ...spot('그린 그림 내레이션', 'forest-asker', 832, 791, 205, 208), p: '화면 요소' }
 
 const piece = (n: string, name: string, stage: 'forest' | 'mushroom' = 'forest'): Layer => {
   const [, x, y, w, h] = ROWS[stage].find(([one]) => one === name)!

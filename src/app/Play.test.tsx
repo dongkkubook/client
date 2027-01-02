@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 834)
   apps = []
   vi.mocked(createEngine).mockImplementation(() => {
-    const app = { open: vi.fn(), hold: vi.fn(), goHome: vi.fn(), telling: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
+    const app = { open: vi.fn(), hold: vi.fn(), goHome: vi.fn(), telling: vi.fn(), type: vi.fn(), setBooks: vi.fn(), dispose: vi.fn() }
     apps.push(app)
     return app
   })

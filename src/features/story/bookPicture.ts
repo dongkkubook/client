@@ -186,10 +186,12 @@ export type BookPicturesOptions = {
   read: (book: ShelfBook, signal: AbortSignal) => Promise<BookPage | undefined>
   /** 책장의 책 한 권의 그림이 다 됐다 */
   ready: (id: string, url: string) => void
+  /** 스스로 무대를 정하는 장. 종이 인형극이 쓴다 */
+  own?: (scene: Scene) => Shot | undefined
   paint?: typeof paintShot
 }
 
-export function createBookPictures({ screen, scene, page, dress, read, ready, paint = paintShot }: BookPicturesOptions) {
+export function createBookPictures({ screen, scene, page, dress, read, ready, own, paint = paintShot }: BookPicturesOptions) {
   const io = browserIo(dress)
   /** 그림 요소로 열면 캔버스에 그릴 때 화면이 멈춘 채 풀린다(6배 느린 CPU에서 1초). 이렇게 열면 뒤에서 풀린다 */
   const open = async (key: string) => {
@@ -209,7 +211,7 @@ export function createBookPictures({ screen, scene, page, dress, read, ready, pa
     const [name, n] = key.split('~')
     const { x, y, w, h, turn = 0 } = SLOTS[name.split('-')[0]]
     // 아이 그림을 얹은 책이면 같은 그림을 쓴다
-    const shot = shotOf(screen, scene, drawing && `${ART_KEY}~${Number(n) ? n : `scene:${drawing}`}`, true)
+    const shot = own?.(scene) ?? shotOf(screen, scene, drawing && `${ART_KEY}~${Number(n) ? n : `scene:${drawing}`}`, true)
     if (!shot) return file
     // 한 쪽은 좁아서, 새 친구와 그 옆 사람만 담는다
     if (w < h) shot.people = closest(shot.people)

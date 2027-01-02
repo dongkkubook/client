@@ -2,9 +2,9 @@
 import type { Command } from '../../drawing-engine'
 import { dressMusic } from '../../screen-player/music'
 import type { Desk, ScreenPart } from '../../screen-player/part'
-import { isForest, PLACE_ARRIVE } from '../../figma/ids'
+import { isForest, isPlay, PLACE_ARRIVE, PLAY } from '../../figma/ids'
 import { createTimers } from '../../screen-player/timers'
-import type { Item } from '../../screen-player/view'
+import type { Item, View } from '../../screen-player/view'
 import { TURN_RISE } from '../../screen-player/turn'
 import { DRAW_IDS } from '../drawing'
 import { dismiss, isHint, rubCloud, showCloudPlay } from '../minigames/clouds'
@@ -45,13 +45,17 @@ export type StoryPartOptions = {
   arrive: (id: string, hurried: boolean) => void
   /** 무대를 열지 못해 층으로 그린 주인공과 친구를 누르면 하는 몸짓 */
   respond: (o: Item) => void
+  /** 종이 인형극의 인물을 움직인다 */
+  perform?: (view: View, id: string, fresh: boolean) => void
+  /** 종이 인형극을 멈추거나 잇는다 */
+  still?: (on: boolean) => void
 }
 
 function direct(from: string | null, next: string) {
   return waitingCloud(from) && (isLive(next) || cloudStepOf(next) === 'play')
 }
 
-export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond }: StoryPartOptions) {
+export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, drawn, guest, music, arrive, respond, perform, still }: StoryPartOptions) {
   const { screens, images } = desk
   /** 새 이야기의 구름으로 처음 들어가거나 그림판에서 숲 이야기로 가는지. 이때 도화지의 그림을 넘겨받는다 */
   const starts = (id: string) => (cloudStepOf(id) ? !cloudStepOf(sceneOf(desk.id())) : isForest(id) && DRAW_IDS.includes(desk.id()))
@@ -196,7 +200,9 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
       shownAt = performance.now()
       if (STORY_STARTS.includes(next) || next === PLACE_ARRIVE) standing = new Set()
       // 새로 온 곳에는 앞에서 그린 그림이 남지 않는다
-      if (next === PLACE_ARRIVE) void art.take(null)
+      const begins = next === PLAY.wait(0) && !isPlay(from ?? '')
+      if (begins) standing = new Set()
+      if (next === PLACE_ARRIVE || begins) void art.take(null)
       const step = cloudStepOf(next)
       if (step) stage.enter(step)
       talk.clear()
@@ -246,6 +252,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
         standing = raisePopup(view, standing, id === PLACE_ARRIVE ? TURN_RISE : 0)
       }
       moveForest(view, id)
+      perform?.(view, id, fresh)
       makeMic(view, mic)
       showCloudPlay(view, stage.clouds())
     },
@@ -275,6 +282,7 @@ export function createStoryPart(desk: Desk, { stage, mic, noMic, draws, art, dra
     /** 화면을 보고 있지 않은 동안(true) 이야기를 멈춘다 */
     pause(on) {
       away = on
+      still?.(on)
       talk.hold(on)
       playStory()
       if (on) return stopTalk()

@@ -1,7 +1,8 @@
 // 그린 주인공과 친구의 이름 짓기: 녹음을 서버에 보내 이름을 알아듣는다(createHeroNaming). 말이 없거나 못 알아들으면 한 번만 다시 묻고, 또 안 되면 있던 이름을 두거나 그림에 가장 많은 색으로 짓는다(createNaming). 녹음과 이름은 저장하지 않는다.
 import { ApiError } from '../../api/request'
+import { hearPlay } from '../../api/playClient'
 import { hearStart } from '../../api/storyClient'
-import { FRIEND_PAPER, HERO_PAPER, LAYER } from '../../figma/ids'
+import { FRIEND_PAPER, HERO_PAPER, LAYER, NO_CHILD } from '../../figma/ids'
 import type { Vars } from '../../screen-player/expr'
 import type { Hot, ScreenDef } from '../../screen-player/types'
 import { FRIEND_DRAW } from '../drawing'
@@ -34,7 +35,7 @@ export function createHeroNaming({ child, record, keep, go }: HeroNamingOptions)
       let retry = !again && !!child()
       try {
         const audio = silent || !child() ? undefined : await record()
-        if (audio?.size) name = nameIn(await hearStart(child(), audio, request.signal) ?? '')
+        if (audio?.size) name = nameIn(await (child() === NO_CHILD ? hearPlay(audio, request.signal, true) : hearStart(child(), audio, request.signal)) ?? '')
       } catch (error) {
         retry &&= error instanceof ApiError && error.code === 'NO_SPEECH'
       }

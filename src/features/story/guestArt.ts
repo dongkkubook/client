@@ -2,7 +2,7 @@
 import type { Command } from '../../drawing-engine'
 import { LAYER_BASE } from '../../figma/assets'
 import { ART_KEY, DECK, spotsOf, type GuestArt } from './guest'
-import { cutOut, fitIn, sheet, toBlob, type Cutout } from '../drawing'
+import { boundsOf, cutOut, fitIn, sheet, toBlob, type Cutout } from '../drawing'
 
 /** 서버가 오린 그림의 둘레: 크림 테두리 6과 투명 여백 16 */
 const EDGE = 22
@@ -14,11 +14,35 @@ const PX = 1.5
 
 type Made = GuestArt & { cut: Cutout; flat: Cutout; blob: Blob; url: string }
 
+/** 바탕이 투명한 그림에 크림색 종이 테두리를 두르고, 둘레의 빈 곳을 잘라 낸다 */
+function onCream(image: ImageBitmap): Cutout | null {
+  const PAPER = 9
+  const [w, h] = [image.width + EDGE * 2, image.height + EDGE * 2]
+  const page = sheet(w, h)
+  if (!page) return null
+  const { canvas, pen } = page
+  for (let k = 0; k < 28; k++) pen.drawImage(image, EDGE + Math.cos((k / 14) * Math.PI) * PAPER, EDGE + Math.sin((k / 14) * Math.PI) * PAPER)
+  pen.globalCompositeOperation = 'source-in'
+  pen.fillStyle = '#fff5df'
+  pen.fillRect(0, 0, w, h)
+  pen.globalCompositeOperation = 'source-over'
+  pen.drawImage(image, EDGE, EDGE)
+  const box = boundsOf(pen.getImageData(0, 0, w, h).data, w)
+  if (!box) return null
+  const [x, y, wide, tall] = box
+  const cut = sheet(wide + EDGE * 2, tall + EDGE * 2)
+  if (!cut) return null
+  cut.pen.drawImage(canvas, x, y, wide, tall, EDGE, EDGE, wide, tall)
+  return { image: cut.canvas, w: wide, h: tall, scale: 1, pad: EDGE }
+}
+
 export function createGuestArt() {
   let made: Made | null = null
   /** 같은 이야기에서 앞에 그린 그림. 숲 이야기는 친구와 찾는 것을 따로 그린다 */
   let kept: Made[] = []
   let turn = 0
+  /** AI가 그린 등장인물의 번호. 아이 그림의 번호와 겹치지 않게 뒤에서 센다 */
+  let extra = 10_000
 
   const make = async (commands: Command[], n: number): Promise<Omit<Made, 'url'> | null> => {
     const [cut, flat] = [cutOut(commands), cutOut(commands, 0)]
@@ -88,6 +112,16 @@ export function createGuestArt() {
         drop()
         made = next && { ...next, url: URL.createObjectURL(next.blob), n: ++turn, said: true }
       }
+    },
+    /** AI가 그린 등장인물을 크림색 종이로 오려 아이 그림 곁에 둔다. 새 이야기를 시작하면 함께 사라진다 */
+    async add(png: Blob): Promise<GuestArt | undefined> {
+      const bitmap = await createImageBitmap(png)
+      const cut = onCream(bitmap)
+      bitmap.close()
+      if (!cut) return
+      const packed = await pack(cut, cut, ++extra)
+      kept.push({ ...packed, url: URL.createObjectURL(packed.blob), said: true })
+      return packed
     },
     /** 서버에 보낼 그림. 테두리 없이 그린 그대로다 */
     png: async () => (made && !made.said ? toBlob(made.flat.image, 'image/png') : null),

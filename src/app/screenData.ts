@@ -1,4 +1,4 @@
-import { addClouds, addEaselPicks, addForest, addHeardSigns, addLeaveAsks, addLive, addPhotos, addRests, addTalks, ASKS, linkClouds, linkForest, linkTalks, talkFrom } from '../features/story'
+import { addClouds, addEaselPicks, addForest, addPlay, addHeardSigns, addLeaveAsks, addLive, addPhotos, addRests, addTalks, ASKS, linkClouds, linkForest, linkPlay, linkTalks, talkFrom } from '../features/story'
 import { addFriendDrawing, addFriendPicks, addFriendSwap, addHeroDrawing, addHeroFriend, addHeroName, NOT_YET, onPaper } from '../features/friends'
 import { addPlaces } from '../features/places'
 import { addDrawing } from '../features/drawing'
@@ -25,6 +25,7 @@ addClouds(screenData.screens, screenData.flow)
 addLive(screenData.screens, screenData.flow)
 addPlaces(screenData.screens, screenData.flow, NOT_YET)
 addForest(screenData.screens, screenData.flow)
+addPlay(screenData.screens, screenData.flow)
 addLeaveAsks(screenData.screens, screenData.flow)
 addFriendPicks(screenData.screens, screenData.flow)
 addFriendSwap(screenData.screens, screenData.flow)
@@ -34,6 +35,7 @@ addHeroDrawing(screenData.screens, screenData.flow)
 addTalks(screenData.screens, screenData.flow)
 linkTalks(screenData.flow)
 linkForest(screenData.flow)
+linkPlay(screenData.flow)
 addRests(screenData.screens, screenData.flow)
 addStoryBook(screenData.screens, screenData.flow)
 linkClouds(screenData.flow)

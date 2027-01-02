@@ -6,7 +6,7 @@ import { createFriendsPart, CUT, respond, respondWith, withFriend, withFriendArt
 import { createHomePart, HOME, type HomeScreen } from '../features/home'
 import { createPlacesPart, hasHero, type PlacesPartOptions } from '../features/places'
 import { createShelfPart, withTale, type ShelfEntry } from '../features/shelf'
-import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type StoryStageControl } from '../features/story'
+import { createStoryPart, TALK_IDS, withGuest, type Guest, type GuestArtMaker, type PaperPlay, type StoryStageControl } from '../features/story'
 import type { Microphone } from '../native/microphone'
 import type { Guide } from '../screen-player/guide'
 import type { ImageCache } from '../screen-player/images'
@@ -47,6 +47,8 @@ export type PlayerOptions = {
   refresh: () => void
   /** 이야기의 사건과 질문에서 배경과 주인공을 그리는 무대 */
   story: StoryStageControl
+  /** 줄거리 없는 종이 인형극 */
+  play?: PaperPlay
   /** 내 책장에 꽂힌 책 */
   books: () => readonly ShelfEntry[]
   /** 음악을 켰는지 */
@@ -64,14 +66,14 @@ export type PlayerOptions = {
   arrive: (id: string, hurried: boolean) => void
 }
 
-export function createPlayer(root: HTMLElement, { screens, images, home, friend, companion = friend, speak = () => {}, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, books, music, openBook, loadBook, picture, resting, go, arrive }: PlayerOptions) {
+export function createPlayer(root: HTMLElement, { screens, images, home, friend, companion = friend, speak = () => {}, hero, tell = (def) => def, art, made, easel, faces = (def) => def, draw, draws, mic, noMic, refresh, story, play, books, music, openBook, loadBook, picture, resting, go, arrive }: PlayerOptions) {
   const { desk, start } = createSwitcher(root, { screens, images, music, resting, go })
   // 말하기와 오리기에서는 그리던 그림으로 돌아올 수 있다
   const board = createDrawingPart({ draw, refresh, keeps: [...TALK_IDS, CUT, ...Object.values(FRIEND_PAPER)] })
   const shelf = createShelfPart(desk, { books, openBook, loadBook, picture, home: HOME, isHome: (one) => home.ids.includes(one) })
   /** 꺼낸 책은 이미 완성한 책이라 지금 그린 그림을 얹지 않는다 */
   const guest = (): Guest => (shelf.pulled() ? { pulled: true } : { art: art.art(), pink: friend().key === 'whale' })
-  const tale = createStoryPart(desk, { stage: story, mic, noMic, draws, art, drawn: () => board.drawn(DRAW), guest, music, arrive, respond })
+  const tale = createStoryPart(desk, { stage: story, mic, noMic, draws, art, drawn: () => board.drawn(DRAW), guest, music, arrive, respond, perform: (view, id, fresh) => void play?.act(view, id, fresh), still: play?.pause })
   const places = createPlacesPart(desk, { move: respondWith, speak })
   return {
     ...start({

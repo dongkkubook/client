@@ -74,6 +74,21 @@ export const FOREST = {
 }
 /** 그중 아이에게 묻는 장면 */
 export const FOREST_ASKS = [FOREST.meet, FOREST.seek, FOREST.cross]
+/** 종이 인형극(줄거리 없는 자유 동화): n은 장면, i는 그 장면의 줄. 이름이 forest-로 시작해 숲 이야기처럼 고른 주인공이 나온다 (features/story/paperPlay.ts) */
+export const PLAY = {
+  tell: (n: number, i: number) => `forest-play-${n}-${i}-tell`,
+  /** 장면이 끝나고 묻는 화면 */
+  ask: (n: number) => `forest-play-${n}-ask`,
+  /** n번째 장면 다음을 AI가 쓰는 동안. 0은 주인공이 이름을 막 들은 때다 */
+  wait: (n: number) => `forest-play-${n}-wait-tell`,
+  end: 'forest-play-end-tell',
+}
+/** 한 편의 가장 많은 장면 수와, 한 장면의 가장 많은 줄 수 */
+export const [PLAY_SCENES, PLAY_LINES] = [12, 3]
+export const PLAY_ASKS = Array.from({ length: PLAY_SCENES }, (_, i) => PLAY.ask(i + 1))
+/** PoC: 아이를 고르지 않았을 때 쓰는 번호. 이때만 시험 서버가 말을 듣는다 */
+export const NO_CHILD = 'poc'
+export const isPlay = (id: string) => id.startsWith('forest-play-')
 /** 숲 이야기의 화면인지 */
 export const isForest = (id: string) => id.startsWith('forest-')
 /** 동화마다: 첫 장면(SCR-45), 무슨 일이 생겼어요(SCR-47), 질문(SCR-46). 순서는 변수 "고른 동화"의 1, 2, 3과 같다 */

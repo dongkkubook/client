@@ -5,6 +5,7 @@ export { ASKS, CAME_FROM, drawAfterTalk, linkTalks, previousDrawing, TALK_IDS, t
 export { addEaselPicks } from './easelPick'
 export { addForest, createForest, linkForest } from './forest'
 export { withGuest, type Guest } from './guest'
+export { addPlay, createPaperPlay, linkPlay, type PaperPlay } from './paperPlay'
 export { createGuestArt, type GuestArtMaker } from './guestArt'
 export { addHeardSigns, askWord, createHeardAsk, heardAt, heardOf, NO, SIGN_ASKS, withHeard } from './heardSign'
 export { addLeaveAsks, staysFirst } from './leaveAsk'

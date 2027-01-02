@@ -47,7 +47,7 @@ const art: GuestArtMaker = {
     guest = commands ? { n: taken.length, box: [190, 240, 300, 300] } : undefined
   },
   png: async () => null,
-  paint: async () => () => {}, urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
+  paint: async () => () => {}, add: async () => undefined, urlOf: (key) => key, dress: (_, load) => load(), dispose() {},
 }
 /** 오려 낸 친구. 여기서도 몇 획인지만 적는다 */
 let cut: ReturnType<FriendArtMaker['art']>
