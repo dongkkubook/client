@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { hasLogin, subscribeToSessionEnd } from '../api/access'
 import { loadedScreen, loadingScreen } from '../features/home'
@@ -9,6 +9,7 @@ import { usePlay } from './store'
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
 
 const LOADING = [null, loadingScreen, loadedScreen]
+const FreePlay = lazy(() => import('../features/freePlay'))
 /** 개발 중에는 토큰 없이도 화면을 볼 수 있게 막지 않는다 */
 const mustLogin = () => !hasLogin() && !import.meta.env.DEV
 
@@ -58,6 +59,9 @@ export default function App() {
 
   return (
     <Routes>
+      {(import.meta.env.DEV || import.meta.env.VITE_FREE_PLAY_POC === '1') && (
+        <Route path="/free-play" element={<Suspense fallback={<div>이야기 숲을 여는 중…</div>}><FreePlay /></Suspense>} />
+      )}
       <Route
         path="/*"
         element={

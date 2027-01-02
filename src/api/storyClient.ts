@@ -85,6 +85,17 @@ export async function hearChild(childId: string, audio: Blob, signal: AbortSigna
   return toHeard(await apiRequest(`${childPath(childId)}/speech`, { method: 'POST', body: recorded(audio), signal }))
 }
 
+/** 놀이에서는 같은 그림의 용도와 부정 표현을 보존한다. 순화했다면 안전한 핵심어만 쓴다. */
+export async function hearPlayIdea(sceneId: string, audio: Blob, signal: AbortSignal): Promise<string | null> {
+  const body = recorded(audio)
+  body.set('again', 'false')
+  const raw = await apiRequest(`/v1/scenes/${segment(sceneId)}/speech`, { method: 'POST', body, signal, timeoutMs: 60_000 })
+  const result = toHeard(raw)
+  if (!result || result === 'retry') return null
+  const transcript = (raw as Schemas['SpeechResult']).transcript
+  return typeof transcript === 'string' && transcript.trim() && transcript.trim().length <= 50 ? transcript.trim() : result.keyword
+}
+
 /** 이야기를 시작하기 전에 아이의 말에서 알맹이만 알아듣는다. 못 알아들으면 null */
 export async function hearStart(childId: string, audio: Blob, signal: AbortSignal) {
   const heard = await hearChild(childId, audio, signal)

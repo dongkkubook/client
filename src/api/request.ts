@@ -28,7 +28,7 @@ const serverCodes = new Set<string>([
   'INTERNAL_ERROR',
 ] satisfies components['schemas']['ErrorResponse']['code'][])
 
-type Options = { signal?: AbortSignal } & (
+type Options = { signal?: AbortSignal; timeoutMs?: number } & (
   | { method?: 'GET'; body?: never }
   | { method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: object }
 )
@@ -63,15 +63,16 @@ async function readResponse(response: Response): Promise<unknown> {
   if (response.status === 204) return
   const data = await response.json().catch(() => { throw new ApiError('NETWORK_ERROR', response.status) })
   if (response.ok) return data
-  const code = serverCodes.has(data?.code) ? data.code : 'INTERNAL_ERROR'
+  // 생성된 스키마 이후에 추가된 자유동화 진행 권수 제한.
+  const code = data?.code === 'FREE_STORY_LIMIT' || serverCodes.has(data?.code) ? data.code : 'INTERNAL_ERROR'
   throw new ApiError(code, response.status)
 }
 
-/** 9초 안에 끝내고, 실패는 모두 ApiError로 바꾼다. 부른 쪽이 취소한 것은 그대로 던진다 */
-async function limited<T>(outer: AbortSignal | undefined, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+/** 기본 제한은 9초. 부른 쪽이 취소한 것은 그대로 던진다. */
+async function limited<T>(outer: AbortSignal | undefined, work: (signal: AbortSignal) => Promise<T>, timeoutMs = 9000): Promise<T> {
   const timeout = new AbortController()
   const signal = outer ? AbortSignal.any([outer, timeout.signal]) : timeout.signal
-  const timer = setTimeout(() => timeout.abort(), 9000)
+  const timer = setTimeout(() => timeout.abort(), timeoutMs)
   try {
     signal.throwIfAborted()
     const result = await work(signal)
@@ -157,5 +158,5 @@ export async function apiRequest(path: `/v1/${string}`, options: Options = {}): 
     signal.throwIfAborted()
     if (sessionRevision() !== revision) throw new ApiError('LOGIN_REQUIRED', 401)
     return result
-  })
+  }, options.timeoutMs)
 }
